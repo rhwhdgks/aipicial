@@ -72,6 +72,7 @@ interface RoomRow extends Record<string, SqlStorageValue> {
 const PROTOTYPE_ROUND_DEADLINE_PRIORITY = 50;
 const PROTOTYPE_MIN_VALID_ANSWERS = 1;
 const PROTOTYPE_BAL_MIN_VALID_CHOICES = 3;
+const PROTOTYPE_BAL_CHOICE_DURATION_MS = 10_000;
 
 interface DueEventRow extends Record<string, SqlStorageValue> {
   stable_due_event_id: string;
@@ -959,7 +960,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       const balanceCard = gameId === "BAL"
         ? PROTOTYPE_BAL_CARDS[(roundNumber - 1) % PROTOTYPE_BAL_CARDS.length]!
         : null;
-      const deadlineMs = input.serverNowMs + (gameId === "BAL" ? 5_000 : 20_000);
+      const deadlineMs = input.serverNowMs + (
+        gameId === "BAL" ? PROTOTYPE_BAL_CHOICE_DURATION_MS : 20_000
+      );
       const requestedJudgeMode = this.prototypeRequestedJudgeMode();
       this.ctx.storage.sql.exec("DELETE FROM prototype_round_roster");
       this.ctx.storage.sql.exec("DELETE FROM prototype_answers");
