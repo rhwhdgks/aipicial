@@ -1,7 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 
 import { serviceNotReady } from "../shared/http";
-import { PROTOTYPE_BAL_CARDS, PROTOTYPE_SAL_CARDS } from "../prototype/cards";
+import {
+  PROTOTYPE_BAL_CARDS,
+  PROTOTYPE_RECENT_CARD_LIMIT,
+  PROTOTYPE_SAL_CARDS,
+  selectPrototypeCard,
+} from "../prototype/cards";
 import {
   PROTOTYPE_GEMINI_MODEL,
   judgeBalanceWithGemini,
@@ -954,12 +959,15 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (gameId !== "SAL" && gameId !== "BAL") return { status: "INVALID_GAME" };
       const roundNumber = game.round_number + 1;
       const roundId = `prototype-round-${roundNumber}`;
+      const recentCardIds = this.prototypeRecentCardIds(gameId);
       const salCard = gameId === "SAL"
-        ? PROTOTYPE_SAL_CARDS[(roundNumber - 1) % PROTOTYPE_SAL_CARDS.length]!
+        ? selectPrototypeCard(PROTOTYPE_SAL_CARDS, recentCardIds)
         : null;
       const balanceCard = gameId === "BAL"
-        ? PROTOTYPE_BAL_CARDS[(roundNumber - 1) % PROTOTYPE_BAL_CARDS.length]!
+        ? selectPrototypeCard(PROTOTYPE_BAL_CARDS, recentCardIds)
         : null;
+      const selectedCardId = salCard?.id ?? balanceCard?.id;
+      if (selectedCardId === undefined) throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
       const deadlineMs = input.serverNowMs + (
         gameId === "BAL" ? PROTOTYPE_BAL_CHOICE_DURATION_MS : 20_000
       );
@@ -969,6 +977,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM prototype_results");
       this.ctx.storage.sql.exec("DELETE FROM prototype_balance_choices");
       this.ctx.storage.sql.exec("DELETE FROM prototype_balance_results");
+      this.recordPrototypeCard(gameId, selectedCardId, roundNumber);
       for (const participant of roster) {
         this.ctx.storage.sql.exec(
           `INSERT INTO prototype_round_roster(
@@ -1896,6 +1905,51 @@ export class RoomDurableObject extends DurableObject<Env> {
         roundId,
       )
       .toArray()[0]?.count ?? 0;
+  }
+
+  private prototypeRecentCardIds(gameId: PrototypeGameId): Set<string> {
+    return new Set(
+      this.ctx.storage.sql
+        .exec<{ card_id: string }>(
+          `SELECT card_id FROM prototype_recent_cards
+            WHERE game_id = ?
+            ORDER BY served_round_number DESC, card_id ASC
+            LIMIT ?`,
+          gameId,
+          PROTOTYPE_RECENT_CARD_LIMIT,
+        )
+        .toArray()
+        .map((row) => row.card_id),
+    );
+  }
+
+  private recordPrototypeCard(
+    gameId: PrototypeGameId,
+    cardId: string,
+    roundNumber: number,
+  ): void {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO prototype_recent_cards(game_id, card_id, served_round_number)
+       VALUES (?, ?, ?)
+       ON CONFLICT(game_id, card_id) DO UPDATE SET
+         served_round_number = excluded.served_round_number`,
+      gameId,
+      cardId,
+      roundNumber,
+    );
+    this.ctx.storage.sql.exec(
+      `DELETE FROM prototype_recent_cards
+        WHERE game_id = ?
+          AND card_id NOT IN (
+            SELECT card_id FROM prototype_recent_cards
+             WHERE game_id = ?
+             ORDER BY served_round_number DESC, card_id ASC
+             LIMIT ?
+          )`,
+      gameId,
+      gameId,
+      PROTOTYPE_RECENT_CARD_LIMIT,
+    );
   }
 
   private prototypeGame(): {

@@ -268,6 +268,50 @@ describe("browser multiplayer prototype", () => {
     );
   });
 
+  it("keeps separate 20-card no-repeat windows for SAL and BAL", async () => {
+    const host = await create("카드방장");
+    await join(host.roomCode, "카드둘");
+    await join(host.roomCode, "카드셋");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const servedByGame = new Map<string, string[]>();
+
+    for (const gameId of ["SAL", "BAL"] as const) {
+      const served: string[] = [];
+      servedByGame.set(gameId, served);
+      for (let round = 0; round < 21; round += 1) {
+        const started = await action(host, "start", { gameId });
+        expect(started.response.status).toBe(200);
+        await runInDurableObject(room, async (_instance, state) => {
+          const row = state.storage.sql
+            .exec<{ prompt_id: string }>(
+              "SELECT prompt_id FROM prototype_game WHERE singleton_id = 1",
+            )
+            .toArray()[0];
+          expect(row?.prompt_id).toMatch(new RegExp(`^${gameId}-[0-9]{3}$`));
+          served.push(row!.prompt_id);
+          state.storage.sql.exec(
+            "UPDATE prototype_game SET state = 'LOBBY' WHERE singleton_id = 1",
+          );
+        });
+      }
+    }
+
+    expect(new Set(servedByGame.get("SAL"))).toHaveProperty("size", 21);
+    expect(new Set(servedByGame.get("BAL"))).toHaveProperty("size", 21);
+    await runInDurableObject(room, async (_instance, state) => {
+      const counts = state.storage.sql
+        .exec<{ game_id: string; count: number }>(
+          `SELECT game_id, COUNT(*) AS count FROM prototype_recent_cards
+            GROUP BY game_id ORDER BY game_id`,
+        )
+        .toArray();
+      expect(counts).toEqual([
+        { game_id: "BAL", count: 20 },
+        { game_id: "SAL", count: 20 },
+      ]);
+    });
+  });
+
   it("plays a complete three-person mock-judged balance trial", async () => {
     const host = await create("재판장");
     const second = await join(host.roomCode, "에이팀");
