@@ -88,6 +88,8 @@ describe("browser multiplayer prototype", () => {
       PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite",
       PROTOTYPE_ACCESS_MODE: "private",
       PROTOTYPE_ACCESS_KEY: "vitest-private-alpha-password",
+      SESSION_RECEIPT_HMAC_KEY:
+        "vitest-only-session-receipt-key-32-bytes-minimum",
     };
     const request = (access?: string) => new Request("https://prototype.test/dev/api/rooms", {
       method: "POST",
@@ -139,6 +141,8 @@ describe("browser multiplayer prototype", () => {
       PROTOTYPE_JUDGE_MODE: "mock",
       PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite",
       PROTOTYPE_ACCESS_MODE: "private",
+      SESSION_RECEIPT_HMAC_KEY:
+        "vitest-only-session-receipt-key-32-bytes-minimum",
     };
     const notConfigured = await handlePrototypeRequest(request(), notConfiguredEnv);
     expect(notConfigured?.status).toBe(503);
@@ -269,7 +273,9 @@ describe("browser multiplayer prototype", () => {
     const second = await join(host.roomCode, "에이팀");
     const third = await join(host.roomCode, "비팀");
 
+    const beforeStartMs = Date.now();
     const started = await action(host, "start", { gameId: "BAL" });
+    const afterStartMs = Date.now();
     expect(started.response.status).toBe(200);
     expect(started.body).toMatchObject({
       state: "CHOOSING",
@@ -278,6 +284,8 @@ describe("browser multiplayer prototype", () => {
       optionB: expect.any(String),
       requiredSubmissionCount: 3,
     });
+    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 10_000);
+    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 10_000);
 
     expect((await action(host, "choice", { side: "A" })).body.state).toBe("CHOOSING");
     expect((await action(second, "choice", { side: "A" })).body.state).toBe("CHOOSING");
