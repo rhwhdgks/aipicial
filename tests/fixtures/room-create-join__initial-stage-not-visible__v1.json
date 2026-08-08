@@ -1,0 +1,73 @@
+{
+  "fixtureSchemaVersion": 1,
+  "specSnapshotAggregate": "4cdbb14abdb64435b8be4b02da136304767ac5060a6f56aeb24a241b68f91a0c",
+  "contractName": "room-create-join",
+  "caseId": "initial-stage-not-visible",
+  "initialState": null,
+  "events": [
+    {
+      "type": "INITIALIZE_ROOM",
+      "roomId": "room-fixture-001",
+      "roomCode": "7K3M9Q",
+      "partyId": "party-fixture-001",
+      "serverNowMs": 1000000
+    },
+    {
+      "type": "JOIN",
+      "envelope": {
+        "clientEventId": "event-join-001",
+        "clientSeq": 1,
+        "roomId": "room-fixture-001",
+        "roundId": null,
+        "expectedPhase": "LOBBY",
+        "eventType": "JOIN"
+      },
+      "session": {
+        "sessionRefId": "session-ref-001",
+        "refVersion": 1,
+        "candidateId": "candidate-001",
+        "participantId": "participant-001",
+        "connectionAttemptId": "connection-attempt-001",
+        "sanctionVersion": 3,
+        "ageGateVersion": 5,
+        "expiresAtMs": 1005000
+      },
+      "capabilities": {
+        "clientBuildNumber": "10",
+        "supportedCardSchemaVersions": [1]
+      },
+      "access": {
+        "ageAccessValid": true,
+        "baseConsentValid": true,
+        "aiConsentValid": false,
+        "photoConsentValid": false,
+        "serviceAccessValid": true
+      },
+      "serverNowMs": 1001000
+    }
+  ],
+  "expectedState": {
+    "phase": "LOBBY",
+    "roomVersion": 2,
+    "serverSeq": 2,
+    "nextSeatOrdinal": 1,
+    "participantVisibilityState": "PENDING_ABUSE_FINALIZE",
+    "participantSeatOrdinal": null,
+    "participantJoinOrder": null,
+    "sessionStageExpiresAtMs": 1005000,
+    "roomMaxAgeAtMs": 22600000
+  },
+  "expectedResult": {
+    "joinStatus": "STAGED",
+    "visible": false
+  },
+  "forbiddenEffects": [
+    "VISIBLE_PARTICIPANT",
+    "SEAT_ORDINAL_ASSIGNED",
+    "JOIN_ORDER_ASSIGNED",
+    "MEMBERSHIP_ASSIGNED",
+    "SNAPSHOT_EMITTED",
+    "CREDENTIAL_EMITTED",
+    "BROADCAST_EMITTED"
+  ]
+}

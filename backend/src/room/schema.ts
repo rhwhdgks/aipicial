@@ -1,0 +1,207 @@
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS schema_meta (
+    schema_version INTEGER NOT NULL
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS room_state (
+    singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
+    room_id TEXT NOT NULL UNIQUE,
+    room_code TEXT NOT NULL UNIQUE,
+    party_id TEXT NOT NULL,
+    score_epoch INTEGER NOT NULL,
+    room_created_at_ms INTEGER NOT NULL,
+    room_version INTEGER NOT NULL,
+    server_seq INTEGER NOT NULL,
+    judge_input_version INTEGER NOT NULL,
+    host_action_guard_version INTEGER NOT NULL,
+    phase TEXT NOT NULL,
+    phase_entered_at_ms INTEGER NOT NULL,
+    deadline_ms INTEGER,
+    next_seat_ordinal INTEGER NOT NULL,
+    room_connection_epoch INTEGER NOT NULL,
+    empty_since_ms INTEGER,
+    logical_close_at_ms INTEGER,
+    close_reason TEXT
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS participants (
+    participant_id TEXT PRIMARY KEY,
+    candidate_id TEXT NOT NULL UNIQUE,
+    visibility_state TEXT NOT NULL,
+    membership TEXT,
+    presence TEXT,
+    seat_ordinal INTEGER UNIQUE,
+    join_order INTEGER UNIQUE,
+    ready INTEGER NOT NULL CHECK (ready IN (0, 1)),
+    score_spectator_locked INTEGER NOT NULL CHECK (score_spectator_locked IN (0, 1)),
+    age_access_valid INTEGER NOT NULL CHECK (age_access_valid IN (0, 1)),
+    age_gate_version INTEGER NOT NULL,
+    base_consent_valid INTEGER NOT NULL CHECK (base_consent_valid IN (0, 1)),
+    ai_consent_valid INTEGER NOT NULL CHECK (ai_consent_valid IN (0, 1)),
+    photo_consent_valid INTEGER NOT NULL CHECK (photo_consent_valid IN (0, 1)),
+    service_access_valid INTEGER NOT NULL CHECK (service_access_valid IN (0, 1)),
+    sanction_version INTEGER NOT NULL,
+    client_build_number TEXT NOT NULL,
+    supported_card_schema_versions_json TEXT NOT NULL,
+    session_ref_id TEXT NOT NULL UNIQUE,
+    session_ref_version INTEGER NOT NULL,
+    connection_attempt_id TEXT NOT NULL UNIQUE,
+    session_lease_expires_at_ms INTEGER NOT NULL,
+    created_at_ms INTEGER NOT NULL,
+    visible_at_ms INTEGER
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS client_event_heads (
+    actor_key TEXT PRIMARY KEY,
+    last_client_seq INTEGER NOT NULL
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS processed_client_events (
+    actor_key TEXT NOT NULL,
+    client_seq INTEGER NOT NULL,
+    client_event_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    committed_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (actor_key, client_seq),
+    UNIQUE (actor_key, client_event_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS session_admissions (
+    participant_id TEXT PRIMARY KEY,
+    abuse_subject_key TEXT NOT NULL,
+    install_key TEXT NOT NULL,
+    connection_id TEXT NOT NULL UNIQUE,
+    finalized_at_ms INTEGER,
+    room_commit_version INTEGER,
+    committed_at_ms INTEGER,
+    active_receipt_mac TEXT,
+    activated_at_ms INTEGER,
+    prototype_display_name TEXT
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_game (
+    singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
+    state TEXT NOT NULL,
+    round_number INTEGER NOT NULL,
+    round_id TEXT,
+    prompt_id TEXT,
+    prompt_text TEXT,
+    started_at_ms INTEGER,
+    deadline_ms INTEGER,
+    judged_at_ms INTEGER,
+    game_id TEXT,
+    option_a TEXT,
+    option_b TEXT,
+    round_outcome TEXT,
+    judge_mode TEXT NOT NULL DEFAULT 'DETERMINISTIC_MOCK',
+    judge_model TEXT
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_round_roster (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    seat_ordinal INTEGER NOT NULL,
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_answers (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    answer_text TEXT NOT NULL,
+    submitted_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_balance_choices (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    side TEXT NOT NULL CHECK (side IN ('A', 'B')),
+    selected_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_results (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    goal_flip INTEGER NOT NULL,
+    wit INTEGER NOT NULL,
+    surprise_fit INTEGER NOT NULL,
+    concise INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    competition_rank INTEGER NOT NULL,
+    stars INTEGER NOT NULL,
+    feedback TEXT NOT NULL,
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_scores (
+    participant_id TEXT PRIMARY KEY,
+    total_stars INTEGER NOT NULL
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_balance_results (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    side TEXT NOT NULL CHECK (side IN ('A', 'B')),
+    persuasive INTEGER NOT NULL,
+    hard_to_rebut INTEGER NOT NULL,
+    novel_angle INTEGER NOT NULL,
+    concise_point INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    is_representative INTEGER NOT NULL CHECK (is_representative IN (0, 1)),
+    stars INTEGER NOT NULL,
+    feedback TEXT NOT NULL,
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS due_events (
+    stable_due_event_id TEXT PRIMARY KEY,
+    event_kind TEXT NOT NULL,
+    scope_type TEXT NOT NULL,
+    scope_id TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    creation_server_seq INTEGER NOT NULL,
+    ordinal INTEGER NOT NULL,
+    due_at_ms INTEGER NOT NULL,
+    canonical_priority INTEGER NOT NULL,
+    payload_json TEXT NOT NULL
+  ) STRICT`,
+  `CREATE INDEX IF NOT EXISTS due_events_order
+    ON due_events(due_at_ms, canonical_priority, stable_due_event_id)`,
+] as const;
+
+export function initializeRoomSchema(sql: SqlStorage): void {
+  for (const statement of SCHEMA_STATEMENTS) {
+    sql.exec(statement);
+  }
+
+  const prototypeColumns = new Set(
+    sql
+      .exec<{ name: string }>("PRAGMA table_info(prototype_game)")
+      .toArray()
+      .map((column) => column.name),
+  );
+  if (!prototypeColumns.has("judge_mode")) {
+    sql.exec(
+      "ALTER TABLE prototype_game ADD COLUMN judge_mode TEXT NOT NULL DEFAULT 'DETERMINISTIC_MOCK'",
+    );
+  }
+  if (!prototypeColumns.has("judge_model")) {
+    sql.exec("ALTER TABLE prototype_game ADD COLUMN judge_model TEXT");
+  }
+  if (!prototypeColumns.has("game_id")) {
+    sql.exec("ALTER TABLE prototype_game ADD COLUMN game_id TEXT");
+  }
+  if (!prototypeColumns.has("option_a")) {
+    sql.exec("ALTER TABLE prototype_game ADD COLUMN option_a TEXT");
+  }
+  if (!prototypeColumns.has("option_b")) {
+    sql.exec("ALTER TABLE prototype_game ADD COLUMN option_b TEXT");
+  }
+  if (!prototypeColumns.has("round_outcome")) {
+    sql.exec("ALTER TABLE prototype_game ADD COLUMN round_outcome TEXT");
+  }
+
+  const rows = sql
+    .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
+    .toArray();
+  if (rows.length === 0) {
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (1)");
+  } else if (rows.length !== 1 || rows[0]?.schema_version !== 1) {
+    throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
+  }
+
+  sql.exec(
+    `INSERT OR IGNORE INTO prototype_game(
+      singleton_id, state, round_number
+    ) VALUES (1, 'LOBBY', 0)`,
+  );
+}

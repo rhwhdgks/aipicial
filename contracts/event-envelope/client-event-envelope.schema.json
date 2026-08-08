@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aipicial.invalid/contracts/client-event-envelope-v1.schema.json",
+  "title": "ClientEventEnvelopeV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "clientEventId",
+    "clientSeq",
+    "roomId",
+    "roundId",
+    "expectedPhase",
+    "eventType"
+  ],
+  "properties": {
+    "clientEventId": { "type": "string", "minLength": 1 },
+    "clientSeq": { "type": "integer", "minimum": 1 },
+    "roomId": { "type": "string", "minLength": 1 },
+    "roundId": { "type": ["string", "null"] },
+    "expectedPhase": { "type": "string", "minLength": 1 },
+    "eventType": { "type": "string", "minLength": 1 }
+  }
+}

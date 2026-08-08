@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "environment": "unconfigured",
+  "switches": {
+    "newRoom": false,
+    "textSafety": false,
+    "textAI": false,
+    "photoSafety": false,
+    "photoUpload": false,
+    "photoJudge": false,
+    "flashFallback": false,
+    "evidenceCapture": "EMERGENCY_OFF",
+    "allUserContent": "EMERGENCY"
+  },
+  "games": {
+    "SAL": false,
+    "ACT": false,
+    "LIAR": false,
+    "BAL": false
+  },
+  "budget": {
+    "dailyUsd": 0,
+    "monthlyUsd": 0
+  },
+  "approvedCardVersions": [],
+  "approvedModelVersions": []
+}

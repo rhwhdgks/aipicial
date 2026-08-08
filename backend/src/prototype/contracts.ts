@@ -1,0 +1,106 @@
+export type PrototypeGameId = "SAL" | "BAL";
+export type PrototypeBalanceSide = "A" | "B";
+export type PrototypeGameState =
+  | "LOBBY"
+  | "CHOOSING"
+  | "ANSWERING"
+  | "JUDGING"
+  | "RESULTS";
+export type PrototypeJudgeMode =
+  | "DETERMINISTIC_MOCK"
+  | "GEMINI_PENDING"
+  | "GEMINI_3_5_FLASH_LITE"
+  | "DETERMINISTIC_MOCK_FALLBACK";
+
+export interface PrototypeParticipantView {
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly seatOrdinal: number;
+  readonly isHost: boolean;
+  readonly totalStars: number;
+  readonly submitted: boolean;
+}
+
+export interface PrototypeSalResultView {
+  readonly gameId: "SAL";
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly answer: string;
+  readonly goalFlip: number;
+  readonly wit: number;
+  readonly surpriseFit: number;
+  readonly concise: number;
+  readonly total: number;
+  readonly competitionRank: number;
+  readonly stars: number;
+  readonly feedback: string;
+}
+
+export interface PrototypeBalanceResultView {
+  readonly gameId: "BAL";
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly side: PrototypeBalanceSide;
+  readonly argument: string;
+  readonly persuasive: number;
+  readonly hardToRebut: number;
+  readonly novelAngle: number;
+  readonly concisePoint: number;
+  readonly total: number;
+  readonly isRepresentative: boolean;
+  readonly stars: number;
+  readonly feedback: string;
+}
+
+export type PrototypeResultView =
+  | PrototypeSalResultView
+  | PrototypeBalanceResultView;
+
+export type PrototypeRoundOutcome =
+  | "SCORED"
+  | "BAL_A_WINS"
+  | "BAL_B_WINS"
+  | "BAL_TIE"
+  | "BAL_UNANIMOUS"
+  | "VOID_MIN_CHOICES"
+  | "VOID_MIN_ARGUMENTS";
+
+export interface PrototypeSnapshot {
+  readonly prototype: true;
+  readonly judgeMode: PrototypeJudgeMode;
+  readonly roomCode: string;
+  readonly serverSeq: number;
+  readonly meParticipantId: string;
+  readonly state: PrototypeGameState;
+  readonly gameId: PrototypeGameId | null;
+  readonly roundNumber: number;
+  readonly roundId: string | null;
+  readonly prompt: string | null;
+  readonly optionA: string | null;
+  readonly optionB: string | null;
+  readonly myChoice: PrototypeBalanceSide | null;
+  readonly requiredSubmissionCount: number;
+  readonly roundOutcome: PrototypeRoundOutcome | null;
+  readonly deadlineMs: number | null;
+  readonly minimumPlayers: 3;
+  readonly minimumValidAnswers: 1;
+  readonly participants: readonly PrototypeParticipantView[];
+  readonly results: readonly PrototypeResultView[];
+}
+
+export type PrototypeActionResult =
+  | { readonly status: "OK"; readonly snapshot: PrototypeSnapshot }
+  | {
+      readonly status:
+        | "NOT_VISIBLE"
+        | "NOT_HOST"
+        | "INVALID_STATE"
+        | "MIN_PLAYERS"
+        | "INVALID_GAME"
+        | "INVALID_CHOICE"
+        | "INVALID_ANSWER"
+        | "ALREADY_SUBMITTED"
+        | "DEADLINE_EXPIRED"
+        | "WAITING_FOR_ANSWERS"
+        | "MIN_VALID_ANSWERS";
+    };

@@ -1,0 +1,182 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  PROTOTYPE_GEMINI_MODEL,
+  PrototypeGeminiError,
+  judgeBalanceWithGemini,
+  judgeSalWithGemini,
+} from "../src/prototype/gemini-judge";
+
+const candidates = [
+  { participantId: "p1", answer: "월요일이 먼저 사표를 냈다" },
+  { participantId: "p2", answer: "알람도 나를 포기했다" },
+] as const;
+
+function geminiResponse(scores: unknown): Response {
+  return Response.json({
+    candidates: [
+      {
+        finishReason: "STOP",
+        content: { parts: [{ text: JSON.stringify({ scores }) }] },
+      },
+    ],
+  });
+}
+
+describe("prototype Gemini judge adapter", () => {
+  it("accepts an exact structured response and restores canonical candidate order", async () => {
+    let capturedRequest: RequestInit | undefined;
+    const fetcher: typeof fetch = async (_input, init) => {
+      capturedRequest = init;
+      return geminiResponse([
+        {
+          participantId: "p2",
+          goalFlip: 31,
+          wit: 29,
+          surpriseFit: 17,
+          concise: 5,
+          feedback: "짧고 엉뚱한 결론이 제대로 꽂혔어요.",
+        },
+        {
+          participantId: "p1",
+          goalFlip: 35,
+          wit: 26,
+          surpriseFit: 15,
+          concise: 5,
+          feedback: "상황을 뒤집는 방식이 영리했어요.",
+        },
+      ]);
+    };
+    const result = await judgeSalWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "회사가 사라진 이유는?",
+      candidates,
+      fetcher,
+    });
+    expect(result.map((score) => score.participantId)).toEqual(["p1", "p2"]);
+    expect(result[0]).toMatchObject({ goalFlip: 35, concise: 5 });
+    expect(capturedRequest?.headers).toMatchObject({ "x-goog-api-key": "test-only-api-key-value" });
+    expect(String(capturedRequest?.body)).toContain("responseJsonSchema");
+  });
+
+  it("rejects duplicates, extra fields, and out-of-range values", async () => {
+    const fetcher = vi.fn(async () =>
+      geminiResponse([
+        {
+          participantId: "p1",
+          goalFlip: 41,
+          wit: 20,
+          surpriseFit: 10,
+          concise: 5,
+          feedback: "범위를 벗어남",
+          total: 76,
+        },
+        {
+          participantId: "p1",
+          goalFlip: 30,
+          wit: 20,
+          surpriseFit: 10,
+          concise: 5,
+          feedback: "중복",
+        },
+      ]),
+    );
+    await expect(
+      judgeSalWithGemini({
+        apiKey: "test-only-api-key-value",
+        model: PROTOTYPE_GEMINI_MODEL,
+        prompt: "질문",
+        candidates,
+        fetcher,
+      }),
+    ).rejects.toBeInstanceOf(PrototypeGeminiError);
+  });
+
+  it("does not expose provider error bodies", async () => {
+    const fetcher = vi.fn(async () => new Response("sensitive provider body", { status: 429 }));
+    await expect(
+      judgeSalWithGemini({
+        apiKey: "test-only-api-key-value",
+        model: PROTOTYPE_GEMINI_MODEL,
+        prompt: "질문",
+        candidates,
+        fetcher,
+      }),
+    ).rejects.toMatchObject({ message: "GEMINI_RATE_LIMITED" });
+  });
+
+  it("accepts exact balance personal and equal-sample team scores", async () => {
+    const team = (offset: number) => ({
+      sideA: {
+        persuasive: 30 + offset,
+        hardToRebut: 22,
+        novelAngle: 15,
+        concisePoint: 8,
+      },
+      sideB: {
+        persuasive: 28,
+        hardToRebut: 24,
+        novelAngle: 14,
+        concisePoint: 9,
+      },
+    });
+    let requestBody = "";
+    const fetcher: typeof fetch = async (_input, init) => {
+      requestBody = String(init?.body);
+      return Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({
+            personalScores: [
+              {
+                participantId: "p3",
+                persuasive: 29,
+                hardToRebut: 24,
+                novelAngle: 16,
+                concisePoint: 9,
+                feedback: "기능의 편익을 선명하게 밀어붙였어요.",
+              },
+              {
+                participantId: "p1",
+                persuasive: 33,
+                hardToRebut: 23,
+                novelAngle: 14,
+                concisePoint: 8,
+                feedback: "위급 상황이라는 기준이 설득력 있었어요.",
+              },
+              {
+                participantId: "p2",
+                persuasive: 31,
+                hardToRebut: 22,
+                novelAngle: 15,
+                concisePoint: 9,
+                feedback: "충전 부담을 정확히 짚었어요.",
+              },
+            ],
+            teamScoresAB: team(1),
+            teamScoresBA: team(0),
+          }) }] },
+        }],
+      });
+    };
+    const result = await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "통화만 되지만 절대 꺼지지 않기",
+      optionB: "모든 앱이 되지만 2kg이기",
+      candidates: [
+        { participantId: "p1", selectedOption: "A", argument: "비상 연락이 보장된다" },
+        { participantId: "p2", selectedOption: "A", argument: "충전 걱정이 없다" },
+        { participantId: "p3", selectedOption: "B", argument: "모든 기능이 더 유용하다" },
+      ],
+      sampleA: ["비상 연락이 보장된다"],
+      sampleB: ["모든 기능이 더 유용하다"],
+      fetcher,
+    });
+    expect(result.personalScores.map((score) => score.participantId)).toEqual(["p1", "p2", "p3"]);
+    expect(result.teamScoresAB.sideA.persuasive).toBe(31);
+    expect(requestBody).toContain("teamViewAB");
+    expect(requestBody).toContain("teamViewBA");
+  });
+});

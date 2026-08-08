@@ -1,0 +1,26 @@
+{
+  "name": "aipicial",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "verify:spec": "python3 scripts/verify_spec.py",
+    "cf:typegen": "wrangler types --config backend/wrangler.jsonc backend/src/worker-configuration.d.ts",
+    "typecheck": "tsc --noEmit -p backend/tsconfig.json",
+    "test": "vitest run --config backend/vitest.config.ts",
+    "dev:browser": "wrangler dev --config backend/wrangler.jsonc --ip 0.0.0.0 --port 8787 --var ENVIRONMENT_MODE:development --var PROTOTYPE_ACCESS_MODE:open_local --var PROTOTYPE_JUDGE_MODE:mock --var PROTOTYPE_GEMINI_MODEL:gemini-3.5-flash-lite --var SESSION_RECEIPT_HMAC_KEY:local-browser-prototype-key-change-before-sharing",
+    "dev:browser:gemini": "wrangler dev --config backend/wrangler.jsonc --ip 0.0.0.0 --port 8787",
+    "deploy:playtest:dry-run": "wrangler deploy --dry-run --config backend/wrangler.playtest.jsonc",
+    "deploy:playtest": "wrangler deploy --config backend/wrangler.playtest.jsonc",
+    "check": "npm run verify:spec && npm run cf:typegen && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "0.20.3",
+    "typescript": "7.0.2",
+    "vitest": "4.1.10",
+    "wrangler": "4.120.0"
+  }
+}

@@ -1,0 +1,53 @@
+# AI피셜
+
+여러 사람이 같은 방에 참여해 답변·사진·투표를 제출하고, 서버 권위 규칙과 AI 판정으로 순위를 만드는 iOS 파티게임이다.
+
+현재 단계는 **비사진 SAL(`이걸 살리네`)과 BAL(`AI 밸런스 재판`) 브라우저 수직 프로토타입**까지 구현됐다. 개발 모드에서는 방 생성, 3~8명 참가, WebSocket 로비, 수동 게임 선택·전환, 답변 제출, BAL 비공개 선택과 변론, 결정론적 mock 또는 secret-gated Gemini 3.5 Flash-Lite 판정, 누적 순위를 브라우저 여러 탭으로 시험할 수 있다. Production 설정은 여전히 fail-closed이며 production Gemini dispatch·사진·App Attest는 연결하지 않았다.
+
+## 현재 권위 기준
+
+- 규범 문서: [`docs/baseline/v0.11`](docs/baseline/v0.11)
+- snapshot aggregate SHA-256: `4cdbb14abdb64435b8be4b02da136304767ac5060a6f56aeb24a241b68f91a0c`
+- P1 종결 보고서: [`docs/audits/P1_CLOSURE_REPORT.md`](docs/audits/P1_CLOSURE_REPORT.md)
+- 최종 전달팩: [`docs/releases/AI피셜_v0.11_FINAL_SPEC_PACK.zip`](docs/releases/AI피셜_v0.11_FINAL_SPEC_PACK.zip)
+
+`docs/history`의 문서는 역사 기록이며 구현 기준으로 사용하지 않는다.
+
+## 예정 구조
+
+```text
+apps/ios/            SwiftUI iOS 앱(Xcode/macOS에서 생성)
+backend/             Cloudflare Worker와 Durable Object 모듈
+contracts/           이벤트·상태·결과의 언어 중립 계약
+tests/fixtures/      규범 문서에서 파생한 golden/fault fixture
+scripts/             명세 동결 검증 도구
+docs/                baseline, 감사, 역사 원본, 릴리스
+```
+
+초기 backend는 하나의 Worker 배포 단위 안에 Room, AbuseGate, CostGate, UploadLifecycle, EvidenceCoordinator를 분리한 모듈형 모놀리스로 시작한다. 각 Durable Object의 쓰기 권위와 저장소 경계는 State/Data 계약을 따른다.
+
+## 브라우저 프로토타입 실행
+
+Node 22 이상에서 다음을 실행하고 `http://localhost:8787`을 연다.
+
+```sh
+npm run dev:browser
+```
+
+첫 탭에서 방을 만든 뒤 새 탭 두 개에서 방 코드로 참가하면 된다. 방장이 게임을 직접 고르고 라운드를 진행하면 결과와 누적 별점이 표시된다. 결과 화면에서는 같은 게임을 반복하거나 게임 목록으로 돌아갈 수 있다. 이 개발 경로와 고정 키는 로컬 테스트 전용이다.
+
+지인과 서로 다른 휴대폰에서 시험할 때는 [비공개 플레이테스트 배포 절차](docs/PLAYTEST_DEPLOYMENT.md)를 사용한다. 새로고침 복귀, 방 코드 초대 링크, 모바일 공유, 재연결 backoff, 공유 암호, 성인 확인과 무료 Gemini 데이터 사용 고지가 포함되어 있다.
+
+## 구현·출시 시작 순서
+
+1. [`docs/BASELINE_APPROVAL.md`](docs/BASELINE_APPROVAL.md)의 Product Owner 승인을 기록한다.
+2. Readiness A2의 저장소·변경통제·safe-default 항목을 완료한다.
+3. `python3 scripts/verify_spec.py`로 동결 snapshot을 확인한다.
+4. 현재 브라우저 프로토타입으로 SAL/BAL 규칙과 파티 흐름을 플레이테스트한다.
+5. B gate를 통과한 뒤 production admission과 실제 Gemini를 연결한다.
+
+## 로컬 환경 주의
+
+현재 작업 환경은 Linux이며 Node/npm은 있지만 Swift와 Xcode가 없다. backend와 계약·fixture 작업은 여기서 가능하고, 실제 iOS Xcode 프로젝트 생성·서명·시뮬레이터 검증은 macOS/Xcode 환경에서 진행해야 한다.
+
+최신 backend 도구는 Node 22 이상을 사용한다. 시스템 Node가 낮으면 Node 22 환경에서 `npm install` 후 `npm run check`를 실행한다.

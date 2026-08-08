@@ -1,0 +1,2274 @@
+import { DurableObject } from "cloudflare:workers";
+
+import { serviceNotReady } from "../shared/http";
+import { PROTOTYPE_BAL_CARDS, PROTOTYPE_SAL_CARDS } from "../prototype/cards";
+import {
+  PROTOTYPE_GEMINI_MODEL,
+  judgeBalanceWithGemini,
+  judgeSalWithGemini,
+  type PrototypeBalanceJudgeResult,
+  type PrototypeBalancePersonalScore,
+  type PrototypeBalanceTeamScore,
+  type PrototypeJudgeScore,
+} from "../prototype/gemini-judge";
+import type {
+  PrototypeActionResult,
+  PrototypeBalanceSide,
+  PrototypeGameId,
+  PrototypeResultView,
+  PrototypeRoundOutcome,
+  PrototypeSnapshot,
+} from "../prototype/contracts";
+import type {
+  CommittedMatchReceipt,
+  CommitStagedJoinResult,
+  DebugRoomSnapshot,
+  FinalizedSessionAccessReceipt,
+  InitializeRoomCommand,
+  InitializeRoomResult,
+  MakeJoinVisibleResult,
+  RoomPhase,
+  SessionActiveReceipt,
+  StageJoinCommand,
+  StageJoinResult,
+} from "./contracts";
+import {
+  ROOM_MAX_AGE_MS,
+  ROOM_MAX_AGE_PRIORITY,
+  SESSION_STAGE_PRIORITY,
+} from "./contracts";
+import { initializeRoomSchema } from "./schema";
+import { stableDueEventIdHex } from "./stable-due-event-id";
+import {
+  activeReceiptFields,
+  committedMatchFields,
+  finalizedReceiptFields,
+  preparedReceiptFields,
+} from "../shared/session-receipt-fields";
+import {
+  signSessionReceipt,
+  verifySessionReceipt,
+} from "../shared/receipt-signing";
+import {
+  canonicalizeCapabilities,
+  isInitializeRoomCommand,
+  isStageJoinCommand,
+} from "./validation";
+
+interface RoomRow extends Record<string, SqlStorageValue> {
+  room_id: string;
+  room_code: string;
+  party_id: string;
+  room_created_at_ms: number;
+  room_version: number;
+  server_seq: number;
+  phase: string;
+  next_seat_ordinal: number;
+  logical_close_at_ms: number | null;
+  close_reason: string | null;
+  room_connection_epoch: number;
+}
+
+const PROTOTYPE_ROUND_DEADLINE_PRIORITY = 50;
+const PROTOTYPE_MIN_VALID_ANSWERS = 1;
+const PROTOTYPE_BAL_MIN_VALID_CHOICES = 3;
+
+interface DueEventRow extends Record<string, SqlStorageValue> {
+  stable_due_event_id: string;
+  event_kind: string;
+  scope_id: string;
+  generation: number;
+  due_at_ms: number;
+  canonical_priority: number;
+}
+
+function prototypeHash(value: string): number {
+  let hash = 0x811c9dc5;
+  for (const character of value) {
+    hash ^= character.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
+}
+
+function prototypeScore(answer: string): {
+  goalFlip: number;
+  wit: number;
+  surpriseFit: number;
+  concise: number;
+  total: number;
+  feedback: string;
+} {
+  const hash = prototypeHash(answer);
+  const goalFlip = 20 + (hash % 21);
+  const wit = 15 + ((hash >>> 5) % 21);
+  const surpriseFit = 8 + ((hash >>> 10) % 13);
+  const length = [...answer].length;
+  const concise = length <= 24 ? 5 : length <= 32 ? 4 : 3;
+  const total = goalFlip + wit + surpriseFit + concise;
+  const weighted = [
+    { value: goalFlip / 40, feedback: "상황을 뒤집는 힘이 돋보였어요." },
+    { value: wit / 35, feedback: "재치 있는 한 줄이 돋보였어요." },
+    { value: surpriseFit / 20, feedback: "의외인데도 맥락이 잘 이어졌어요." },
+    { value: concise / 5, feedback: "짧고 선명하게 살렸어요." },
+  ];
+  weighted.sort((left, right) => right.value - left.value);
+  return {
+    goalFlip,
+    wit,
+    surpriseFit,
+    concise,
+    total,
+    feedback: weighted[0]!.feedback,
+  };
+}
+
+function prototypeBalanceScore(argument: string): PrototypeBalancePersonalScore & {
+  readonly total: number;
+} {
+  const hash = prototypeHash(argument);
+  const persuasive = 20 + (hash % 21);
+  const hardToRebut = 15 + ((hash >>> 5) % 16);
+  const novelAngle = 8 + ((hash >>> 10) % 13);
+  const length = [...argument].length;
+  const concisePoint = length <= 30 ? 10 : length <= 45 ? 8 : 6;
+  const total = persuasive + hardToRebut + novelAngle + concisePoint;
+  const weighted = [
+    { value: persuasive / 40, feedback: "설득력 있는 논리가 돋보였어요." },
+    { value: hardToRebut / 30, feedback: "쉽게 반박하기 어려운 주장이었어요." },
+    { value: novelAngle / 20, feedback: "새로운 관점이 돋보였어요." },
+    { value: concisePoint / 10, feedback: "핵심을 짧고 분명하게 전했어요." },
+  ].sort((left, right) => right.value - left.value);
+  return {
+    participantId: "",
+    persuasive,
+    hardToRebut,
+    novelAngle,
+    concisePoint,
+    total,
+    feedback: weighted[0]!.feedback,
+  };
+}
+
+function prototypeBalanceTeamScore(
+  argumentsForSide: readonly string[],
+  salt: string,
+): PrototypeBalanceTeamScore {
+  const aggregate = argumentsForSide.reduce(
+    (total, argument) => total + prototypeHash(`${salt}:${argument}`),
+    0,
+  ) >>> 0;
+  return {
+    persuasive: 20 + (aggregate % 21),
+    hardToRebut: 15 + ((aggregate >>> 5) % 16),
+    novelAngle: 8 + ((aggregate >>> 10) % 13),
+    concisePoint: 6 + ((aggregate >>> 15) % 5),
+  };
+}
+
+function prototypeTeamTotal(score: PrototypeBalanceTeamScore): number {
+  return score.persuasive + score.hardToRebut + score.novelAngle + score.concisePoint;
+}
+
+const ACTIVE_STAGED_VISIBILITY_STATES = [
+  "PENDING_ABUSE_FINALIZE",
+  "ROOM_COMMITTED_PENDING_GATE_ACTIVE",
+  "VISIBLE",
+] as const;
+
+export class RoomDurableObject extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      initializeRoomSchema(ctx.storage.sql);
+      await this.rescheduleAlarm();
+    });
+  }
+
+  /** Internal RPC only. Public HTTP admission remains fail-closed. */
+  async initializeRoom(
+    command: InitializeRoomCommand,
+  ): Promise<InitializeRoomResult> {
+    if (!isInitializeRoomCommand(command)) {
+      return { status: "INVALID_COMMAND" };
+    }
+
+    const result = this.ctx.storage.transactionSync(() => {
+      const existing = this.readRoom();
+      if (existing !== null) {
+        if (
+          existing.room_id !== command.roomId ||
+          existing.room_code !== command.roomCode ||
+          existing.party_id !== command.partyId
+        ) {
+          return { status: "INITIALIZATION_CONFLICT" } as const;
+        }
+
+        return {
+          status: "ALREADY_INITIALIZED",
+          roomId: existing.room_id,
+          phase: "LOBBY",
+          roomVersion: existing.room_version,
+          serverSeq: existing.server_seq,
+          roomMaxAgeAtMs: existing.room_created_at_ms + ROOM_MAX_AGE_MS,
+        } as const;
+      }
+
+      const roomMaxAgeAtMs = command.serverNowMs + ROOM_MAX_AGE_MS;
+      this.ctx.storage.sql.exec(
+        `INSERT INTO room_state(
+          singleton_id, room_id, room_code, party_id, score_epoch,
+          room_created_at_ms, room_version, server_seq,
+          judge_input_version, host_action_guard_version,
+          phase, phase_entered_at_ms, deadline_ms,
+          next_seat_ordinal, room_connection_epoch,
+          empty_since_ms, logical_close_at_ms, close_reason
+        ) VALUES (1, ?, ?, ?, 1, ?, 1, 1, 0, 0, 'LOBBY', ?, NULL, 1, 0,
+          NULL, NULL, NULL)`,
+        command.roomId,
+        command.roomCode,
+        command.partyId,
+        command.serverNowMs,
+        command.serverNowMs,
+      );
+
+      this.insertDueEvent({
+        eventKind: "ROOM_MAX_AGE",
+        scopeType: "ROOM",
+        scopeId: command.roomId,
+        generation: 0,
+        creationServerSeq: 1,
+        ordinal: 0,
+        dueAtMs: roomMaxAgeAtMs,
+        canonicalPriority: ROOM_MAX_AGE_PRIORITY,
+        payload: {},
+      });
+
+      return {
+        status: "CREATED",
+        roomId: command.roomId,
+        phase: "LOBBY",
+        roomVersion: 1,
+        serverSeq: 1,
+        roomMaxAgeAtMs,
+      } as const;
+    });
+
+    await this.rescheduleAlarm();
+    return result;
+  }
+
+  /**
+   * Commits only the room-side PENDING stage. It intentionally creates no
+   * seat, credential, membership, presence, snapshot, or broadcast effect.
+   */
+  async stageJoin(command: StageJoinCommand): Promise<StageJoinResult> {
+    if (!isStageJoinCommand(command)) {
+      return { status: "INVALID_COMMAND" };
+    }
+
+    if (
+      !(await verifySessionReceipt(
+        this.env.SESSION_RECEIPT_HMAC_KEY,
+        "PREPARED",
+        preparedReceiptFields(command.session),
+        command.session.receiptMac,
+      ))
+    ) {
+      return { status: "INVALID_COMMAND" };
+    }
+
+    const capabilities = canonicalizeCapabilities(command.capabilities);
+    if (capabilities === null) {
+      return { status: "INVALID_COMMAND" };
+    }
+
+    const result = this.ctx.storage.transactionSync((): StageJoinResult => {
+      this.advanceOverdueWithinTransaction(command.serverNowMs);
+
+      const room = this.readRoom();
+      if (room === null) {
+        return { status: "ROOM_NOT_INITIALIZED" };
+      }
+      if (
+        room.logical_close_at_ms !== null ||
+        room.phase === "CLOSING_DELETE" ||
+        room.phase === "CLOSED"
+      ) {
+        return { status: "ROOM_CLOSED" };
+      }
+
+      const actorKey = `candidate:${command.session.candidateId}`;
+      const replay = this.ctx.storage.sql
+        .exec<{ client_seq: number; response_json: string }>(
+          `SELECT client_seq, response_json
+             FROM processed_client_events
+            WHERE actor_key = ? AND client_event_id = ?`,
+          actorKey,
+          command.envelope.clientEventId,
+        )
+        .toArray()[0];
+      if (replay !== undefined) {
+        if (replay.client_seq !== command.envelope.clientSeq) {
+          return { status: "STALE_EVENT" };
+        }
+        return JSON.parse(replay.response_json) as StageJoinResult;
+      }
+
+      const head = this.ctx.storage.sql
+        .exec<{ last_client_seq: number }>(
+          "SELECT last_client_seq FROM client_event_heads WHERE actor_key = ?",
+          actorKey,
+        )
+        .toArray()[0];
+      if (
+        head !== undefined &&
+        command.envelope.clientSeq <= head.last_client_seq
+      ) {
+        return { status: "STALE_EVENT" };
+      }
+
+      if (command.envelope.roomId !== room.room_id) {
+        return { status: "INVALID_COMMAND" };
+      }
+      if (command.envelope.expectedPhase !== room.phase) {
+        return { status: "PHASE_MISMATCH" };
+      }
+      if (command.serverNowMs >= command.session.expiresAtMs) {
+        return { status: "SESSION_LEASE_EXPIRED" };
+      }
+      if (
+        !command.access.ageAccessValid ||
+        !command.access.baseConsentValid ||
+        !command.access.serviceAccessValid
+      ) {
+        return { status: "ACCESS_NOT_ELIGIBLE" };
+      }
+
+      const stagedCount = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count
+             FROM participants
+            WHERE visibility_state IN (?, ?, ?)
+              AND age_access_valid = 1
+              AND base_consent_valid = 1
+              AND service_access_valid = 1`,
+          ...ACTIVE_STAGED_VISIBILITY_STATES,
+        )
+        .toArray()[0]?.count;
+      if (stagedCount === undefined) {
+        throw new Error("ROOM_STAGE_COUNT_UNAVAILABLE");
+      }
+      if (stagedCount >= 8) {
+        return { status: "ROOM_FULL" };
+      }
+
+      const identityConflict = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count
+             FROM participants
+            WHERE participant_id = ? OR candidate_id = ?
+               OR session_ref_id = ? OR connection_attempt_id = ?`,
+          command.session.participantId,
+          command.session.candidateId,
+          command.session.sessionRefId,
+          command.session.connectionAttemptId,
+        )
+        .toArray()[0]?.count;
+      if (identityConflict === undefined || identityConflict > 0) {
+        return { status: "INVALID_COMMAND" };
+      }
+
+      const roomVersion = room.room_version + 1;
+      const serverSeq = room.server_seq + 1;
+      this.ctx.storage.sql.exec(
+        `UPDATE room_state
+            SET room_version = ?, server_seq = ?
+          WHERE singleton_id = 1`,
+        roomVersion,
+        serverSeq,
+      );
+      this.ctx.storage.sql.exec(
+        `INSERT INTO participants(
+          participant_id, candidate_id, visibility_state, membership, presence,
+          seat_ordinal, join_order, ready, score_spectator_locked,
+          age_access_valid, age_gate_version, base_consent_valid,
+          ai_consent_valid, photo_consent_valid, service_access_valid,
+          sanction_version, client_build_number,
+          supported_card_schema_versions_json, session_ref_id,
+          session_ref_version, connection_attempt_id,
+          session_lease_expires_at_ms, created_at_ms, visible_at_ms
+        ) VALUES (?, ?, 'PENDING_ABUSE_FINALIZE', NULL, NULL, NULL, NULL, 0, 0,
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        command.session.participantId,
+        command.session.candidateId,
+        Number(command.access.ageAccessValid),
+        command.session.ageGateVersion,
+        Number(command.access.baseConsentValid),
+        Number(command.access.aiConsentValid),
+        Number(command.access.photoConsentValid),
+        Number(command.access.serviceAccessValid),
+        command.session.sanctionVersion,
+        capabilities.clientBuildNumber,
+        JSON.stringify(capabilities.supportedCardSchemaVersions),
+        command.session.sessionRefId,
+        command.session.refVersion,
+        command.session.connectionAttemptId,
+        command.session.expiresAtMs,
+        command.serverNowMs,
+      );
+
+      this.ctx.storage.sql.exec(
+        `INSERT INTO session_admissions(
+          participant_id, abuse_subject_key, install_key, connection_id
+        ) VALUES (?, ?, ?, ?)`,
+        command.session.participantId,
+        command.session.abuseSubjectKey,
+        command.session.installKey,
+        command.session.connectionId,
+      );
+
+      this.insertDueEvent({
+        eventKind: "SESSION_ACCESS_STAGE_EXPIRE",
+        scopeType: "PARTICIPANT",
+        scopeId: command.session.participantId,
+        generation: command.session.refVersion,
+        creationServerSeq: serverSeq,
+        ordinal: 0,
+        dueAtMs: command.session.expiresAtMs,
+        canonicalPriority: SESSION_STAGE_PRIORITY,
+        payload: { sessionRefId: command.session.sessionRefId },
+      });
+
+      const response: StageJoinResult = {
+        status: "STAGED",
+        participantId: command.session.participantId,
+        visibilityState: "PENDING_ABUSE_FINALIZE",
+        roomVersion,
+        serverSeq,
+        visible: false,
+      };
+      this.ctx.storage.sql.exec(
+        `INSERT INTO processed_client_events(
+          actor_key, client_seq, client_event_id, event_type,
+          response_json, committed_at_ms
+        ) VALUES (?, ?, ?, 'JOIN', ?, ?)`,
+        actorKey,
+        command.envelope.clientSeq,
+        command.envelope.clientEventId,
+        JSON.stringify(response),
+        command.serverNowMs,
+      );
+      this.ctx.storage.sql.exec(
+        `INSERT INTO client_event_heads(actor_key, last_client_seq)
+         VALUES (?, ?)
+         ON CONFLICT(actor_key) DO UPDATE SET last_client_seq = excluded.last_client_seq`,
+        actorKey,
+        command.envelope.clientSeq,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM processed_client_events
+          WHERE actor_key = ? AND client_seq NOT IN (
+            SELECT client_seq FROM processed_client_events
+             WHERE actor_key = ? ORDER BY client_seq DESC LIMIT 256
+          )`,
+        actorKey,
+        actorKey,
+      );
+
+      return response;
+    });
+
+    await this.rescheduleAlarm();
+    return result;
+  }
+
+
+  async commitStagedJoin(input: {
+    receipt: FinalizedSessionAccessReceipt;
+    serverNowMs: number;
+  }): Promise<CommitStagedJoinResult> {
+    if (
+      !Number.isSafeInteger(input.serverNowMs) ||
+      input.serverNowMs < 0 ||
+      !(await verifySessionReceipt(
+        this.env.SESSION_RECEIPT_HMAC_KEY,
+        "FINALIZED",
+        finalizedReceiptFields(input.receipt),
+        input.receipt.receiptMac,
+      ))
+    ) {
+      return { status: "INVALID_RECEIPT" };
+    }
+
+    const result = this.ctx.storage.transactionSync(() => {
+      this.advanceOverdueWithinTransaction(input.serverNowMs);
+      const room = this.readRoom();
+      if (room === null) return { status: "ROOM_NOT_INITIALIZED" } as const;
+      if (
+        room.logical_close_at_ms !== null ||
+        room.phase === "CLOSING_DELETE" ||
+        room.phase === "CLOSED"
+      ) {
+        return { status: "ROOM_CLOSED" } as const;
+      }
+
+      const participant = this.ctx.storage.sql
+        .exec<{
+          participant_id: string;
+          visibility_state: string;
+          age_access_valid: number;
+          age_gate_version: number;
+          base_consent_valid: number;
+          service_access_valid: number;
+          sanction_version: number;
+          session_ref_id: string;
+          session_ref_version: number;
+          connection_attempt_id: string;
+        }>(
+          `SELECT participant_id, visibility_state, age_access_valid,
+                  age_gate_version, base_consent_valid, service_access_valid,
+                  sanction_version, session_ref_id, session_ref_version,
+                  connection_attempt_id
+             FROM participants WHERE participant_id = ?`,
+          input.receipt.participantId,
+        )
+        .toArray()[0];
+      const admission = this.ctx.storage.sql
+        .exec<{
+          abuse_subject_key: string;
+          install_key: string;
+          connection_id: string;
+          room_commit_version: number | null;
+          committed_at_ms: number | null;
+        }>(
+          `SELECT abuse_subject_key, install_key, connection_id,
+                  room_commit_version, committed_at_ms
+             FROM session_admissions WHERE participant_id = ?`,
+          input.receipt.participantId,
+        )
+        .toArray()[0];
+      if (participant === undefined || admission === undefined) {
+        return { status: "STAGE_NOT_FOUND" } as const;
+      }
+      const exact =
+        input.receipt.roomId === room.room_id &&
+        input.receipt.sessionRefId === participant.session_ref_id &&
+        input.receipt.refVersion === participant.session_ref_version &&
+        input.receipt.participantId === participant.participant_id &&
+        input.receipt.connectionAttemptId ===
+          participant.connection_attempt_id &&
+        input.receipt.abuseSubjectKey === admission.abuse_subject_key &&
+        input.receipt.installKey === admission.install_key &&
+        input.receipt.connectionId === admission.connection_id;
+      if (!exact) return { status: "INVALID_RECEIPT" } as const;
+
+      if (
+        participant.visibility_state ===
+          "ROOM_COMMITTED_PENDING_GATE_ACTIVE" ||
+        participant.visibility_state === "VISIBLE"
+      ) {
+        if (
+          admission.room_commit_version === null ||
+          admission.committed_at_ms === null
+        ) {
+          throw new Error("ROOM_COMMIT_RECEIPT_STATE_MISSING");
+        }
+        return {
+          status: "COMMITTED_MATCH",
+          base: {
+            sessionRefId: participant.session_ref_id,
+            refVersion: participant.session_ref_version,
+            roomId: room.room_id,
+            participantId: participant.participant_id,
+            connectionAttemptId: participant.connection_attempt_id,
+            roomCommitVersion: admission.room_commit_version,
+            sanctionVersion: participant.sanction_version,
+            ageGateVersion: participant.age_gate_version,
+            committedAtMs: admission.committed_at_ms,
+          },
+        } as const;
+      }
+      if (participant.visibility_state !== "PENDING_ABUSE_FINALIZE") {
+        return { status: "STAGE_TERMINAL" } as const;
+      }
+      if (
+        participant.age_access_valid !== 1 ||
+        participant.base_consent_valid !== 1 ||
+        participant.service_access_valid !== 1 ||
+        participant.sanction_version !== input.receipt.sanctionVersion ||
+        participant.age_gate_version !== input.receipt.ageGateVersion
+      ) {
+        this.ctx.storage.sql.exec(
+          `UPDATE participants
+              SET visibility_state = 'NEVER_VISIBLE_ACCESS_FENCED'
+            WHERE participant_id = ?`,
+          participant.participant_id,
+        );
+        this.ctx.storage.sql.exec(
+          `UPDATE room_state
+              SET room_version = room_version + 1,
+                  server_seq = server_seq + 1
+            WHERE singleton_id = 1`,
+        );
+        return { status: "ACCESS_NOT_ELIGIBLE" } as const;
+      }
+
+      const roomCommitVersion = room.room_version + 1;
+      this.ctx.storage.sql.exec(
+        `UPDATE participants
+            SET visibility_state = 'ROOM_COMMITTED_PENDING_GATE_ACTIVE'
+          WHERE participant_id = ?`,
+        participant.participant_id,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE session_admissions
+            SET finalized_at_ms = ?, room_commit_version = ?, committed_at_ms = ?
+          WHERE participant_id = ?`,
+        input.receipt.finalizedAtMs,
+        roomCommitVersion,
+        input.serverNowMs,
+        participant.participant_id,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE room_state
+            SET room_version = ?, server_seq = server_seq + 1
+          WHERE singleton_id = 1`,
+        roomCommitVersion,
+      );
+      return {
+        status: "COMMITTED_MATCH",
+        base: {
+          sessionRefId: participant.session_ref_id,
+          refVersion: participant.session_ref_version,
+          roomId: room.room_id,
+          participantId: participant.participant_id,
+          connectionAttemptId: participant.connection_attempt_id,
+          roomCommitVersion,
+          sanctionVersion: participant.sanction_version,
+          ageGateVersion: participant.age_gate_version,
+          committedAtMs: input.serverNowMs,
+        },
+      } as const;
+    });
+
+    if (!("base" in result) || result.base === undefined) return result;
+    const base = result.base;
+    const receiptMac = await signSessionReceipt(
+      this.env.SESSION_RECEIPT_HMAC_KEY,
+      "COMMITTED_MATCH",
+      committedMatchFields(base),
+    );
+    return {
+      status: "COMMITTED_MATCH",
+      receipt: { ...base, receiptMac },
+      visible: false,
+    };
+  }
+
+  async makeStagedJoinVisible(input: {
+    receipt: SessionActiveReceipt;
+    serverNowMs: number;
+  }): Promise<MakeJoinVisibleResult> {
+    if (
+      !Number.isSafeInteger(input.serverNowMs) ||
+      input.serverNowMs < 0 ||
+      !(await verifySessionReceipt(
+        this.env.SESSION_RECEIPT_HMAC_KEY,
+        "ACTIVE",
+        activeReceiptFields(input.receipt),
+        input.receipt.receiptMac,
+      ))
+    ) {
+      return { status: "INVALID_RECEIPT" };
+    }
+
+    const result = this.ctx.storage.transactionSync(() => {
+      this.advanceOverdueWithinTransaction(input.serverNowMs);
+      const room = this.readRoom();
+      if (room === null) return { status: "ROOM_NOT_INITIALIZED" } as const;
+      if (
+        room.logical_close_at_ms !== null ||
+        room.phase === "CLOSING_DELETE" ||
+        room.phase === "CLOSED"
+      ) {
+        return { status: "ROOM_CLOSED" } as const;
+      }
+
+      const participant = this.ctx.storage.sql
+        .exec<{
+          participant_id: string;
+          visibility_state: string;
+          membership: string | null;
+          presence: string | null;
+          seat_ordinal: number | null;
+          join_order: number | null;
+          age_access_valid: number;
+          age_gate_version: number;
+          base_consent_valid: number;
+          ai_consent_valid: number;
+          service_access_valid: number;
+          sanction_version: number;
+          session_ref_id: string;
+          session_ref_version: number;
+          connection_attempt_id: string;
+        }>("SELECT * FROM participants WHERE participant_id = ?", input.receipt.participantId)
+        .toArray()[0];
+      const admission = this.ctx.storage.sql
+        .exec<{
+          room_commit_version: number | null;
+          connection_id: string;
+          active_receipt_mac: string | null;
+        }>(
+          `SELECT room_commit_version, connection_id, active_receipt_mac
+             FROM session_admissions WHERE participant_id = ?`,
+          input.receipt.participantId,
+        )
+        .toArray()[0];
+      if (participant === undefined || admission === undefined) {
+        return { status: "STAGE_NOT_FOUND" } as const;
+      }
+      const exact =
+        input.receipt.roomId === room.room_id &&
+        input.receipt.sessionRefId === participant.session_ref_id &&
+        input.receipt.refVersion === participant.session_ref_version &&
+        input.receipt.connectionAttemptId ===
+          participant.connection_attempt_id &&
+        input.receipt.roomCommitVersion === admission.room_commit_version &&
+        input.receipt.sanctionVersion === participant.sanction_version &&
+        input.receipt.ageGateVersion === participant.age_gate_version;
+      if (!exact) return { status: "INVALID_RECEIPT" } as const;
+
+      if (participant.visibility_state === "VISIBLE") {
+        if (
+          admission.active_receipt_mac !== input.receipt.receiptMac ||
+          participant.seat_ordinal === null ||
+          participant.join_order === null ||
+          participant.membership === null
+        ) {
+          return { status: "INVALID_RECEIPT" } as const;
+        }
+        return {
+          status: "VISIBLE",
+          participantId: participant.participant_id,
+          seatOrdinal: participant.seat_ordinal,
+          joinOrder: participant.join_order,
+          membership: participant.membership as "ACTIVE" | "OBSERVER",
+          presence: "CONNECTED",
+          roomVersion: room.room_version,
+          serverSeq: room.server_seq,
+        } as const;
+      }
+      if (
+        participant.visibility_state !==
+        "ROOM_COMMITTED_PENDING_GATE_ACTIVE"
+      ) {
+        return { status: "STAGE_TERMINAL" } as const;
+      }
+      if (
+        participant.age_access_valid !== 1 ||
+        participant.base_consent_valid !== 1 ||
+        participant.service_access_valid !== 1
+      ) {
+        this.ctx.storage.sql.exec(
+          `UPDATE participants
+              SET visibility_state = 'NEVER_VISIBLE_ACCESS_FENCED'
+            WHERE participant_id = ?`,
+          participant.participant_id,
+        );
+        this.ctx.storage.sql.exec(
+          `UPDATE room_state
+              SET room_version = room_version + 1,
+                  server_seq = server_seq + 1
+            WHERE singleton_id = 1`,
+        );
+        return { status: "ACCESS_NOT_ELIGIBLE" } as const;
+      }
+
+      const seatOrdinal = room.next_seat_ordinal;
+      const joinOrder =
+        (this.ctx.storage.sql
+          .exec<{ maximum: number | null }>(
+            "SELECT MAX(join_order) AS maximum FROM participants",
+          )
+          .toArray()[0]?.maximum ?? 0) + 1;
+      const membership =
+        room.phase === "LOBBY" && participant.ai_consent_valid === 1
+          ? "ACTIVE"
+          : "OBSERVER";
+      const connectedCount =
+        this.ctx.storage.sql
+          .exec<{ count: number }>(
+            `SELECT COUNT(*) AS count FROM participants
+              WHERE visibility_state = 'VISIBLE' AND presence = 'CONNECTED'`,
+          )
+          .toArray()[0]?.count ?? 0;
+      const roomVersion = room.room_version + 1;
+      const serverSeq = room.server_seq + 1;
+
+      this.ctx.storage.sql.exec(
+        `UPDATE participants
+            SET visibility_state = 'VISIBLE', membership = ?,
+                presence = 'CONNECTED', seat_ordinal = ?, join_order = ?,
+                ready = 0
+          WHERE participant_id = ?`,
+        membership,
+        seatOrdinal,
+        joinOrder,
+        participant.participant_id,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE session_admissions
+            SET active_receipt_mac = ?, activated_at_ms = ?
+          WHERE participant_id = ?`,
+        input.receipt.receiptMac,
+        input.receipt.activatedAtMs,
+        participant.participant_id,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE room_state
+            SET room_version = ?, server_seq = ?, next_seat_ordinal = ?,
+                room_connection_epoch = room_connection_epoch + ?
+          WHERE singleton_id = 1`,
+        roomVersion,
+        serverSeq,
+        seatOrdinal + 1,
+        connectedCount === 0 ? 1 : 0,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'SESSION_ACCESS_STAGE_EXPIRE'
+            AND scope_id = ? AND generation = ?`,
+        participant.participant_id,
+        participant.session_ref_version,
+      );
+
+      return {
+        status: "VISIBLE",
+        participantId: participant.participant_id,
+        seatOrdinal,
+        joinOrder,
+        membership,
+        presence: "CONNECTED",
+        roomVersion,
+        serverSeq,
+      } as const;
+    });
+
+    await this.rescheduleAlarm();
+    return result;
+  }
+
+  async attachPrototypeIdentity(input: {
+    participantId: string;
+    displayName: string;
+  }): Promise<{ status: "OK" | "INVALID" | "NOT_VISIBLE" }> {
+    if (this.env.ENVIRONMENT_MODE !== "development") {
+      return { status: "INVALID" };
+    }
+    const displayName = input.displayName.normalize("NFC").trim();
+    const graphemes = [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(displayName)];
+    if (
+      displayName.length === 0 ||
+      graphemes.length > 12 ||
+      /[\u0000-\u001f\u007f\r\n]/u.test(displayName)
+    ) {
+      return { status: "INVALID" };
+    }
+
+    const status = this.ctx.storage.transactionSync(() => {
+      const visible = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM participants
+            WHERE participant_id = ? AND visibility_state = 'VISIBLE'`,
+          input.participantId,
+        )
+        .toArray()[0]?.count;
+      if (visible !== 1) return "NOT_VISIBLE" as const;
+      const duplicate = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM session_admissions
+            WHERE prototype_display_name = ? AND participant_id != ?`,
+          displayName,
+          input.participantId,
+        )
+        .toArray()[0]?.count;
+      if (duplicate !== 0) return "INVALID" as const;
+      this.ctx.storage.sql.exec(
+        `UPDATE session_admissions SET prototype_display_name = ?
+          WHERE participant_id = ?`,
+        displayName,
+        input.participantId,
+      );
+      this.ctx.storage.sql.exec(
+        `INSERT OR IGNORE INTO prototype_scores(participant_id, total_stars)
+         VALUES (?, 0)`,
+        input.participantId,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE room_state
+            SET room_version = room_version + 1,
+                server_seq = server_seq + 1
+          WHERE singleton_id = 1`,
+      );
+      return "OK" as const;
+    });
+    if (status === "OK") await this.broadcastPrototypeSnapshot();
+    return { status };
+  }
+
+  async getPrototypeSnapshot(
+    participantId: string,
+  ): Promise<PrototypeSnapshot | null> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return null;
+    return this.prototypeSnapshot(participantId);
+  }
+
+  async startPrototypeRound(input: {
+    participantId: string;
+    serverNowMs: number;
+    gameId?: PrototypeGameId;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") {
+      return { status: "INVALID_STATE" };
+    }
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
+      const game = this.prototypeGame();
+      if (game.state !== "LOBBY" && game.state !== "RESULTS") {
+        return { status: "INVALID_STATE" };
+      }
+      const roster = this.ctx.storage.sql
+        .exec<{ participant_id: string; seat_ordinal: number }>(
+          `SELECT participant_id, seat_ordinal FROM participants
+            WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+            ORDER BY seat_ordinal`,
+        )
+        .toArray();
+      if (roster.length < 3) return { status: "MIN_PLAYERS" };
+
+      const gameId = input.gameId ?? game.game_id ?? "SAL";
+      if (gameId !== "SAL" && gameId !== "BAL") return { status: "INVALID_GAME" };
+      const roundNumber = game.round_number + 1;
+      const roundId = `prototype-round-${roundNumber}`;
+      const salCard = gameId === "SAL"
+        ? PROTOTYPE_SAL_CARDS[(roundNumber - 1) % PROTOTYPE_SAL_CARDS.length]!
+        : null;
+      const balanceCard = gameId === "BAL"
+        ? PROTOTYPE_BAL_CARDS[(roundNumber - 1) % PROTOTYPE_BAL_CARDS.length]!
+        : null;
+      const deadlineMs = input.serverNowMs + (gameId === "BAL" ? 5_000 : 20_000);
+      const requestedJudgeMode = this.prototypeRequestedJudgeMode();
+      this.ctx.storage.sql.exec("DELETE FROM prototype_round_roster");
+      this.ctx.storage.sql.exec("DELETE FROM prototype_answers");
+      this.ctx.storage.sql.exec("DELETE FROM prototype_results");
+      this.ctx.storage.sql.exec("DELETE FROM prototype_balance_choices");
+      this.ctx.storage.sql.exec("DELETE FROM prototype_balance_results");
+      for (const participant of roster) {
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_round_roster(
+            round_id, participant_id, seat_ordinal
+          ) VALUES (?, ?, ?)`,
+          roundId,
+          participant.participant_id,
+          participant.seat_ordinal,
+        );
+      }
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = ?, round_number = ?, round_id = ?, game_id = ?,
+                prompt_id = ?, prompt_text = ?, started_at_ms = ?,
+                deadline_ms = ?, judged_at_ms = NULL,
+                option_a = ?, option_b = ?, round_outcome = NULL,
+                judge_mode = ?, judge_model = ?
+          WHERE singleton_id = 1`,
+        gameId === "BAL" ? "CHOOSING" : "ANSWERING",
+        roundNumber,
+        roundId,
+        gameId,
+        salCard?.id ?? balanceCard?.id ?? null,
+        salCard?.prompt ?? null,
+        input.serverNowMs,
+        deadlineMs,
+        balanceCard?.optionA ?? null,
+        balanceCard?.optionB ?? null,
+        requestedJudgeMode,
+        requestedJudgeMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
+      );
+      const room = this.readRoom();
+      this.insertDueEvent({
+        eventKind: "PROTOTYPE_ROUND_DEADLINE",
+        scopeType: "PROTOTYPE_ROUND",
+        scopeId: roundId,
+        generation: roundNumber,
+        creationServerSeq: room?.server_seq ?? 0,
+        ordinal: 0,
+        dueAtMs: deadlineMs,
+        canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+        payload: { roundId },
+      });
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
+    return result;
+  }
+
+  async returnPrototypeToLobby(input: {
+    participantId: string;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
+      const game = this.prototypeGame();
+      if (game.state !== "RESULTS") return { status: "INVALID_STATE" };
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'LOBBY', deadline_ms = NULL, judged_at_ms = NULL,
+                round_outcome = NULL
+          WHERE singleton_id = 1`,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    return result;
+  }
+
+  async submitPrototypeBalanceChoice(input: {
+    participantId: string;
+    side: PrototypeBalanceSide;
+    serverNowMs: number;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    if (input.side !== "A" && input.side !== "B") return { status: "INVALID_CHOICE" };
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      const game = this.prototypeGame();
+      if (game.state !== "CHOOSING" || game.game_id !== "BAL" || game.round_id === null) {
+        return { status: "INVALID_STATE" };
+      }
+      if (input.serverNowMs >= (game.deadline_ms ?? 0)) return { status: "DEADLINE_EXPIRED" };
+      const inRoster = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM prototype_round_roster
+            WHERE round_id = ? AND participant_id = ?`,
+          game.round_id,
+          input.participantId,
+        )
+        .toArray()[0]?.count ?? 0;
+      if (inRoster !== 1) return { status: "INVALID_STATE" };
+      const already = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM prototype_balance_choices
+            WHERE round_id = ? AND participant_id = ?`,
+          game.round_id,
+          input.participantId,
+        )
+        .toArray()[0]?.count ?? 0;
+      if (already !== 0) return { status: "ALREADY_SUBMITTED" };
+      this.ctx.storage.sql.exec(
+        `INSERT INTO prototype_balance_choices(
+          round_id, participant_id, side, selected_at_ms
+        ) VALUES (?, ?, ?, ?)`,
+        game.round_id,
+        input.participantId,
+        input.side,
+        input.serverNowMs,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status !== "OK") return result;
+    await this.broadcastPrototypeSnapshot();
+    const game = this.prototypeGame();
+    if (game.state === "CHOOSING" && game.round_id !== null) {
+      const rosterCount = this.prototypeRosterCount(game.round_id);
+      const choiceCount = this.prototypeBalanceChoiceCount(game.round_id);
+      if (rosterCount === choiceCount) {
+        return this.advancePrototypeBalanceChoices(input.participantId, input.serverNowMs);
+      }
+    }
+    return result;
+  }
+
+  private async advancePrototypeBalanceChoices(
+    participantId: string,
+    serverNowMs: number,
+  ): Promise<PrototypeActionResult> {
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      const game = this.prototypeGame();
+      if (game.state !== "CHOOSING" || game.game_id !== "BAL" || game.round_id === null) {
+        return { status: "INVALID_STATE" };
+      }
+      const rosterCount = this.prototypeRosterCount(game.round_id);
+      const choices = this.ctx.storage.sql
+        .exec<{ participant_id: string; side: PrototypeBalanceSide }>(
+          `SELECT c.participant_id, c.side
+             FROM prototype_balance_choices c
+             JOIN prototype_round_roster r
+               ON r.round_id = c.round_id AND r.participant_id = c.participant_id
+            WHERE c.round_id = ? ORDER BY r.seat_ordinal`,
+          game.round_id,
+        )
+        .toArray();
+      if (choices.length < rosterCount && serverNowMs < (game.deadline_ms ?? 0)) {
+        return { status: "WAITING_FOR_ANSWERS" };
+      }
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+        game.round_id,
+      );
+      if (choices.length < PROTOTYPE_BAL_MIN_VALID_CHOICES) {
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                  round_outcome = 'VOID_MIN_CHOICES',
+                  judge_mode = 'DETERMINISTIC_MOCK', judge_model = NULL
+            WHERE singleton_id = 1`,
+          serverNowMs,
+        );
+      } else if (new Set(choices.map((choice) => choice.side)).size === 1) {
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                  round_outcome = 'BAL_UNANIMOUS',
+                  judge_mode = 'DETERMINISTIC_MOCK', judge_model = NULL
+            WHERE singleton_id = 1`,
+          serverNowMs,
+        );
+      } else {
+        const deadlineMs = serverNowMs + 20_000;
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET state = 'ANSWERING', started_at_ms = ?, deadline_ms = ?
+            WHERE singleton_id = 1`,
+          serverNowMs,
+          deadlineMs,
+        );
+        const room = this.readRoom();
+        this.insertDueEvent({
+          eventKind: "PROTOTYPE_ROUND_DEADLINE",
+          scopeType: "PROTOTYPE_ROUND",
+          scopeId: game.round_id,
+          generation: game.round_number,
+          creationServerSeq: room?.server_seq ?? 0,
+          ordinal: 1,
+          dueAtMs: deadlineMs,
+          canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+          payload: { roundId: game.round_id, phase: "ANSWERING" },
+        });
+      }
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(participantId)! };
+    });
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
+    return result;
+  }
+
+  async submitPrototypeAnswer(input: {
+    participantId: string;
+    answer: string;
+    serverNowMs: number;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") {
+      return { status: "INVALID_STATE" };
+    }
+    const gameBeforeValidation = this.prototypeGame();
+    const maximumLength = gameBeforeValidation.game_id === "BAL" ? 60 : 40;
+    const answer = input.answer.normalize("NFC").trim();
+    const graphemes = [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(answer)];
+    if (
+      graphemes.length < 1 ||
+      graphemes.length > maximumLength ||
+      /[\u0000-\u001f\u007f\r\n]/u.test(answer) ||
+      /https?:\/\/|www\./iu.test(answer)
+    ) {
+      return { status: "INVALID_ANSWER" };
+    }
+
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      const game = this.prototypeGame();
+      if (game.state !== "ANSWERING" || game.round_id === null) {
+        return { status: "INVALID_STATE" };
+      }
+      if (game.deadline_ms === null || input.serverNowMs >= game.deadline_ms) {
+        return { status: "DEADLINE_EXPIRED" };
+      }
+      const rostered = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM prototype_round_roster
+            WHERE round_id = ? AND participant_id = ?`,
+          game.round_id,
+          input.participantId,
+        )
+        .toArray()[0]?.count;
+      if (rostered !== 1) return { status: "NOT_VISIBLE" };
+      if (game.game_id === "BAL") {
+        const hasChoice = this.ctx.storage.sql
+          .exec<{ count: number }>(
+            `SELECT COUNT(*) AS count FROM prototype_balance_choices
+              WHERE round_id = ? AND participant_id = ?`,
+            game.round_id,
+            input.participantId,
+          )
+          .toArray()[0]?.count ?? 0;
+        if (hasChoice !== 1) return { status: "INVALID_STATE" };
+      }
+      const existing = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM prototype_answers
+            WHERE round_id = ? AND participant_id = ?`,
+          game.round_id,
+          input.participantId,
+        )
+        .toArray()[0]?.count;
+      if (existing !== 0) return { status: "ALREADY_SUBMITTED" };
+      this.ctx.storage.sql.exec(
+        `INSERT INTO prototype_answers(
+          round_id, participant_id, answer_text, submitted_at_ms
+        ) VALUES (?, ?, ?, ?)`,
+        game.round_id,
+        input.participantId,
+        answer,
+        input.serverNowMs,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
+    return result;
+  }
+
+  async judgePrototypeRound(input: {
+    participantId: string;
+    serverNowMs: number;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") {
+      return { status: "INVALID_STATE" };
+    }
+    const currentGame = this.prototypeGame();
+    if (currentGame.game_id === "BAL") {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
+      if (currentGame.state === "CHOOSING") {
+        return this.advancePrototypeBalanceChoices(input.participantId, input.serverNowMs);
+      }
+      return this.judgePrototypeBalanceRound(input);
+    }
+    type PreparedJudge = {
+      readonly roundId: string;
+      readonly prompt: string;
+      readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
+      readonly answers: ReadonlyArray<{
+        readonly participant_id: string;
+        readonly answer_text: string;
+        readonly seat_ordinal: number;
+      }>;
+    };
+    const prepared = this.ctx.storage.transactionSync(
+      (): PrototypeActionResult | PreparedJudge => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
+      const game = this.prototypeGame();
+      if (game.state !== "ANSWERING" || game.game_id !== "SAL" || game.round_id === null) {
+        return { status: "INVALID_STATE" };
+      }
+      const rosterCount = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM prototype_round_roster WHERE round_id = ?",
+          game.round_id,
+        )
+        .toArray()[0]?.count ?? 0;
+      const answers = this.ctx.storage.sql
+        .exec<{ participant_id: string; answer_text: string; seat_ordinal: number }>(
+          `SELECT a.participant_id, a.answer_text, r.seat_ordinal
+             FROM prototype_answers a
+             JOIN prototype_round_roster r
+               ON r.round_id = a.round_id AND r.participant_id = a.participant_id
+            WHERE a.round_id = ? ORDER BY r.seat_ordinal`,
+          game.round_id,
+        )
+        .toArray();
+      if (answers.length < rosterCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
+        return { status: "WAITING_FOR_ANSWERS" };
+      }
+      if (answers.length < PROTOTYPE_MIN_VALID_ANSWERS) {
+        return { status: "MIN_VALID_ANSWERS" };
+      }
+      const requestedMode = this.prototypeRequestedJudgeMode();
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'JUDGING', judge_mode = ?, judge_model = ?
+          WHERE singleton_id = 1 AND state = 'ANSWERING' AND round_id = ?`,
+        requestedMode,
+        requestedMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
+        game.round_id,
+      );
+      this.bumpPrototypeVersion();
+      return {
+        roundId: game.round_id,
+        prompt: game.prompt_text ?? "",
+        requestedMode,
+        answers,
+      };
+    });
+    if ("status" in prepared) return prepared;
+
+    await this.broadcastPrototypeSnapshot();
+    let finalJudgeMode:
+      | "DETERMINISTIC_MOCK"
+      | "GEMINI_3_5_FLASH_LITE"
+      | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
+    let judgedScores: readonly PrototypeJudgeScore[];
+    if (
+      prepared.requestedMode === "GEMINI_PENDING" &&
+      this.env.GEMINI_API_KEY !== undefined &&
+      this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
+    ) {
+      try {
+        judgedScores = await judgeSalWithGemini({
+          apiKey: this.env.GEMINI_API_KEY,
+          model: PROTOTYPE_GEMINI_MODEL,
+          prompt: prepared.prompt,
+          candidates: prepared.answers.map((entry) => ({
+            participantId: entry.participant_id,
+            answer: entry.answer_text,
+          })),
+        });
+        finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
+      } catch {
+        judgedScores = prepared.answers.map((entry) => ({
+          participantId: entry.participant_id,
+          ...prototypeScore(entry.answer_text),
+        }));
+        finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
+      }
+    } else {
+      judgedScores = prepared.answers.map((entry) => ({
+        participantId: entry.participant_id,
+        ...prototypeScore(entry.answer_text),
+      }));
+      finalJudgeMode =
+        prepared.requestedMode === "GEMINI_PENDING"
+          ? "DETERMINISTIC_MOCK_FALLBACK"
+          : "DETERMINISTIC_MOCK";
+    }
+
+    const scoreByParticipant = new Map(
+      judgedScores.map((score) => [score.participantId, score] as const),
+    );
+    const scored = prepared.answers
+      .map((entry) => {
+        const score = scoreByParticipant.get(entry.participant_id);
+        if (score === undefined) throw new Error("PROTOTYPE_JUDGE_SCORE_MISSING");
+        return {
+          ...entry,
+          ...score,
+          total: score.goalFlip + score.wit + score.surpriseFit + score.concise,
+        };
+      })
+      .sort((left, right) => right.total - left.total || left.seat_ordinal - right.seat_ordinal);
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const current = this.prototypeGame();
+      if (current.state !== "JUDGING" || current.round_id !== prepared.roundId) {
+        return { status: "INVALID_STATE" };
+      }
+      let previousTotal: number | null = null;
+      let previousRank = 0;
+      for (let index = 0; index < scored.length; index += 1) {
+        const entry = scored[index]!;
+        const competitionRank = entry.total === previousTotal ? previousRank : index + 1;
+        const stars = competitionRank === 1 ? 5 : competitionRank === 2 ? 3 : competitionRank === 3 ? 2 : 1;
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_results(
+            round_id, participant_id, goal_flip, wit, surprise_fit, concise,
+            total, competition_rank, stars, feedback
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          prepared.roundId,
+          entry.participant_id,
+          entry.goalFlip,
+          entry.wit,
+          entry.surpriseFit,
+          entry.concise,
+          entry.total,
+          competitionRank,
+          stars,
+          entry.feedback,
+        );
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_scores(participant_id, total_stars)
+           VALUES (?, ?)
+           ON CONFLICT(participant_id) DO UPDATE
+             SET total_stars = total_stars + excluded.total_stars`,
+          entry.participant_id,
+          stars,
+        );
+        previousTotal = entry.total;
+        previousRank = competitionRank;
+      }
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'RESULTS', judged_at_ms = ?, deadline_ms = NULL,
+                round_outcome = 'SCORED', judge_mode = ?, judge_model = ?
+          WHERE singleton_id = 1`,
+        Date.now(),
+        finalJudgeMode,
+        finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+        prepared.roundId,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
+    return result;
+  }
+
+  private async judgePrototypeBalanceRound(input: {
+    participantId: string;
+    serverNowMs: number;
+  }): Promise<PrototypeActionResult> {
+    type BalanceArgument = {
+      readonly participant_id: string;
+      readonly answer_text: string;
+      readonly side: PrototypeBalanceSide;
+      readonly seat_ordinal: number;
+    };
+    type PreparedBalanceJudge = {
+      readonly roundId: string;
+      readonly optionA: string;
+      readonly optionB: string;
+      readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
+      readonly arguments: readonly BalanceArgument[];
+      readonly sampleA: readonly string[];
+      readonly sampleB: readonly string[];
+    };
+    const prepared = this.ctx.storage.transactionSync(
+      (): PrototypeActionResult | PreparedBalanceJudge => {
+        const actor = this.prototypeActor(input.participantId);
+        if (actor === null) return { status: "NOT_VISIBLE" };
+        if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
+        const game = this.prototypeGame();
+        if (game.state !== "ANSWERING" || game.game_id !== "BAL" || game.round_id === null) {
+          return { status: "INVALID_STATE" };
+        }
+        const choiceCount = this.prototypeBalanceChoiceCount(game.round_id);
+        const argumentsForRound = this.ctx.storage.sql
+          .exec<BalanceArgument>(
+            `SELECT a.participant_id, a.answer_text, c.side, r.seat_ordinal
+               FROM prototype_answers a
+               JOIN prototype_balance_choices c
+                 ON c.round_id = a.round_id AND c.participant_id = a.participant_id
+               JOIN prototype_round_roster r
+                 ON r.round_id = a.round_id AND r.participant_id = a.participant_id
+              WHERE a.round_id = ? ORDER BY r.seat_ordinal`,
+            game.round_id,
+          )
+          .toArray();
+        if (argumentsForRound.length < choiceCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
+          return { status: "WAITING_FOR_ANSWERS" };
+        }
+        const sideA = argumentsForRound.filter((argument) => argument.side === "A");
+        const sideB = argumentsForRound.filter((argument) => argument.side === "B");
+        if (argumentsForRound.length < 3 || sideA.length === 0 || sideB.length === 0) {
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_game
+                SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                    round_outcome = 'VOID_MIN_ARGUMENTS',
+                    judge_mode = 'DETERMINISTIC_MOCK', judge_model = NULL
+              WHERE singleton_id = 1`,
+            input.serverNowMs,
+          );
+          this.ctx.storage.sql.exec(
+            `DELETE FROM due_events
+              WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+            game.round_id,
+          );
+          this.bumpPrototypeVersion();
+          return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+        }
+        const sampleSize = Math.min(2, sideA.length, sideB.length);
+        const sample = (rows: readonly BalanceArgument[], side: PrototypeBalanceSide) =>
+          [...rows]
+            .sort((left, right) => {
+              const leftHash = prototypeHash(`${game.round_id}:${side}:${left.participant_id}`);
+              const rightHash = prototypeHash(`${game.round_id}:${side}:${right.participant_id}`);
+              return leftHash - rightHash || left.seat_ordinal - right.seat_ordinal;
+            })
+            .slice(0, sampleSize)
+            .map((row) => row.answer_text);
+        const requestedMode = this.prototypeRequestedJudgeMode();
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET state = 'JUDGING', judge_mode = ?, judge_model = ?
+            WHERE singleton_id = 1 AND state = 'ANSWERING' AND round_id = ?`,
+          requestedMode,
+          requestedMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
+          game.round_id,
+        );
+        this.bumpPrototypeVersion();
+        return {
+          roundId: game.round_id,
+          optionA: game.option_a ?? "",
+          optionB: game.option_b ?? "",
+          requestedMode,
+          arguments: argumentsForRound,
+          sampleA: sample(sideA, "A"),
+          sampleB: sample(sideB, "B"),
+        };
+      },
+    );
+    if ("status" in prepared) {
+      if (prepared.status === "OK") {
+        await this.rescheduleAlarm();
+        await this.broadcastPrototypeSnapshot();
+      }
+      return prepared;
+    }
+
+    await this.broadcastPrototypeSnapshot();
+    const mockJudge = (): PrototypeBalanceJudgeResult => ({
+      personalScores: prepared.arguments.map((argument) => ({
+        ...prototypeBalanceScore(argument.answer_text),
+        participantId: argument.participant_id,
+      })),
+      teamScoresAB: {
+        sideA: prototypeBalanceTeamScore(prepared.sampleA, "AB:A"),
+        sideB: prototypeBalanceTeamScore(prepared.sampleB, "AB:B"),
+      },
+      teamScoresBA: {
+        sideA: prototypeBalanceTeamScore(prepared.sampleA, "BA:A"),
+        sideB: prototypeBalanceTeamScore(prepared.sampleB, "BA:B"),
+      },
+    });
+    let finalJudgeMode:
+      | "DETERMINISTIC_MOCK"
+      | "GEMINI_3_5_FLASH_LITE"
+      | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
+    let judged: PrototypeBalanceJudgeResult;
+    if (
+      prepared.requestedMode === "GEMINI_PENDING" &&
+      this.env.GEMINI_API_KEY !== undefined &&
+      this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
+    ) {
+      try {
+        judged = await judgeBalanceWithGemini({
+          apiKey: this.env.GEMINI_API_KEY,
+          model: PROTOTYPE_GEMINI_MODEL,
+          optionA: prepared.optionA,
+          optionB: prepared.optionB,
+          candidates: prepared.arguments.map((argument) => ({
+            participantId: argument.participant_id,
+            selectedOption: argument.side === "A" ? prepared.optionA : prepared.optionB,
+            argument: argument.answer_text,
+          })),
+          sampleA: prepared.sampleA,
+          sampleB: prepared.sampleB,
+        });
+        finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
+      } catch {
+        judged = mockJudge();
+        finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
+      }
+    } else {
+      judged = mockJudge();
+      finalJudgeMode = prepared.requestedMode === "GEMINI_PENDING"
+        ? "DETERMINISTIC_MOCK_FALLBACK"
+        : "DETERMINISTIC_MOCK";
+    }
+
+    const personalById = new Map(
+      judged.personalScores.map((score) => [score.participantId, score] as const),
+    );
+    const scored = prepared.arguments.map((argument) => {
+      const score = personalById.get(argument.participant_id);
+      if (score === undefined) throw new Error("PROTOTYPE_BAL_SCORE_MISSING");
+      return {
+        ...argument,
+        ...score,
+        total: score.persuasive + score.hardToRebut + score.novelAngle + score.concisePoint,
+      };
+    });
+    const sideMax = (side: PrototypeBalanceSide) => Math.max(
+      ...scored.filter((row) => row.side === side).map((row) => row.total),
+    );
+    const maxA = sideMax("A");
+    const maxB = sideMax("B");
+    const totalA = prototypeTeamTotal(judged.teamScoresAB.sideA)
+      + prototypeTeamTotal(judged.teamScoresBA.sideA);
+    const totalB = prototypeTeamTotal(judged.teamScoresAB.sideB)
+      + prototypeTeamTotal(judged.teamScoresBA.sideB);
+    const outcome: PrototypeRoundOutcome = totalA === totalB
+      ? "BAL_TIE"
+      : totalA > totalB
+        ? "BAL_A_WINS"
+        : "BAL_B_WINS";
+    const winningSide: PrototypeBalanceSide | null = outcome === "BAL_A_WINS"
+      ? "A"
+      : outcome === "BAL_B_WINS"
+        ? "B"
+        : null;
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const current = this.prototypeGame();
+      if (current.state !== "JUDGING" || current.round_id !== prepared.roundId) {
+        return { status: "INVALID_STATE" };
+      }
+      for (const entry of scored) {
+        const isRepresentative = entry.total === (entry.side === "A" ? maxA : maxB);
+        const stars = winningSide === null
+          ? isRepresentative ? 3 : 1
+          : entry.side === winningSide
+            ? isRepresentative ? 5 : 2
+            : isRepresentative ? 3 : 1;
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_balance_results(
+            round_id, participant_id, side, persuasive, hard_to_rebut,
+            novel_angle, concise_point, total, is_representative, stars, feedback
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          prepared.roundId,
+          entry.participant_id,
+          entry.side,
+          entry.persuasive,
+          entry.hardToRebut,
+          entry.novelAngle,
+          entry.concisePoint,
+          entry.total,
+          isRepresentative ? 1 : 0,
+          stars,
+          entry.feedback,
+        );
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_scores(participant_id, total_stars)
+           VALUES (?, ?)
+           ON CONFLICT(participant_id) DO UPDATE
+             SET total_stars = total_stars + excluded.total_stars`,
+          entry.participant_id,
+          stars,
+        );
+      }
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                round_outcome = ?, judge_mode = ?, judge_model = ?
+          WHERE singleton_id = 1`,
+        Date.now(),
+        outcome,
+        finalJudgeMode,
+        finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+        prepared.roundId,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
+    return result;
+  }
+
+  async getDebugSnapshot(): Promise<DebugRoomSnapshot> {
+    const room = this.readRoom();
+    const participants = this.ctx.storage.sql
+      .exec<{
+        participant_id: string;
+        candidate_id: string;
+        visibility_state: string;
+        seat_ordinal: number | null;
+        join_order: number | null;
+        membership: string | null;
+        presence: string | null;
+        connection_id: string | null;
+      }>(
+        `SELECT p.participant_id, p.candidate_id, p.visibility_state,
+                p.seat_ordinal, p.join_order, p.membership, p.presence,
+                a.connection_id
+           FROM participants p
+           LEFT JOIN session_admissions a
+             ON a.participant_id = p.participant_id
+          ORDER BY p.created_at_ms, p.participant_id`,
+      )
+      .toArray();
+    const dueEvents = this.ctx.storage.sql
+      .exec<{
+        event_kind: string;
+        due_at_ms: number;
+        canonical_priority: number;
+        scope_id: string;
+      }>(
+        `SELECT event_kind, due_at_ms, canonical_priority, scope_id
+           FROM due_events
+          ORDER BY due_at_ms, canonical_priority, stable_due_event_id`,
+      )
+      .toArray();
+
+    return {
+      room:
+        room === null
+          ? null
+          : {
+              roomId: room.room_id,
+              roomCode: room.room_code,
+              partyId: room.party_id,
+              phase: room.phase as RoomPhase,
+              roomVersion: room.room_version,
+              serverSeq: room.server_seq,
+              roomCreatedAtMs: room.room_created_at_ms,
+              logicalCloseAtMs: room.logical_close_at_ms,
+              closeReason: room.close_reason,
+              nextSeatOrdinal: room.next_seat_ordinal,
+              hostParticipantId: null,
+              roomConnectionEpoch: room.room_connection_epoch,
+            },
+      participants: participants.map((participant) => ({
+        participantId: participant.participant_id,
+        candidateId: participant.candidate_id,
+        visibilityState: participant.visibility_state,
+        seatOrdinal: participant.seat_ordinal,
+        joinOrder: participant.join_order,
+        membership: participant.membership,
+        presence: participant.presence,
+        connectionEpoch:
+          participant.visibility_state === "VISIBLE" ? 1 : 0,
+        activeConnectionId:
+          participant.visibility_state === "VISIBLE"
+            ? participant.connection_id
+            : null,
+      })),
+      dueEvents: dueEvents.map((event) => ({
+        eventKind: event.event_kind,
+        dueAtMs: event.due_at_ms,
+        canonicalPriority: event.canonical_priority,
+        scopeId: event.scope_id,
+      })),
+    };
+  }
+
+  async alarm(): Promise<void> {
+    const serverNowMs = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      this.advanceOverdueWithinTransaction(serverNowMs);
+    });
+
+    const game = this.prototypeGame();
+    if (
+      this.env.ENVIRONMENT_MODE === "development" &&
+      (game.state === "ANSWERING" || game.state === "CHOOSING") &&
+      game.deadline_ms !== null &&
+      game.deadline_ms <= serverNowMs
+    ) {
+      const host = this.ctx.storage.sql
+        .exec<{ participant_id: string }>(
+          `SELECT participant_id FROM prototype_round_roster
+            WHERE round_id = ? AND seat_ordinal = 1 LIMIT 1`,
+          game.round_id,
+        )
+        .toArray()[0];
+      if (host !== undefined) {
+        await this.judgePrototypeRound({
+          participantId: host.participant_id,
+          serverNowMs,
+        });
+      }
+    }
+    await this.rescheduleAlarm();
+  }
+
+  async fetch(_request: Request): Promise<Response> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return serviceNotReady();
+    const request = _request;
+    const url = new URL(request.url);
+    if (url.pathname !== "/__prototype/ws" || request.headers.get("Upgrade") !== "websocket") {
+      return serviceNotReady();
+    }
+    const participantId = request.headers.get("X-Aipicial-Prototype-Participant") ?? "";
+    const guard = request.headers.get("X-Aipicial-Prototype-Guard") ?? "";
+    const room = this.readRoom();
+    if (
+      room === null ||
+      !(await verifySessionReceipt(
+        this.env.SESSION_RECEIPT_HMAC_KEY,
+        "PROTOTYPE_WS",
+        [room.room_id, participantId],
+        guard,
+      )) ||
+      this.prototypeActor(participantId) === null
+    ) {
+      return new Response(null, { status: 403 });
+    }
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    server.serializeAttachment({ participantId });
+    this.ctx.acceptWebSocket(server, [participantId]);
+    server.send(JSON.stringify(this.prototypeSnapshot(participantId)));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (message === "PING") socket.send("PONG");
+  }
+
+  async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
+    // 1005 means that the peer did not put a status code on the wire. It is a
+    // reporting sentinel and cannot itself be sent in a close frame.
+    const sendableCode = code === 1000 || (code >= 3_000 && code <= 4_999) ? code : 1000;
+    socket.close(sendableCode, reason);
+  }
+
+  private readRoom(): RoomRow | null {
+    return (
+      this.ctx.storage.sql
+        .exec<RoomRow>(
+          `SELECT room_id, room_code, party_id, room_created_at_ms,
+                  room_version, server_seq, phase, next_seat_ordinal,
+                  logical_close_at_ms, close_reason, room_connection_epoch
+             FROM room_state WHERE singleton_id = 1`,
+        )
+        .toArray()[0] ?? null
+    );
+  }
+
+  private prototypeActor(participantId: string): {
+    participant_id: string;
+    seat_ordinal: number;
+  } | null {
+    return (
+      this.ctx.storage.sql
+        .exec<{ participant_id: string; seat_ordinal: number }>(
+          `SELECT participant_id, seat_ordinal FROM participants
+            WHERE participant_id = ? AND visibility_state = 'VISIBLE'
+              AND membership = 'ACTIVE'`,
+          participantId,
+        )
+        .toArray()[0] ?? null
+    );
+  }
+
+  private prototypeRosterCount(roundId: string): number {
+    return this.ctx.storage.sql
+      .exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM prototype_round_roster WHERE round_id = ?",
+        roundId,
+      )
+      .toArray()[0]?.count ?? 0;
+  }
+
+  private prototypeBalanceChoiceCount(roundId: string): number {
+    return this.ctx.storage.sql
+      .exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM prototype_balance_choices WHERE round_id = ?",
+        roundId,
+      )
+      .toArray()[0]?.count ?? 0;
+  }
+
+  private prototypeGame(): {
+    state: string;
+    round_number: number;
+    round_id: string | null;
+    game_id: PrototypeGameId | null;
+    prompt_text: string | null;
+    option_a: string | null;
+    option_b: string | null;
+    round_outcome: PrototypeRoundOutcome | null;
+    deadline_ms: number | null;
+    judge_mode: PrototypeSnapshot["judgeMode"];
+    judge_model: string | null;
+  } {
+    const row = this.ctx.storage.sql
+      .exec<{
+        state: string;
+        round_number: number;
+        round_id: string | null;
+        game_id: PrototypeGameId | null;
+        prompt_text: string | null;
+        option_a: string | null;
+        option_b: string | null;
+        round_outcome: PrototypeRoundOutcome | null;
+        deadline_ms: number | null;
+        judge_mode: PrototypeSnapshot["judgeMode"];
+        judge_model: string | null;
+      }>(
+        `SELECT state, round_number, round_id, game_id, prompt_text,
+                option_a, option_b, round_outcome, deadline_ms,
+                judge_mode, judge_model
+           FROM prototype_game WHERE singleton_id = 1`,
+      )
+      .toArray()[0];
+    if (row === undefined) throw new Error("PROTOTYPE_GAME_STATE_MISSING");
+    return row;
+  }
+
+  private prototypeSnapshot(participantId: string): PrototypeSnapshot | null {
+    const room = this.readRoom();
+    if (room === null || this.prototypeActor(participantId) === null) return null;
+    const game = this.prototypeGame();
+    const participants = this.ctx.storage.sql
+      .exec<{
+        participant_id: string;
+        display_name: string | null;
+        seat_ordinal: number;
+        total_stars: number | null;
+        answer_submitted: number;
+        choice_submitted: number;
+      }>(
+        `SELECT p.participant_id,
+                a.prototype_display_name AS display_name,
+                p.seat_ordinal, s.total_stars,
+                CASE WHEN pa.participant_id IS NULL THEN 0 ELSE 1 END AS answer_submitted,
+                CASE WHEN pc.participant_id IS NULL THEN 0 ELSE 1 END AS choice_submitted
+           FROM participants p
+           JOIN session_admissions a ON a.participant_id = p.participant_id
+           LEFT JOIN prototype_scores s ON s.participant_id = p.participant_id
+           LEFT JOIN prototype_answers pa
+             ON pa.participant_id = p.participant_id AND pa.round_id = ?
+           LEFT JOIN prototype_balance_choices pc
+             ON pc.participant_id = p.participant_id AND pc.round_id = ?
+          WHERE p.visibility_state = 'VISIBLE'
+          ORDER BY p.seat_ordinal`,
+        game.round_id,
+        game.round_id,
+      )
+      .toArray();
+    let results: PrototypeResultView[] = [];
+    if (game.state === "RESULTS" && game.game_id === "SAL") {
+      results = this.ctx.storage.sql
+          .exec<{
+            participant_id: string;
+            display_name: string;
+            answer_text: string;
+            goal_flip: number;
+            wit: number;
+            surprise_fit: number;
+            concise: number;
+            total: number;
+            competition_rank: number;
+            stars: number;
+            feedback: string;
+          }>(
+            `SELECT r.participant_id,
+                    COALESCE(sa.prototype_display_name, '참가자') AS display_name,
+                    a.answer_text, r.goal_flip, r.wit, r.surprise_fit,
+                    r.concise, r.total, r.competition_rank, r.stars, r.feedback
+               FROM prototype_results r
+               JOIN prototype_answers a
+                 ON a.round_id = r.round_id AND a.participant_id = r.participant_id
+               JOIN session_admissions sa ON sa.participant_id = r.participant_id
+              WHERE r.round_id = ?
+              ORDER BY r.competition_rank, r.participant_id`,
+            game.round_id,
+          )
+          .toArray()
+          .map((row) => ({
+            gameId: "SAL" as const,
+            participantId: row.participant_id,
+            displayName: row.display_name,
+            answer: row.answer_text,
+            goalFlip: row.goal_flip,
+            wit: row.wit,
+            surpriseFit: row.surprise_fit,
+            concise: row.concise,
+            total: row.total,
+            competitionRank: row.competition_rank,
+            stars: row.stars,
+            feedback: row.feedback,
+          }));
+    } else if (game.state === "RESULTS" && game.game_id === "BAL") {
+      results = this.ctx.storage.sql
+        .exec<{
+          participant_id: string;
+          display_name: string;
+          side: PrototypeBalanceSide;
+          answer_text: string;
+          persuasive: number;
+          hard_to_rebut: number;
+          novel_angle: number;
+          concise_point: number;
+          total: number;
+          is_representative: number;
+          stars: number;
+          feedback: string;
+          seat_ordinal: number;
+        }>(
+          `SELECT r.participant_id,
+                  COALESCE(sa.prototype_display_name, '참가자') AS display_name,
+                  r.side, a.answer_text, r.persuasive, r.hard_to_rebut,
+                  r.novel_angle, r.concise_point, r.total,
+                  r.is_representative, r.stars, r.feedback, rr.seat_ordinal
+             FROM prototype_balance_results r
+             JOIN prototype_answers a
+               ON a.round_id = r.round_id AND a.participant_id = r.participant_id
+             JOIN prototype_round_roster rr
+               ON rr.round_id = r.round_id AND rr.participant_id = r.participant_id
+             JOIN session_admissions sa ON sa.participant_id = r.participant_id
+            WHERE r.round_id = ?
+            ORDER BY r.side, r.is_representative DESC, r.total DESC, rr.seat_ordinal`,
+          game.round_id,
+        )
+        .toArray()
+        .map((row) => ({
+          gameId: "BAL" as const,
+          participantId: row.participant_id,
+          displayName: row.display_name,
+          side: row.side,
+          argument: row.answer_text,
+          persuasive: row.persuasive,
+          hardToRebut: row.hard_to_rebut,
+          novelAngle: row.novel_angle,
+          concisePoint: row.concise_point,
+          total: row.total,
+          isRepresentative: row.is_representative === 1,
+          stars: row.stars,
+          feedback: row.feedback,
+        }));
+    }
+    const myChoice = game.game_id === "BAL" && game.round_id !== null
+      ? this.ctx.storage.sql
+          .exec<{ side: PrototypeBalanceSide }>(
+            `SELECT side FROM prototype_balance_choices
+              WHERE round_id = ? AND participant_id = ?`,
+            game.round_id,
+            participantId,
+          )
+          .toArray()[0]?.side ?? null
+      : null;
+    const requiredSubmissionCount = game.round_id === null
+      ? 0
+      : game.state === "CHOOSING"
+        ? this.prototypeRosterCount(game.round_id)
+        : game.game_id === "BAL"
+          ? this.prototypeBalanceChoiceCount(game.round_id)
+          : this.prototypeRosterCount(game.round_id);
+    return {
+      prototype: true,
+      judgeMode: game.judge_mode,
+      roomCode: room.room_code,
+      serverSeq: room.server_seq,
+      meParticipantId: participantId,
+      state: game.state as PrototypeSnapshot["state"],
+      gameId: game.game_id,
+      roundNumber: game.round_number,
+      roundId: game.round_id,
+      prompt: game.prompt_text,
+      optionA: game.option_a,
+      optionB: game.option_b,
+      myChoice,
+      requiredSubmissionCount,
+      roundOutcome: game.round_outcome,
+      deadlineMs: game.deadline_ms,
+      minimumPlayers: 3,
+      minimumValidAnswers: PROTOTYPE_MIN_VALID_ANSWERS,
+      participants: participants.map((row) => ({
+        participantId: row.participant_id,
+        displayName: row.display_name ?? `참가자 ${row.seat_ordinal}`,
+        seatOrdinal: row.seat_ordinal,
+        isHost: row.seat_ordinal === 1,
+        totalStars: row.total_stars ?? 0,
+        submitted: game.state === "CHOOSING"
+          ? row.choice_submitted === 1
+          : row.answer_submitted === 1,
+      })),
+      results,
+    };
+  }
+
+  private bumpPrototypeVersion(): void {
+    this.ctx.storage.sql.exec(
+      `UPDATE room_state
+          SET room_version = room_version + 1,
+              server_seq = server_seq + 1
+        WHERE singleton_id = 1`,
+    );
+  }
+
+  private prototypeRequestedJudgeMode():
+    | "DETERMINISTIC_MOCK"
+    | "GEMINI_PENDING" {
+    return this.env.PROTOTYPE_JUDGE_MODE === "gemini"
+      ? "GEMINI_PENDING"
+      : "DETERMINISTIC_MOCK";
+  }
+
+  private async broadcastPrototypeSnapshot(): Promise<void> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return;
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        const attachment = socket.deserializeAttachment() as
+          | { participantId?: string }
+          | null;
+        const participantId = attachment?.participantId;
+        if (participantId === undefined) continue;
+        const snapshot = this.prototypeSnapshot(participantId);
+        if (snapshot !== null) socket.send(JSON.stringify(snapshot));
+      } catch {
+        socket.close(1011, "snapshot failed");
+      }
+    }
+  }
+
+  private insertDueEvent(input: {
+    eventKind: string;
+    scopeType: string;
+    scopeId: string;
+    generation: number;
+    creationServerSeq: number;
+    ordinal: number;
+    dueAtMs: number;
+    canonicalPriority: number;
+    payload: Record<string, unknown>;
+  }): void {
+    const stableDueEventId = stableDueEventIdHex([
+      input.eventKind,
+      input.scopeType,
+      input.scopeId,
+      String(input.generation),
+      String(input.creationServerSeq),
+      String(input.ordinal),
+    ]);
+    this.ctx.storage.sql.exec(
+      `INSERT INTO due_events(
+        stable_due_event_id, event_kind, scope_type, scope_id, generation,
+        creation_server_seq, ordinal, due_at_ms, canonical_priority, payload_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      stableDueEventId,
+      input.eventKind,
+      input.scopeType,
+      input.scopeId,
+      input.generation,
+      input.creationServerSeq,
+      input.ordinal,
+      input.dueAtMs,
+      input.canonicalPriority,
+      JSON.stringify(input.payload),
+    );
+  }
+
+  private advanceOverdueWithinTransaction(serverNowMs: number): void {
+    const dueEvents = this.ctx.storage.sql
+      .exec<DueEventRow>(
+        `SELECT stable_due_event_id, event_kind, scope_id, generation,
+                due_at_ms, canonical_priority
+           FROM due_events
+          WHERE due_at_ms <= ?
+          ORDER BY due_at_ms, canonical_priority, stable_due_event_id`,
+        serverNowMs,
+      )
+      .toArray();
+
+    for (const event of dueEvents) {
+      if (
+        event.event_kind === "ROOM_MAX_AGE" &&
+        event.canonical_priority === ROOM_MAX_AGE_PRIORITY
+      ) {
+        this.ctx.storage.sql.exec(
+          `UPDATE room_state
+              SET logical_close_at_ms = COALESCE(logical_close_at_ms, ?),
+                  close_reason = COALESCE(close_reason, 'MAX_AGE'),
+                  phase = CASE WHEN logical_close_at_ms IS NULL
+                               THEN 'CLOSING_DELETE' ELSE phase END,
+                  phase_entered_at_ms = CASE WHEN logical_close_at_ms IS NULL
+                                             THEN ? ELSE phase_entered_at_ms END
+            WHERE singleton_id = 1`,
+          event.due_at_ms,
+          event.due_at_ms,
+        );
+      } else if (
+        event.event_kind === "SESSION_ACCESS_STAGE_EXPIRE" &&
+        event.canonical_priority === SESSION_STAGE_PRIORITY
+      ) {
+        this.ctx.storage.sql.exec(
+          `UPDATE participants
+              SET visibility_state = 'NEVER_VISIBLE_EXPIRED'
+            WHERE participant_id = ?
+              AND session_ref_version = ?
+              AND session_lease_expires_at_ms = ?
+              AND visibility_state = 'PENDING_ABUSE_FINALIZE'`,
+          event.scope_id,
+          event.generation,
+          event.due_at_ms,
+        );
+      } else if (
+        event.event_kind === "PROTOTYPE_ROUND_DEADLINE" &&
+        event.canonical_priority === PROTOTYPE_ROUND_DEADLINE_PRIORITY
+      ) {
+        // The durable due-event is the wake-up authority. The alarm handler
+        // performs scoring after this transaction so WebSocket broadcast and
+        // alarm rescheduling stay outside the SQLite transaction.
+      } else {
+        throw new Error("UNKNOWN_OR_MISPRIORITIZED_DUE_EVENT");
+      }
+
+      this.ctx.storage.sql.exec(
+        "DELETE FROM due_events WHERE stable_due_event_id = ?",
+        event.stable_due_event_id,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE room_state
+            SET room_version = room_version + 1,
+                server_seq = server_seq + 1
+          WHERE singleton_id = 1`,
+      );
+    }
+  }
+
+  private async rescheduleAlarm(): Promise<void> {
+    const nextDueEvent = this.ctx.storage.sql
+      .exec<{ due_at_ms: number }>(
+        `SELECT due_at_ms FROM due_events
+          ORDER BY due_at_ms, canonical_priority, stable_due_event_id LIMIT 1`,
+      )
+      .toArray()[0];
+    const game = this.prototypeGame();
+    const prototypeDeadline =
+      this.env.ENVIRONMENT_MODE === "development" &&
+      (game.state === "ANSWERING" || game.state === "CHOOSING") &&
+      game.deadline_ms !== null &&
+      game.deadline_ms > Date.now()
+        ? game.deadline_ms
+        : null;
+    const nextAt =
+      nextDueEvent === undefined
+        ? prototypeDeadline
+        : prototypeDeadline === null
+          ? nextDueEvent.due_at_ms
+          : Math.min(nextDueEvent.due_at_ms, prototypeDeadline);
+    if (nextAt === null) {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    await this.ctx.storage.setAlarm(nextAt);
+  }
+}

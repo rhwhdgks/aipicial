@@ -1,0 +1,176 @@
+import type { PrototypeSnapshot } from "./contracts";
+import { issuePrototypeToken, prototypeOpaqueKey } from "./auth";
+
+const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const ROOM_MAX_AGE_MS = 6 * 60 * 60 * 1_000;
+
+export interface PrototypeJoinResponse {
+  readonly roomCode: string;
+  readonly participantId: string;
+  readonly token: string;
+  readonly snapshot: PrototypeSnapshot;
+}
+
+function randomCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return [...bytes]
+    .map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length])
+    .join("");
+}
+
+export function normalizePrototypeCode(value: string): string | null {
+  const code = value.trim().toUpperCase();
+  return /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{6}$/u.test(code) ? code : null;
+}
+
+function roomHandle(env: Env, code: string) {
+  return env.ROOM_DO.get(env.ROOM_DO.idFromName(`prototype-room:${code}`));
+}
+
+export async function createPrototypeRoom(
+  env: Env,
+  displayName: string,
+  installId: string,
+): Promise<PrototypeJoinResponse> {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const roomCode = randomCode();
+    const roomId = `prototype-room:${roomCode}`;
+    const created = await roomHandle(env, roomCode).initializeRoom({
+      roomId,
+      roomCode,
+      partyId: crypto.randomUUID(),
+      serverNowMs: Date.now(),
+    });
+    if (created.status === "CREATED") {
+      return joinPrototypeRoom(env, roomCode, displayName, installId);
+    }
+  }
+  throw new Error("PROTOTYPE_ROOM_CODE_EXHAUSTED");
+}
+
+export async function joinPrototypeRoom(
+  env: Env,
+  rawCode: string,
+  displayName: string,
+  installId: string,
+): Promise<PrototypeJoinResponse> {
+  const roomCode = normalizePrototypeCode(rawCode);
+  if (roomCode === null) throw new Error("ROOM_NOT_FOUND");
+  const roomId = `prototype-room:${roomCode}`;
+  const room = roomHandle(env, roomCode);
+  const roomSnapshot = await room.getDebugSnapshot();
+  if (roomSnapshot.room?.roomId !== roomId || roomSnapshot.room.logicalCloseAtMs !== null) {
+    throw new Error("ROOM_NOT_FOUND");
+  }
+
+  const now = Date.now();
+  const abuseSubjectKey = await prototypeOpaqueKey(
+    env.SESSION_RECEIPT_HMAC_KEY,
+    "SUBJECT",
+    installId,
+  );
+  const installKey = await prototypeOpaqueKey(
+    env.SESSION_RECEIPT_HMAC_KEY,
+    "INSTALL",
+    installId,
+  );
+  const gate = env.ABUSE_GATE_DO.get(
+    env.ABUSE_GATE_DO.idFromName("prototype-development"),
+  );
+  const access = await gate.commitVerifiedSubjectAccess({
+    verificationReceiptId: `prototype:${abuseSubjectKey}`,
+    abuseSubjectKey,
+    installKey,
+    sanctionState: "NONE",
+    sanctionVersion: 1,
+    ageState: "VALID",
+    ageGateVersion: 1,
+    serverNowMs: now,
+  });
+  if (access.status !== "COMMITTED" && access.status !== "ALREADY_COMMITTED") {
+    throw new Error("ACCESS_NOT_ELIGIBLE");
+  }
+
+  const participantId = crypto.randomUUID();
+  const prepared = await gate.prepareSessionAccess({
+    sessionRefId: crypto.randomUUID(),
+    abuseSubjectKey,
+    installKey,
+    roomId,
+    candidateId: crypto.randomUUID(),
+    participantId,
+    connectionAttemptId: crypto.randomUUID(),
+    connectionId: crypto.randomUUID(),
+    serverNowMs: now,
+  });
+  if (!("receipt" in prepared)) throw new Error("ACCESS_NOT_ELIGIBLE");
+
+  const staged = await room.stageJoin({
+    envelope: {
+      clientEventId: crypto.randomUUID(),
+      clientSeq: 1,
+      roomId,
+      roundId: null,
+      expectedPhase: "LOBBY",
+      eventType: "JOIN",
+    },
+    session: prepared.receipt,
+    capabilities: {
+      clientBuildNumber: "1",
+      supportedCardSchemaVersions: [1],
+    },
+    access: {
+      ageAccessValid: true,
+      baseConsentValid: true,
+      aiConsentValid: true,
+      photoConsentValid: false,
+      serviceAccessValid: true,
+    },
+    serverNowMs: Date.now(),
+  });
+  if (staged.status !== "STAGED") throw new Error(staged.status);
+
+  const finalized = await gate.finalizeSessionAccess({
+    receipt: prepared.receipt,
+    serverNowMs: Date.now(),
+  });
+  if (!("receipt" in finalized)) throw new Error(finalized.status);
+  const committed = await room.commitStagedJoin({
+    receipt: finalized.receipt,
+    serverNowMs: Date.now(),
+  });
+  if (!("receipt" in committed)) throw new Error(committed.status);
+  const recorded = await gate.recordRoomCommitted({
+    receipt: committed.receipt,
+    serverNowMs: Date.now(),
+  });
+  if (recorded.status !== "RECORDED" && recorded.status !== "ALREADY_RECORDED") {
+    throw new Error(recorded.status);
+  }
+  const active = await gate.activateSessionRefIfCurrent({
+    receipt: committed.receipt,
+    serverNowMs: Date.now(),
+  });
+  if (!("receipt" in active)) throw new Error(active.status);
+  const visible = await room.makeStagedJoinVisible({
+    receipt: active.receipt,
+    serverNowMs: Date.now(),
+  });
+  if (visible.status !== "VISIBLE") throw new Error(visible.status);
+  const attached = await room.attachPrototypeIdentity({ participantId, displayName });
+  if (attached.status !== "OK") throw new Error("INVALID_DISPLAY_NAME");
+  const snapshot = await room.getPrototypeSnapshot(participantId);
+  if (snapshot === null) throw new Error("SNAPSHOT_UNAVAILABLE");
+  const token = await issuePrototypeToken(env.SESSION_RECEIPT_HMAC_KEY, {
+    version: 1,
+    roomCode,
+    roomId,
+    participantId,
+    expiresAtMs: Math.min(now + ROOM_MAX_AGE_MS, roomSnapshot.room.roomCreatedAtMs + ROOM_MAX_AGE_MS),
+  });
+  return { roomCode, participantId, token, snapshot };
+}
+
+export function prototypeRoomHandle(env: Env, roomCode: string) {
+  return roomHandle(env, roomCode);
+}

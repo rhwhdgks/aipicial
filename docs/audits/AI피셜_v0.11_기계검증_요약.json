@@ -1,0 +1,65 @@
+{
+  "verified_at": "2026-08-05 Asia/Seoul",
+  "source_zip_sha256": "35c55708993aac4949f937594e6126fe5ae238e07c65b98ea4d980183d7de432",
+  "file_sha256": {
+    "PRD": "d00f1cb80348e0069239db65dfc6b8c10fbae11ade9ea197f5b8419e81a4fe27",
+    "RULES": "96da08815959df6ab75042813ead2a31e286f1be114eec79437f81ded9877c01",
+    "STATE": "3a95a975d2af2d92e5c6db4caa2091dcf20d42f719386a954fd0ba62df777cbb",
+    "DATA": "4ee36bb8c02be9c00f9e67143dd81fb4f5c9369ab8c4b631110ad3e688420d5b",
+    "CARD": "f0dc1fc27667bb2906b7f9c8646c4064807ed857e34faf44175d0868efe355f6",
+    "CHANGELOG": "0463d40b57b199b6044a3ca1911ec5b50ccafb3cf51718126cb07015e5120a94",
+    "READINESS": "aaa78ebda88432bb889aee63058ad02d830086066899a26a0659cacdf117fa9c",
+    "SOURCE_PRD": "180830934c34d0e94bbb63ae1ee478da10297d9cd25720267ac36781d559feac",
+    "SOURCE_AUDIT": "dcaa40343c43d84ccc22d64ce3d2f5852e1affb9a896b3d8cb9cd9e5a72d5380"
+  },
+  "checklist_normalized_sha256": "fe610387a066cf3958fa3e20bd9573e50d4dc77b4dc8bdf9502e17a3f091554b",
+  "snapshot_aggregate_sha256": "cfce1ee6c51aad7ebfcec223ed0c57ab3af62e066cd544d1b17e1cfe7aa69710",
+  "expected_snapshot_aggregate_sha256": "cfce1ee6c51aad7ebfcec223ed0c57ab3af62e066cd544d1b17e1cfe7aa69710",
+  "snapshot_match": true,
+  "verification_output_sha256": "b76f831ad413a88a3d014dd2ccc40eccad84efdfac4166f61d9ae5c77192e0dc",
+  "expected_verification_output_sha256": "b76f831ad413a88a3d014dd2ccc40eccad84efdfac4166f61d9ae5c77192e0dc",
+  "verification_output_match": true,
+  "audit_matrix": {
+    "rows": 189,
+    "unique_ids": 189,
+    "duplicate_ids": [],
+    "decisions": {
+      "수용": 157,
+      "일부 수용": 28,
+      "보류": 4,
+      "거부": 0
+    }
+  },
+  "cards": {
+    "original_unique": 240,
+    "v011_unique": 240,
+    "audit_rows": 240,
+    "audit_unique": 240,
+    "status_counts": {
+      "유지": 122,
+      "수정": 60,
+      "대체": 58
+    },
+    "playtest_hold": 240,
+    "set_original_vs_v011_equal": true,
+    "set_original_vs_audit_equal": true
+  },
+  "manifest_claims_independently_reproduced": {
+    "TABLE_COUNT": 83,
+    "TABLE_BODY_ROWS": 1246,
+    "TABLE_COLUMN_MISMATCH": 0,
+    "CARD_BEFORE_MISMATCH": 0,
+    "CARD_AFTER_VERSION_MISMATCH": 0,
+    "CARD_AUDIT_STATUS_MISMATCH": 0,
+    "CARD_FINAL_TEXT_DUPLICATE_GROUPS": 0,
+    "AUDIT_REPLACEMENT_TEXT_DEVIATIONS": 2,
+    "RESULT_CODES_RULES": 28,
+    "RESULT_CODES_STATE": 28,
+    "RESULT_CODE_SET_DIFF": 0,
+    "CURRENT_CROSS_REFERENCE_MISSING": 0
+  },
+  "notes": [
+    "ACT-027 and BAL-036 are the two documented alternative rewrites.",
+    "The independent findings are normative ambiguities, not hash/parity failures."
+  ]
+}
