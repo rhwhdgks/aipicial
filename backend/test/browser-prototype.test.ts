@@ -519,6 +519,16 @@ describe("browser multiplayer prototype", () => {
     expect(lateJoin.body).toEqual({ error: "ROOM_CLOSED" });
   });
 
+  it("does not invent a final first place before any star is awarded", async () => {
+    const host = await create("무득점방장");
+    const ended = await action(host, "end");
+    expect(ended.response.status).toBe(200);
+    expect(ended.body).toMatchObject({
+      state: "FINAL_RESULTS",
+      standings: [],
+    });
+  });
+
   it("rejects a tampered bearer before exposing a snapshot", async () => {
     const host = await create("토큰검사");
     const tampered = host.token.slice(0, -1) + (host.token.endsWith("0") ? "1" : "0");

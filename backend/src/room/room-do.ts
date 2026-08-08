@@ -1096,7 +1096,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM prototype_final_standings");
       let previousTotal: number | null = null;
       let previousRank = 0;
-      for (let index = 0; index < scores.length; index += 1) {
+      const hasAwardedScore = scores.some((score) => (score.total_stars ?? 0) > 0);
+      for (let index = 0; hasAwardedScore && index < scores.length; index += 1) {
         const score = scores[index]!;
         const totalStars = score.total_stars ?? 0;
         const competitionRank = totalStars === previousTotal ? previousRank : index + 1;

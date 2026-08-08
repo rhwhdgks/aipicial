@@ -264,6 +264,7 @@ export function prototypePage(): string {
     }
     function scoreboard(){
       var rows=app.snapshot.standings||[];
+      if(!rows.length)return '<p class="waiting-copy">아직 확정된 점수가 없어요.</p>';
       return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+'</b><span class="star-total">★ '+p.totalStars+'</span></div>'}).join('')+'</div>';
     }
     function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO AI</b><span>이번 판은 판정 조건이 성립하지 않아 Gemini를 호출하지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 답변에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
@@ -321,7 +322,7 @@ export function prototypePage(): string {
       if(s.state==='FINAL_RESULTS'){
         var winners=s.standings.filter(function(row){return row.competitionRank===1});
         var winnerNames=winners.map(function(row){return row.displayName}).join(' · ');
-        html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">FINAL RESULT</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div><p class="waiting-copy">'+(winners.length>1?'공동 1위로 게임을 마쳤어요.':'이번 게임의 최종 1위예요.')+'</p></div>';
+        html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">FINAL RESULT</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div><p class="waiting-copy">'+(!winners.length?'아직 지급된 별이 없어 순위를 만들지 않았어요.':winners.length>1?'공동 1위로 게임을 마쳤어요.':'이번 게임의 최종 1위예요.')+'</p></div>';
         html+='<div class="panel"><div class="section-head"><div><span class="micro-label">GAME OVER</span><h2>최종 순위</h2><p>종료 순간의 별과 공동 순위가 서버에 고정됐어요.</p></div></div>'+scoreboard()+'<button id="newRoom" class="button">새 게임 시작하기</button></div>';
       }
       el('game').innerHTML=html;bindActions();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
