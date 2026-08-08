@@ -91,6 +91,13 @@ const SCHEMA_STATEMENTS = [
     judge_mode TEXT NOT NULL DEFAULT 'DETERMINISTIC_MOCK',
     judge_model TEXT
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_recent_cards (
+    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'BAL')),
+    card_id TEXT NOT NULL,
+    served_round_number INTEGER NOT NULL,
+    PRIMARY KEY (game_id, card_id),
+    UNIQUE (game_id, served_round_number)
+  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_round_roster (
     round_id TEXT NOT NULL,
     participant_id TEXT NOT NULL,
@@ -194,8 +201,12 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
     .toArray();
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (1)");
-  } else if (rows.length !== 1 || rows[0]?.schema_version !== 1) {
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (2)");
+  } else if (rows.length !== 1) {
+    throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
+  } else if (rows[0]?.schema_version === 1) {
+    sql.exec("UPDATE schema_meta SET schema_version = 2");
+  } else if (rows[0]?.schema_version !== 2) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

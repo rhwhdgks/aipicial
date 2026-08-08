@@ -2,7 +2,7 @@
 
 여러 사람이 같은 방에 참여해 답변·사진·투표를 제출하고, 서버 권위 규칙과 AI 판정으로 순위를 만드는 iOS 파티게임이다.
 
-현재 단계는 **비사진 SAL(`이걸 살리네`)과 BAL(`AI 밸런스 재판`) 브라우저 수직 프로토타입**까지 구현됐다. 개발 모드에서는 방 생성, 3~8명 참가, WebSocket 로비, 수동 게임 선택·전환, 답변 제출, BAL 비공개 선택과 변론, 결정론적 mock 또는 secret-gated Gemini 3.5 Flash-Lite 판정, 누적 순위를 브라우저 여러 탭으로 시험할 수 있다. Production 설정은 여전히 fail-closed이며 production Gemini dispatch·사진·App Attest는 연결하지 않았다.
+현재 단계는 **비사진 SAL(`이걸 살리네`)과 BAL(`AI 밸런스 재판`) 브라우저 수직 프로토타입**까지 구현됐다. 개발 모드에서는 방 생성, 3~8명 참가, WebSocket 로비, 수동 게임 선택·전환, 답변 제출, BAL 비공개 선택과 변론, 결정론적 mock 또는 secret-gated Gemini 3.5 Flash-Lite 판정, 누적 순위를 브라우저 여러 탭으로 시험할 수 있다. 동결 PRD의 플레이테스트 후보 SAL 100장·BAL 60장을 사용하며, 같은 방에서는 게임별 최근 20장이 다시 나오지 않는다. Production 설정은 여전히 fail-closed이며 production Gemini dispatch·사진·App Attest는 연결하지 않았다.
 
 ## 현재 권위 기준
 
