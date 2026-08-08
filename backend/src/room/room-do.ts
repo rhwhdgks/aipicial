@@ -23,6 +23,7 @@ import type {
   PrototypeResultView,
   PrototypeRoundOutcome,
   PrototypeSnapshot,
+  PrototypeStandingView,
 } from "../prototype/contracts";
 import type {
   CommittedMatchReceipt,
@@ -299,7 +300,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (
         room.logical_close_at_ms !== null ||
         room.phase === "CLOSING_DELETE" ||
-        room.phase === "CLOSED"
+        room.phase === "CLOSED" ||
+        (this.env.ENVIRONMENT_MODE === "development" &&
+          this.prototypeGame().state === "FINAL_RESULTS")
       ) {
         return { status: "ROOM_CLOSED" };
       }
@@ -514,7 +517,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (
         room.logical_close_at_ms !== null ||
         room.phase === "CLOSING_DELETE" ||
-        room.phase === "CLOSED"
+        room.phase === "CLOSED" ||
+        (this.env.ENVIRONMENT_MODE === "development" &&
+          this.prototypeGame().state === "FINAL_RESULTS")
       ) {
         return { status: "ROOM_CLOSED" } as const;
       }
@@ -696,7 +701,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (
         room.logical_close_at_ms !== null ||
         room.phase === "CLOSING_DELETE" ||
-        room.phase === "CLOSED"
+        room.phase === "CLOSED" ||
+        (this.env.ENVIRONMENT_MODE === "development" &&
+          this.prototypeGame().state === "FINAL_RESULTS")
       ) {
         return { status: "ROOM_CLOSED" } as const;
       }
@@ -1051,6 +1058,76 @@ export class RoomDurableObject extends DurableObject<Env> {
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
     if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    return result;
+  }
+
+  async endPrototypeParty(input: {
+    participantId: string;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
+      const game = this.prototypeGame();
+      if (game.state === "FINAL_RESULTS") {
+        return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+      }
+      if (game.state !== "LOBBY" && game.state !== "RESULTS") {
+        return { status: "INVALID_STATE" };
+      }
+
+      const scores = this.ctx.storage.sql
+        .exec<{
+          participant_id: string;
+          display_name: string | null;
+          seat_ordinal: number;
+          total_stars: number | null;
+        }>(
+          `SELECT p.participant_id, a.prototype_display_name AS display_name,
+                  p.seat_ordinal, s.total_stars
+             FROM participants p
+             JOIN session_admissions a ON a.participant_id = p.participant_id
+             LEFT JOIN prototype_scores s ON s.participant_id = p.participant_id
+            WHERE p.visibility_state = 'VISIBLE' AND p.membership = 'ACTIVE'
+            ORDER BY COALESCE(s.total_stars, 0) DESC, p.seat_ordinal ASC`,
+        )
+        .toArray();
+      this.ctx.storage.sql.exec("DELETE FROM prototype_final_standings");
+      let previousTotal: number | null = null;
+      let previousRank = 0;
+      for (let index = 0; index < scores.length; index += 1) {
+        const score = scores[index]!;
+        const totalStars = score.total_stars ?? 0;
+        const competitionRank = totalStars === previousTotal ? previousRank : index + 1;
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_final_standings(
+            participant_id, display_name, seat_ordinal, total_stars, competition_rank
+          ) VALUES (?, ?, ?, ?, ?)`,
+          score.participant_id,
+          score.display_name ?? `참가자 ${score.seat_ordinal}`,
+          score.seat_ordinal,
+          totalStars,
+          competitionRank,
+        );
+        previousTotal = totalStars;
+        previousRank = competitionRank;
+      }
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'FINAL_RESULTS', deadline_ms = NULL
+          WHERE singleton_id = 1`,
+      );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM due_events WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
     return result;
   }
 
@@ -2020,6 +2097,50 @@ export class RoomDurableObject extends DurableObject<Env> {
         game.round_id,
       )
       .toArray();
+    const standings: PrototypeStandingView[] = game.state === "FINAL_RESULTS"
+      ? this.ctx.storage.sql
+          .exec<{
+            participant_id: string;
+            display_name: string;
+            seat_ordinal: number;
+            total_stars: number;
+            competition_rank: number;
+          }>(
+            `SELECT participant_id, display_name, seat_ordinal,
+                    total_stars, competition_rank
+               FROM prototype_final_standings
+              ORDER BY competition_rank ASC, seat_ordinal ASC`,
+          )
+          .toArray()
+          .map((row) => ({
+            participantId: row.participant_id,
+            displayName: row.display_name,
+            seatOrdinal: row.seat_ordinal,
+            totalStars: row.total_stars,
+            competitionRank: row.competition_rank,
+          }))
+      : (() => {
+          const sorted = [...participants].sort(
+            (left, right) =>
+              (right.total_stars ?? 0) - (left.total_stars ?? 0) ||
+              left.seat_ordinal - right.seat_ordinal,
+          );
+          let previousTotal: number | null = null;
+          let previousRank = 0;
+          return sorted.map((row, index) => {
+            const totalStars = row.total_stars ?? 0;
+            const competitionRank = totalStars === previousTotal ? previousRank : index + 1;
+            previousTotal = totalStars;
+            previousRank = competitionRank;
+            return {
+              participantId: row.participant_id,
+              displayName: row.display_name ?? `참가자 ${row.seat_ordinal}`,
+              seatOrdinal: row.seat_ordinal,
+              totalStars,
+              competitionRank,
+            };
+          });
+        })();
     let results: PrototypeResultView[] = [];
     if (game.state === "RESULTS" && game.game_id === "SAL") {
       results = this.ctx.storage.sql
@@ -2158,6 +2279,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           ? row.choice_submitted === 1
           : row.answer_submitted === 1,
       })),
+      standings,
       results,
     };
   }

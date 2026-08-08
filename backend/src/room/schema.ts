@@ -135,6 +135,13 @@ const SCHEMA_STATEMENTS = [
     participant_id TEXT PRIMARY KEY,
     total_stars INTEGER NOT NULL
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_final_standings (
+    participant_id TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    seat_ordinal INTEGER NOT NULL UNIQUE,
+    total_stars INTEGER NOT NULL,
+    competition_rank INTEGER NOT NULL
+  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_balance_results (
     round_id TEXT NOT NULL,
     participant_id TEXT NOT NULL,
@@ -201,12 +208,12 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
     .toArray();
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (2)");
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (3)");
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
-  } else if (rows[0]?.schema_version === 1) {
-    sql.exec("UPDATE schema_meta SET schema_version = 2");
-  } else if (rows[0]?.schema_version !== 2) {
+  } else if (rows[0]?.schema_version === 1 || rows[0]?.schema_version === 2) {
+    sql.exec("UPDATE schema_meta SET schema_version = 3");
+  } else if (rows[0]?.schema_version !== 3) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

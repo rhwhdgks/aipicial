@@ -5,7 +5,8 @@ export type PrototypeGameState =
   | "CHOOSING"
   | "ANSWERING"
   | "JUDGING"
-  | "RESULTS";
+  | "RESULTS"
+  | "FINAL_RESULTS";
 export type PrototypeJudgeMode =
   | "DETERMINISTIC_MOCK"
   | "GEMINI_PENDING"
@@ -19,6 +20,14 @@ export interface PrototypeParticipantView {
   readonly isHost: boolean;
   readonly totalStars: number;
   readonly submitted: boolean;
+}
+
+export interface PrototypeStandingView {
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly seatOrdinal: number;
+  readonly totalStars: number;
+  readonly competitionRank: number;
 }
 
 export interface PrototypeSalResultView {
@@ -85,6 +94,7 @@ export interface PrototypeSnapshot {
   readonly minimumPlayers: 3;
   readonly minimumValidAnswers: 1;
   readonly participants: readonly PrototypeParticipantView[];
+  readonly standings: readonly PrototypeStandingView[];
   readonly results: readonly PrototypeResultView[];
 }
 

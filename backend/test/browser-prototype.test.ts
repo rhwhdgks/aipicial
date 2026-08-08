@@ -54,7 +54,7 @@ async function join(code: string, displayName: string): Promise<JoinPayload> {
 
 async function action(
   participant: JoinPayload,
-  name: "start" | "choice" | "answer" | "judge" | "lobby",
+  name: "start" | "choice" | "answer" | "judge" | "lobby" | "end",
   body: Record<string, unknown> = {},
 ) {
   return api(`/dev/api/rooms/${participant.roomCode}/${name}`, {
@@ -439,6 +439,84 @@ describe("browser multiplayer prototype", () => {
     const nonHost = await action(second, "start");
     expect(nonHost.response.status).toBe(400);
     expect(nonHost.body).toEqual({ error: "NOT_HOST" });
+  });
+
+  it("freezes host-ended final standings with common ranks and reconnect recovery", async () => {
+    const host = await create("최종방장");
+    const second = await join(host.roomCode, "공동일등");
+    const third = await join(host.roomCode, "삼등");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_scores SET total_stars = 5 WHERE participant_id IN (?, ?)",
+        host.participantId,
+        second.participantId,
+      );
+      state.storage.sql.exec(
+        "UPDATE prototype_scores SET total_stars = 1 WHERE participant_id = ?",
+        third.participantId,
+      );
+    });
+
+    const denied = await action(second, "end");
+    expect(denied.response.status).toBe(400);
+    expect(denied.body).toEqual({ error: "NOT_HOST" });
+
+    const ended = await action(host, "end");
+    expect(ended.response.status).toBe(200);
+    expect(ended.body.state).toBe("FINAL_RESULTS");
+    expect(ended.body.standings).toEqual([
+      expect.objectContaining({
+        participantId: host.participantId,
+        totalStars: 5,
+        competitionRank: 1,
+      }),
+      expect.objectContaining({
+        participantId: second.participantId,
+        totalStars: 5,
+        competitionRank: 1,
+      }),
+      expect.objectContaining({
+        participantId: third.participantId,
+        totalStars: 1,
+        competitionRank: 3,
+      }),
+    ]);
+
+    const duplicate = await action(host, "end");
+    expect(duplicate.response.status).toBe(200);
+    expect(duplicate.body.serverSeq).toBe(ended.body.serverSeq);
+    expect(duplicate.body.standings).toEqual(ended.body.standings);
+    expect((await action(host, "start", { gameId: "SAL" })).body).toEqual({
+      error: "INVALID_STATE",
+    });
+
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_scores SET total_stars = 999 WHERE participant_id = ?",
+        third.participantId,
+      );
+    });
+    const reconnected = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${second.token}` },
+    });
+    expect(reconnected.response.status).toBe(200);
+    expect(reconnected.body.state).toBe("FINAL_RESULTS");
+    expect(reconnected.body.standings).toEqual(ended.body.standings);
+
+    const lateJoin = await api(`/dev/api/rooms/${host.roomCode}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        displayName: "늦은입장",
+        installId: crypto.randomUUID(),
+        ageConfirmed: true,
+        aiConsentAccepted: true,
+      }),
+    });
+    expect(lateJoin.response.status).toBe(400);
+    expect(lateJoin.body).toEqual({ error: "ROOM_CLOSED" });
   });
 
   it("rejects a tampered bearer before exposing a snapshot", async () => {
