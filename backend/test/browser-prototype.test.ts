@@ -88,6 +88,8 @@ describe("browser multiplayer prototype", () => {
       PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite",
       PROTOTYPE_ACCESS_MODE: "private",
       PROTOTYPE_ACCESS_KEY: "vitest-private-alpha-password",
+      SESSION_RECEIPT_HMAC_KEY:
+        "vitest-only-session-receipt-key-32-bytes-minimum",
     };
     const request = (access?: string) => new Request("https://prototype.test/dev/api/rooms", {
       method: "POST",
@@ -139,6 +141,8 @@ describe("browser multiplayer prototype", () => {
       PROTOTYPE_JUDGE_MODE: "mock",
       PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite",
       PROTOTYPE_ACCESS_MODE: "private",
+      SESSION_RECEIPT_HMAC_KEY:
+        "vitest-only-session-receipt-key-32-bytes-minimum",
     };
     const notConfigured = await handlePrototypeRequest(request(), notConfiguredEnv);
     expect(notConfigured?.status).toBe(503);
