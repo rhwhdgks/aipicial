@@ -194,6 +194,11 @@ describe("browser multiplayer prototype", () => {
     expect(first.currentParticipantId).toBe(host.participantId);
     expect(first.layout).toHaveLength(5);
     expect(new Set(first.layout).size).toBe(5);
+    await runInDurableObject(room, async (_instance, state) => {
+      expect(await state.storage.getAlarm()).toBe(
+        first.turnStartAtMs + 3 * 600 + 330 + 750,
+      );
+    });
 
     const strawberryAt = first.turnStartAtMs + 3 * 600;
     const hit = await room.submitPrototypeRhythmTap({
@@ -336,9 +341,17 @@ describe("browser multiplayer prototype", () => {
     const started = await room.startPrototypeRound({
       participantId: host.participantId,
       gameId: "RHY",
-      serverNowMs: Date.now() - 10_000,
+      serverNowMs: Date.now(),
     });
     expect(started.status).toBe("OK");
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_RHYTHM_BEAT_DEADLINE'`,
+        Date.now() - 1,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
     await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
     const result = await room.getPrototypeSnapshot(host.participantId);
     expect(result?.state).toBe("RESULTS");

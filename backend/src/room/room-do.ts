@@ -113,6 +113,9 @@ const PROTOTYPE_RHYTHM_RECONNECT_PRIORITY = 47;
 const PROTOTYPE_RHYTHM_RECONNECT_GRACE_MS = 10_000;
 const PROTOTYPE_RHYTHM_COUNT_IN_BEATS = 4;
 const PROTOTYPE_RHYTHM_CLIENT_CLOCK_LIMIT_MS = 2_000;
+// The tap is judged against its client-captured server-clock timestamp. Keep the
+// missing-input alarm open briefly so a valid remote tap can reach the DO first.
+const PROTOTYPE_RHYTHM_INPUT_TRANSIT_GRACE_MS = 750;
 
 interface DueEventRow extends Record<string, SqlStorageValue> {
   stable_due_event_id: string;
@@ -1237,7 +1240,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       const deadlineMs = gameId === "RHY"
         ? rhythmTurnStartAtMs! +
           rhythmFirstRequiredIndex! * (60_000 / RHYTHM_CLIENT_CONFIG.baseBpm) +
-          RHYTHM_CLIENT_CONFIG.judgmentWindowMs
+          RHYTHM_CLIENT_CONFIG.judgmentWindowMs +
+          PROTOTYPE_RHYTHM_INPUT_TRANSIT_GRACE_MS
         : input.serverNowMs + (
           gameId === "BAL"
           ? PROTOTYPE_BAL_CHOICE_DURATION_MS
@@ -1379,7 +1383,10 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
-    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
     return result;
   }
 
@@ -4379,7 +4386,10 @@ export class RoomDurableObject extends DurableObject<Env> {
         duration / 2 + RHYTHM_CLIENT_CONFIG.restBoundaryGraceMs,
       )
       : RHYTHM_CLIENT_CONFIG.judgmentWindowMs;
-    return Math.round(turnStartAtMs + beatIndex * duration + lateWindow);
+    return Math.round(
+      turnStartAtMs + beatIndex * duration + lateWindow +
+        PROTOTYPE_RHYTHM_INPUT_TRANSIT_GRACE_MS,
+    );
   }
 
   private schedulePrototypeRhythmBeatDeadline(
