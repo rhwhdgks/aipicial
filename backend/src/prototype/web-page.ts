@@ -124,7 +124,7 @@ export function prototypePage(): string {
     <section id="landing">
       <p class="eyebrow">브라우저 프로토타입</p>
       <h1 class="hero">한 줄이면 충분해.<br><span>나머진 AI피셜.</span></h1>
-      <p class="lead">한 줄 대결과 밸런스 재판, 사진 한 장 연기까지. 친구들의 표현을 모아 AI가 순위를 정합니다.</p>
+      <p class="lead">사진 한 장 연기와 밸런스 재판. 친구들의 표현과 변론을 모아 AI가 순위를 정합니다.</p>
       <div class="steps" aria-label="게임 방법">
         <div class="step"><b>01</b><span>방을 만들고<br>코드를 공유</span></div>
         <div class="step"><b>02</b><span>하고 싶은<br>게임 선택</span></div>
@@ -326,13 +326,11 @@ export function prototypePage(): string {
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       if(s.state==='LOBBY'){
         var activeCount=s.participants.filter(function(p){return !p.left&&p.connected}).length;var enough=activeCount>=s.minimumPlayers;
-        var salCard='<span class="game-icon">✦</span><span class="game-arrow">→</span><strong>이걸 살리네</strong><p>위기의 상황을 한 줄로 뒤집고 AI 순위를 받아요.</p>';
         var actCard='<span class="game-icon">◉</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>같은 순간을 사진 한 장으로 연기하고 표현력을 겨뤄요.</p>';
-        var liarCard='<span class="game-icon">◈</span><span class="game-arrow">→</span><strong>직업 라이어</strong><p>각자의 직업을 사진으로 연기하고 다른 직업을 찾아요. 혼자면 투표를 건너뛰어요.</p>';
         var balCard='<span class="game-icon">⚖</span><span class="game-arrow">→</span><strong>AI 밸런스 재판</strong><p>2명부터 서로 다른 선택을 변론해 AI 판정을 받아요. 혼자서는 흐름을 연습할 수 있어요.</p>';
         var lobbyGuide=activeCount===1?'혼자 테스트 중이에요. 한 명만 더 오면 실제 대결이 가능해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
         html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
-        if(host)html+='<button class="game-card" data-game="SAL" '+(enough?'':'disabled')+'>'+salCard+'</button><button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card" data-game="LIAR" '+(enough?'':'disabled')+'>'+liarCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
+        if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
         else html+='<div class="game-card">'+salCard+'</div><div class="game-card">'+actCard+'</div><div class="game-card">'+liarCard+'</div><div class="game-card balance">'+balCard+'</div>';
         html+='</div>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }

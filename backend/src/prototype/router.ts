@@ -92,6 +92,16 @@ function publicError(error: unknown): Response {
   return json({ error: known.has(code) ? code : "PROTOTYPE_ERROR" }, code === "ROOM_NOT_FOUND" ? 404 : 400);
 }
 
+function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
+  if (gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" && gameId !== "BAL") {
+    return false;
+  }
+  const configured = (env as Env & { readonly PROTOTYPE_ENABLED_GAME_IDS?: string })
+    .PROTOTYPE_ENABLED_GAME_IDS;
+  if (configured === undefined) return true;
+  return configured.split(",").map((value) => value.trim()).includes(gameId);
+}
+
 export async function handlePrototypeRequest(
   request: Request,
   env: Env,
@@ -210,6 +220,13 @@ export async function handlePrototypeRequest(
         gameId !== "BAL"
       ) {
         return json({ error: "INVALID_REQUEST" }, 400);
+      }
+      if (
+        (env as Env & { readonly PROTOTYPE_ENABLED_GAME_IDS?: string })
+            .PROTOTYPE_ENABLED_GAME_IDS !== undefined &&
+        !prototypeGameIsEnabled(env, gameId)
+      ) {
+        return json({ error: "INVALID_GAME" }, 400);
       }
       result = await room.startPrototypeRound({
         participantId: auth.participantId,

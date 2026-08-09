@@ -111,7 +111,39 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("전·후면 전환");
     expect(html).toContain("긴 변 640px 이하 JPEG");
     expect(html).toContain("Math.min(1,640/longest)");
+    expect(html).toContain('<button class="game-card" data-game="ACT"');
+    expect(html).toContain('<button class="game-card balance" data-game="BAL"');
+    expect(html).not.toContain('<button class="game-card" data-game="SAL"');
+    expect(html).not.toContain('<button class="game-card" data-game="LIAR"');
     expect(html).not.toContain('capture="user"');
+  });
+
+  it("rejects removed games when the playtest game set is restricted", async () => {
+    const host = await create("게임정리방장");
+    const { handlePrototypeRequest } = await import("../src/prototype/router");
+    const restrictedEnv = {
+      ...(env as Env),
+      PROTOTYPE_ENABLED_GAME_IDS: "ACT,BAL",
+    } as Env;
+    const start = (gameId: string) => handlePrototypeRequest(
+      new Request(`https://prototype.test/dev/api/rooms/${host.roomCode}/start`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${host.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ gameId }),
+      }),
+      restrictedEnv,
+    );
+
+    for (const removedGameId of ["SAL", "LIAR"]) {
+      const response = await start(removedGameId);
+      expect(response?.status).toBe(400);
+      await expect(response?.json()).resolves.toEqual({ error: "INVALID_GAME" });
+    }
+    const act = await start("ACT");
+    expect(act?.status).toBe(200);
   });
 
   it("requires consent but no admission password to create a room", async () => {
