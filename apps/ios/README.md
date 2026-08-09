@@ -34,6 +34,17 @@ AIPICIAL_API_BASE_URL=http://127.0.0.1:8787
 
 실기기에서는 `127.0.0.1`이 Mac이 아니라 iPhone 자신을 가리키므로 Mac의 LAN 주소를 사용해야 한다.
 
+## Mac 없이 무료로 컴파일 확인
+
+저장소 최상위의 `codemagic.yaml`에는 Apple Developer 계정과 서명 인증서 없이 실행하는 `ios-unsigned-check` 워크플로가 있다. 자동 실행은 설정하지 않았으므로 무료 빌드 시간을 사용하려는 경우에만 수동으로 시작한다.
+
+1. Codemagic에 GitHub 계정으로 가입한다.
+2. `llmgame` 저장소를 앱으로 추가하고 repository root의 `codemagic.yaml` 사용을 선택한다.
+3. `Start new build`에서 확인할 branch와 `ios-unsigned-check`를 선택한다.
+4. 빌드가 끝나면 Xcode 컴파일 결과와 XCTest 결과를 확인한다.
+
+이 단계에는 Codemagic secret이나 Apple Developer Program 가입이 필요하지 않다. 결과물은 iOS Simulator용 무서명 `.app`이므로 iPhone에는 설치할 수 없다. 실제 iPhone 검수 시점에만 Apple Developer Program과 별도의 서명·TestFlight 워크플로를 추가한다.
+
 ## 첫 앱 검수 순서
 
 1. 실기기에서 앱을 열고 성인 확인과 Gemini 전송 동의 후 새 방을 만든다.
