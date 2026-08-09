@@ -30,14 +30,40 @@ workflows:
         script: |
           set -euo pipefail
           mkdir -p "$CM_BUILD_DIR/build"
+
+          xcodebuild -version
+          xcrun simctl list devices available
+          SIMULATOR_UDID=$(
+            xcrun simctl list devices available -j |
+              jq -r '
+                [
+                  .devices
+                  | to_entries[]
+                  | select(.key | contains(".iOS-"))
+                  | .value[]
+                  | select(.isAvailable == true and (.name | startswith("iPhone")))
+                ]
+                | first
+                | .udid // empty
+              '
+          )
+          if [ -z "$SIMULATOR_UDID" ]; then
+            echo "No available iPhone Simulator was found on this build machine."
+            exit 1
+          fi
+          echo "Using iPhone Simulator: $SIMULATOR_UDID"
+          xcrun simctl boot "$SIMULATOR_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
           xcodebuild test \
             -project Aipicial.xcodeproj \
             -scheme Aipicial \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
             -resultBundlePath "$CM_BUILD_DIR/build/TestResults.xcresult" \
+            -parallel-testing-enabled NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
