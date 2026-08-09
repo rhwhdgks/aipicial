@@ -123,8 +123,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("RHYTHM_CONFIG");
     expect(html).toContain("쉼표 경계 구제");
     expect(html).toContain("첫 4박 카운트가 끝나면");
-    expect(html).toContain("function rhythmFixedLayout()");
-    expect(html).not.toContain("function rhythmShuffleLayout()");
+    expect(html).toContain("function rhythmGameLayout()");
+    expect(html).toContain("게임을 시작할 때 한 번 섞이고");
+    expect(html).not.toContain("function rhythmFixedLayout()");
     expect(html).toContain("1인 연습은 감점하지 않아요");
     expect(html).not.toContain("AI 밸런스 재판");
     expect(html).not.toContain('<button class="game-card" data-game="SAL"');
