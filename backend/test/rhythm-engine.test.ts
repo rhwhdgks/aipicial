@@ -58,6 +58,7 @@ describe("fruit rhythm rules", () => {
       preparationBeats: 2,
       judgmentWindowMs: 300,
       perfectWindowMs: 150,
+      restBoundaryGraceMs: 50,
     });
   });
 });

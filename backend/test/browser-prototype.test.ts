@@ -121,6 +121,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("data-rhythm-practice");
     expect(html).toContain("function rhythmTap(fruitId)");
     expect(html).toContain("RHYTHM_CONFIG");
+    expect(html).toContain("쉼표 경계 구제");
     expect(html).toContain("2박 동안 박자 준비");
     expect(html).toContain("function rhythmFixedLayout()");
     expect(html).not.toContain("function rhythmShuffleLayout()");

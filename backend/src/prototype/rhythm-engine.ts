@@ -42,6 +42,7 @@ export const RHYTHM_CLIENT_CONFIG = {
   preparationBeats: 2,
   judgmentWindowMs: 300,
   perfectWindowMs: 150,
+  restBoundaryGraceMs: 50,
   debounceMs: 120,
   fruits: RHYTHM_FRUITS,
   patterns: RHYTHM_PATTERNS,

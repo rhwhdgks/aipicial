@@ -370,7 +370,8 @@ export function prototypePage(): string {
         for(var beat=0;beat<rhythm.pattern.length;beat++){
           var targetAt=rhythm.phaseStartAt+beat*duration;
           if(rhythm.pattern[beat]===null&&now>targetAt+RHYTHM_CONFIG.judgmentWindowMs&&rhythm.marks[beat]==='')rhythm.marks[beat]='—';
-          if(rhythm.pattern[beat]!==null&&!rhythm.consumed[beat]&&now>targetAt+RHYTHM_CONFIG.judgmentWindowMs){rhythmFinish('MISSING',beat);return}
+          var lateWindow=RHYTHM_CONFIG.judgmentWindowMs;if(rhythm.pattern[beat]!==null&&rhythm.pattern[beat+1]===null)lateWindow=Math.max(lateWindow,duration/2+RHYTHM_CONFIG.restBoundaryGraceMs);
+          if(rhythm.pattern[beat]!==null&&!rhythm.consumed[beat]&&now>targetAt+lateWindow){rhythmFinish('MISSING',beat);return}
         }
       }
       rhythmPaintBeatTrack();
@@ -380,18 +381,19 @@ export function prototypePage(): string {
       var feedback=el('rhythmFeedback');if(feedback){feedback.textContent=rhythm.feedback||'';feedback.className='rhythm-feedback '+(rhythm.feedbackKind||'')}
     }
     function rhythmTap(fruitId){
-      var rhythm=app.rhythm;if(!rhythm||!rhythm.running||rhythm.phase!=='TURN')return;var now=performance.now(),duration=rhythm.beatDurationMs,nearest=Math.round((now-rhythm.phaseStartAt)/duration);
+      var rhythm=app.rhythm;if(!rhythm||!rhythm.running||rhythm.phase!=='TURN')return;var now=performance.now(),duration=rhythm.beatDurationMs,nearest=Math.round((now-rhythm.phaseStartAt)/duration),usedRestGrace=false;
       if(nearest<0||nearest>=rhythm.pattern.length){rhythmFinish('EARLY_OR_LATE',Math.max(0,Math.min(rhythm.pattern.length-1,nearest)));return}
-      var delta=now-(rhythm.phaseStartAt+nearest*duration),absolute=Math.abs(delta);if(absolute>RHYTHM_CONFIG.judgmentWindowMs){rhythmFinish('EARLY_OR_LATE',nearest);return}
+      if(rhythm.pattern[nearest]===null){var rescued=[nearest-1,nearest+1].filter(function(index){if(index<0||index>=rhythm.pattern.length||rhythm.pattern[index]!==fruitId||rhythm.consumed[index])return false;var distance=Math.abs(now-(rhythm.phaseStartAt+index*duration));return distance<=duration/2+RHYTHM_CONFIG.restBoundaryGraceMs}).sort(function(left,right){return Math.abs(now-(rhythm.phaseStartAt+left*duration))-Math.abs(now-(rhythm.phaseStartAt+right*duration))});if(rescued.length){nearest=rescued[0];usedRestGrace=true}}
+      var delta=now-(rhythm.phaseStartAt+nearest*duration),absolute=Math.abs(delta),allowedWindow=usedRestGrace?Math.max(RHYTHM_CONFIG.judgmentWindowMs,duration/2+RHYTHM_CONFIG.restBoundaryGraceMs):RHYTHM_CONFIG.judgmentWindowMs;if(absolute>allowedWindow){rhythmFinish('EARLY_OR_LATE',nearest);return}
       if(rhythm.pattern[nearest]===null){rhythmFinish('REST_INPUT',nearest);return}
       if(rhythm.consumed[nearest]){if(now-rhythm.acceptedAt[nearest]<=RHYTHM_CONFIG.debounceMs)return;rhythmFinish('EXTRA_INPUT',nearest);return}
       if(rhythm.pattern[nearest]!==fruitId){rhythmFinish('WRONG_FRUIT',nearest);return}
-      rhythm.consumed[nearest]=true;rhythm.acceptedAt[nearest]=now;var fruit=rhythmFruit(fruitId);rhythm.marks[nearest]=fruit?fruit.emoji:'✓';rhythm.feedback=absolute<=RHYTHM_CONFIG.perfectWindowMs?'PERFECT · '+Math.round(delta)+'ms':'GOOD · '+Math.round(delta)+'ms';rhythm.feedbackKind=absolute<=RHYTHM_CONFIG.perfectWindowMs?'perfect':'';rhythmSpeakFruit(fruitId);if(navigator.vibrate)navigator.vibrate(28);var button=document.querySelector('[data-rhythm-fruit="'+fruitId+'"]');if(button){button.classList.add('flash');rhythmQueue(function(){button.classList.remove('flash')},130)}rhythmPaintBeatTrack();
+      rhythm.consumed[nearest]=true;rhythm.acceptedAt[nearest]=now;var fruit=rhythmFruit(fruitId);rhythm.marks[nearest]=fruit?fruit.emoji:'✓';rhythm.feedback=usedRestGrace?'GOOD · 쉼표 경계 구제':absolute<=RHYTHM_CONFIG.perfectWindowMs?'PERFECT · '+Math.round(delta)+'ms':'GOOD · '+Math.round(delta)+'ms';rhythm.feedbackKind=absolute<=RHYTHM_CONFIG.perfectWindowMs&&!usedRestGrace?'perfect':'';rhythmSpeakFruit(fruitId);if(navigator.vibrate)navigator.vibrate(28);var button=document.querySelector('[data-rhythm-fruit="'+fruitId+'"]');if(button){button.classList.add('flash');rhythmQueue(function(){button.classList.remove('flash')},130)}rhythmPaintBeatTrack();
     }
     function renderRhythmPractice(){
       var rhythm=app.rhythm;if(!rhythm)return;var game=el('game');app.busy=false;el('leave').disabled=false;el('leave').textContent='나가기';
       if(rhythm.phase==='RESULT'){
-        game.innerHTML='<div class="rhythm-result"><div class="result-emoji">🍉</div><span class="micro-label">SOLO PRACTICE RESULT</span><h2>'+esc(rhythm.failureTitle)+'</h2><p>'+esc(rhythmFailureLabel(rhythm.failureReason))+' · 1인 연습은 감점하지 않아요.</p><div class="rhythm-result-grid"><div><span>성공한 턴</span><b>'+rhythm.completedTurns+'</b></div><div><span>도달 난이도</span><b>'+rhythm.maxLevel+'</b></div><div><span>최고 속도</span><b>'+rhythm.maxBpm+'</b></div></div></div><div class="panel"><div class="result-actions"><button id="rhythmRestart" class="button">다시 시작</button><button id="rhythmExit" class="button dark">다른 게임 고르기</button></div><p class="waiting-copy">현재 판정창 ±'+RHYTHM_CONFIG.judgmentWindowMs+'ms · 플레이 후 체감을 알려주세요.</p></div>';
+        game.innerHTML='<div class="rhythm-result"><div class="result-emoji">🍉</div><span class="micro-label">SOLO PRACTICE RESULT</span><h2>'+esc(rhythm.failureTitle)+'</h2><p>'+esc(rhythmFailureLabel(rhythm.failureReason))+' · 1인 연습은 감점하지 않아요.</p><div class="rhythm-result-grid"><div><span>성공한 턴</span><b>'+rhythm.completedTurns+'</b></div><div><span>도달 난이도</span><b>'+rhythm.maxLevel+'</b></div><div><span>최고 속도</span><b>'+rhythm.maxBpm+'</b></div></div></div><div class="panel"><div class="result-actions"><button id="rhythmRestart" class="button">다시 시작</button><button id="rhythmExit" class="button dark">다른 게임 고르기</button></div><p class="waiting-copy">현재 판정창 ±'+RHYTHM_CONFIG.judgmentWindowMs+'ms · 쉼표 경계 구제 '+RHYTHM_CONFIG.restBoundaryGraceMs+'ms</p></div>';
         el('rhythmRestart').onclick=startRhythmPractice;el('rhythmExit').onclick=function(){rhythmStop(true)};return;
       }
       var phaseTitle=rhythm.phase==='COUNTDOWN'?'4박 뒤 시작':rhythm.phase==='PREP'?'2박 동안 박자 준비':'LEVEL '+rhythm.level+' · 내 차례';var phaseCopy=rhythm.phase==='COUNTDOWN'?'소리를 켜고 박자를 느껴보세요.':rhythm.phase==='PREP'?'과일 위치는 바뀌지 않아요.':'박자에 맞는 과일을 눌러주세요.';
