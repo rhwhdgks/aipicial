@@ -35,7 +35,7 @@ export const RHYTHM_PATTERNS = [
 ] as const satisfies readonly (readonly (RhythmFruit | null)[])[];
 
 export const RHYTHM_CLIENT_CONFIG = {
-  baseBpm: 80,
+  baseBpm: 100,
   maximumBpm: 130,
   bpmStepAfterCycle: 10,
   countInBeats: 4,
