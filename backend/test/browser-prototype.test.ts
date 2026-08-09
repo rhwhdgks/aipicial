@@ -22,13 +22,16 @@ async function api(
   return { response, body: await response.json() };
 }
 
-async function create(displayName: string): Promise<JoinPayload> {
+async function create(
+  displayName: string,
+  installId = crypto.randomUUID(),
+): Promise<JoinPayload> {
   const { response, body } = await api("/dev/api/rooms", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       displayName,
-      installId: crypto.randomUUID(),
+      installId,
       ageConfirmed: true,
       aiConsentAccepted: true,
     }),
@@ -37,13 +40,17 @@ async function create(displayName: string): Promise<JoinPayload> {
   return body as JoinPayload;
 }
 
-async function join(code: string, displayName: string): Promise<JoinPayload> {
+async function join(
+  code: string,
+  displayName: string,
+  installId = crypto.randomUUID(),
+): Promise<JoinPayload> {
   const { response, body } = await api(`/dev/api/rooms/${code}/join`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       displayName,
-      installId: crypto.randomUUID(),
+      installId,
       ageConfirmed: true,
       aiConsentAccepted: true,
     }),
@@ -54,7 +61,7 @@ async function join(code: string, displayName: string): Promise<JoinPayload> {
 
 async function action(
   participant: JoinPayload,
-  name: "start" | "choice" | "answer" | "judge" | "lobby" | "end",
+  name: "start" | "choice" | "answer" | "judge" | "lobby" | "end" | "leave",
   body: Record<string, unknown> = {},
 ) {
   return api(`/dev/api/rooms/${participant.roomCode}/${name}`, {
@@ -77,6 +84,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("비공개 테스트 암호");
     expect(html).toContain("aipicial-session");
     expect(html).toContain("초대 링크");
+    expect(html).toContain("나가기");
   });
 
   it("fails a deployed private playtest closed until the admission password matches", async () => {
@@ -439,6 +447,245 @@ describe("browser multiplayer prototype", () => {
     const nonHost = await action(second, "start");
     expect(nonHost.response.status).toBe(400);
     expect(nonHost.body).toEqual({ error: "NOT_HOST" });
+  });
+
+  it("transfers host authority, preserves accepted input, and allows re-entry", async () => {
+    const hostInstallId = crypto.randomUUID();
+    const host = await create("이전방장", hostInstallId);
+    const second = await join(host.roomCode, "새방장");
+    const third = await join(host.roomCode, "셋째");
+
+    expect((await action(host, "start", { gameId: "SAL" })).response.status).toBe(200);
+    for (const [participant, answer] of [
+      [host, "먼저 제출한 답은 나가도 살아남는다"],
+      [second, "방장 권한은 다음 사람에게 넘어간다"],
+      [third, "셋째 답변도 그대로 판정에 들어간다"],
+    ] as const) {
+      expect((await action(participant, "answer", { answer })).response.status).toBe(200);
+    }
+
+    const left = await action(host, "leave");
+    expect(left.response.status).toBe(200);
+    expect(left.body).toEqual({ left: true });
+
+    const oldToken = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(oldToken.response.status).toBe(404);
+
+    const transferred = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${second.token}` },
+    });
+    expect(transferred.response.status).toBe(200);
+    expect(transferred.body.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          participantId: host.participantId,
+          isHost: false,
+          left: true,
+          submitted: true,
+        }),
+        expect.objectContaining({
+          participantId: second.participantId,
+          isHost: true,
+          left: false,
+        }),
+      ]),
+    );
+
+    const judged = await action(second, "judge");
+    expect(judged.response.status).toBe(200);
+    expect(judged.body.state).toBe("RESULTS");
+    expect(judged.body.results).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: host.participantId }),
+      ]),
+    );
+    expect(judged.body.standings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: host.participantId, left: true }),
+      ]),
+    );
+
+    expect((await action(second, "lobby")).body.state).toBe("LOBBY");
+    const rejoined = await join(host.roomCode, "이전방장", hostInstallId);
+    expect(rejoined.participantId).not.toBe(host.participantId);
+    expect(rejoined.snapshot.participants.filter((participant: any) => !participant.left))
+      .toHaveLength(3);
+    expect(rejoined.snapshot.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: host.participantId, left: true }),
+        expect.objectContaining({ participantId: rejoined.participantId, left: false }),
+        expect.objectContaining({ participantId: second.participantId, isHost: true }),
+      ]),
+    );
+    expect((await action(second, "start", { gameId: "SAL" })).response.status).toBe(200);
+  });
+
+  it("releases an eight-player seat when a participant leaves", async () => {
+    const host = await create("만원방장");
+    const guests: JoinPayload[] = [];
+    for (let index = 1; index <= 7; index += 1) {
+      guests.push(await join(host.roomCode, `손님${index}`));
+    }
+    const leaving = guests[6]!;
+    expect((await action(leaving, "leave")).body).toEqual({ left: true });
+    expect((await action(leaving, "leave")).body).toEqual({ left: true });
+
+    const replacement = await join(host.roomCode, "교체손님");
+    expect(replacement.snapshot.participants.filter((participant: any) => !participant.left))
+      .toHaveLength(8);
+    expect(replacement.snapshot.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: leaving.participantId, left: true }),
+        expect.objectContaining({ participantId: replacement.participantId, left: false }),
+      ]),
+    );
+  });
+
+  it("restores a null host when the first eligible participant re-enters", async () => {
+    const installId = crypto.randomUUID();
+    const host = await create("홀로방장", installId);
+    expect((await action(host, "leave")).body).toEqual({ left: true });
+
+    const rejoined = await join(host.roomCode, "홀로방장", installId);
+    expect(rejoined.snapshot.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: host.participantId, left: true, isHost: false }),
+        expect.objectContaining({
+          participantId: rejoined.participantId,
+          left: false,
+          isHost: true,
+        }),
+      ]),
+    );
+  });
+
+  it("gives a disconnected host 30 seconds before transferring authority", async () => {
+    const host = await create("연결방장");
+    const second = await join(host.roomCode, "연결둘째");
+    await join(host.roomCode, "연결셋째");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+
+    await runInDurableObject(room, async (instance, state) => {
+      const socket = {
+        deserializeAttachment: () => ({
+          participantId: host.participantId,
+          socketGeneration: 0,
+        }),
+        close: () => undefined,
+      } as unknown as WebSocket;
+      await instance.webSocketClose(socket, 1000, "test disconnect");
+      const participant = state.storage.sql
+        .exec<{ presence: string }>(
+          "SELECT presence FROM participants WHERE participant_id = ?",
+          host.participantId,
+        )
+        .toArray()[0];
+      expect(participant?.presence).toBe("DISCONNECTED_GRACE");
+      const due = state.storage.sql
+        .exec<{ due_at_ms: number }>(
+          `SELECT due_at_ms FROM due_events
+            WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
+          host.participantId,
+        )
+        .toArray()[0];
+      expect(due?.due_at_ms).toBeGreaterThanOrEqual(Date.now() + 29_000);
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
+        Date.now() - 1,
+        host.participantId,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+
+    const duringGrace = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${second.token}` },
+    });
+    expect(duringGrace.body.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          participantId: host.participantId,
+          isHost: true,
+          connected: false,
+        }),
+        expect.objectContaining({ participantId: second.participantId, isHost: false }),
+      ]),
+    );
+
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    const transferred = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${second.token}` },
+    });
+    expect(transferred.body.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: host.participantId, isHost: false }),
+        expect.objectContaining({ participantId: second.participantId, isHost: true }),
+      ]),
+    );
+  });
+
+  it("cancels host transfer when the same session reconnects during grace", async () => {
+    const host = await create("복귀방장");
+    const second = await join(host.roomCode, "복귀둘째");
+    await join(host.roomCode, "복귀셋째");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+
+    await runInDurableObject(room, async (instance) => {
+      const socket = {
+        deserializeAttachment: () => ({
+          participantId: host.participantId,
+          socketGeneration: 0,
+        }),
+        close: () => undefined,
+      } as unknown as WebSocket;
+      await instance.webSocketClose(socket, 1000, "temporary disconnect");
+    });
+
+    const response = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/ws?token=${encodeURIComponent(host.token)}`,
+      { headers: { Upgrade: "websocket" } },
+    );
+    expect(response.status).toBe(101);
+    response.webSocket?.accept();
+
+    await runInDurableObject(room, async (_instance, state) => {
+      const participant = state.storage.sql
+        .exec<{ presence: string; prototype_socket_generation: number }>(
+          `SELECT presence, prototype_socket_generation FROM participants
+            WHERE participant_id = ?`,
+          host.participantId,
+        )
+        .toArray()[0];
+      expect(participant).toEqual({
+        presence: "CONNECTED",
+        prototype_socket_generation: 1,
+      });
+      const pendingTransfers = state.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM due_events
+            WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
+          host.participantId,
+        )
+        .toArray()[0]?.count;
+      expect(pendingTransfers).toBe(0);
+    });
+
+    const snapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${second.token}` },
+    });
+    expect(snapshot.body.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          participantId: host.participantId,
+          isHost: true,
+          connected: true,
+        }),
+        expect.objectContaining({ participantId: second.participantId, isHost: false }),
+      ]),
+    );
+    response.webSocket?.close(1000, "test complete");
   });
 
   it("freezes host-ended final standings with common ranks and reconnect recovery", async () => {
