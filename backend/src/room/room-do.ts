@@ -81,6 +81,7 @@ const PROTOTYPE_HOST_RECONNECT_GRACE_MS = 30_000;
 const PROTOTYPE_MIN_VALID_ANSWERS = 1;
 const PROTOTYPE_BAL_MIN_VALID_CHOICES = 3;
 const PROTOTYPE_BAL_CHOICE_DURATION_MS = 10_000;
+const PROTOTYPE_ANSWER_DURATION_MS = 30_000;
 
 interface DueEventRow extends Record<string, SqlStorageValue> {
   stable_due_event_id: string;
@@ -1051,7 +1052,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       const selectedCardId = salCard?.id ?? balanceCard?.id;
       if (selectedCardId === undefined) throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
       const deadlineMs = input.serverNowMs + (
-        gameId === "BAL" ? PROTOTYPE_BAL_CHOICE_DURATION_MS : 20_000
+        gameId === "BAL" ? PROTOTYPE_BAL_CHOICE_DURATION_MS : PROTOTYPE_ANSWER_DURATION_MS
       );
       const requestedJudgeMode = this.prototypeRequestedJudgeMode();
       this.ctx.storage.sql.exec("DELETE FROM prototype_round_roster");
@@ -1318,7 +1319,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           serverNowMs,
         );
       } else {
-        const deadlineMs = serverNowMs + 20_000;
+        const deadlineMs = serverNowMs + PROTOTYPE_ANSWER_DURATION_MS;
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game
               SET state = 'ANSWERING', started_at_ms = ?, deadline_ms = ?

@@ -358,7 +358,7 @@ export function prototypePage(): string {
     function updateTimer(){
       var timer=el('timer');if(!timer||!app.snapshot.deadlineMs)return;
       var remaining=Math.max(0,app.snapshot.deadlineMs-Date.now());var seconds=Math.ceil(remaining/1000);
-      var duration=app.snapshot.state==='CHOOSING'?10000:20000;
+      var duration=app.snapshot.state==='CHOOSING'?10000:30000;
       timer.textContent=seconds+'s';timer.style.setProperty('--progress',Math.min(1,remaining/duration));timer.classList.toggle('danger',seconds<=5);
       if(remaining===0){var judge=el('judge'),mine=me(),phaseKey=app.snapshot.roundId+':'+app.snapshot.state;var canAdvance=app.snapshot.gameId==='BAL'||submittedCount()>=(app.snapshot.minimumValidAnswers||1);if(canAdvance&&mine&&mine.isHost&&app.autoJudgeRound!==phaseKey){app.autoJudgeRound=phaseKey;if(judge){judge.disabled=false;judge.textContent='결과 공개 중…'}action('judge',null,judge,'결과 공개 중…')}}
     }

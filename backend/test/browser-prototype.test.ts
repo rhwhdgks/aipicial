@@ -169,7 +169,9 @@ describe("browser multiplayer prototype", () => {
       isHost: true,
     });
 
+    const beforeStartMs = Date.now();
     const started = await action(host, "start");
+    const afterStartMs = Date.now();
     expect(started.response.status).toBe(200);
     expect(started.body).toMatchObject({
       prototype: true,
@@ -180,6 +182,8 @@ describe("browser multiplayer prototype", () => {
     });
     expect(started.body.prompt).toEqual(expect.any(String));
     expect(started.body.results).toEqual([]);
+    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 30_000);
+    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 30_000);
 
     for (const [participant, answer] of [
       [host, "설명서를 접어서 구조 신호를 보낸다"],
@@ -341,13 +345,21 @@ describe("browser multiplayer prototype", () => {
 
     expect((await action(host, "choice", { side: "A" })).body.state).toBe("CHOOSING");
     expect((await action(second, "choice", { side: "A" })).body.state).toBe("CHOOSING");
+    const beforeArgumentsMs = Date.now();
     const choicesComplete = await action(third, "choice", { side: "B" });
+    const afterArgumentsMs = Date.now();
     expect(choicesComplete.body).toMatchObject({
       state: "ANSWERING",
       gameId: "BAL",
       requiredSubmissionCount: 3,
     });
     expect(choicesComplete.body.myChoice).toBe("B");
+    expect(choicesComplete.body.deadlineMs).toBeGreaterThanOrEqual(
+      beforeArgumentsMs + 30_000,
+    );
+    expect(choicesComplete.body.deadlineMs).toBeLessThanOrEqual(
+      afterArgumentsMs + 30_000,
+    );
 
     for (const [participant, answer] of [
       [host, "절대 꺼지지 않으면 위급할 때 연락 수단만큼은 보장된다"],
