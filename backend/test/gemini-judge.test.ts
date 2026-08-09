@@ -182,6 +182,65 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("teamViewBA");
   });
 
+  it("accepts a two-person balance judgment with one candidate per side", async () => {
+    let requestBody = "";
+    const fetcher: typeof fetch = async (_input, init) => {
+      requestBody = String(init?.body);
+      return Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({
+            personalScores: [
+              {
+                participantId: "p2",
+                persuasive: 30,
+                hardToRebut: 21,
+                novelAngle: 14,
+                concisePoint: 8,
+                feedback: "장기 효용을 간결하게 설명했어요.",
+              },
+              {
+                participantId: "p1",
+                persuasive: 32,
+                hardToRebut: 23,
+                novelAngle: 13,
+                concisePoint: 9,
+                feedback: "당장 얻는 효용을 분명하게 설명했어요.",
+              },
+            ],
+            teamScoresAB: {
+              sideA: { persuasive: 32, hardToRebut: 23, novelAngle: 13, concisePoint: 9 },
+              sideB: { persuasive: 30, hardToRebut: 21, novelAngle: 14, concisePoint: 8 },
+            },
+            teamScoresBA: {
+              sideA: { persuasive: 31, hardToRebut: 23, novelAngle: 13, concisePoint: 9 },
+              sideB: { persuasive: 30, hardToRebut: 22, novelAngle: 14, concisePoint: 8 },
+            },
+          }) }] },
+        }],
+      });
+    };
+
+    const result = await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택 받기",
+      optionB: "1년에 한 번 큰 혜택 받기",
+      candidates: [
+        { participantId: "p1", selectedOption: "A", argument: "매일 바로 쓸 수 있다" },
+        { participantId: "p2", selectedOption: "B", argument: "기다리면 이득이 더 크다" },
+      ],
+      sampleA: ["매일 바로 쓸 수 있다"],
+      sampleB: ["기다리면 이득이 더 크다"],
+      fetcher,
+    });
+
+    expect(result.personalScores.map((score) => score.participantId)).toEqual(["p1", "p2"]);
+    expect(result.teamScoresAB.sideA.persuasive).toBe(32);
+    expect(requestBody).toContain('"minItems":2');
+    expect(requestBody).toContain('"maxItems":2');
+  });
+
   it("sends one ACT JPEG and accepts an exact safety-scored response", async () => {
     let requestBody = "";
     const fetcher: typeof fetch = async (_input, init) => {

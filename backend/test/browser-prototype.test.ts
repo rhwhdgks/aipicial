@@ -384,6 +384,47 @@ describe("browser multiplayer prototype", () => {
       .not.toHaveLength(0);
   });
 
+  it("judges a two-person balance trial with one argument per side", async () => {
+    const host = await create("2인재판장");
+    const second = await join(host.roomCode, "2인상대");
+
+    const started = await action(host, "start", { gameId: "BAL" });
+    expect(started.body).toMatchObject({
+      state: "CHOOSING",
+      gameId: "BAL",
+      requiredSubmissionCount: 2,
+    });
+    expect((await action(host, "choice", { side: "A" })).body.state).toBe("CHOOSING");
+    const split = await action(second, "choice", { side: "B" });
+    expect(split.body).toMatchObject({
+      state: "ANSWERING",
+      requiredSubmissionCount: 2,
+    });
+
+    expect((await action(host, "answer", { answer: "A는 매일 바로 쓸 수 있어서 좋다" }))
+      .response.status).toBe(200);
+    expect((await action(second, "answer", { answer: "B는 오래 쓸수록 이득이 더 커진다" }))
+      .response.status).toBe(200);
+    const judged = await action(host, "judge");
+
+    expect(judged.response.status).toBe(200);
+    expect(judged.body.state).toBe("RESULTS");
+    expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(judged.body.roundOutcome);
+    expect(judged.body.results).toHaveLength(2);
+    expect(judged.body.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        participantId: host.participantId,
+        side: "A",
+        isRepresentative: true,
+      }),
+      expect.objectContaining({
+        participantId: second.participantId,
+        side: "B",
+        isRepresentative: true,
+      }),
+    ]));
+  });
+
   it("uploads, judges, privately reveals, and deletes an ACT photo round", async () => {
     const host = await create("연기방장");
     const second = await join(host.roomCode, "연기둘째");
