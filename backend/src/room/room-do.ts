@@ -2228,6 +2228,12 @@ export class RoomDurableObject extends DurableObject<Env> {
               code: outcome.reason instanceof PrototypeGeminiError
                 ? outcome.reason.code
                 : "UNKNOWN",
+              providerHttpStatus: outcome.reason instanceof PrototypeGeminiError
+                ? outcome.reason.providerHttpStatus
+                : null,
+              providerErrorStatus: outcome.reason instanceof PrototypeGeminiError
+                ? outcome.reason.providerErrorStatus
+                : null,
             });
             providerFailed = true;
           }
@@ -2727,6 +2733,12 @@ export class RoomDurableObject extends DurableObject<Env> {
               code: outcome.reason instanceof PrototypeGeminiError
                 ? outcome.reason.code
                 : "UNKNOWN",
+              providerHttpStatus: outcome.reason instanceof PrototypeGeminiError
+                ? outcome.reason.providerHttpStatus
+                : null,
+              providerErrorStatus: outcome.reason instanceof PrototypeGeminiError
+                ? outcome.reason.providerErrorStatus
+                : null,
             });
             providerFailed = true;
           }

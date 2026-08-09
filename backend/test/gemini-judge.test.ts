@@ -422,6 +422,55 @@ describe("prototype Gemini judge adapter", () => {
     expect(result).toMatchObject({ participantId: "actor-1", topicClear: 42 });
   });
 
+  it("retries a rejected ACT image request and preserves safe provider diagnostics", async () => {
+    let attempts = 0;
+    const result = await judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "주제",
+      jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      fetcher: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return Response.json({
+            error: { status: "INVALID_ARGUMENT", message: "Unable to process input image" },
+          }, { status: 400 });
+        }
+        return Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({
+              participantId: "actor-1",
+              topicClear: 40,
+              expression: 30,
+              creativeFun: 8,
+              feedback: "두 번째 판정에서 표정과 동작을 또렷하게 읽었어요.",
+              safetyFlag: "ALLOW",
+            }) }] },
+          }],
+        });
+      },
+    });
+    expect(attempts).toBe(2);
+    expect(result.topicClear).toBe(40);
+
+    await expect(judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "주제",
+      jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      fetcher: async () => Response.json({
+        error: { status: "INVALID_ARGUMENT", message: "image_safety" },
+      }, { status: 400 }),
+    })).rejects.toMatchObject({
+      message: "GEMINI_SAFETY_BLOCK",
+      providerHttpStatus: 400,
+      providerErrorStatus: "INVALID_ARGUMENT",
+    });
+  });
+
   it("accepts only an exact boolean LIAR semantic response", async () => {
     let requestBody = "";
     const result = await judgeLiarGuessWithGemini({

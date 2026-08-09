@@ -58,7 +58,11 @@ export interface PrototypeBalanceJudgeResult {
 }
 
 export class PrototypeGeminiError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly providerHttpStatus: number | null = null,
+    readonly providerErrorStatus: string | null = null,
+  ) {
     super(code);
     this.name = "PrototypeGeminiError";
   }
@@ -97,6 +101,51 @@ function geminiResponseWasContentBlocked(payload: GeminiGenerateContentResponse)
   }
   const finishReason = payload.candidates?.[0]?.finishReason;
   return finishReason !== undefined && GEMINI_CONTENT_BLOCK_FINISH_REASONS.has(finishReason);
+}
+
+const GEMINI_HTTP_CONTENT_BLOCK_MARKERS = [
+  "SAFETY",
+  "BLOCKLIST",
+  "PROHIBITED_CONTENT",
+  "SPII",
+  "IMAGE_SAFETY",
+  "IMAGE_PROHIBITED_CONTENT",
+  "CONTENT_BLOCKED",
+  "ESCALATION",
+] as const;
+
+async function actGeminiHttpError(response: Response): Promise<PrototypeGeminiError> {
+  let providerErrorStatus: string | null = null;
+  let diagnosticText = "";
+  try {
+    const raw = await response.text();
+    if (raw.length <= 16_000) {
+      diagnosticText = raw.toUpperCase();
+      const parsed = JSON.parse(raw) as { readonly error?: { readonly status?: unknown } };
+      const status = parsed.error?.status;
+      if (typeof status === "string" && /^[A-Z0-9_]{1,80}$/u.test(status)) {
+        providerErrorStatus = status;
+      }
+    }
+  } catch {
+    // Error bodies are diagnostics only; never make parsing them a second failure.
+  }
+  if (GEMINI_HTTP_CONTENT_BLOCK_MARKERS.some((marker) => diagnosticText.includes(marker))) {
+    return new PrototypeGeminiError(
+      "GEMINI_SAFETY_BLOCK",
+      response.status,
+      providerErrorStatus,
+    );
+  }
+  return new PrototypeGeminiError(
+    response.status === 429
+      ? "GEMINI_RATE_LIMITED"
+      : response.status >= 500
+        ? "GEMINI_PROVIDER_UNAVAILABLE"
+        : "GEMINI_REQUEST_REJECTED",
+    response.status,
+    providerErrorStatus,
+  );
 }
 
 const SYSTEM_INSTRUCTION = `You are the judge for a Korean party game called 한줄로 살아남기.
@@ -511,13 +560,7 @@ async function judgeActPhotoOnce(
     clearTimeout(timeout);
   }
   if (!response.ok) {
-    throw new PrototypeGeminiError(
-      response.status === 429
-        ? "GEMINI_RATE_LIMITED"
-        : response.status >= 500
-          ? "GEMINI_PROVIDER_UNAVAILABLE"
-          : "GEMINI_REQUEST_REJECTED",
-    );
+    throw await actGeminiHttpError(response);
   }
   const responseText = await response.text();
   if (responseText.length > 32_000) {
@@ -544,6 +587,7 @@ const RETRYABLE_ACT_ERROR_CODES = new Set([
   "GEMINI_NETWORK_OR_TIMEOUT",
   "GEMINI_RATE_LIMITED",
   "GEMINI_PROVIDER_UNAVAILABLE",
+  "GEMINI_REQUEST_REJECTED",
   "GEMINI_RESPONSE_INVALID_JSON",
   "GEMINI_RESPONSE_EMPTY",
   "GEMINI_ACT_INVALID_JSON",
@@ -566,7 +610,8 @@ export async function judgeActPhotoWithGemini(
     if (
       error.code === "GEMINI_NETWORK_OR_TIMEOUT" ||
       error.code === "GEMINI_RATE_LIMITED" ||
-      error.code === "GEMINI_PROVIDER_UNAVAILABLE"
+      error.code === "GEMINI_PROVIDER_UNAVAILABLE" ||
+      error.code === "GEMINI_REQUEST_REJECTED"
     ) {
       await new Promise((resolve) => setTimeout(resolve, 300));
     }
