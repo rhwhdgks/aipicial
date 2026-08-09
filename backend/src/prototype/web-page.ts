@@ -124,7 +124,7 @@ export function prototypePage(): string {
     <section id="landing">
       <p class="eyebrow">브라우저 프로토타입</p>
       <h1 class="hero">한 줄이면 충분해.<br><span>나머진 AI피셜.</span></h1>
-      <p class="lead">사진 한 장 연기와 밸런스 재판. 친구들의 표현과 변론을 모아 AI가 순위를 정합니다.</p>
+      <p class="lead">사진 한 장 연기와 지옥의 밸런스게임. 친구들의 표현과 변론을 모아 AI가 순위를 정합니다.</p>
       <div class="steps" aria-label="게임 방법">
         <div class="step"><b>01</b><span>방을 만들고<br>코드를 공유</span></div>
         <div class="step"><b>02</b><span>하고 싶은<br>게임 선택</span></div>
@@ -327,7 +327,7 @@ export function prototypePage(): string {
       if(s.state==='LOBBY'){
         var activeCount=s.participants.filter(function(p){return !p.left&&p.connected}).length;var enough=activeCount>=s.minimumPlayers;
         var actCard='<span class="game-icon">◉</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>같은 순간을 사진 한 장으로 연기하고 표현력을 겨뤄요.</p>';
-        var balCard='<span class="game-icon">⚖</span><span class="game-arrow">→</span><strong>AI 밸런스 재판</strong><p>2명부터 서로 다른 선택을 변론해 AI 판정을 받아요. 혼자서는 흐름을 연습할 수 있어요.</p>';
+        var balCard='<span class="game-icon">⚖</span><span class="game-arrow">→</span><strong>지옥의 밸런스게임</strong><p>2명부터 서로 다른 선택을 변론해 AI 판정을 받아요. 혼자서는 흐름을 연습할 수 있어요.</p>';
         var lobbyGuide=activeCount===1?'혼자 테스트 중이에요. 한 명만 더 오면 실제 대결이 가능해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
         html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
@@ -336,7 +336,7 @@ export function prototypePage(): string {
       }
       if(s.state==='CHOOSING'){
         var chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();
-        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · AI 밸런스 재판</span></div><div id="timer" class="timer">--</div></div><div class="prompt">둘 중 하나를 골라라</div></div>';
+        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 지옥의 밸런스게임</span></div><div id="timer" class="timer">--</div></div><div class="prompt">둘 중 하나를 골라라</div></div>';
         html+='<div class="panel"><span class="micro-label">SECRET CHOICE</span><h2 style="margin:0;font-size:24px">선택은 아직 비공개예요</h2><div class="balance-options"><button class="balance-option '+(chosenA?'selected':'')+'" data-side="A" '+(chose?'disabled':'')+'><b>A</b><span>'+esc(s.optionA)+'</span></button><button class="balance-option side-b '+(chosenB?'selected':'')+'" data-side="B" '+(chose?'disabled':'')+'><b>B</b><span>'+esc(s.optionB)+'</span></button></div>';
         if(chose)html+='<div class="locked" style="padding:17px"><h3>선택을 잠갔어요</h3><p>모두 고른 뒤에도 어느 쪽이 몇 명인지는 공개되지 않아요.</p></div>';
         html+='<div class="section-head" style="margin-top:20px;margin-bottom:10px"><div><span class="micro-label">CHOICES</span><h2 style="font-size:20px">'+choiceDone+' / '+s.requiredSubmissionCount+' 선택</h2></div></div><div class="progress"><span style="width:'+(choiceDone/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false)+'</div>';
@@ -375,7 +375,7 @@ export function prototypePage(): string {
         var submitted=mine&&mine.submitted;var done=submittedCount();var allDone=done>=s.requiredSubmissionCount;var isBalance=s.gameId==='BAL';
         if(isBalance){
           var selectedText=s.myChoice==='A'?s.optionA:s.myChoice==='B'?s.optionB:'',aiOpponent=!!s.prompt;
-          html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · AI 밸런스 재판</span></div><div id="timer" class="timer">--</div></div><span class="side-label '+(s.myChoice==='B'?'side-b':'')+'">'+esc(s.myChoice||'—')+'</span><div class="prompt">'+esc(selectedText||'선택 시간 종료')+'</div>'+(aiOpponent?'<div class="locked" style="margin-top:18px;text-align:left"><span class="micro-label">AI OPPONENT</span><h3>반대편의 주장</h3><p>“'+esc(s.prompt)+'”</p></div>':'')+'</div>';
+          html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 지옥의 밸런스게임</span></div><div id="timer" class="timer">--</div></div><span class="side-label '+(s.myChoice==='B'?'side-b':'')+'">'+esc(s.myChoice||'—')+'</span><div class="prompt">'+esc(selectedText||'선택 시간 종료')+'</div>'+(aiOpponent?'<div class="locked" style="margin-top:18px;text-align:left"><span class="micro-label">AI OPPONENT</span><h3>반대편의 주장</h3><p>“'+esc(s.prompt)+'”</p></div>':'')+'</div>';
         }else html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 이걸 살리네</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(s.prompt)+'</div></div>';
         html+='<div class="panel">';
         if(isBalance&&!s.myChoice)html+='<div class="locked"><span class="locked-icon">—</span><h3>선택 시간이 지났어요</h3><p>이번 판은 0점으로 관전하고 다음 판부터 다시 참여할 수 있어요.</p></div>';

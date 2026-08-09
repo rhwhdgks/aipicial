@@ -113,6 +113,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain('<button class="game-card" data-game="ACT"');
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
+    expect(html).toContain("지옥의 밸런스게임");
+    expect(html).not.toContain("AI 밸런스 재판");
     expect(html).not.toContain('<button class="game-card" data-game="SAL"');
     expect(html).not.toContain('<button class="game-card" data-game="LIAR"');
     expect(html).not.toContain('capture="user"');
