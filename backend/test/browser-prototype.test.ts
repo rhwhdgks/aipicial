@@ -109,6 +109,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("navigator.mediaDevices.getUserMedia");
     expect(html).toContain('id="cameraPreview"');
     expect(html).toContain("전·후면 전환");
+    expect(html).toContain("긴 변 640px 이하 JPEG");
+    expect(html).toContain("Math.min(1,640/longest)");
     expect(html).not.toContain('capture="user"');
   });
 

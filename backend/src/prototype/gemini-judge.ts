@@ -513,7 +513,7 @@ async function judgeActPhotoOnce(
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort("prototype-gemini-act-timeout"),
-    input.timeoutMs ?? 12_000,
+    input.timeoutMs ?? 35_000,
   );
   let response: Response;
   try {
@@ -555,7 +555,9 @@ async function judgeActPhotoOnce(
       },
     );
   } catch {
-    throw new PrototypeGeminiError("GEMINI_NETWORK_OR_TIMEOUT");
+    throw new PrototypeGeminiError(
+      controller.signal.aborted ? "GEMINI_TIMEOUT" : "GEMINI_NETWORK_OR_TIMEOUT",
+    );
   } finally {
     clearTimeout(timeout);
   }

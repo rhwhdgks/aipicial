@@ -459,6 +459,29 @@ describe("prototype Gemini judge adapter", () => {
     });
   });
 
+  it("allows one longer ACT request but does not retry after its deadline", async () => {
+    let attempts = 0;
+    await expect(judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "주제",
+      jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      timeoutMs: 5,
+      fetcher: async (_input, init) => {
+        attempts += 1;
+        return await new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => reject(new Error("aborted by test deadline")),
+            { once: true },
+          );
+        });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+    expect(attempts).toBe(1);
+  });
+
   it("accepts only an exact boolean LIAR semantic response", async () => {
     let requestBody = "";
     const result = await judgeLiarGuessWithGemini({
