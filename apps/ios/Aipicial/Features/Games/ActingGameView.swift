@@ -30,6 +30,10 @@ struct ActingGameView: View {
                 Text(snapshot.prompt ?? "주제를 표현해주세요")
                     .font(.largeTitle.bold())
 
+                Text("얼굴·손·상반신만으로 표현해보세요. 타인의 얼굴, 읽을 수 있는 개인정보, 위험한 소품은 넣지 마세요.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
                 if !snapshot.myPhotoConsentAccepted {
                     consentContent
                 } else if snapshot.me?.submitted == true {
@@ -53,11 +57,21 @@ struct ActingGameView: View {
 
                 if snapshot.me?.isHost == true {
                     let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
-                    Button("AI피셜 결과 공개") {
-                        Task { await store.judge() }
+                    let complete = submitted >= snapshot.requiredSubmissionCount
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(
+                            complete
+                                ? "모든 사진이 도착했어요."
+                                : "전원 촬영 또는 제한시간 종료 후 자동으로 진행해요."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        Button("AI피셜 결과 공개") {
+                            Task { await store.judge() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(store.isBusy || !complete)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(store.isBusy || submitted < snapshot.requiredSubmissionCount)
                 }
             }
             .padding(20)
@@ -152,7 +166,10 @@ struct ActingGameView: View {
                 .disabled(store.isBusy)
             }
         } else {
-            CameraPreview(session: camera.session)
+            CameraPreview(
+                session: camera.session,
+                mirrored: camera.isUsingFrontCamera
+            )
                 .frame(height: 420)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .privacySensitive()
@@ -174,6 +191,13 @@ struct ActingGameView: View {
                 .disabled(!camera.isRunning)
             }
 
+            if camera.isRunning {
+                Button("카메라 닫기") {
+                    camera.stop()
+                }
+                .buttonStyle(.bordered)
+            }
+
             if !camera.isRunning {
                 Button("카메라 다시 켜기") {
                     Task {
@@ -193,6 +217,11 @@ struct ActingGameView: View {
         Text("사진은 긴 변 640px 이하 JPEG로 다시 만들고 메타데이터를 제거해 500KB 이하만 전송합니다.")
             .font(.caption)
             .foregroundStyle(.secondary)
+
+        if store.isBusy {
+            ProgressView("사진을 안전하게 전송하는 중…")
+                .tint(.pink)
+        }
     }
 
     private func capture() async {

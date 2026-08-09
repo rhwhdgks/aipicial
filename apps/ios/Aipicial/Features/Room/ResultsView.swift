@@ -5,6 +5,7 @@ struct ResultsView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
     @State private var confirmsEndParty = false
+    @State private var rhythmResultAudio: RhythmAudioEngine?
 
     var body: some View {
         ScrollView {
@@ -12,14 +13,15 @@ struct ResultsView: View {
                 resultHeader
 
                 if snapshot.gameId != .rhythm, snapshot.state == .results {
-                    JudgeModeBadge(mode: snapshot.judgeMode)
+                    JudgeModeBadge(mode: snapshot.judgeMode, roundOutcome: snapshot.roundOutcome)
                 }
 
                 if snapshot.state == .results {
                     roundResults
                 }
 
-                Text("누적 순위").font(.title2.bold())
+                Text(snapshot.state == .finalResults ? "최종 순위" : "누적 순위")
+                    .font(.title2.bold())
                 standings
 
                 if snapshot.state == .finalResults {
@@ -61,6 +63,19 @@ struct ResultsView: View {
             }
             Button("취소", role: .cancel) {}
         }
+        .task(id: rhythmResultSoundKey) {
+            guard snapshot.state == .results, snapshot.gameId == .rhythm else { return }
+            let engine = RhythmAudioEngine()
+            rhythmResultAudio = engine
+            engine.playFailure()
+            UINotificationFeedbackGenerator().notificationOccurred(
+                snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? .warning : .error
+            )
+        }
+        .onDisappear {
+            rhythmResultAudio?.stop()
+            rhythmResultAudio = nil
+        }
     }
 
     @ViewBuilder
@@ -70,6 +85,14 @@ struct ResultsView: View {
             Text("최종 순위").font(.caption.bold()).foregroundStyle(.pink)
             Text(winners.map(\.displayName).joined(separator: " · ").isEmpty ? "최종 순위 없음" : winners.map(\.displayName).joined(separator: " · "))
                 .font(.largeTitle.bold())
+            Text(
+                winners.isEmpty
+                    ? "아직 지급된 점수가 없어 순위를 만들지 않았어요."
+                    : winners.count > 1
+                        ? "공동 1위로 게임을 마쳤어요."
+                        : "이번 게임의 최종 1위예요."
+            )
+            .foregroundStyle(.secondary)
         } else if snapshot.gameId == .rhythm, let rhythm = snapshot.rhythm {
             let failed = snapshot.participants.first {
                 $0.participantId == rhythm.failedParticipantId
@@ -77,13 +100,14 @@ struct ResultsView: View {
             Text("RHYTHM RESULT").font(.caption.bold()).foregroundStyle(.pink)
             Text(snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? "이번 판 무효" : "\(failed) 실패")
                 .font(.largeTitle.bold())
-            Text(snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? "점수 변화 없이 종료했어요." : "\(failureLabel(rhythm.failureReason)) · -1점")
+            Text(snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? "재접속 제한시간이 지나 점수 변화 없이 종료했어요." : "\(failureLabel(rhythm.failureReason)) · \(failed) -1점")
                 .foregroundStyle(.secondary)
             Text("성공한 턴 \(rhythm.completedTurns) · 최고 난이도 \(rhythm.level) · \(rhythm.bpm) BPM")
                 .font(.headline)
         } else if snapshot.gameId == .balance {
             Text("AI BALANCE VERDICT").font(.caption.bold()).foregroundStyle(.pink)
             Text(balanceOutcomeTitle).font(.largeTitle.bold())
+            Text(balanceOutcomeDescription).foregroundStyle(.secondary)
             if snapshot.roundOutcome == "BAL_AI_CHALLENGE", let prompt = snapshot.prompt {
                 Text("AI 상대편 주장 · “\(prompt)”").foregroundStyle(.secondary)
             }
@@ -96,6 +120,12 @@ struct ResultsView: View {
             } else {
                 Text(snapshot.roundOutcome == "VOID_MIN_PHOTOS" ? "사진 부족" : "사진 판정 실패")
                     .font(.largeTitle.bold())
+                Text(
+                    snapshot.roundOutcome == "VOID_MIN_PHOTOS"
+                        ? "필요한 사진 수를 채우지 못해 모두 0점이에요."
+                        : "사진을 안전하게 판정하지 못해 공개하지 않고 모두 0점으로 끝냈어요."
+                )
+                .foregroundStyle(.secondary)
             }
         } else {
             Text("이번 판 결과").font(.largeTitle.bold())
@@ -105,6 +135,12 @@ struct ResultsView: View {
     @ViewBuilder
     private var roundResults: some View {
         if snapshot.gameId == .balance {
+            if snapshot.results.isEmpty {
+                ContentUnavailableView(
+                    "공개할 유효 변론이 없어요",
+                    systemImage: "text.bubble"
+                )
+            }
             ForEach(snapshot.results) { result in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -131,6 +167,12 @@ struct ResultsView: View {
                     serverClockOffsetMs: store.serverClockOffsetMs
                 )
             }
+            if snapshot.results.isEmpty {
+                ContentUnavailableView(
+                    "공개할 사진과 점수가 없어요",
+                    systemImage: "photo.badge.exclamationmark"
+                )
+            }
             ForEach(snapshot.results) { result in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -145,7 +187,13 @@ struct ResultsView: View {
                             expiresAtMs: snapshot.photoRevealDeadlineMs
                         )
                     }
-                    scoreChips(result)
+                    if result.excluded == true {
+                        Text("안전 처리에서 제외되어 사진과 점수를 공개하지 않아요.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        scoreChips(result)
+                    }
                     Text(result.feedback ?? "").font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(16)
@@ -156,6 +204,11 @@ struct ResultsView: View {
 
     private var standings: some View {
         VStack(spacing: 10) {
+            if snapshot.standings.isEmpty {
+                Text("아직 확정된 점수가 없어요.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(.secondary)
+            }
             ForEach(snapshot.standings) { standing in
                 HStack {
                     Text("\(standing.competitionRank)위")
@@ -209,6 +262,23 @@ struct ResultsView: View {
         }
     }
 
+    private var balanceOutcomeDescription: String {
+        switch snapshot.roundOutcome {
+        case "BAL_AI_CHALLENGE":
+            "전원이 같은 쪽을 골라 AI가 반대편을 맡았어요. 가장 강한 한 줄 반박을 대표로 뽑았습니다."
+        case "BAL_UNANIMOUS":
+            "모두 같은 쪽을 골랐어요."
+        case "VOID_MIN_CHOICES":
+            "참가 인원에 필요한 선택 수를 채우지 못해 모두 0점이에요."
+        case "VOID_MIN_ARGUMENTS":
+            "유효 변론 조건을 채우지 못해 모두 0점이에요."
+        case "BAL_TIE":
+            "같은 수의 주장을 순서를 바꿔 두 번 비교했지만 양쪽 점수가 정확히 같았어요."
+        default:
+            "같은 수의 주장만 뽑아 순서를 바꿔 두 번 판정한 결과예요."
+        }
+    }
+
     private func failureLabel(_ reason: String?) -> String {
         switch reason {
         case "WRONG_FRUIT": "틀린 과일"
@@ -216,8 +286,15 @@ struct ResultsView: View {
         case "EARLY_OR_LATE": "빠름 또는 늦음"
         case "MISSING": "입력 누락"
         case "EXTRA_INPUT": "중복 입력"
+        case "DISCONNECTED": "연결 종료"
         default: "판정 실패"
         }
+    }
+
+    private var rhythmResultSoundKey: String {
+        snapshot.gameId == .rhythm && snapshot.state == .results
+            ? snapshot.roundId ?? "rhythm-result"
+            : "none"
     }
 }
 

@@ -24,4 +24,8 @@ struct AppConfiguration: Sendable {
         components?.queryItems = [URLQueryItem(name: "token", value: token)]
         return components?.url
     }
+
+    func inviteURL(roomCode: String) -> URL? {
+        RoomInvite.url(baseURL: apiBaseURL, roomCode: roomCode)
+    }
 }

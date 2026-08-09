@@ -3,6 +3,7 @@ import SwiftUI
 struct RoomRootView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
+    @State private var confirmsLeave = false
 
     var body: some View {
         NavigationStack {
@@ -32,12 +33,29 @@ struct RoomRootView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("나가기", role: .destructive) {
-                        Task { await store.leaveRoom() }
+                        confirmsLeave = true
                     }
                 }
             }
         }
         .tint(.pink)
+        .confirmationDialog(
+            "이 방에서 나갈까요?",
+            isPresented: $confirmsLeave,
+            titleVisibility: .visible
+        ) {
+            Button("방에서 나가기", role: .destructive) {
+                Task { await store.leaveRoom() }
+            }
+            Button("취소", role: .cancel) {}
+        }
+        .task(id: deadlineTaskKey) {
+            await store.advanceWhenDeadlineExpires(snapshot: snapshot)
+        }
+    }
+
+    private var deadlineTaskKey: String {
+        "\(snapshot.roundId ?? "none"):\(snapshot.state.rawValue):\(snapshot.deadlineMs ?? 0):\(snapshot.me?.isHost == true)"
     }
 }
 
@@ -46,7 +64,7 @@ private struct ConnectionStatusLabel: View {
 
     var body: some View {
         Label(
-            socket.state == .connected ? "연결됨" : "재연결 중",
+            socket.state == .connected ? "실시간 연결" : "재연결 중",
             systemImage: socket.state == .connected ? "wifi" : "wifi.exclamationmark"
         )
         .font(.caption)

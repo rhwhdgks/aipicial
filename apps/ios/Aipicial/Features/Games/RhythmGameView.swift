@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @MainActor
 final class RhythmController: ObservableObject {
@@ -98,6 +99,9 @@ struct RhythmGameView: View {
         let currentName = snapshot.participants.first {
             $0.participantId == rhythm.currentParticipantId
         }?.displayName ?? "참가자"
+        let nextName = snapshot.participants.first {
+            $0.participantId == rhythm.nextParticipantId
+        }?.displayName ?? "참가자"
 
         return ScrollView {
             VStack(spacing: 18) {
@@ -110,9 +114,19 @@ struct RhythmGameView: View {
                 VStack(spacing: 8) {
                     Text(phaseTitle(rhythm: rhythm, beforeStart: beforeStart, mine: mine, currentName: currentName, serverNow: serverNow, duration: duration))
                         .font(.title.bold())
-                    Text(rhythm.phase == "PAUSED" ? "재접속을 기다리고 있어요." : mine ? "정답은 보이지 않아요. 박자에 맞춰 누르세요." : "모든 기기에서 같은 박자를 재생하고 있어요.")
+                    Text(
+                        rhythm.phase == "PAUSED"
+                            ? "재접속을 기다리고 있어요."
+                            : mine
+                                ? "정답은 보이지 않아요. 박자에 맞춰 누르세요."
+                                : "모든 기기에서 같은 박자를 재생하고 있어요. 다음은 \(nextName) 차례예요."
+                    )
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                }
+
+                if rhythm.phase == "PAUSED" {
+                    reconnectPanel(rhythm)
                 }
 
                 beatTrack(rhythm: rhythm, activeBeat: beat)
@@ -177,6 +191,28 @@ struct RhythmGameView: View {
         }
     }
 
+    private func reconnectPanel(_ rhythm: RhythmState) -> some View {
+        let name = snapshot.participants.first {
+            $0.participantId == rhythm.reconnectParticipantId
+        }?.displayName ?? "참가자"
+        return HStack {
+            Image(systemName: "wifi.exclamationmark")
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(name) 재접속 대기").font(.headline)
+                Text("돌아오면 같은 차례를 다시 맞춰 이어가요.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            DeadlineBadge(
+                deadlineMs: rhythm.reconnectDeadlineMs,
+                serverClockOffsetMs: store.serverClockOffsetMs
+            )
+        }
+        .padding(14)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
+    }
+
     private func rhythmStat(_ label: String, _ value: String) -> some View {
         VStack(spacing: 4) {
             Text(label).font(.caption2.bold()).foregroundStyle(.secondary)
@@ -190,6 +226,7 @@ struct RhythmGameView: View {
     private func tap(_ fruit: RhythmFruit, rhythm: RhythmState) {
         let sequence = max(nextSequenceNo, rhythm.nextSequenceNo)
         nextSequenceNo = sequence + 1
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         controller.playFruit(fruit)
         let inputAt = store.serverNowMs()
         Task {

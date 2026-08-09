@@ -1,0 +1,177 @@
+import Foundation
+import XCTest
+@testable import Aipicial
+
+final class ActiveGameParityTests: XCTestCase {
+    func testNativeActiveGamesMatchBrowserPlaytest() {
+        XCTAssertEqual(GameID.activeCases, [.acting, .balance, .rhythm])
+    }
+
+    func testNormalizesAndParsesBrowserInviteLinks() throws {
+        XCTAssertEqual(RoomInvite.normalize(" ab-12 c3 "), "AB12C3")
+        XCTAssertNil(RoomInvite.normalize("ABC12"))
+
+        let browserURL = try XCTUnwrap(
+            URL(string: "https://llmgame.aipicial.workers.dev/?room=abc123")
+        )
+        XCTAssertEqual(RoomInvite.code(from: browserURL), "ABC123")
+
+        let appURL = try XCTUnwrap(URL(string: "aipicial://join?room=ZX90QW"))
+        XCTAssertEqual(RoomInvite.code(from: appURL), "ZX90QW")
+
+        let generated = try XCTUnwrap(
+            RoomInvite.url(
+                baseURL: URL(string: "https://llmgame.aipicial.workers.dev/dev")!,
+                roomCode: "abc123"
+            )
+        )
+        XCTAssertEqual(generated.absoluteString, "https://llmgame.aipicial.workers.dev/?room=ABC123")
+    }
+
+    func testDecodesActCaptureSnapshot() throws {
+        let snapshot = try decode(
+            gameId: "ACT",
+            state: "CAPTURING",
+            prompt: "엘리베이터 문이 닫히기 직전",
+            deadlineMs: 1_786_286_045_000,
+            photoConsent: true
+        )
+
+        XCTAssertEqual(snapshot.gameId, .acting)
+        XCTAssertEqual(snapshot.state, .capturing)
+        XCTAssertTrue(snapshot.myPhotoConsentAccepted)
+        XCTAssertEqual(snapshot.requiredSubmissionCount, 1)
+    }
+
+    func testDecodesBalanceAIChallengeSnapshot() throws {
+        let snapshot = try decode(
+            gameId: "BAL",
+            state: "ANSWERING",
+            prompt: "차라리 매일 솔직하게 말하는 편이 덜 지친다.",
+            deadlineMs: 1_786_286_030_000,
+            optionA: "평생 거짓말 못 하기",
+            optionB: "평생 진실 말 못 하기",
+            myChoice: "A"
+        )
+
+        XCTAssertEqual(snapshot.gameId, .balance)
+        XCTAssertEqual(snapshot.state, .answering)
+        XCTAssertEqual(snapshot.myChoice, .a)
+        XCTAssertNotNil(snapshot.prompt)
+    }
+
+    func testDecodesPausedMultiplayerRhythmSnapshot() throws {
+        let rhythm = #""rhythm":{"phase":"PAUSED","turnId":"turn-1","turnNumber":2,"currentParticipantId":"p1","nextParticipantId":"p1","level":4,"direction":"UP","bpm":100,"turnStartAtMs":1786286000000,"beatCount":4,"layout":["MELON","CARROT","STRAWBERRY","KOREAN_MELON","WATERMELON"],"acceptedBeatIndices":[0,1],"nextSequenceNo":3,"completedTurns":1,"failedParticipantId":null,"failureReason":null,"reconnectParticipantId":"p1","reconnectDeadlineMs":1786286010000}"#
+        let snapshot = try decode(
+            gameId: "RHY",
+            state: "PLAYING",
+            prompt: nil,
+            deadlineMs: 1_786_286_010_000,
+            rhythmJSON: rhythm
+        )
+
+        XCTAssertEqual(snapshot.gameId, .rhythm)
+        XCTAssertEqual(snapshot.state, .playing)
+        XCTAssertEqual(snapshot.rhythm?.phase, "PAUSED")
+        XCTAssertEqual(snapshot.rhythm?.layout.count, 5)
+        XCTAssertEqual(snapshot.rhythm?.reconnectParticipantId, "p1")
+    }
+
+    func testDecodesActResultAndTemporaryPhotoAvailability() throws {
+        let results = #"[{"gameId":"ACT","participantId":"p1","displayName":"테스터","topicClear":28,"expression":27,"creativeFun":25,"total":80,"competitionRank":1,"stars":5,"feedback":"상황이 바로 보여요.","photoAvailable":true,"excluded":false}]"#
+        let snapshot = try decode(
+            gameId: "ACT",
+            state: "RESULTS",
+            prompt: "엘리베이터 문이 닫히기 직전",
+            deadlineMs: 1_786_286_045_000,
+            roundOutcome: "SCORED",
+            photoRevealDeadlineMs: 1_786_286_060_000,
+            resultsJSON: results
+        )
+
+        XCTAssertEqual(snapshot.results.first?.gameId, .acting)
+        XCTAssertEqual(snapshot.results.first?.competitionRank, 1)
+        XCTAssertTrue(snapshot.results.first?.photoAvailable == true)
+        XCTAssertNotNil(snapshot.photoRevealDeadlineMs)
+    }
+
+    func testDecodesBalanceResultScoring() throws {
+        let results = #"[{"gameId":"BAL","participantId":"p1","displayName":"테스터","side":"A","argument":"적어도 내 말에는 책임질 수 있다.","persuasive":27,"hardToRebut":25,"novelAngle":23,"concisePoint":20,"total":95,"isRepresentative":true,"stars":5,"feedback":"핵심이 선명해요."}]"#
+        let snapshot = try decode(
+            gameId: "BAL",
+            state: "RESULTS",
+            prompt: nil,
+            deadlineMs: 1_786_286_030_000,
+            optionA: "평생 거짓말 못 하기",
+            optionB: "평생 진실 말 못 하기",
+            roundOutcome: "BAL_A_WINS",
+            resultsJSON: results
+        )
+
+        XCTAssertEqual(snapshot.results.first?.gameId, .balance)
+        XCTAssertEqual(snapshot.results.first?.side, .a)
+        XCTAssertEqual(snapshot.results.first?.total, 95)
+        XCTAssertTrue(snapshot.results.first?.isRepresentative == true)
+    }
+
+    private func decode(
+        gameId: String,
+        state: String,
+        prompt: String?,
+        deadlineMs: Int64,
+        optionA: String? = nil,
+        optionB: String? = nil,
+        myChoice: String? = nil,
+        photoConsent: Bool = false,
+        roundOutcome: String? = nil,
+        photoRevealDeadlineMs: Int64? = nil,
+        resultsJSON: String = "[]",
+        rhythmJSON: String = #""rhythm":null"#
+    ) throws -> RoomSnapshot {
+        func encoded(_ value: String?) -> String {
+            guard let value else { return "null" }
+            let data = try! JSONEncoder().encode(value)
+            return String(decoding: data, as: UTF8.self)
+        }
+        let json = """
+        {
+          "prototype":true,
+          "judgeMode":"GEMINI_PENDING",
+          "roomCode":"ABC123",
+          "serverSeq":8,
+          "serverNowMs":1786286000000,
+          "meParticipantId":"p1",
+          "state":"\(state)",
+          "gameId":"\(gameId)",
+          "roundNumber":1,
+          "roundId":"round-1",
+          "prompt":\(encoded(prompt)),
+          "optionA":\(encoded(optionA)),
+          "optionB":\(encoded(optionB)),
+          "myChoice":\(encoded(myChoice)),
+          "myPhotoConsentAccepted":\(photoConsent),
+          "photoRevealDeadlineMs":\(photoRevealDeadlineMs.map { String($0) } ?? "null"),
+          "requiredSubmissionCount":1,
+          "roundOutcome":\(encoded(roundOutcome)),
+          "deadlineMs":\(deadlineMs),
+          "minimumPlayers":1,
+          "minimumValidAnswers":1,
+          "participants":[{
+            "participantId":"p1",
+            "displayName":"테스터",
+            "seatOrdinal":1,
+            "isHost":true,
+            "left":false,
+            "connected":true,
+            "totalStars":0,
+            "submitted":false,
+            "ready":true
+          }],
+          "standings":[],
+          "results":\(resultsJSON),
+          \(rhythmJSON)
+        }
+        """
+        return try JSONDecoder().decode(RoomSnapshot.self, from: Data(json.utf8))
+    }
+}

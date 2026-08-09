@@ -37,6 +37,7 @@ struct SubmissionProgress: View {
 
 struct JudgeModeBadge: View {
     let mode: String
+    var roundOutcome: String? = nil
 
     var body: some View {
         Label(label, systemImage: icon)
@@ -48,6 +49,7 @@ struct JudgeModeBadge: View {
     }
 
     private var label: String {
+        if noResult { return "이번 판 결과 없음" }
         switch mode {
         case "GEMINI_PENDING": "Gemini 판정 중"
         case "GEMINI_3_5_FLASH_LITE": "Gemini 실판정"
@@ -57,11 +59,24 @@ struct JudgeModeBadge: View {
     }
 
     private var icon: String {
+        if noResult { return "exclamationmark.shield" }
         mode.hasPrefix("GEMINI") ? "sparkles" : "wrench.and.screwdriver"
     }
 
     private var color: Color {
+        if noResult { return .gray }
         mode.hasPrefix("GEMINI") ? .green : .orange
+    }
+
+    private var noResult: Bool {
+        guard let roundOutcome else { return false }
+        return [
+            "BAL_UNANIMOUS",
+            "VOID_MIN_CHOICES",
+            "VOID_MIN_ARGUMENTS",
+            "VOID_MIN_PHOTOS",
+            "VOID_PHOTO_AI_FAILURE",
+        ].contains(roundOutcome)
     }
 }
 

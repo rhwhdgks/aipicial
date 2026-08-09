@@ -4,12 +4,14 @@
 
 - iOS 17 / SwiftUI 앱 진입점과 화면 라우팅
 - 방 생성·입장, 로비, 결과 화면
+- 브라우저 초대 URL의 방 코드 자동 입력과 전체 초대 링크 공유
 - HTTP API client와 snapshot 모델
-- `URLSessionWebSocketTask` 기반 실시간 snapshot 수신·재연결
+- `URLSessionWebSocketTask` 기반 실시간 snapshot 수신·PING/PONG·재연결
 - Keychain의 설치 ID와 방 session 보관
 - BAL 선택·한 줄 답변·판정 대기·결과 화면
 - RHY 서버 시각 기반 박자 예약, 과일 입력과 즉시 효과음
 - ACT 카메라·사진 선택, 640px/500KB 메모리 JPEG 정규화, 업로드와 결과 공개
+- 브라우저와 같은 제한시간 종료 진행, 무효 결과 설명, 공동 최종 순위
 
 현재 Swift DTO는 브라우저 플레이테스트 API용 임시 projection이다. production 계약의 Swift 생성 타입을 대신하지 않는다.
 
@@ -55,10 +57,13 @@ AIPICIAL_API_BASE_URL=http://127.0.0.1:8787
 
 앱이 백그라운드로 가면 카메라와 WebSocket을 닫고, 복귀 시 최신 snapshot을 다시 받아 연결한다. 미제출 사진은 디스크에 저장하지 않으며 앱 전환기에는 게임 화면 대신 가림 화면을 표시한다.
 
+브라우저와 iOS는 게임 점수나 단계 전이를 각각 계산하지 않는다. 둘 다 같은 Room Durable Object의 snapshot을 표시하며, 신규 게임은 브라우저에서 먼저 플레이테스트한 뒤 고정된 snapshot fixture와 함께 iOS 화면에 연결한다.
+
 ## 다음 구현 순서
 
-1. macOS/Xcode에서 compile·Simulator·실기기 검수
+1. Codemagic에서 compile·XCTest를 통과시킨 뒤 Appetize에서 ACT·BAL·RHY 화면 검수
 2. 접근성·카메라 방향·오디오 route와 백그라운드 복구 조정
-3. production endpoint와 App Attest 전환
+3. 브라우저에서 신규 규칙을 검증하고 같은 snapshot fixture로 iOS에 반영
+4. production endpoint와 App Attest 전환
 
 App Store 제출용 SDK, 연령 확인, Privacy manifest와 실제 권한 문구는 외부 P0 gate 승인 뒤 최종 고정한다.

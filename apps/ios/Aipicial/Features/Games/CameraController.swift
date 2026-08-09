@@ -22,6 +22,7 @@ final class CameraController: NSObject, ObservableObject {
     let session = AVCaptureSession()
 
     @Published private(set) var isRunning = false
+    @Published private(set) var isUsingFrontCamera = true
 
     private let output = AVCapturePhotoOutput()
     private let sessionQueue = DispatchQueue(label: "com.aipicial.camera-session")
@@ -86,6 +87,7 @@ final class CameraController: NSObject, ObservableObject {
 
     func flip() async throws {
         position = position == .front ? .back : .front
+        isUsingFrontCamera = position == .front
         stop()
         try await start()
     }
@@ -148,15 +150,24 @@ final class CameraPreviewLayerView: UIView {
 
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
+    let mirrored: Bool
 
     func makeUIView(context: Context) -> CameraPreviewLayerView {
         let view = CameraPreviewLayerView()
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspectFill
+        updateMirroring(view.previewLayer)
         return view
     }
 
     func updateUIView(_ uiView: CameraPreviewLayerView, context: Context) {
         uiView.previewLayer.session = session
+        updateMirroring(uiView.previewLayer)
+    }
+
+    private func updateMirroring(_ layer: AVCaptureVideoPreviewLayer) {
+        guard let connection = layer.connection, connection.isVideoMirroringSupported else { return }
+        connection.automaticallyAdjustsVideoMirroring = false
+        connection.isVideoMirrored = mirrored
     }
 }

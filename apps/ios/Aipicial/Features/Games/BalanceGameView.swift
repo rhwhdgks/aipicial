@@ -34,15 +34,28 @@ struct BalanceGameView: View {
 
                 if snapshot.me?.isHost == true {
                     let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
-                    Button(snapshot.state == .choosing ? "다음 단계로" : "AI피셜 결과 공개") {
-                        Task { await store.judge() }
+                    let complete = submitted >= snapshot.requiredSubmissionCount
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(
+                            complete
+                                ? snapshot.state == .choosing
+                                    ? "모든 선택이 도착했어요."
+                                    : "모든 답변이 도착했어요."
+                                : "전원 제출 또는 제한시간 종료 후 자동으로 진행해요."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        Button(snapshot.state == .choosing ? "다음 단계로" : "AI피셜 결과 공개") {
+                            Task { await store.judge() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(store.isBusy || !complete)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(store.isBusy || submitted < snapshot.requiredSubmissionCount)
                 }
             }
             .padding(20)
         }
+        .onChange(of: snapshot.roundId) { _, _ in answer = "" }
     }
 
     @ViewBuilder
@@ -50,12 +63,18 @@ struct BalanceGameView: View {
         Text("둘 중 하나를 골라라")
             .font(.largeTitle.bold())
 
+        Text("선택은 아직 비공개예요. 모두 고른 뒤에도 진영 인원은 공개되지 않아요.")
+            .foregroundStyle(.secondary)
+
         choiceButton(side: .a, text: snapshot.optionA ?? "A")
         choiceButton(side: .b, text: snapshot.optionB ?? "B")
 
         if let choice = snapshot.myChoice {
             Label("\(choice.rawValue) 선택을 잠갔어요", systemImage: "lock.fill")
                 .foregroundStyle(.green)
+            Text("다른 참가자의 선택은 답변 단계가 시작될 때까지 알 수 없어요.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -79,6 +98,9 @@ struct BalanceGameView: View {
             if snapshot.me?.submitted == true {
                 Label("답변을 잠갔어요", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
+                Text("결과가 공개될 때까지 다른 사람의 답은 보이지 않아요.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } else {
                 TextField(
                     snapshot.prompt == nil ? "내 선택을 지킬 한 문장" : "AI 주장을 꺾을 한 문장",

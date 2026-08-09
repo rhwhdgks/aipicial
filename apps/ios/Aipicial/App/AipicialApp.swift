@@ -37,6 +37,9 @@ struct AipicialApp: App {
             .onChange(of: scenePhase) { _, nextPhase in
                 store.handleScenePhase(nextPhase)
             }
+            .onOpenURL { url in
+                store.receiveInvite(url)
+            }
         }
     }
 }

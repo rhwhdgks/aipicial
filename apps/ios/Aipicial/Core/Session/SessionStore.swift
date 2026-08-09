@@ -7,6 +7,7 @@ final class SessionStore: ObservableObject {
     @Published private(set) var snapshot: RoomSnapshot?
     @Published private(set) var isBusy = false
     @Published private(set) var errorMessage: String?
+    @Published private(set) var pendingInviteCode: String?
 
     let roomSocket = RoomSocket()
 
@@ -15,6 +16,7 @@ final class SessionStore: ObservableObject {
     private let sessionVault: SessionVault
     private var reconnectTask: Task<Void, Never>?
     private var reconnectAttempt = 0
+    private var autoAdvanceKey: String?
     private(set) var serverClockOffsetMs: Int64 = 0
 
     var isShowingError: Binding<Bool> {
@@ -40,6 +42,10 @@ final class SessionStore: ObservableObject {
         roomSocket.onDisconnect = { [weak self] in
             self?.scheduleReconnect()
         }
+        roomSocket.onReplaced = { [weak self] in
+            self?.errorMessage = "다른 기기에서 같은 세션으로 연결해 이 기기의 연결을 종료했어요."
+            self?.clearSession()
+        }
 
         if session != nil {
             Task { await refreshAndConnect() }
@@ -64,9 +70,13 @@ final class SessionStore: ObservableObject {
         ageConfirmed: Bool,
         aiConsentAccepted: Bool
     ) async {
+        guard let normalizedCode = RoomInvite.normalize(code) else {
+            errorMessage = "6자리 방 코드를 확인해주세요."
+            return
+        }
         await joinFlow(displayName: displayName) {
             try await apiClient.joinRoom(
-                code: code,
+                code: normalizedCode,
                 identity: identity(
                     displayName: displayName,
                     ageConfirmed: ageConfirmed,
@@ -74,6 +84,19 @@ final class SessionStore: ObservableObject {
                 )
             )
         }
+    }
+
+    func receiveInvite(_ url: URL) {
+        guard session == nil, let code = RoomInvite.code(from: url) else { return }
+        pendingInviteCode = code
+    }
+
+    func consumePendingInviteCode() {
+        pendingInviteCode = nil
+    }
+
+    func inviteURL(roomCode: String) -> URL? {
+        configuration.inviteURL(roomCode: roomCode)
     }
 
     func setRhythmReady(_ ready: Bool) async {
@@ -93,7 +116,10 @@ final class SessionStore: ObservableObject {
     }
 
     func judge() async {
-        await mutate { try await apiClient.judge(session: $0) }
+        await mutate(
+            recoverInvalidState: true,
+            operation: { try await apiClient.judge(session: $0) }
+        )
     }
 
     func acceptPhotoConsent() async {
@@ -184,6 +210,32 @@ final class SessionStore: ObservableObject {
         errorMessage = nil
     }
 
+    func advanceWhenDeadlineExpires(snapshot expected: RoomSnapshot) async {
+        guard expected.me?.isHost == true,
+              let deadlineMs = expected.deadlineMs,
+              let roundId = expected.roundId,
+              [.choosing, .capturing, .answering].contains(expected.state) else {
+            return
+        }
+        let key = "\(roundId):\(expected.state.rawValue)"
+        guard autoAdvanceKey != key else { return }
+        let waitMs = max(0, deadlineMs - serverNowMs()) + 150
+        if waitMs > 0 {
+            try? await Task.sleep(for: .milliseconds(waitMs))
+        }
+        guard !Task.isCancelled,
+              snapshot?.roundId == roundId,
+              snapshot?.state == expected.state else {
+            return
+        }
+        guard autoAdvanceKey != key else { return }
+        autoAdvanceKey = key
+        await mutate(
+            recoverInvalidState: true,
+            operation: { try await apiClient.judge(session: $0) }
+        )
+    }
+
     func handleScenePhase(_ phase: ScenePhase) {
         switch phase {
         case .active:
@@ -243,7 +295,10 @@ final class SessionStore: ObservableObject {
         )
     }
 
-    private func mutate(_ operation: (RoomSession) async throws -> RoomSnapshot) async {
+    private func mutate(
+        recoverInvalidState: Bool = false,
+        operation: (RoomSession) async throws -> RoomSnapshot
+    ) async {
         guard let session, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
@@ -255,6 +310,10 @@ final class SessionStore: ObservableObject {
                 incoming,
                 clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2
             )
+        } catch let APIClientError.server(code) where code == "UNAUTHORIZED" {
+            clearSession()
+        } catch let APIClientError.server(code) where recoverInvalidState && code == "INVALID_STATE" {
+            await refreshAndConnect()
         } catch {
             present(error)
         }
@@ -290,6 +349,9 @@ final class SessionStore: ObservableObject {
             serverClockOffsetMs = incoming.serverNowMs - clockReferenceMs
         }
         snapshot = incoming
+        if incoming.state == .lobby || incoming.state == .results || incoming.state == .finalResults {
+            autoAdvanceKey = nil
+        }
     }
 
     private func localNowMs() -> Int64 {
@@ -326,6 +388,7 @@ final class SessionStore: ObservableObject {
         session = nil
         snapshot = nil
         reconnectAttempt = 0
+        autoAdvanceKey = nil
     }
 
     private func present(_ error: Error) {

@@ -18,6 +18,18 @@ final class RhythmAudioEngine {
         .koreanMelon: tone(frequency: 690, duration: 0.115, volume: 0.14),
         .melon: tone(frequency: 550, duration: 0.115, volume: 0.14),
     ]
+    private lazy var failureStartBuffer = tone(
+        frequency: 190,
+        duration: 0.32,
+        volume: 0.13,
+        wave: .sawtooth
+    )
+    private lazy var failureEndBuffer = tone(
+        frequency: 125,
+        duration: 0.38,
+        volume: 0.10,
+        wave: .sawtooth
+    )
 
     private var started = false
 
@@ -66,6 +78,15 @@ final class RhythmAudioEngine {
         fruitPlayer.scheduleBuffer(buffer, at: nil, options: .interrupts)
     }
 
+    func playFailure() {
+        prepare()
+        guard started else { return }
+        fruitPlayer.stop()
+        fruitPlayer.play()
+        fruitPlayer.scheduleBuffer(failureStartBuffer)
+        schedule(failureEndBuffer, on: fruitPlayer, delay: 0.11)
+    }
+
     func stop() {
         beatPlayer.stop()
         fruitPlayer.stop()
@@ -87,7 +108,8 @@ final class RhythmAudioEngine {
         frequency: Double,
         duration: Double,
         volume: Float,
-        square: Bool = false
+        square: Bool = false,
+        wave: ToneWave? = nil
     ) -> AVAudioPCMBuffer {
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
         let frameCount = AVAudioFrameCount(duration * sampleRate)
@@ -97,10 +119,24 @@ final class RhythmAudioEngine {
         for frame in 0..<Int(frameCount) {
             let progress = Double(frame) / Double(frameCount)
             let phase = 2 * Double.pi * frequency * Double(frame) / sampleRate
-            let wave = square ? (sin(phase) >= 0 ? 1.0 : -1.0) : sin(phase)
+            let sample: Double
+            switch wave ?? (square ? .square : .sine) {
+            case .sine:
+                sample = sin(phase)
+            case .square:
+                sample = sin(phase) >= 0 ? 1.0 : -1.0
+            case .sawtooth:
+                sample = 2 * (Double(frame) * frequency / sampleRate).truncatingRemainder(dividingBy: 1) - 1
+            }
             let envelope = pow(max(0, 1 - progress), 2.2)
-            channel[frame] = Float(wave * envelope) * volume
+            channel[frame] = Float(sample * envelope) * volume
         }
         return buffer
     }
+}
+
+private enum ToneWave {
+    case sine
+    case square
+    case sawtooth
 }
