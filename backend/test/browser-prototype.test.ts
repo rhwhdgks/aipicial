@@ -61,7 +61,7 @@ async function join(
 
 async function action(
   participant: JoinPayload,
-  name: "start" | "choice" | "answer" | "liar-vote" | "liar-guess" | "photo-consent" | "judge" | "lobby" | "end" | "leave",
+  name: "start" | "choice" | "answer" | "liar-vote" | "liar-guess" | "photo-consent" | "rhythm-ready" | "rhythm-tap" | "judge" | "lobby" | "end" | "leave",
   body: Record<string, unknown> = {},
 ) {
   return api(`/dev/api/rooms/${participant.roomCode}/${name}`, {
@@ -118,8 +118,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).toContain("딸기당근수박참외메론");
-    expect(html).toContain("data-rhythm-practice");
+    expect(html).toContain('data-game="RHY"');
     expect(html).toContain("function rhythmTap(fruitId)");
+    expect(html).toContain("function rhythmMultiplayerTap(fruitId)");
+    expect(html).toContain("function syncRhythmMultiplayer()");
     expect(html).toContain("RHYTHM_CONFIG");
     expect(html).toContain("쉼표 경계 구제");
     expect(html).toContain("첫 4박 카운트가 끝나면");
@@ -159,6 +161,190 @@ describe("browser multiplayer prototype", () => {
     }
     const act = await start("ACT");
     expect(act?.status).toBe(200);
+  });
+
+  it("runs a server-authoritative multiplayer rhythm turn and deducts the first failure", async () => {
+    const host = await create("리듬방장");
+    const guest = await join(host.roomCode, "리듬손님");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const beforeReady = await room.startPrototypeRound({
+      participantId: host.participantId,
+      gameId: "RHY",
+      serverNowMs: Date.now(),
+    });
+    expect(beforeReady.status).toBe("NOT_READY");
+    expect((await room.setPrototypeRhythmReady({
+      participantId: host.participantId,
+      ready: true,
+    })).status).toBe("OK");
+    expect((await room.setPrototypeRhythmReady({
+      participantId: guest.participantId,
+      ready: true,
+    })).status).toBe("OK");
+
+    const started = await room.startPrototypeRound({
+      participantId: host.participantId,
+      gameId: "RHY",
+      serverNowMs: Date.now(),
+    });
+    expect(started.status).toBe("OK");
+    if (started.status !== "OK" || started.snapshot.rhythm === null) return;
+    const first = started.snapshot.rhythm;
+    expect(started.snapshot.state).toBe("PLAYING");
+    expect(first.currentParticipantId).toBe(host.participantId);
+    expect(first.layout).toHaveLength(5);
+    expect(new Set(first.layout).size).toBe(5);
+
+    const strawberryAt = first.turnStartAtMs + 3 * 600;
+    const hit = await room.submitPrototypeRhythmTap({
+      participantId: host.participantId,
+      turnId: first.turnId,
+      fruit: "STRAWBERRY",
+      sequenceNo: 1,
+      inputAtMs: strawberryAt,
+      serverNowMs: strawberryAt,
+    });
+    expect(hit.status).toBe("OK");
+    if (hit.status !== "OK" || hit.snapshot.rhythm === null) return;
+    expect(hit.snapshot.rhythm.currentParticipantId).toBe(guest.participantId);
+    expect(hit.snapshot.rhythm.level).toBe(2);
+    expect(hit.snapshot.rhythm.completedTurns).toBe(1);
+    expect(hit.snapshot.rhythm.layout).toEqual(first.layout);
+
+    const replay = await room.submitPrototypeRhythmTap({
+      participantId: host.participantId,
+      turnId: first.turnId,
+      fruit: "STRAWBERRY",
+      sequenceNo: 1,
+      inputAtMs: strawberryAt,
+      serverNowMs: strawberryAt,
+    });
+    expect(replay.status).toBe("OK");
+
+    const second = hit.snapshot.rhythm;
+    const wrongAt = second.turnStartAtMs + 2 * 600;
+    const failed = await room.submitPrototypeRhythmTap({
+      participantId: guest.participantId,
+      turnId: second.turnId,
+      fruit: "CARROT",
+      sequenceNo: 1,
+      inputAtMs: wrongAt,
+      serverNowMs: wrongAt,
+    });
+    expect(failed.status).toBe("OK");
+    if (failed.status !== "OK") return;
+    expect(failed.snapshot.state).toBe("RESULTS");
+    expect(failed.snapshot.roundOutcome).toBe("RHY_FAILED");
+    expect(failed.snapshot.rhythm?.failedParticipantId).toBe(guest.participantId);
+    expect(failed.snapshot.rhythm?.failureReason).toBe("WRONG_FRUIT");
+    expect(
+      failed.snapshot.standings.find((row) => row.participantId === guest.participantId)
+        ?.totalStars,
+    ).toBe(-1);
+    const rematch = await room.startPrototypeRound({
+      participantId: host.participantId,
+      gameId: "RHY",
+      serverNowMs: wrongAt + 1,
+    });
+    expect(rematch.status).toBe("OK");
+    if (rematch.status === "OK") {
+      expect(rematch.snapshot.rhythm?.layout).not.toEqual(first.layout);
+    }
+  });
+
+  it("pauses rhythm for ten-second reconnect grace and voids without deduction after expiry", async () => {
+    const host = await create("리듬복귀방장");
+    const guest = await join(host.roomCode, "리듬복귀손님");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await room.setPrototypeRhythmReady({ participantId: host.participantId, ready: true });
+    await room.setPrototypeRhythmReady({ participantId: guest.participantId, ready: true });
+    const started = await room.startPrototypeRound({
+      participantId: host.participantId,
+      gameId: "RHY",
+      serverNowMs: Date.now(),
+    });
+    expect(started.status).toBe("OK");
+    if (started.status !== "OK" || started.snapshot.rhythm === null) return;
+    const originalTurnStart = started.snapshot.rhythm.turnStartAtMs;
+
+    await runInDurableObject(room, async (instance) => {
+      const socket = {
+        deserializeAttachment: () => ({
+          participantId: host.participantId,
+          socketGeneration: 0,
+        }),
+        close: () => undefined,
+      } as unknown as WebSocket;
+      await instance.webSocketClose(socket, 1000, "rhythm disconnect");
+    });
+    const paused = await room.getPrototypeSnapshot(guest.participantId);
+    expect(paused?.rhythm).toEqual(expect.objectContaining({
+      phase: "PAUSED",
+      reconnectParticipantId: host.participantId,
+    }));
+    expect((paused?.rhythm?.reconnectDeadlineMs ?? 0) - Date.now())
+      .toBeGreaterThanOrEqual(9_000);
+
+    const reconnect = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/ws?token=${encodeURIComponent(host.token)}`,
+      { headers: { Upgrade: "websocket" } },
+    );
+    expect(reconnect.status).toBe(101);
+    reconnect.webSocket?.accept();
+    const resumed = await room.getPrototypeSnapshot(guest.participantId);
+    expect(resumed?.rhythm?.phase).toBe("PLAYING");
+    expect(resumed?.rhythm?.turnStartAtMs).toBeGreaterThanOrEqual(originalTurnStart);
+
+    await runInDurableObject(room, async (instance, state) => {
+      const socket = {
+        deserializeAttachment: () => ({
+          participantId: host.participantId,
+          socketGeneration: 1,
+        }),
+        close: () => undefined,
+      } as unknown as WebSocket;
+      await instance.webSocketClose(socket, 1000, "rhythm disconnect again");
+      const expiredAt = Date.now() - 1;
+      state.storage.sql.exec(
+        `UPDATE prototype_rhythm_game SET reconnect_deadline_ms = ?
+          WHERE reconnect_participant_id = ?`,
+        expiredAt,
+        host.participantId,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_RHYTHM_RECONNECT' AND scope_id = ?`,
+        expiredAt,
+        host.participantId,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    const voided = await room.getPrototypeSnapshot(guest.participantId);
+    expect(voided?.state).toBe("RESULTS");
+    expect(voided?.roundOutcome).toBe("RHY_VOID_DISCONNECT");
+    expect(
+      voided?.standings.find((row) => row.participantId === host.participantId)
+        ?.totalStars,
+    ).toBe(0);
+  });
+
+  it("ends a rhythm round as missing when the authoritative beat deadline expires", async () => {
+    const host = await create("리듬누락방장");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await room.setPrototypeRhythmReady({ participantId: host.participantId, ready: true });
+    const started = await room.startPrototypeRound({
+      participantId: host.participantId,
+      gameId: "RHY",
+      serverNowMs: Date.now() - 10_000,
+    });
+    expect(started.status).toBe("OK");
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    const result = await room.getPrototypeSnapshot(host.participantId);
+    expect(result?.state).toBe("RESULTS");
+    expect(result?.roundOutcome).toBe("RHY_FAILED");
+    expect(result?.rhythm?.failureReason).toBe("MISSING");
+    expect(result?.standings[0]?.totalStars).toBe(-1);
   });
 
   it("requires consent but no admission password to create a room", async () => {

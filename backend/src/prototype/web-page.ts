@@ -180,12 +180,20 @@ export function prototypePage(): string {
 
   <script>
     var RHYTHM_CONFIG=${rhythmConfig};
-    var app={token:null,code:null,snapshot:null,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,photoBlob:null,photoPreviewUrl:null,cameraStream:null,cameraFacing:'user',actResultUrls:[],rhythm:null,lastRhythmLayout:null,rhythmFrame:null,rhythmTimers:[],audioContext:null};
+    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,photoBlob:null,photoPreviewUrl:null,cameraStream:null,cameraFacing:'user',actResultUrls:[],rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null};
     var installId=sessionStorage.getItem('aipicial-install')||crypto.randomUUID();
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
     var esc=function(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-    var labels={PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'이 게임을 시작할 인원이 부족해요.',INVALID_GAME:'지원하지 않는 게임이에요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_VOTE:'본인을 제외한 현재 후보 중 한 명을 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',INVALID_ANSWER:'답변은 줄바꿈과 URL 없이 정해진 길이로 써주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
+    var labels={PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'이 게임을 시작할 인원이 부족해요.',INVALID_GAME:'지원하지 않는 게임이에요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_VOTE:'본인을 제외한 현재 후보 중 한 명을 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',INVALID_ANSWER:'답변은 줄바꿈과 URL 없이 정해진 길이로 써주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_READY:'모든 참가자가 리듬게임 준비를 눌러야 시작할 수 있어요.',NOT_YOUR_TURN:'지금은 다른 사람 차례예요.',STALE_TURN:'이미 지나간 차례의 입력이에요.',INVALID_RHYTHM_INPUT:'리듬 입력을 확인하지 못했어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
+
+    function applySnapshot(snapshot){
+      if(!snapshot||snapshot.prototype!==true)return false;
+      if(app.snapshot&&snapshot.roomCode===app.snapshot.roomCode&&snapshot.serverSeq<app.snapshot.serverSeq)return false;
+      if(Number.isFinite(snapshot.serverNowMs))app.serverClockOffsetMs=snapshot.serverNowMs-Date.now();
+      app.snapshot=snapshot;return true;
+    }
+    function rhythmServerNow(){return Date.now()+app.serverClockOffsetMs}
 
     function toast(message){
       var box=el('toast');
@@ -219,7 +227,7 @@ export function prototypePage(): string {
       if(app.code)el('joinCode').value=app.code;setConnection(false);
     }
     async function enter(data){
-      app.token=data.token;app.code=data.roomCode;app.snapshot=data.snapshot;
+      app.token=data.token;app.code=data.roomCode;applySnapshot(data.snapshot);
       persistSession();history.replaceState(null,'',inviteUrl());
       el('landing').classList.add('hidden');el('room').classList.remove('hidden');
       el('roomCode').textContent=app.code;render();connect();window.scrollTo(0,0);
@@ -265,11 +273,11 @@ export function prototypePage(): string {
       var socket=new WebSocket(scheme+'//'+location.host+'/dev/api/rooms/'+app.code+'/ws?token='+encodeURIComponent(app.token));
       app.socket=socket;setConnection(false);
       socket.onopen=function(){if(app.socket===socket){app.reconnectAttempt=0;setConnection(true)}};
-      socket.onmessage=function(event){if(event.data==='PONG')return;try{app.snapshot=JSON.parse(event.data);render()}catch(_){}};
+      socket.onmessage=function(event){if(event.data==='PONG')return;try{if(applySnapshot(JSON.parse(event.data)))render()}catch(_){}};
       socket.onclose=function(event){if(app.socket!==socket)return;if(event.reason==='replaced'){expireSession();toast('다른 창에서 같은 세션으로 연결해 이 창의 연결을 종료했어요.');return}app.socket=null;setConnection(false);var delay=Math.min(10000,800*Math.pow(2,app.reconnectAttempt++));app.reconnectTimer=setTimeout(async function(){if(!navigator.onLine)return;await poll();connect()},delay)};
       socket.onerror=function(){setConnection(false)};
     }
-    async function poll(){if(!app.token)return;try{app.snapshot=await api('/dev/api/rooms/'+app.code+'/snapshot');render()}catch(e){if(e.message!=='UNAUTHORIZED')toast(e.message)}}
+    async function poll(){if(!app.token)return;try{if(applySnapshot(await api('/dev/api/rooms/'+app.code+'/snapshot')))render()}catch(e){if(e.message!=='UNAUTHORIZED')toast(e.message)}}
     function me(){return app.snapshot.participants.find(function(p){return p.participantId===app.snapshot.meParticipantId})}
     function participantName(id){var p=app.snapshot.participants.find(function(row){return row.participantId===id});return p?p.displayName:'참가자'}
     function initial(name){return Array.from(name.trim())[0]||'?'}
@@ -278,7 +286,7 @@ export function prototypePage(): string {
       return '<div class="people">'+app.snapshot.participants.map(function(p){
         var doneLabel=app.snapshot.state==='CHOOSING'?'선택 완료':app.snapshot.state==='VOTING'||app.snapshot.state==='RUNOFF'?'투표 완료':app.snapshot.gameId==='ACT'||app.snapshot.gameId==='LIAR'?'촬영 완료':'제출 완료';
         var state=p.submitted?'<span class="person-state done"><i></i>'+doneLabel+'</span>':'<span class="person-state"><i></i>기다리는 중</span>';
-        if(app.snapshot.state==='LOBBY')state='<span class="person-state done"><i></i>입장 완료</span>';
+        if(app.snapshot.state==='LOBBY')state=p.ready?'<span class="person-state done"><i></i>리듬 준비</span>':'<span class="person-state"><i></i>입장 완료</span>';
         if(showScore)state='<span class="star-total">'+p.totalStars+'점</span>';
         if(!p.connected)state='<span class="person-state"><i></i>재접속 대기</span>';
         if(p.left)state='<span class="person-state left"><i></i>나감</span>';
@@ -332,7 +340,7 @@ export function prototypePage(): string {
       var titles={WRONG_FRUIT:['과일 바구니 대참사','손가락이 과일을 배신했다'],REST_INPUT:['참지 못한 손가락','쉼표에 과일 투척'],EARLY_OR_LATE:['마음이 박자보다 앞섰다','과일 열차를 놓쳤다'],MISSING:['손가락이 잠시 파업했다','과일이 기다리다 떠났다'],EXTRA_INPUT:['열정이 한 번 넘쳤다','손가락 과속'],APP_HIDDEN:['리듬이 화면 밖으로 탈출했다']};
       var pool=titles[reason]||['리듬 증발'];var bytes=new Uint32Array(1);crypto.getRandomValues(bytes);return pool[bytes[0]%pool.length];
     }
-    function rhythmFailureLabel(reason){return{WRONG_FRUIT:'틀린 과일',REST_INPUT:'쉼표 입력',EARLY_OR_LATE:'빠름 또는 늦음',MISSING:'입력 누락',EXTRA_INPUT:'중복 입력',APP_HIDDEN:'화면 이탈'}[reason]||'판정 실패'}
+    function rhythmFailureLabel(reason){return{WRONG_FRUIT:'틀린 과일',REST_INPUT:'쉼표 입력',EARLY_OR_LATE:'빠름 또는 늦음',MISSING:'입력 누락',EXTRA_INPUT:'중복 입력',DISCONNECTED:'연결 종료',APP_HIDDEN:'화면 이탈'}[reason]||'판정 실패'}
     function rhythmStop(returnToLobby){
       rhythmClearClock();if('speechSynthesis' in window)window.speechSynthesis.cancel();app.rhythm=null;document.body.classList.remove('rhythm-active');
       if(returnToLobby)render();
@@ -406,7 +414,54 @@ export function prototypePage(): string {
     }
     function startRhythmPractice(){
       if(!app.snapshot)return;var active=app.snapshot.participants.filter(function(player){return !player.left&&player.connected});if(active.length!==1){toast('1인 손맛 검수는 방에 혼자 있을 때 시작할 수 있어요.');return}
-      rhythmStop(false);document.body.classList.add('rhythm-active');window.scrollTo(0,0);var context=rhythmAudio();if(context&&context.state==='suspended')context.resume();app.rhythm={phase:'COUNTDOWN',running:true,generation:0,level:1,direction:'UP',bpm:RHYTHM_CONFIG.baseBpm,maxLevel:1,maxBpm:RHYTHM_CONFIG.baseBpm,completedTurns:0,layout:rhythmGameLayout(),pattern:[],marks:[],consumed:[],acceptedAt:[],feedback:'소리를 켜고 준비하세요',feedbackKind:'',activeBeat:-1,failureReason:null,failureTitle:null,failedBeat:null};var startAt=performance.now()+180;rhythmSchedulePhase('COUNTDOWN',RHYTHM_CONFIG.countInBeats,startAt,rhythmBeginPreparation);
+      rhythmStop(false);document.body.classList.add('rhythm-active');window.scrollTo(0,0);var context=rhythmAudio();if(context&&context.state==='suspended')context.resume();app.rhythm={mode:'SOLO',phase:'COUNTDOWN',running:true,generation:0,level:1,direction:'UP',bpm:RHYTHM_CONFIG.baseBpm,maxLevel:1,maxBpm:RHYTHM_CONFIG.baseBpm,completedTurns:0,layout:rhythmGameLayout(),pattern:[],marks:[],consumed:[],acceptedAt:[],feedback:'소리를 켜고 준비하세요',feedbackKind:'',activeBeat:-1,failureReason:null,failureTitle:null,failedBeat:null};var startAt=performance.now()+180;rhythmSchedulePhase('COUNTDOWN',RHYTHM_CONFIG.countInBeats,startAt,rhythmBeginPreparation);
+    }
+    function rhythmMultiplayerMarks(rhythmView,pattern){
+      var marks=new Array(pattern.length).fill('');(rhythmView.acceptedBeatIndices||[]).forEach(function(index){var fruit=rhythmFruit(pattern[index]);if(fruit)marks[index]=fruit.emoji});return marks;
+    }
+    function syncRhythmMultiplayer(){
+      var s=app.snapshot,r=s&&s.rhythm;if(!s||s.gameId!=='RHY'||s.state!=='PLAYING'||!r)return null;
+      var key=r.turnId+':'+r.phase+':'+r.turnStartAtMs,pattern=RHYTHM_CONFIG.patterns[r.level-1].slice();
+      if(!app.rhythm||app.rhythm.mode!=='MULTI'||app.rhythm.syncKey!==key){
+        rhythmClearClock();document.body.classList.add('rhythm-active');var runtime={mode:'MULTI',syncKey:key,running:r.phase==='PLAYING',phase:r.phase==='PAUSED'?'PAUSED':rhythmServerNow()<r.turnStartAtMs&&r.turnNumber===1?'COUNTDOWN':'TURN',turnId:r.turnId,turnNumber:r.turnNumber,level:r.level,bpm:r.bpm,layout:r.layout.slice(),pattern:pattern,marks:rhythmMultiplayerMarks(r,pattern),consumed:new Array(pattern.length).fill(false),acceptedAt:new Array(pattern.length).fill(null),feedback:'',feedbackKind:'',activeBeat:-1,beatDurationMs:60000/r.bpm,phaseStartAt:performance.now()+(r.turnStartAtMs-rhythmServerNow()),nextSequenceNo:r.nextSequenceNo,generation:1};
+        (r.acceptedBeatIndices||[]).forEach(function(index){runtime.consumed[index]=true});app.rhythm=runtime;
+        if(r.phase==='PLAYING'){
+          var now=rhythmServerNow(),duration=60000/r.bpm;
+          if(r.turnNumber===1&&now<r.turnStartAtMs){for(var count=-RHYTHM_CONFIG.countInBeats;count<0;count++){(function(beat){rhythmQueue(function(){if(app.rhythm&&app.rhythm.syncKey===key)rhythmBeatSound(beat===-RHYTHM_CONFIG.countInBeats)},r.turnStartAtMs+beat*duration-rhythmServerNow())})(count)}}
+          for(var beat=0;beat<pattern.length;beat++){(function(index){var delay=r.turnStartAtMs+index*duration-rhythmServerNow();if(delay>=-80)rhythmQueue(function(){if(app.rhythm&&app.rhythm.syncKey===key)rhythmBeatSound(index%4===0)},delay)})(beat)}
+          function frame(){if(!app.rhythm||app.rhythm.mode!=='MULTI'||app.rhythm.syncKey!==key)return;rhythmPaintMultiplayer();app.rhythmFrame=requestAnimationFrame(frame)}app.rhythmFrame=requestAnimationFrame(frame);
+        }
+      }else{
+        app.rhythm.marks=rhythmMultiplayerMarks(r,pattern);app.rhythm.nextSequenceNo=Math.max(app.rhythm.nextSequenceNo,r.nextSequenceNo);app.rhythm.running=r.phase==='PLAYING';
+      }
+      return app.rhythm;
+    }
+    function rhythmPaintMultiplayer(){
+      var s=app.snapshot,r=s&&s.rhythm,runtime=app.rhythm;if(!s||!r||!runtime||runtime.mode!=='MULTI')return;var now=rhythmServerNow(),duration=60000/r.bpm,index=Math.floor((now-r.turnStartAtMs)/duration),beforeStart=now<r.turnStartAtMs;
+      runtime.phase=r.phase==='PAUSED'?'PAUSED':beforeStart&&r.turnNumber===1?'COUNTDOWN':'TURN';runtime.activeBeat=!beforeStart&&r.phase==='PLAYING'&&index>=0&&index<r.beatCount?index:-1;rhythmPaintBeatTrack();
+      var mine=r.currentParticipantId===s.meParticipantId,canTap=mine&&r.phase==='PLAYING'&&!beforeStart&&index<r.beatCount;document.querySelectorAll('[data-rhythm-multi-fruit]').forEach(function(button){button.disabled=!canTap});
+      var title=el('rhythmPhaseTitle'),copy=el('rhythmPhaseCopy');
+      if(title){
+        if(r.phase==='PAUSED')title.textContent='잠시 멈춤';
+        else if(beforeStart&&r.turnNumber===1)title.textContent=Math.max(1,Math.ceil((r.turnStartAtMs-now)/duration))+'박 뒤 시작';
+        else title.textContent=mine?'내 차례':'지금은 '+participantName(r.currentParticipantId)+' 차례';
+      }
+      if(copy){
+        if(r.phase==='PAUSED'){var seconds=Math.max(0,Math.ceil(((r.reconnectDeadlineMs||now)-now)/1000));copy.textContent=participantName(r.reconnectParticipantId)+' 재접속 대기 · '+seconds+'초'}
+        else if(beforeStart)copy.textContent='섞인 과일 위치를 확인하세요.';
+        else copy.textContent=mine?'정답은 보이지 않아요. 박자에 맞춰 누르세요.':'다음 차례: '+participantName(r.nextParticipantId);
+      }
+    }
+    function rhythmLocalBeatForFruit(runtime,fruitId,inputAtMs){
+      var duration=runtime.beatDurationMs,nearest=Math.round((inputAtMs-(app.snapshot.rhythm.turnStartAtMs))/duration),pattern=runtime.pattern;if(nearest<0||nearest>=pattern.length)return null;if(pattern[nearest]===null){var rescued=[nearest-1,nearest+1].filter(function(index){return index>=0&&index<pattern.length&&pattern[index]===fruitId&&Math.abs(inputAtMs-(app.snapshot.rhythm.turnStartAtMs+index*duration))<=duration/2+RHYTHM_CONFIG.restBoundaryGraceMs});if(rescued.length)nearest=rescued[0]}return pattern[nearest]===fruitId?nearest:null;
+    }
+    async function rhythmMultiplayerTap(fruitId){
+      var s=app.snapshot,r=s&&s.rhythm,runtime=app.rhythm;if(!s||!r||!runtime||runtime.mode!=='MULTI'||r.phase!=='PLAYING'||r.currentParticipantId!==s.meParticipantId)return;var inputAtMs=Math.round(rhythmServerNow()),sequenceNo=runtime.nextSequenceNo++,localBeat=rhythmLocalBeatForFruit(runtime,fruitId,inputAtMs);if(localBeat!==null){var fruit=rhythmFruit(fruitId);runtime.marks[localBeat]=fruit?fruit.emoji:'✓';runtime.feedback='입력 확인 중…';rhythmSpeakFruit(fruitId);rhythmPaintBeatTrack()}try{var snapshot=await api('/dev/api/rooms/'+app.code+'/rhythm-tap',{method:'POST',body:JSON.stringify({turnId:r.turnId,fruit:fruitId,sequenceNo:sequenceNo,inputAtMs:inputAtMs})});if(applySnapshot(snapshot))render()}catch(error){if(error.message==='STALE_TURN'){await poll();return}toast(error.message);await poll()}
+    }
+    function renderRhythmMultiplayer(){
+      var s=app.snapshot,r=s.rhythm,runtime=syncRhythmMultiplayer();if(!r||!runtime)return;clearInterval(app.timer);var game=el('game'),currentName=participantName(r.currentParticipantId),mine=r.currentParticipantId===s.meParticipantId,paused=r.phase==='PAUSED',beforeStart=rhythmServerNow()<r.turnStartAtMs&&r.turnNumber===1;var board='<div class="fruit-board">'+r.layout.map(function(id){var fruit=rhythmFruit(id);return '<button class="fruit-button" data-rhythm-multi-fruit="'+id+'" disabled><span class="fruit-emoji">'+fruit.emoji+'</span><span class="fruit-label">'+fruit.label+'</span></button>'}).join('')+'</div>';
+      game.innerHTML='<div class="rhythm-shell"><div class="panel"><div class="rhythm-hud"><div class="rhythm-stat"><span>LEVEL</span><b>'+r.level+'</b></div><div class="rhythm-stat"><span>BPM</span><b>'+r.bpm+'</b></div><div class="rhythm-stat"><span>TURN</span><b>'+r.turnNumber+'</b></div></div></div><div class="panel"><div class="rhythm-callout"><span class="micro-label">'+(mine?'ACTIVE PLAYER · 나':'ACTIVE PLAYER · '+esc(currentName))+'</span><h2 id="rhythmPhaseTitle">'+(paused?'잠시 멈춤':beforeStart?'4박 뒤 시작':mine?'내 차례':'지금은 '+esc(currentName)+' 차례')+'</h2><p id="rhythmPhaseCopy">'+(paused?'재접속을 기다리는 중이에요.':beforeStart?'섞인 과일 위치를 확인하세요.':mine?'정답은 보이지 않아요. 박자에 맞춰 누르세요.':'다음 차례: '+esc(participantName(r.nextParticipantId)))+'</p></div><div style="margin-top:12px">'+rhythmBeatBarsHtml(r.beatCount)+'</div><div id="rhythmFeedback" class="rhythm-feedback" style="margin-top:8px">'+esc(runtime.feedback||'')+'</div></div><div class="panel">'+board+'</div></div>';
+      document.querySelectorAll('[data-rhythm-multi-fruit]').forEach(function(button){button.onclick=function(){rhythmMultiplayerTap(button.getAttribute('data-rhythm-multi-fruit'))}});rhythmPaintMultiplayer();
     }
     function stopCamera(){if(app.cameraStream){app.cameraStream.getTracks().forEach(function(track){track.stop()});app.cameraStream=null}}
     function clearPhotoPreview(){stopCamera();if(app.photoPreviewUrl)URL.revokeObjectURL(app.photoPreviewUrl);app.photoPreviewUrl=null;app.photoBlob=null}
@@ -440,7 +495,7 @@ export function prototypePage(): string {
       if(app.busy||!app.photoBlob)return;app.busy=true;button.disabled=true;button.textContent='안전하게 업로드 중…';
       try{
         var response=await fetch('/dev/api/rooms/'+app.code+'/photo',{method:'POST',headers:{Authorization:'Bearer '+app.token,'Content-Type':'image/jpeg','X-Photo-Bytes':String(app.photoBlob.size)},body:app.photoBlob});
-        var data;try{data=await response.json()}catch(_){data={error:'REQUEST_FAILED'}}if(!response.ok)throw new Error(data.error||'REQUEST_FAILED');app.snapshot=data;clearPhotoPreview();render();
+        var data;try{data=await response.json()}catch(_){data={error:'REQUEST_FAILED'}}if(!response.ok)throw new Error(data.error||'REQUEST_FAILED');applySnapshot(data);clearPhotoPreview();render();
       }catch(e){app.busy=false;toast(e.message);render()}
     }
     async function loadVisiblePhotos(){
@@ -450,22 +505,24 @@ export function prototypePage(): string {
       });
     }
     function liarPhotoGrid(){var ids=app.snapshot.liarVoteCandidateIds||[];return '<div class="result-list">'+app.snapshot.participants.filter(function(p){return ids.includes(p.participantId)}).map(function(p){return '<div class="result '+(p.participantId===app.snapshot.meParticipantId?'mine':'')+'"><div class="result-top"><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+'</b></div><div class="photo-placeholder" data-room-photo="'+esc(p.participantId)+'">사진을 불러오는 중…</div></div>'}).join('')+'</div>'}
-    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS','VOID_MIN_PHOTOS','VOID_PHOTO_AI_FAILURE','VOID_MIN_VOTES','LIAR_PHOTO_MISSING'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO RESULT</b><span>이번 판은 판정 조건 또는 사진 안전 처리를 완료하지 못해 정상 승패를 만들지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 입력에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
+    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&s.gameId==='RHY')return '';if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS','VOID_MIN_PHOTOS','VOID_PHOTO_AI_FAILURE','VOID_MIN_VOTES','LIAR_PHOTO_MISSING'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO RESULT</b><span>이번 판은 판정 조건 또는 사진 안전 처리를 완료하지 못해 정상 승패를 만들지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 입력에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
     function render(){
       var s=app.snapshot;if(!s)return;if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
+      if(s.gameId==='RHY'&&s.state==='PLAYING'&&s.rhythm){renderRhythmMultiplayer();return}
+      if(app.rhythm&&app.rhythm.mode==='MULTI'){rhythmClearClock();app.rhythm=null;document.body.classList.remove('rhythm-active');if(s.gameId==='RHY'&&s.state==='RESULTS'&&app.lastRhythmResultRound!==s.roundId){app.lastRhythmResultRound=s.roundId;rhythmFailureSound()}}
       if(app.rhythm){renderRhythmPractice();return}
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       if(s.state==='LOBBY'){
-        var activeCount=s.participants.filter(function(p){return !p.left&&p.connected}).length;var enough=activeCount>=s.minimumPlayers;
+        var activePlayers=s.participants.filter(function(p){return !p.left&&p.connected}),activeCount=activePlayers.length;var enough=activeCount>=s.minimumPlayers,allRhythmReady=activePlayers.length>0&&activePlayers.every(function(p){return p.ready});
         var actCard='<span class="game-icon">◉</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>같은 순간을 사진 한 장으로 연기하고 표현력을 겨뤄요.</p>';
         var balCard='<span class="game-icon">⚖</span><span class="game-arrow">→</span><strong>지옥의 밸런스게임</strong><p>2명부터 서로 다른 선택을 변론해 AI 판정을 받아요. 혼자서는 흐름을 연습할 수 있어요.</p>';
-        var rhythmCard='<span class="game-icon">🍓</span><span class="game-arrow">→</span><strong>딸기당근수박참외메론</strong><p>1인 손맛 검수 중 · 2박 준비 뒤 박자에 맞춰 과일을 눌러요.</p>';
+        var rhythmCard='<span class="game-icon">🍓</span><span class="game-arrow">→</span><strong>딸기당근수박참외메론</strong><p>모두 같은 박자를 보고, 자기 차례에만 과일을 눌러요.</p>';
         var lobbyGuide=activeCount===1?'혼자 테스트 중이에요. 한 명만 더 오면 실제 대결이 가능해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
         html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
-        if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card rhythm" data-rhythm-practice '+(activeCount===1?'':'disabled')+'>'+rhythmCard+'</button>';
+        if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card rhythm" data-game="RHY" '+(enough&&allRhythmReady?'':'disabled')+'>'+rhythmCard+'</button>';
         else html+='<div class="game-card">'+actCard+'</div><div class="game-card balance">'+balCard+'</div><div class="game-card rhythm">'+rhythmCard+'</div>';
-        html+='</div><details class="rhythm-help"><summary>딸기당근수박참외메론 게임 방법</summary><p><strong>딸기 → 당근 → 수박 → 참외 → 메론</strong> 순서를 기억하세요. 과일 위치는 게임을 시작할 때 한 번 섞이고 그 판이 끝날 때까지 유지됩니다. 첫 4박 카운트가 끝나면 정답을 보여주지 않는 박자판에 맞춰 바로 과일을 누릅니다. 쉼표 입력·틀린 과일·입력 누락은 실패예요. 난이도 1→8→1을 완주할 때마다 100→110→120→130 BPM으로 빨라집니다.</p></details>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
+        html+='</div><div class="locked" style="margin-top:14px;padding:17px"><h3>리듬게임 준비 '+activePlayers.filter(function(p){return p.ready}).length+' / '+activeCount+'</h3><p>소리를 켠 뒤 준비를 눌러주세요. 모든 휴대전화가 같은 박자를 재생합니다.</p><button id="rhythmReady" class="button '+(mine.ready?'dark':'violet')+'">'+(mine.ready?'준비 취소':'리듬게임 준비')+'</button></div><details class="rhythm-help"><summary>딸기당근수박참외메론 게임 방법</summary><p><strong>딸기 → 당근 → 수박 → 참외 → 메론</strong> 순서를 기억하세요. 과일 위치는 게임을 시작할 때 한 번 섞이고 그 판이 끝날 때까지 유지됩니다. 첫 4박 카운트가 끝나면 정답을 보여주지 않는 박자판에 맞춰 바로 과일을 누릅니다. 첫 실패자는 -1점이며 방장이 다시 시작합니다. 난이도 1→8→1을 완주할 때마다 100→110→120→130 BPM으로 빨라집니다.</p></details>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }
       if(s.state==='CHOOSING'){
         var chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();
@@ -522,7 +579,10 @@ export function prototypePage(): string {
         html+='<div class="panel judging"><div class="judge-orb"></div><span class="micro-label">ROUND '+s.roundNumber+' · JUDGING</span><h2>'+(s.gameId==='BAL'?'양쪽 변론을 읽고 있어요':s.gameId==='ACT'?'사진의 안전과 연기를 보고 있어요':s.gameId==='LIAR'?'사진 안전 또는 직업의 뜻을 확인하고 있어요':'한 줄을 읽고 있어요')+'</h2><p>'+(s.judgeMode==='GEMINI_PENDING'?'Gemini가 정해진 기준으로 확인하는 중이에요.':'결과를 계산하는 중이에요.')+'<br>사진은 안전 처리를 통과한 경우에만 공개됩니다.</p><div class="judging-dots"><i></i><i></i><i></i></div></div>';
       }
       if(s.state==='RESULTS'){
-        if(s.gameId==='SAL'){
+        if(s.gameId==='RHY'){
+          var rhythmResult=s.rhythm,failedName=rhythmResult&&rhythmResult.failedParticipantId?participantName(rhythmResult.failedParticipantId):'참가자',rhythmVoid=s.roundOutcome==='RHY_VOID_DISCONNECT';
+          html+='<div class="verdict"><div class="verdict-icon">🍓</div><span class="micro-label">RHYTHM RESULT</span><h2>'+(rhythmVoid?'이번 판 무효':esc(failedName)+' 실패')+'</h2><p>'+(rhythmVoid?'재접속 제한시간이 지나 점수 변화 없이 종료했어요.':esc(rhythmFailureLabel(rhythmResult&&rhythmResult.failureReason))+' · '+esc(failedName)+' -1점')+'</p></div><div class="panel"><div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>성공한 턴 '+(rhythmResult?rhythmResult.completedTurns:0)+'</h2><p>최고 난이도 '+(rhythmResult?rhythmResult.level:1)+' · '+(rhythmResult?rhythmResult.bpm:100)+' BPM</p></div></div></div>';
+        }else if(s.gameId==='SAL'){
           var winner=s.results[0];
           html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">ROUND WINNER</div><div class="winner-name">'+esc(winner.displayName)+'</div><div class="winner-answer">“'+esc(winner.answer)+'”</div><span class="winner-score">'+winner.total+'점 · +'+winner.stars+'점</span></div>';
           html+='<div class="panel"><div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>AI피셜, 이번 순위</h2></div></div><div class="result-list">'+s.results.map(function(r){return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div class="result-who"><span class="rank">'+r.competitionRank+'</span><b>'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">+'+r.stars+'점</span></div><div class="answer">“'+esc(r.answer)+'”</div><div class="scoreline"><span class="chip">뒤집기 '+r.goalFlip+'</span><span class="chip">재치 '+r.wit+'</span><span class="chip">의외성 '+r.surpriseFit+'</span><span class="chip">간결 '+r.concise+'</span><span class="chip total">총 '+r.total+'</span></div><div class="feedback">'+esc(r.feedback)+'</div></div>'}).join('')+'</div>';
@@ -556,9 +616,9 @@ export function prototypePage(): string {
       el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
-      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),photoConsent=el('photoConsent'),photoInput=el('photoInput'),photoSubmit=el('photoSubmit'),cameraPreview=el('cameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),switchCameraButton=el('switchCamera'),stopCameraButton=el('stopCamera'),liarGuess=el('liarGuess'),submitLiarGuess=el('submitLiarGuess');
-      document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){clearPhotoPreview();action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
-      document.querySelectorAll('[data-rhythm-practice]').forEach(function(button){button.onclick=startRhythmPractice});
+      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),rhythmReady=el('rhythmReady'),photoConsent=el('photoConsent'),photoInput=el('photoInput'),photoSubmit=el('photoSubmit'),cameraPreview=el('cameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),switchCameraButton=el('switchCamera'),stopCameraButton=el('stopCamera'),liarGuess=el('liarGuess'),submitLiarGuess=el('submitLiarGuess');
+      document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){clearPhotoPreview();if(button.getAttribute('data-game')==='RHY'){var context=rhythmAudio();if(context&&context.state==='suspended')context.resume()}action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
+      if(rhythmReady)rhythmReady.onclick=function(){var context=rhythmAudio();if(context&&context.state==='suspended')context.resume();action('rhythm-ready',{ready:!me().ready},rhythmReady,'준비 저장 중…')};
       document.querySelectorAll('[data-side]').forEach(function(button){button.onclick=function(){action('choice',{side:button.getAttribute('data-side')},button,'선택 잠그는 중…')}});
       document.querySelectorAll('[data-liar-vote]').forEach(function(button){button.onclick=function(){action('liar-vote',{targetParticipantId:button.getAttribute('data-liar-vote')},button,'투표 잠그는 중…')}});
       if(submit)submit.onclick=function(){action('answer',{answer:answer.value},submit,'답변 잠그는 중…')};
@@ -580,7 +640,7 @@ export function prototypePage(): string {
     }
     async function action(name,body,button,busyText){
       if(app.busy)return;app.busy=true;if(button){button.disabled=true;button.textContent=busyText}
-      try{app.snapshot=await api('/dev/api/rooms/'+app.code+'/'+name,{method:'POST',body:JSON.stringify(body||{})});render()}catch(e){app.busy=false;if(name==='judge'&&e.message==='INVALID_STATE'){await poll();return}toast(e.message);render()}
+      try{applySnapshot(await api('/dev/api/rooms/'+app.code+'/'+name,{method:'POST',body:JSON.stringify(body||{})}));render()}catch(e){app.busy=false;if(name==='judge'&&e.message==='INVALID_STATE'){await poll();return}toast(e.message);render()}
     }
     function updateTimer(){
       var timer=el('timer');if(!timer||!app.snapshot.deadlineMs)return;
@@ -599,7 +659,7 @@ export function prototypePage(): string {
     el('leave').onclick=leaveRoom;
     window.addEventListener('online',function(){setConnection(false);if(app.token){poll();connect()}});
     window.addEventListener('offline',function(){clearTimeout(app.reconnectTimer);setConnection(false)});
-    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){stopCamera();if(app.rhythm&&app.rhythm.running)rhythmFinish('APP_HIDDEN',app.rhythm.activeBeat);return}if(app.token){poll();connect()}});
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){stopCamera();if(app.rhythm&&app.rhythm.mode==='SOLO'&&app.rhythm.running)rhythmFinish('APP_HIDDEN',app.rhythm.activeBeat);return}if(app.token){poll();connect()}});
     window.addEventListener('pagehide',stopCamera);
     window.addEventListener('pageshow',function(event){if(event.persisted&&app.token){poll();connect()}});
     async function boot(){
@@ -610,7 +670,7 @@ export function prototypePage(): string {
       var raw=sessionStorage.getItem('aipicial-session');if(!raw)return;
       try{
         var saved=JSON.parse(raw);if(!saved||typeof saved.token!=='string'||typeof saved.code!=='string'||(requested&&requested!==saved.code)){sessionStorage.removeItem('aipicial-session');return}
-        app.token=saved.token;app.code=saved.code;app.snapshot=await api('/dev/api/rooms/'+encodeURIComponent(saved.code)+'/snapshot');
+        app.token=saved.token;app.code=saved.code;applySnapshot(await api('/dev/api/rooms/'+encodeURIComponent(saved.code)+'/snapshot'));
         await enter({token:saved.token,roomCode:saved.code,snapshot:app.snapshot});toast('기존 방으로 다시 들어왔어요.');
       }catch(error){expireSession();if(error.message!=='UNAUTHORIZED')toast(error.message)}
     }

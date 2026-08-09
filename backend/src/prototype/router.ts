@@ -86,6 +86,10 @@ function publicError(error: unknown): Response {
     "DEADLINE_EXPIRED",
     "WAITING_FOR_ANSWERS",
     "MIN_VALID_ANSWERS",
+    "NOT_READY",
+    "NOT_YOUR_TURN",
+    "STALE_TURN",
+    "INVALID_RHYTHM_INPUT",
     "NOT_HOST",
     "INVALID_STATE",
   ]);
@@ -93,7 +97,10 @@ function publicError(error: unknown): Response {
 }
 
 function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
-  if (gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" && gameId !== "BAL") {
+  if (
+    gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" &&
+    gameId !== "BAL" && gameId !== "RHY"
+  ) {
     return false;
   }
   const configured = (env as Env & { readonly PROTOTYPE_ENABLED_GAME_IDS?: string })
@@ -152,7 +159,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|liar-vote|liar-guess|photo-consent|photo|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
+  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|liar-vote|liar-guess|photo-consent|photo|rhythm-ready|rhythm-tap|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
   const photoMatch = /^\/dev\/api\/rooms\/([^/]+)\/photos\/([^/]+)$/u.exec(url.pathname);
   if (actionMatch === null && photoMatch === null) return json({ error: "NOT_FOUND" }, 404);
   const roomCode = normalizePrototypeCode((actionMatch ?? photoMatch)![1]!);
@@ -217,7 +224,8 @@ export async function handlePrototypeRequest(
         gameId !== "SAL" &&
         gameId !== "ACT" &&
         gameId !== "LIAR" &&
-        gameId !== "BAL"
+        gameId !== "BAL" &&
+        gameId !== "RHY"
       ) {
         return json({ error: "INVALID_REQUEST" }, 400);
       }
@@ -232,6 +240,36 @@ export async function handlePrototypeRequest(
         participantId: auth.participantId,
         serverNowMs: Date.now(),
         gameId,
+      });
+    } else if (action === "rhythm-ready") {
+      const body = await bodyObject(request);
+      if (typeof body?.ready !== "boolean") {
+        return json({ error: "INVALID_REQUEST" }, 400);
+      }
+      result = await room.setPrototypeRhythmReady({
+        participantId: auth.participantId,
+        ready: body.ready,
+      });
+    } else if (action === "rhythm-tap") {
+      const body = await bodyObject(request);
+      const fruit = body?.fruit;
+      if (
+        typeof body?.turnId !== "string" ||
+        !Number.isSafeInteger(body.sequenceNo) ||
+        !Number.isSafeInteger(body.inputAtMs) ||
+        (fruit !== "STRAWBERRY" && fruit !== "CARROT" &&
+          fruit !== "WATERMELON" && fruit !== "KOREAN_MELON" &&
+          fruit !== "MELON")
+      ) {
+        return json({ error: "INVALID_REQUEST" }, 400);
+      }
+      result = await room.submitPrototypeRhythmTap({
+        participantId: auth.participantId,
+        turnId: body.turnId,
+        fruit,
+        sequenceNo: body.sequenceNo as number,
+        inputAtMs: body.inputAtMs as number,
+        serverNowMs: Date.now(),
       });
     } else if (action === "choice") {
       const body = await bodyObject(request);

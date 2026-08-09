@@ -1,4 +1,6 @@
-export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL";
+import type { RhythmFruit } from "./rhythm-engine";
+
+export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL" | "RHY";
 export type PrototypeBalanceSide = "A" | "B";
 export type PrototypeGameState =
   | "LOBBY"
@@ -10,6 +12,7 @@ export type PrototypeGameState =
   | "GUESSING"
   | "ANSWERING"
   | "JUDGING"
+  | "PLAYING"
   | "RESULTS"
   | "FINAL_RESULTS";
 export type PrototypeJudgeMode =
@@ -27,6 +30,36 @@ export interface PrototypeParticipantView {
   readonly connected: boolean;
   readonly totalStars: number;
   readonly submitted: boolean;
+  readonly ready: boolean;
+}
+
+export type PrototypeRhythmFailureReason =
+  | "WRONG_FRUIT"
+  | "REST_INPUT"
+  | "EARLY_OR_LATE"
+  | "MISSING"
+  | "EXTRA_INPUT"
+  | "DISCONNECTED";
+
+export interface PrototypeRhythmView {
+  readonly phase: "PLAYING" | "PAUSED" | "RESULT";
+  readonly turnId: string;
+  readonly turnNumber: number;
+  readonly currentParticipantId: string;
+  readonly nextParticipantId: string;
+  readonly level: number;
+  readonly direction: "UP" | "DOWN";
+  readonly bpm: number;
+  readonly turnStartAtMs: number;
+  readonly beatCount: number;
+  readonly layout: readonly RhythmFruit[];
+  readonly acceptedBeatIndices: readonly number[];
+  readonly nextSequenceNo: number;
+  readonly completedTurns: number;
+  readonly failedParticipantId: string | null;
+  readonly failureReason: PrototypeRhythmFailureReason | null;
+  readonly reconnectParticipantId: string | null;
+  readonly reconnectDeadlineMs: number | null;
 }
 
 export interface PrototypeStandingView {
@@ -118,13 +151,16 @@ export type PrototypeRoundOutcome =
   | "VOID_MIN_PHOTOS"
   | "VOID_PHOTO_AI_FAILURE"
   | "VOID_MIN_CHOICES"
-  | "VOID_MIN_ARGUMENTS";
+  | "VOID_MIN_ARGUMENTS"
+  | "RHY_FAILED"
+  | "RHY_VOID_DISCONNECT";
 
 export interface PrototypeSnapshot {
   readonly prototype: true;
   readonly judgeMode: PrototypeJudgeMode;
   readonly roomCode: string;
   readonly serverSeq: number;
+  readonly serverNowMs: number;
   readonly meParticipantId: string;
   readonly state: PrototypeGameState;
   readonly gameId: PrototypeGameId | null;
@@ -150,6 +186,7 @@ export interface PrototypeSnapshot {
   readonly participants: readonly PrototypeParticipantView[];
   readonly standings: readonly PrototypeStandingView[];
   readonly results: readonly PrototypeResultView[];
+  readonly rhythm: PrototypeRhythmView | null;
 }
 
 export type PrototypeActionResult =
@@ -170,5 +207,9 @@ export type PrototypeActionResult =
         | "ALREADY_SUBMITTED"
         | "DEADLINE_EXPIRED"
         | "WAITING_FOR_ANSWERS"
-        | "MIN_VALID_ANSWERS";
+        | "MIN_VALID_ANSWERS"
+        | "NOT_READY"
+        | "NOT_YOUR_TURN"
+        | "STALE_TURN"
+        | "INVALID_RHYTHM_INPUT";
     };

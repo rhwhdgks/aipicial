@@ -214,6 +214,35 @@ const SCHEMA_STATEMENTS = [
     roles_revealed INTEGER NOT NULL CHECK (roles_revealed IN (0, 1)),
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_rhythm_game (
+    round_id TEXT PRIMARY KEY,
+    phase TEXT NOT NULL CHECK (phase IN ('PLAYING', 'PAUSED', 'RESULT')),
+    turn_id TEXT NOT NULL UNIQUE,
+    turn_number INTEGER NOT NULL CHECK (turn_number >= 1),
+    current_participant_id TEXT NOT NULL,
+    level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 8),
+    direction TEXT NOT NULL CHECK (direction IN ('UP', 'DOWN')),
+    bpm INTEGER NOT NULL CHECK (bpm BETWEEN 100 AND 130),
+    turn_start_at_ms INTEGER NOT NULL,
+    expected_pattern_index INTEGER,
+    layout_json TEXT NOT NULL,
+    completed_turns INTEGER NOT NULL CHECK (completed_turns >= 0),
+    failed_participant_id TEXT,
+    failure_reason TEXT,
+    reconnect_participant_id TEXT,
+    reconnect_deadline_ms INTEGER,
+    paused_at_ms INTEGER
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_rhythm_inputs (
+    turn_id TEXT NOT NULL,
+    sequence_no INTEGER NOT NULL CHECK (sequence_no >= 1),
+    participant_id TEXT NOT NULL,
+    fruit_id TEXT NOT NULL,
+    input_at_ms INTEGER NOT NULL,
+    beat_index INTEGER,
+    outcome TEXT NOT NULL CHECK (outcome IN ('HIT', 'IGNORED_DUPLICATE')),
+    PRIMARY KEY (turn_id, sequence_no)
+  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS due_events (
     stable_due_event_id TEXT PRIMARY KEY,
     event_kind TEXT NOT NULL,
@@ -298,8 +327,8 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .toArray();
   let schemaVersion = rows[0]?.schema_version;
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (6)");
-    schemaVersion = 6;
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (7)");
+    schemaVersion = 7;
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
@@ -345,7 +374,11 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 6");
     schemaVersion = 6;
   }
-  if (schemaVersion !== 6) {
+  if (schemaVersion === 6) {
+    sql.exec("UPDATE schema_meta SET schema_version = 7");
+    schemaVersion = 7;
+  }
+  if (schemaVersion !== 7) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

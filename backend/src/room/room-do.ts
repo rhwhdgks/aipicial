@@ -32,7 +32,15 @@ import type {
   PrototypeRoundOutcome,
   PrototypeSnapshot,
   PrototypeStandingView,
+  PrototypeRhythmFailureReason,
+  PrototypeRhythmView,
 } from "../prototype/contracts";
+import {
+  RHYTHM_CLIENT_CONFIG,
+  advanceRhythmDifficulty,
+  rhythmPattern,
+  type RhythmFruit,
+} from "../prototype/rhythm-engine";
 import type {
   CommittedMatchReceipt,
   CommitStagedJoinResult,
@@ -100,6 +108,11 @@ const PROTOTYPE_LIAR_RUNOFF_DURATION_MS = 5_000;
 const PROTOTYPE_LIAR_GUESS_DURATION_MS = 10_000;
 const PROTOTYPE_PHOTO_MAX_BYTES = 512_000;
 const PROTOTYPE_PHOTO_UPLOAD_GRACE_MS = 5_000;
+const PROTOTYPE_RHYTHM_DEADLINE_PRIORITY = 48;
+const PROTOTYPE_RHYTHM_RECONNECT_PRIORITY = 47;
+const PROTOTYPE_RHYTHM_RECONNECT_GRACE_MS = 10_000;
+const PROTOTYPE_RHYTHM_COUNT_IN_BEATS = 4;
+const PROTOTYPE_RHYTHM_CLIENT_CLOCK_LIMIT_MS = 2_000;
 
 interface DueEventRow extends Record<string, SqlStorageValue> {
   stable_due_event_id: string;
@@ -108,6 +121,7 @@ interface DueEventRow extends Record<string, SqlStorageValue> {
   generation: number;
   due_at_ms: number;
   canonical_priority: number;
+  ordinal: number;
 }
 
 function prototypeHash(value: string): number {
@@ -221,6 +235,46 @@ function prototypeBalanceTeamScore(
 
 function prototypeTeamTotal(score: PrototypeBalanceTeamScore): number {
   return score.persuasive + score.hardToRebut + score.novelAngle + score.concisePoint;
+}
+
+interface PrototypeRhythmRow extends Record<string, SqlStorageValue> {
+  round_id: string;
+  phase: "PLAYING" | "PAUSED" | "RESULT";
+  turn_id: string;
+  turn_number: number;
+  current_participant_id: string;
+  level: number;
+  direction: "UP" | "DOWN";
+  bpm: number;
+  turn_start_at_ms: number;
+  expected_pattern_index: number | null;
+  layout_json: string;
+  completed_turns: number;
+  failed_participant_id: string | null;
+  failure_reason: PrototypeRhythmFailureReason | null;
+  reconnect_participant_id: string | null;
+  reconnect_deadline_ms: number | null;
+  paused_at_ms: number | null;
+}
+
+function prototypeRhythmNextRequiredIndex(
+  pattern: readonly (RhythmFruit | null)[],
+  afterIndex: number,
+): number | null {
+  for (let index = afterIndex + 1; index < pattern.length; index += 1) {
+    if (pattern[index] !== null) return index;
+  }
+  return null;
+}
+
+function prototypeRhythmLayout(): readonly RhythmFruit[] {
+  const result = RHYTHM_CLIENT_CONFIG.fruits.map((fruit) => fruit.id);
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const random = crypto.getRandomValues(new Uint32Array(1))[0]!;
+    const swapIndex = random % (index + 1);
+    [result[index], result[swapIndex]] = [result[swapIndex]!, result[index]!];
+  }
+  return result;
 }
 
 const ACTIVE_STAGED_VISIBILITY_STATES = [
@@ -994,10 +1048,36 @@ export class RoomDurableObject extends DurableObject<Env> {
     return this.prototypeSnapshot(participantId);
   }
 
+  async setPrototypeRhythmReady(input: {
+    participantId: string;
+    ready: boolean;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") {
+      return { status: "INVALID_STATE" };
+    }
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      if (this.prototypeActor(input.participantId) === null) {
+        return { status: "NOT_VISIBLE" };
+      }
+      const game = this.prototypeGame();
+      if (game.state !== "LOBBY") return { status: "INVALID_STATE" };
+      this.ctx.storage.sql.exec(
+        "UPDATE participants SET ready = ? WHERE participant_id = ?",
+        input.ready ? 1 : 0,
+        input.participantId,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    return result;
+  }
+
   async leavePrototypeRoom(input: {
     participantId: string;
   }): Promise<PrototypeActionResult> {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    const serverNowMs = Date.now();
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const participant = this.ctx.storage.sql
         .exec<{ membership: string | null }>(
@@ -1023,6 +1103,26 @@ export class RoomDurableObject extends DurableObject<Env> {
           WHERE participant_id = ? AND membership = 'ACTIVE'`,
         input.participantId,
       );
+      const rhythm = this.prototypeRhythmGame();
+      if (
+        game.game_id === "RHY" && game.state === "PLAYING" && rhythm !== null &&
+        rhythm.phase !== "RESULT" &&
+        this.prototypeRhythmRoster(rhythm.round_id).includes(input.participantId)
+      ) {
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_rhythm_game
+              SET reconnect_participant_id = ?, reconnect_deadline_ms = ?, paused_at_ms = ?
+            WHERE round_id = ?`,
+          input.participantId,
+          serverNowMs,
+          serverNowMs,
+          rhythm.round_id,
+        );
+        this.voidPrototypeRhythmForDisconnect(
+          this.prototypeRhythmGame()!,
+          serverNowMs,
+        );
+      }
       this.ctx.storage.sql.exec(
         `DELETE FROM due_events
           WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
@@ -1087,13 +1187,30 @@ export class RoomDurableObject extends DurableObject<Env> {
         )
         .toArray();
       const gameId = input.gameId ?? game.game_id ?? "SAL";
-      if (gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" && gameId !== "BAL") {
+      if (
+        gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" &&
+        gameId !== "BAL" && gameId !== "RHY"
+      ) {
         return { status: "INVALID_GAME" };
       }
       if (roster.length < 1) return { status: "MIN_PLAYERS" };
+      if (
+        gameId === "RHY" && game.state === "LOBBY" &&
+        this.ctx.storage.sql
+          .exec<{ count: number }>(
+            `SELECT COUNT(*) AS count FROM participants
+              WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+                AND presence = 'CONNECTED' AND ready = 0`,
+          )
+          .toArray()[0]?.count !== 0
+      ) {
+        return { status: "NOT_READY" };
+      }
       const roundNumber = game.round_number + 1;
       const roundId = `prototype-round-${roundNumber}`;
-      const recentCardIds = this.prototypeRecentCardIds(gameId);
+      const recentCardIds = gameId === "RHY"
+        ? new Set<string>()
+        : this.prototypeRecentCardIds(gameId);
       const salCard = gameId === "SAL"
         ? selectPrototypeCard(PROTOTYPE_SAL_CARDS, recentCardIds)
         : null;
@@ -1107,15 +1224,31 @@ export class RoomDurableObject extends DurableObject<Env> {
         ? selectPrototypeCard(PROTOTYPE_BAL_CARDS, recentCardIds)
         : null;
       const selectedCardId = salCard?.id ?? actCard?.id ?? liarCard?.id ?? balanceCard?.id;
-      if (selectedCardId === undefined) throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
-      const deadlineMs = input.serverNowMs + (
-        gameId === "BAL"
+      if (gameId !== "RHY" && selectedCardId === undefined) {
+        throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
+      }
+      const rhythmTurnStartAtMs = gameId === "RHY"
+        ? input.serverNowMs +
+          PROTOTYPE_RHYTHM_COUNT_IN_BEATS * (60_000 / RHYTHM_CLIENT_CONFIG.baseBpm)
+        : null;
+      const rhythmFirstRequiredIndex = gameId === "RHY"
+        ? prototypeRhythmNextRequiredIndex(rhythmPattern(1), -1)
+        : null;
+      const deadlineMs = gameId === "RHY"
+        ? rhythmTurnStartAtMs! +
+          rhythmFirstRequiredIndex! * (60_000 / RHYTHM_CLIENT_CONFIG.baseBpm) +
+          RHYTHM_CLIENT_CONFIG.judgmentWindowMs
+        : input.serverNowMs + (
+          gameId === "BAL"
           ? PROTOTYPE_BAL_CHOICE_DURATION_MS
           : gameId === "ACT" || gameId === "LIAR"
             ? PROTOTYPE_ACT_CAPTURE_DURATION_MS
             : PROTOTYPE_ANSWER_DURATION_MS
-      );
+        );
       const requestedJudgeMode = this.prototypeRequestedJudgeMode();
+      const previousRhythmLayoutJson = gameId === "RHY"
+        ? this.prototypeRhythmGame()?.layout_json ?? null
+        : null;
       this.ctx.storage.sql.exec("DELETE FROM prototype_round_roster");
       this.ctx.storage.sql.exec("DELETE FROM prototype_answers");
       this.ctx.storage.sql.exec("DELETE FROM prototype_results");
@@ -1126,13 +1259,22 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM prototype_liar_votes");
       this.ctx.storage.sql.exec("DELETE FROM prototype_liar_guess");
       this.ctx.storage.sql.exec("DELETE FROM prototype_liar_results");
+      this.ctx.storage.sql.exec("DELETE FROM prototype_rhythm_inputs");
+      this.ctx.storage.sql.exec("DELETE FROM prototype_rhythm_game");
       this.ctx.storage.sql.exec(
         "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE state = 'STORED'",
       );
       this.ctx.storage.sql.exec(
         "DELETE FROM due_events WHERE event_kind = 'PROTOTYPE_PHOTO_EXPIRE'",
       );
-      this.recordPrototypeCard(gameId, selectedCardId, roundNumber);
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind IN ('PROTOTYPE_RHYTHM_BEAT_DEADLINE',
+                               'PROTOTYPE_RHYTHM_RECONNECT')`,
+      );
+      if (gameId !== "RHY") {
+        this.recordPrototypeCard(gameId, selectedCardId!, roundNumber);
+      }
       for (const participant of roster) {
         this.ctx.storage.sql.exec(
           `INSERT INTO prototype_round_roster(
@@ -1158,6 +1300,39 @@ export class RoomDurableObject extends DurableObject<Env> {
           majorityIsA ? liarCard.jobB : liarCard.jobA,
         );
       }
+      if (gameId === "RHY") {
+        const turnId = crypto.randomUUID();
+        const layout = [...prototypeRhythmLayout()];
+        if (JSON.stringify(layout) === previousRhythmLayoutJson) {
+          [layout[0], layout[1]] = [layout[1]!, layout[0]!];
+        }
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_rhythm_game(
+            round_id, phase, turn_id, turn_number, current_participant_id,
+            level, direction, bpm, turn_start_at_ms, expected_pattern_index,
+            layout_json, completed_turns
+          ) VALUES (?, 'PLAYING', ?, 1, ?, 1, 'UP', ?, ?, ?, ?, 0)`,
+          roundId,
+          turnId,
+          roster[0]!.participant_id,
+          RHYTHM_CLIENT_CONFIG.baseBpm,
+          rhythmTurnStartAtMs,
+          rhythmFirstRequiredIndex,
+          JSON.stringify(layout),
+        );
+        const room = this.readRoom();
+        this.insertDueEvent({
+          eventKind: "PROTOTYPE_RHYTHM_BEAT_DEADLINE",
+          scopeType: "PROTOTYPE_RHYTHM_TURN",
+          scopeId: turnId,
+          generation: 1,
+          creationServerSeq: room?.server_seq ?? 0,
+          ordinal: rhythmFirstRequiredIndex!,
+          dueAtMs: deadlineMs,
+          canonicalPriority: PROTOTYPE_RHYTHM_DEADLINE_PRIORITY,
+          payload: { roundId, expectedPatternIndex: rhythmFirstRequiredIndex },
+        });
+      }
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
             SET state = ?, round_number = ?, round_id = ?, game_id = ?,
@@ -1166,7 +1341,9 @@ export class RoomDurableObject extends DurableObject<Env> {
                 option_a = ?, option_b = ?, round_outcome = NULL,
                 judge_mode = ?, judge_model = ?, photo_reveal_deadline_ms = NULL
           WHERE singleton_id = 1`,
-        gameId === "BAL"
+        gameId === "RHY"
+          ? "PLAYING"
+          : gameId === "BAL"
           ? "CHOOSING"
           : gameId === "ACT" || gameId === "LIAR"
             ? "CAPTURING"
@@ -1180,26 +1357,231 @@ export class RoomDurableObject extends DurableObject<Env> {
         deadlineMs,
         balanceCard?.optionA ?? liarCard?.jobA ?? null,
         balanceCard?.optionB ?? liarCard?.jobB ?? null,
-        requestedJudgeMode,
-        requestedJudgeMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
+        gameId === "RHY" ? "DETERMINISTIC_MOCK" : requestedJudgeMode,
+        gameId === "RHY"
+          ? null
+          : requestedJudgeMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
       );
       const room = this.readRoom();
-      this.insertDueEvent({
-        eventKind: "PROTOTYPE_ROUND_DEADLINE",
-        scopeType: "PROTOTYPE_ROUND",
-        scopeId: roundId,
-        generation: roundNumber,
-        creationServerSeq: room?.server_seq ?? 0,
-        ordinal: 0,
-        dueAtMs: deadlineMs,
-        canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
-        payload: { roundId },
-      });
+      if (gameId !== "RHY") {
+        this.insertDueEvent({
+          eventKind: "PROTOTYPE_ROUND_DEADLINE",
+          scopeType: "PROTOTYPE_ROUND",
+          scopeId: roundId,
+          generation: roundNumber,
+          creationServerSeq: room?.server_seq ?? 0,
+          ordinal: 0,
+          dueAtMs: deadlineMs,
+          canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+          payload: { roundId },
+        });
+      }
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    return result;
+  }
+
+  async submitPrototypeRhythmTap(input: {
+    participantId: string;
+    turnId: string;
+    fruit: RhythmFruit;
+    sequenceNo: number;
+    inputAtMs: number;
+    serverNowMs: number;
+  }): Promise<PrototypeActionResult> {
+    if (
+      this.env.ENVIRONMENT_MODE !== "development" ||
+      !RHYTHM_CLIENT_CONFIG.fruits.some((fruit) => fruit.id === input.fruit) ||
+      !Number.isSafeInteger(input.sequenceNo) || input.sequenceNo < 1 ||
+      !Number.isSafeInteger(input.inputAtMs) || input.inputAtMs < 0 ||
+      Math.abs(input.serverNowMs - input.inputAtMs) >
+        PROTOTYPE_RHYTHM_CLIENT_CLOCK_LIMIT_MS
+    ) {
+      return { status: "INVALID_RHYTHM_INPUT" };
+    }
+
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      if (this.prototypeActor(input.participantId) === null) {
+        return { status: "NOT_VISIBLE" };
+      }
+      const replay = this.ctx.storage.sql
+        .exec<{
+          participant_id: string;
+          fruit_id: string;
+          input_at_ms: number;
+        }>(
+          `SELECT participant_id, fruit_id, input_at_ms
+             FROM prototype_rhythm_inputs
+            WHERE turn_id = ? AND sequence_no = ?`,
+          input.turnId,
+          input.sequenceNo,
+        )
+        .toArray()[0];
+      if (replay !== undefined) {
+        return replay.participant_id === input.participantId &&
+            replay.fruit_id === input.fruit && replay.input_at_ms === input.inputAtMs
+          ? { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! }
+          : { status: "INVALID_RHYTHM_INPUT" };
+      }
+      const game = this.prototypeGame();
+      const rhythm = this.prototypeRhythmGame();
+      if (
+        game.game_id !== "RHY" || game.state !== "PLAYING" || rhythm === null ||
+        rhythm.phase !== "PLAYING"
+      ) {
+        return { status: "INVALID_STATE" };
+      }
+      if (rhythm.turn_id !== input.turnId) return { status: "STALE_TURN" };
+      if (rhythm.current_participant_id !== input.participantId) {
+        return { status: "NOT_YOUR_TURN" };
+      }
+
+      const pattern = rhythmPattern(rhythm.level);
+      const duration = 60_000 / rhythm.bpm;
+      let beatIndex = Math.round((input.inputAtMs - rhythm.turn_start_at_ms) / duration);
+      if (beatIndex < 0 || beatIndex >= pattern.length) {
+        this.finishPrototypeRhythmFailure(
+          rhythm,
+          input.participantId,
+          "EARLY_OR_LATE",
+          input.serverNowMs,
+        );
+        return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+      }
+
+      let usedRestGrace = false;
+      if (pattern[beatIndex] === null) {
+        const rescued = [beatIndex - 1, beatIndex + 1]
+          .filter((candidate) => {
+            if (
+              candidate < 0 || candidate >= pattern.length ||
+              pattern[candidate] !== input.fruit ||
+              candidate !== rhythm.expected_pattern_index
+            ) {
+              return false;
+            }
+            const distance = Math.abs(
+              input.inputAtMs - (rhythm.turn_start_at_ms + candidate * duration),
+            );
+            return distance <= duration / 2 + RHYTHM_CLIENT_CONFIG.restBoundaryGraceMs;
+          })
+          .sort((left, right) =>
+            Math.abs(input.inputAtMs - (rhythm.turn_start_at_ms + left * duration)) -
+            Math.abs(input.inputAtMs - (rhythm.turn_start_at_ms + right * duration))
+          );
+        if (rescued[0] !== undefined) {
+          beatIndex = rescued[0];
+          usedRestGrace = true;
+        }
+      }
+
+      const delta = input.inputAtMs - (rhythm.turn_start_at_ms + beatIndex * duration);
+      const allowedWindow = usedRestGrace
+        ? Math.max(
+          RHYTHM_CLIENT_CONFIG.judgmentWindowMs,
+          duration / 2 + RHYTHM_CLIENT_CONFIG.restBoundaryGraceMs,
+        )
+        : RHYTHM_CLIENT_CONFIG.judgmentWindowMs;
+      let failure: PrototypeRhythmFailureReason | null = null;
+      if (Math.abs(delta) > allowedWindow) failure = "EARLY_OR_LATE";
+      else if (pattern[beatIndex] === null) failure = "REST_INPUT";
+      else if (beatIndex !== rhythm.expected_pattern_index) {
+        const previousHit = this.ctx.storage.sql
+          .exec<{ input_at_ms: number }>(
+            `SELECT input_at_ms FROM prototype_rhythm_inputs
+              WHERE turn_id = ? AND beat_index = ? AND outcome = 'HIT'
+              ORDER BY sequence_no DESC LIMIT 1`,
+            rhythm.turn_id,
+            beatIndex,
+          )
+          .toArray()[0];
+        if (
+          previousHit !== undefined &&
+          input.inputAtMs - previousHit.input_at_ms <= RHYTHM_CLIENT_CONFIG.debounceMs
+        ) {
+          this.ctx.storage.sql.exec(
+            `INSERT INTO prototype_rhythm_inputs(
+              turn_id, sequence_no, participant_id, fruit_id, input_at_ms,
+              beat_index, outcome
+            ) VALUES (?, ?, ?, ?, ?, ?, 'IGNORED_DUPLICATE')`,
+            input.turnId,
+            input.sequenceNo,
+            input.participantId,
+            input.fruit,
+            input.inputAtMs,
+            beatIndex,
+          );
+          return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+        }
+        failure = "EXTRA_INPUT";
+      } else if (pattern[beatIndex] !== input.fruit) failure = "WRONG_FRUIT";
+
+      if (failure !== null) {
+        this.finishPrototypeRhythmFailure(
+          rhythm,
+          input.participantId,
+          failure,
+          input.serverNowMs,
+        );
+        return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+      }
+
+      this.ctx.storage.sql.exec(
+        `INSERT INTO prototype_rhythm_inputs(
+          turn_id, sequence_no, participant_id, fruit_id, input_at_ms,
+          beat_index, outcome
+        ) VALUES (?, ?, ?, ?, ?, ?, 'HIT')`,
+        input.turnId,
+        input.sequenceNo,
+        input.participantId,
+        input.fruit,
+        input.inputAtMs,
+        beatIndex,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_RHYTHM_BEAT_DEADLINE' AND scope_id = ?`,
+        rhythm.turn_id,
+      );
+      const nextRequiredIndex = prototypeRhythmNextRequiredIndex(pattern, beatIndex);
+      if (nextRequiredIndex === null) {
+        this.advancePrototypeRhythmTurn(rhythm, input.serverNowMs);
+      } else {
+        const deadlineMs = this.prototypeRhythmDeadlineMs(
+          rhythm.turn_start_at_ms,
+          rhythm.bpm,
+          pattern,
+          nextRequiredIndex,
+        );
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_rhythm_game SET expected_pattern_index = ?
+            WHERE round_id = ?`,
+          nextRequiredIndex,
+          rhythm.round_id,
+        );
+        this.ctx.storage.sql.exec(
+          "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+          deadlineMs,
+        );
+        const room = this.readRoom();
+        this.insertDueEvent({
+          eventKind: "PROTOTYPE_RHYTHM_BEAT_DEADLINE",
+          scopeType: "PROTOTYPE_RHYTHM_TURN",
+          scopeId: rhythm.turn_id,
+          generation: rhythm.turn_number,
+          creationServerSeq: room?.server_seq ?? 0,
+          ordinal: nextRequiredIndex,
+          dueAtMs: deadlineMs,
+          canonicalPriority: PROTOTYPE_RHYTHM_DEADLINE_PRIORITY,
+          payload: { roundId: rhythm.round_id, expectedPatternIndex: nextRequiredIndex },
+        });
+      }
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
     if (result.status === "OK") {
-      await this.deletePendingPrototypePhotos();
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
     }
@@ -3730,6 +4112,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     const previousSockets = this.ctx.getWebSockets(participantId);
     const socketGeneration = this.ctx.storage.transactionSync(() => {
+      const serverNowMs = Date.now();
+      this.advanceOverdueWithinTransaction(serverNowMs);
       const participant = this.ctx.storage.sql
         .exec<{ prototype_socket_generation: number }>(
           `SELECT prototype_socket_generation FROM participants
@@ -3767,6 +4151,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           nextHost,
         );
       }
+      this.resumePrototypeRhythmAfterReconnect(participantId, serverNowMs);
       this.bumpPrototypeVersion();
       return nextGeneration;
     });
@@ -3819,6 +4204,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           "UPDATE participants SET presence = 'DISCONNECTED_GRACE' WHERE participant_id = ?",
           participantId,
         );
+        this.pausePrototypeRhythmForDisconnect(participantId, serverNowMs);
         const game = this.prototypeGame();
         if (
           game.state !== "FINAL_RESULTS" &&
@@ -3948,6 +4334,271 @@ export class RoomDurableObject extends DurableObject<Env> {
     );
   }
 
+  private prototypeRhythmGame(): PrototypeRhythmRow | null {
+    return this.ctx.storage.sql
+      .exec<PrototypeRhythmRow>(
+        `SELECT round_id, phase, turn_id, turn_number, current_participant_id,
+                level, direction, bpm, turn_start_at_ms,
+                expected_pattern_index, layout_json, completed_turns,
+                failed_participant_id, failure_reason,
+                reconnect_participant_id, reconnect_deadline_ms, paused_at_ms
+           FROM prototype_rhythm_game LIMIT 1`,
+      )
+      .toArray()[0] ?? null;
+  }
+
+  private prototypeRhythmRoster(roundId: string): readonly string[] {
+    return this.ctx.storage.sql
+      .exec<{ participant_id: string }>(
+        `SELECT participant_id FROM prototype_round_roster
+          WHERE round_id = ? ORDER BY seat_ordinal`,
+        roundId,
+      )
+      .toArray()
+      .map((row) => row.participant_id);
+  }
+
+  private prototypeRhythmNextParticipantId(rhythm: PrototypeRhythmRow): string {
+    const roster = this.prototypeRhythmRoster(rhythm.round_id);
+    if (roster.length === 0) throw new Error("PROTOTYPE_RHYTHM_ROSTER_EMPTY");
+    const currentIndex = roster.indexOf(rhythm.current_participant_id);
+    if (currentIndex < 0) throw new Error("PROTOTYPE_RHYTHM_CURRENT_NOT_IN_ROSTER");
+    return roster[(currentIndex + 1) % roster.length]!;
+  }
+
+  private prototypeRhythmDeadlineMs(
+    turnStartAtMs: number,
+    bpm: number,
+    pattern: readonly (RhythmFruit | null)[],
+    beatIndex: number,
+  ): number {
+    const duration = 60_000 / bpm;
+    const lateWindow = pattern[beatIndex + 1] === null
+      ? Math.max(
+        RHYTHM_CLIENT_CONFIG.judgmentWindowMs,
+        duration / 2 + RHYTHM_CLIENT_CONFIG.restBoundaryGraceMs,
+      )
+      : RHYTHM_CLIENT_CONFIG.judgmentWindowMs;
+    return Math.round(turnStartAtMs + beatIndex * duration + lateWindow);
+  }
+
+  private schedulePrototypeRhythmBeatDeadline(
+    rhythm: PrototypeRhythmRow,
+    expectedPatternIndex: number,
+  ): number {
+    const deadlineMs = this.prototypeRhythmDeadlineMs(
+      rhythm.turn_start_at_ms,
+      rhythm.bpm,
+      rhythmPattern(rhythm.level),
+      expectedPatternIndex,
+    );
+    const room = this.readRoom();
+    this.insertDueEvent({
+      eventKind: "PROTOTYPE_RHYTHM_BEAT_DEADLINE",
+      scopeType: "PROTOTYPE_RHYTHM_TURN",
+      scopeId: rhythm.turn_id,
+      generation: rhythm.turn_number,
+      creationServerSeq: room?.server_seq ?? 0,
+      ordinal: expectedPatternIndex,
+      dueAtMs: deadlineMs,
+      canonicalPriority: PROTOTYPE_RHYTHM_DEADLINE_PRIORITY,
+      payload: { roundId: rhythm.round_id, expectedPatternIndex },
+    });
+    this.ctx.storage.sql.exec(
+      "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+      deadlineMs,
+    );
+    return deadlineMs;
+  }
+
+  private advancePrototypeRhythmTurn(
+    rhythm: PrototypeRhythmRow,
+    _serverNowMs: number,
+  ): void {
+    const nextDifficulty = advanceRhythmDifficulty({
+      level: rhythm.level,
+      direction: rhythm.direction,
+      bpm: rhythm.bpm,
+    });
+    const nextPattern = rhythmPattern(nextDifficulty.level);
+    const nextExpected = prototypeRhythmNextRequiredIndex(nextPattern, -1);
+    if (nextExpected === null) throw new Error("PROTOTYPE_RHYTHM_PATTERN_EMPTY");
+    const nextTurnStartAtMs = Math.round(
+      rhythm.turn_start_at_ms + rhythmPattern(rhythm.level).length * (60_000 / rhythm.bpm),
+    );
+    const nextTurnId = crypto.randomUUID();
+    const nextTurnNumber = rhythm.turn_number + 1;
+    const nextParticipantId = this.prototypeRhythmNextParticipantId(rhythm);
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_rhythm_game
+          SET turn_id = ?, turn_number = ?, current_participant_id = ?,
+              level = ?, direction = ?, bpm = ?, turn_start_at_ms = ?,
+              expected_pattern_index = ?, completed_turns = completed_turns + 1
+        WHERE round_id = ?`,
+      nextTurnId,
+      nextTurnNumber,
+      nextParticipantId,
+      nextDifficulty.level,
+      nextDifficulty.direction,
+      nextDifficulty.bpm,
+      nextTurnStartAtMs,
+      nextExpected,
+      rhythm.round_id,
+    );
+    const nextRhythm = this.prototypeRhythmGame();
+    if (nextRhythm === null) throw new Error("PROTOTYPE_RHYTHM_STATE_MISSING");
+    this.schedulePrototypeRhythmBeatDeadline(nextRhythm, nextExpected);
+  }
+
+  private finishPrototypeRhythmFailure(
+    rhythm: PrototypeRhythmRow,
+    participantId: string,
+    reason: PrototypeRhythmFailureReason,
+    serverNowMs: number,
+  ): void {
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_rhythm_game
+          SET phase = 'RESULT', failed_participant_id = ?, failure_reason = ?,
+              expected_pattern_index = NULL, reconnect_participant_id = NULL,
+              reconnect_deadline_ms = NULL, paused_at_ms = NULL
+        WHERE round_id = ? AND phase != 'RESULT'`,
+      participantId,
+      reason,
+      rhythm.round_id,
+    );
+    this.ctx.storage.sql.exec(
+      `INSERT INTO prototype_scores(participant_id, total_stars)
+       VALUES (?, -1)
+       ON CONFLICT(participant_id) DO UPDATE
+         SET total_stars = total_stars - 1`,
+      participantId,
+    );
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_game
+          SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+              round_outcome = 'RHY_FAILED'
+        WHERE singleton_id = 1`,
+      serverNowMs,
+    );
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind IN ('PROTOTYPE_RHYTHM_BEAT_DEADLINE',
+                             'PROTOTYPE_RHYTHM_RECONNECT')`,
+    );
+    this.bumpPrototypeVersion();
+  }
+
+  private voidPrototypeRhythmForDisconnect(
+    rhythm: PrototypeRhythmRow,
+    serverNowMs: number,
+  ): void {
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_rhythm_game
+          SET phase = 'RESULT', failed_participant_id = reconnect_participant_id,
+              failure_reason = 'DISCONNECTED', expected_pattern_index = NULL,
+              reconnect_deadline_ms = NULL, paused_at_ms = NULL
+        WHERE round_id = ? AND phase != 'RESULT'`,
+      rhythm.round_id,
+    );
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_game
+          SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+              round_outcome = 'RHY_VOID_DISCONNECT'
+        WHERE singleton_id = 1`,
+      serverNowMs,
+    );
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind IN ('PROTOTYPE_RHYTHM_BEAT_DEADLINE',
+                             'PROTOTYPE_RHYTHM_RECONNECT')`,
+    );
+    this.bumpPrototypeVersion();
+  }
+
+  private pausePrototypeRhythmForDisconnect(
+    participantId: string,
+    serverNowMs: number,
+  ): boolean {
+    const game = this.prototypeGame();
+    const rhythm = this.prototypeRhythmGame();
+    if (
+      game.game_id !== "RHY" || game.state !== "PLAYING" || rhythm === null ||
+      rhythm.phase !== "PLAYING" ||
+      !this.prototypeRhythmRoster(rhythm.round_id).includes(participantId)
+    ) {
+      return false;
+    }
+    const reconnectDeadlineMs = serverNowMs + PROTOTYPE_RHYTHM_RECONNECT_GRACE_MS;
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_rhythm_game
+          SET phase = 'PAUSED', reconnect_participant_id = ?,
+              reconnect_deadline_ms = ?, paused_at_ms = ?
+        WHERE round_id = ?`,
+      participantId,
+      reconnectDeadlineMs,
+      serverNowMs,
+      rhythm.round_id,
+    );
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind = 'PROTOTYPE_RHYTHM_BEAT_DEADLINE'`,
+    );
+    const room = this.readRoom();
+    this.insertDueEvent({
+      eventKind: "PROTOTYPE_RHYTHM_RECONNECT",
+      scopeType: "PARTICIPANT",
+      scopeId: participantId,
+      generation: rhythm.turn_number,
+      creationServerSeq: room?.server_seq ?? 0,
+      ordinal: 0,
+      dueAtMs: reconnectDeadlineMs,
+      canonicalPriority: PROTOTYPE_RHYTHM_RECONNECT_PRIORITY,
+      payload: { roundId: rhythm.round_id, turnId: rhythm.turn_id },
+    });
+    this.ctx.storage.sql.exec(
+      "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+      reconnectDeadlineMs,
+    );
+    this.bumpPrototypeVersion();
+    return true;
+  }
+
+  private resumePrototypeRhythmAfterReconnect(
+    participantId: string,
+    serverNowMs: number,
+  ): boolean {
+    const rhythm = this.prototypeRhythmGame();
+    if (
+      rhythm === null || rhythm.phase !== "PAUSED" ||
+      rhythm.reconnect_participant_id !== participantId ||
+      rhythm.reconnect_deadline_ms === null || rhythm.paused_at_ms === null ||
+      serverNowMs >= rhythm.reconnect_deadline_ms ||
+      rhythm.expected_pattern_index === null
+    ) {
+      return false;
+    }
+    const shiftedTurnStartAtMs = rhythm.turn_start_at_ms + (serverNowMs - rhythm.paused_at_ms);
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_rhythm_game
+          SET phase = 'PLAYING', turn_start_at_ms = ?,
+              reconnect_participant_id = NULL, reconnect_deadline_ms = NULL,
+              paused_at_ms = NULL
+        WHERE round_id = ?`,
+      shiftedTurnStartAtMs,
+      rhythm.round_id,
+    );
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind = 'PROTOTYPE_RHYTHM_RECONNECT' AND scope_id = ?`,
+      participantId,
+    );
+    const resumed = this.prototypeRhythmGame();
+    if (resumed === null) throw new Error("PROTOTYPE_RHYTHM_STATE_MISSING");
+    this.schedulePrototypeRhythmBeatDeadline(resumed, rhythm.expected_pattern_index);
+    this.bumpPrototypeVersion();
+    return true;
+  }
+
   private prototypeGame(): {
     state: string;
     round_number: number;
@@ -4004,12 +4655,13 @@ export class RoomDurableObject extends DurableObject<Env> {
         choice_submitted: number;
         photo_submitted: number;
         photo_consent_valid: number;
+        ready: number;
         membership: string;
         presence: string;
       }>(
         `SELECT p.participant_id,
                 a.prototype_display_name AS display_name,
-                p.seat_ordinal, s.total_stars, p.membership, p.presence,
+                p.seat_ordinal, s.total_stars, p.membership, p.presence, p.ready,
                 p.photo_consent_valid,
                 CASE WHEN pa.participant_id IS NULL THEN 0 ELSE 1 END AS answer_submitted,
                 CASE WHEN pc.participant_id IS NULL THEN 0 ELSE 1 END AS choice_submitted,
@@ -4373,11 +5025,54 @@ export class RoomDurableObject extends DurableObject<Env> {
         : game.game_id === "BAL"
           ? this.prototypeBalanceChoiceCount(game.round_id)
           : this.prototypeRosterCount(game.round_id);
+    const rhythmRow = game.game_id === "RHY" ? this.prototypeRhythmGame() : null;
+    const rhythm: PrototypeRhythmView | null = rhythmRow === null
+      ? null
+      : (() => {
+          const layout = JSON.parse(rhythmRow.layout_json) as RhythmFruit[];
+          const acceptedBeatIndices = this.ctx.storage.sql
+            .exec<{ beat_index: number }>(
+              `SELECT beat_index FROM prototype_rhythm_inputs
+                WHERE turn_id = ? AND outcome = 'HIT' AND beat_index IS NOT NULL
+                ORDER BY beat_index`,
+              rhythmRow.turn_id,
+            )
+            .toArray()
+            .map((row) => row.beat_index);
+          const maximumSequenceNo = this.ctx.storage.sql
+            .exec<{ maximum: number | null }>(
+              `SELECT MAX(sequence_no) AS maximum FROM prototype_rhythm_inputs
+                WHERE turn_id = ?`,
+              rhythmRow.turn_id,
+            )
+            .toArray()[0]?.maximum ?? 0;
+          return {
+            phase: rhythmRow.phase,
+            turnId: rhythmRow.turn_id,
+            turnNumber: rhythmRow.turn_number,
+            currentParticipantId: rhythmRow.current_participant_id,
+            nextParticipantId: this.prototypeRhythmNextParticipantId(rhythmRow),
+            level: rhythmRow.level,
+            direction: rhythmRow.direction,
+            bpm: rhythmRow.bpm,
+            turnStartAtMs: rhythmRow.turn_start_at_ms,
+            beatCount: rhythmPattern(rhythmRow.level).length,
+            layout,
+            acceptedBeatIndices,
+            nextSequenceNo: maximumSequenceNo + 1,
+            completedTurns: rhythmRow.completed_turns,
+            failedParticipantId: rhythmRow.failed_participant_id,
+            failureReason: rhythmRow.failure_reason,
+            reconnectParticipantId: rhythmRow.reconnect_participant_id,
+            reconnectDeadlineMs: rhythmRow.reconnect_deadline_ms,
+          };
+        })();
     return {
       prototype: true,
       judgeMode: game.judge_mode,
       roomCode: room.room_code,
       serverSeq: room.server_seq,
+      serverNowMs: Date.now(),
       meParticipantId: participantId,
       state: game.state as PrototypeSnapshot["state"],
       gameId: game.game_id,
@@ -4427,9 +5122,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           : game.game_id === "ACT" || game.game_id === "LIAR"
             ? row.photo_submitted === 1
             : row.answer_submitted === 1,
+        ready: row.ready === 1,
       })),
       standings,
       results,
+      rhythm,
     };
   }
 
@@ -4532,7 +5229,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const dueEvents = this.ctx.storage.sql
       .exec<DueEventRow>(
         `SELECT stable_due_event_id, event_kind, scope_id, generation,
-                due_at_ms, canonical_priority
+                due_at_ms, canonical_priority, ordinal
            FROM due_events
           WHERE due_at_ms <= ?
           ORDER BY due_at_ms, canonical_priority, stable_due_event_id`,
@@ -4572,6 +5269,37 @@ export class RoomDurableObject extends DurableObject<Env> {
           event.generation,
           event.due_at_ms,
         );
+      } else if (
+        event.event_kind === "PROTOTYPE_RHYTHM_RECONNECT" &&
+        event.canonical_priority === PROTOTYPE_RHYTHM_RECONNECT_PRIORITY
+      ) {
+        const rhythm = this.prototypeRhythmGame();
+        if (
+          rhythm !== null && rhythm.phase === "PAUSED" &&
+          rhythm.turn_number === event.generation &&
+          rhythm.reconnect_participant_id === event.scope_id &&
+          rhythm.reconnect_deadline_ms === event.due_at_ms
+        ) {
+          this.voidPrototypeRhythmForDisconnect(rhythm, event.due_at_ms);
+        }
+      } else if (
+        event.event_kind === "PROTOTYPE_RHYTHM_BEAT_DEADLINE" &&
+        event.canonical_priority === PROTOTYPE_RHYTHM_DEADLINE_PRIORITY
+      ) {
+        const rhythm = this.prototypeRhythmGame();
+        if (
+          rhythm !== null && rhythm.phase === "PLAYING" &&
+          rhythm.turn_id === event.scope_id &&
+          rhythm.turn_number === event.generation &&
+          rhythm.expected_pattern_index === event.ordinal
+        ) {
+          this.finishPrototypeRhythmFailure(
+            rhythm,
+            rhythm.current_participant_id,
+            "MISSING",
+            event.due_at_ms,
+          );
+        }
       } else if (
         event.event_kind === "PROTOTYPE_ROUND_DEADLINE" &&
         event.canonical_priority === PROTOTYPE_ROUND_DEADLINE_PRIORITY
