@@ -380,6 +380,46 @@ describe("prototype Gemini judge adapter", () => {
       jpeg,
       fetcher: async () => Response.json({ candidates: [{ finishReason: "SAFETY" }] }),
     })).rejects.toMatchObject({ message: "GEMINI_SAFETY_BLOCK" });
+
+    await expect(judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "주제",
+      jpeg,
+      fetcher: async () => Response.json({
+        promptFeedback: { blockReason: "PROHIBITED_CONTENT" },
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_SAFETY_BLOCK" });
+  });
+
+  it("retries one malformed ACT response before failing the round", async () => {
+    let attempts = 0;
+    const result = await judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "주제",
+      jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      fetcher: async () => {
+        attempts += 1;
+        return Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: attempts === 1 ? "not-json" : JSON.stringify({
+              participantId: "actor-1",
+              topicClear: 42,
+              expression: 28,
+              creativeFun: 7,
+              feedback: "표정과 동작이 주제를 또렷하게 보여줘요.",
+              safetyFlag: "ALLOW",
+            }) }] },
+          }],
+        });
+      },
+    });
+    expect(attempts).toBe(2);
+    expect(result).toMatchObject({ participantId: "actor-1", topicClear: 42 });
   });
 
   it("accepts only an exact boolean LIAR semantic response", async () => {

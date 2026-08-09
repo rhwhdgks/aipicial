@@ -65,12 +65,38 @@ export class PrototypeGeminiError extends Error {
 }
 
 interface GeminiGenerateContentResponse {
+  readonly promptFeedback?: {
+    readonly blockReason?: string;
+  };
   readonly candidates?: ReadonlyArray<{
     readonly finishReason?: string;
     readonly content?: {
       readonly parts?: ReadonlyArray<{ readonly text?: string }>;
     };
   }>;
+}
+
+const GEMINI_CONTENT_BLOCK_FINISH_REASONS = new Set([
+  "SAFETY",
+  "BLOCKLIST",
+  "PROHIBITED_CONTENT",
+  "SPII",
+  "IMAGE_SAFETY",
+  "IMAGE_PROHIBITED_CONTENT",
+  "ESCALATION",
+]);
+
+function geminiResponseWasContentBlocked(payload: GeminiGenerateContentResponse): boolean {
+  const promptBlockReason = payload.promptFeedback?.blockReason;
+  if (
+    promptBlockReason !== undefined &&
+    promptBlockReason !== "" &&
+    promptBlockReason !== "BLOCK_REASON_UNSPECIFIED"
+  ) {
+    return true;
+  }
+  const finishReason = payload.candidates?.[0]?.finishReason;
+  return finishReason !== undefined && GEMINI_CONTENT_BLOCK_FINISH_REASONS.has(finishReason);
 }
 
 const SYSTEM_INSTRUCTION = `You are the judge for a Korean party game called 한줄로 살아남기.
@@ -389,7 +415,7 @@ function parseActScore(rawText: string, participantId: string): PrototypeActJudg
   };
 }
 
-export async function judgeActPhotoWithGemini(input: {
+type ActGeminiJudgeInput = {
   readonly apiKey: string;
   readonly model: typeof PROTOTYPE_GEMINI_MODEL;
   readonly participantId: string;
@@ -397,7 +423,11 @@ export async function judgeActPhotoWithGemini(input: {
   readonly jpeg: Uint8Array;
   readonly timeoutMs?: number;
   readonly fetcher?: typeof fetch;
-}): Promise<PrototypeActJudgeScore> {
+};
+
+async function judgeActPhotoOnce(
+  input: ActGeminiJudgeInput,
+): Promise<PrototypeActJudgeScore> {
   if (
     input.apiKey.length < 12 ||
     input.participantId.length < 1 ||
@@ -499,15 +529,49 @@ export async function judgeActPhotoWithGemini(input: {
   } catch {
     throw new PrototypeGeminiError("GEMINI_RESPONSE_INVALID_JSON");
   }
-  const candidate = payload.candidates?.[0];
-  if (candidate?.finishReason === "SAFETY") {
+  if (geminiResponseWasContentBlocked(payload)) {
     throw new PrototypeGeminiError("GEMINI_SAFETY_BLOCK");
   }
+  const candidate = payload.candidates?.[0];
   const generatedText = candidate?.content?.parts?.map((part) => part.text ?? "").join("");
   if (generatedText === undefined || generatedText.length === 0) {
     throw new PrototypeGeminiError("GEMINI_RESPONSE_EMPTY");
   }
   return parseActScore(generatedText, input.participantId);
+}
+
+const RETRYABLE_ACT_ERROR_CODES = new Set([
+  "GEMINI_NETWORK_OR_TIMEOUT",
+  "GEMINI_RATE_LIMITED",
+  "GEMINI_PROVIDER_UNAVAILABLE",
+  "GEMINI_RESPONSE_INVALID_JSON",
+  "GEMINI_RESPONSE_EMPTY",
+  "GEMINI_ACT_INVALID_JSON",
+  "GEMINI_ACT_SCORE_SHAPE",
+  "GEMINI_ACT_SCORE_VALUE",
+]);
+
+export async function judgeActPhotoWithGemini(
+  input: ActGeminiJudgeInput,
+): Promise<PrototypeActJudgeScore> {
+  try {
+    return await judgeActPhotoOnce(input);
+  } catch (error) {
+    if (
+      !(error instanceof PrototypeGeminiError) ||
+      !RETRYABLE_ACT_ERROR_CODES.has(error.code)
+    ) {
+      throw error;
+    }
+    if (
+      error.code === "GEMINI_NETWORK_OR_TIMEOUT" ||
+      error.code === "GEMINI_RATE_LIMITED" ||
+      error.code === "GEMINI_PROVIDER_UNAVAILABLE"
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    return judgeActPhotoOnce(input);
+  }
 }
 
 export async function judgeLiarGuessWithGemini(input: {

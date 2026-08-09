@@ -2224,6 +2224,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           ) {
             blockedParticipantIds.add(participantId);
           } else {
+            console.warn("prototype_act_judge_failed", {
+              code: outcome.reason instanceof PrototypeGeminiError
+                ? outcome.reason.code
+                : "UNKNOWN",
+            });
             providerFailed = true;
           }
         }
@@ -2718,6 +2723,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           ) {
             // A safety block is a participant-level missing photo, not a provider failure.
           } else {
+            console.warn("prototype_liar_photo_judge_failed", {
+              code: outcome.reason instanceof PrototypeGeminiError
+                ? outcome.reason.code
+                : "UNKNOWN",
+            });
             providerFailed = true;
           }
         }
