@@ -94,7 +94,7 @@ export function prototypePage(): string {
     .judging{padding:42px 18px;text-align:center}.judge-orb{position:relative;width:82px;height:82px;margin:0 auto 22px;border-radius:27px;background:linear-gradient(145deg,rgba(141,114,255,.3),rgba(255,83,124,.18));box-shadow:0 18px 50px rgba(141,114,255,.18)}.judge-orb:before{content:"AI";position:absolute;inset:0;display:grid;place-items:center;font-size:20px;font-weight:950}.judge-orb:after{content:"";position:absolute;inset:-7px;border:2px solid transparent;border-top-color:var(--mint);border-right-color:var(--violet);border-radius:32px;animation:spin 1.15s linear infinite}.judging h2{margin:0 0 9px;font-size:27px;letter-spacing:-.04em}.judging p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}.judging-dots{display:flex;justify-content:center;gap:5px;margin-top:18px}.judging-dots i{width:6px;height:6px;border-radius:50%;background:var(--violet);animation:pulse 1s ease-in-out infinite}.judging-dots i:nth-child(2){animation-delay:.15s}.judging-dots i:nth-child(3){animation-delay:.3s}
     .judge-zone{margin-top:16px;padding-top:16px;border-top:1px solid var(--line-soft)}.judge-zone p{margin:0 0 8px;color:var(--muted);font-size:11px;text-align:center}
     .photo-consent{padding:18px;border:1px solid rgba(92,229,189,.22);border-radius:18px;background:rgba(92,229,189,.06)}.photo-consent h3{margin:0 0 8px}.photo-consent p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
-    .photo-picker{display:grid;gap:12px}.photo-preview{display:block;width:100%;max-height:430px;aspect-ratio:3/4;border:1px solid var(--line);border-radius:22px;background:#09080d;object-fit:cover}.photo-placeholder{display:grid;place-items:center;min-height:260px;padding:24px;border:1px dashed #4d455f;border-radius:22px;background:#0d0b13;color:var(--muted);text-align:center;line-height:1.55}.photo-capture{position:relative;overflow:hidden}.photo-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;pointer-events:auto}.photo-guide{margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.5}.act-photo{display:block;width:100%;max-height:460px;margin:12px 0;border-radius:18px;background:#0a0910;object-fit:cover}.photo-expiry{margin:0 0 14px;padding:10px 12px;border-radius:13px;background:rgba(255,214,107,.08);color:#eadba8;font-size:11px;text-align:center}
+    .photo-picker{display:grid;gap:12px}.photo-preview,.camera-preview{display:block;width:100%;max-height:430px;aspect-ratio:3/4;border:1px solid var(--line);border-radius:22px;background:#09080d;object-fit:cover}.camera-preview{transform:scaleX(-1)}.camera-preview.environment{transform:none}.camera-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.camera-actions .button{margin-top:0}.photo-placeholder{display:grid;place-items:center;min-height:260px;padding:24px;border:1px dashed #4d455f;border-radius:22px;background:#0d0b13;color:var(--muted);text-align:center;line-height:1.55}.photo-capture{position:relative;overflow:hidden}.photo-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;pointer-events:auto}.photo-guide{margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.5}.act-photo{display:block;width:100%;max-height:460px;margin:12px 0;border-radius:18px;background:#0a0910;object-fit:cover}.photo-expiry{margin:0 0 14px;padding:10px 12px;border-radius:13px;background:rgba(255,214,107,.08);color:#eadba8;font-size:11px;text-align:center}
     .results-hero{padding:24px 20px;text-align:center;border:1px solid rgba(255,214,107,.2);border-radius:23px;background:radial-gradient(circle at 50% 0,rgba(255,214,107,.13),transparent 58%),rgba(28,23,25,.62)}
     .crown{font-size:30px;filter:drop-shadow(0 7px 13px rgba(255,214,107,.25));animation:float 2.4s ease-in-out infinite}.winner-label{margin:7px 0 4px;color:var(--yellow);font-size:11px;font-weight:950;letter-spacing:.14em}.winner-name{font-size:26px;font-weight:950;letter-spacing:-.04em}.winner-answer{max-width:520px;margin:12px auto 0;font-size:20px;line-height:1.45;word-break:keep-all}.winner-score{display:inline-block;margin-top:12px;padding:6px 10px;border-radius:10px;background:rgba(255,214,107,.11);color:var(--yellow);font-weight:900;font-size:12px}
     .result-list{display:grid;gap:10px;margin-top:14px}.result{position:relative;padding:16px;border:1px solid var(--line-soft);border-radius:19px;background:rgba(9,8,14,.34)}.result.mine{border-color:rgba(141,114,255,.48);box-shadow:inset 0 0 0 1px rgba(141,114,255,.1)}
@@ -168,7 +168,7 @@ export function prototypePage(): string {
   <div id="toast" class="toast" role="alert" aria-live="assertive"></div>
 
   <script>
-    var app={token:null,code:null,snapshot:null,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,photoBlob:null,photoPreviewUrl:null,actResultUrls:[]};
+    var app={token:null,code:null,snapshot:null,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,photoBlob:null,photoPreviewUrl:null,cameraStream:null,cameraFacing:'user',actResultUrls:[]};
     var installId=sessionStorage.getItem('aipicial-install')||crypto.randomUUID();
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
@@ -277,7 +277,8 @@ export function prototypePage(): string {
       if(!rows.length)return '<p class="waiting-copy">아직 확정된 점수가 없어요.</p>';
       return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+(p.left?' · 나감':'')+'</b><span class="star-total">★ '+p.totalStars+'</span></div>'}).join('')+'</div>';
     }
-    function clearPhotoPreview(){if(app.photoPreviewUrl)URL.revokeObjectURL(app.photoPreviewUrl);app.photoPreviewUrl=null;app.photoBlob=null}
+    function stopCamera(){if(app.cameraStream){app.cameraStream.getTracks().forEach(function(track){track.stop()});app.cameraStream=null}}
+    function clearPhotoPreview(){stopCamera();if(app.photoPreviewUrl)URL.revokeObjectURL(app.photoPreviewUrl);app.photoPreviewUrl=null;app.photoBlob=null}
     function clearActResultUrls(){app.actResultUrls.forEach(function(url){URL.revokeObjectURL(url)});app.actResultUrls=[]}
     function canvasBlob(canvas,quality){return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('INVALID_PHOTO'))},'image/jpeg',quality)})}
     async function decodePhoto(file){
@@ -291,6 +292,18 @@ export function prototypePage(): string {
     }
     async function choosePhoto(file){
       try{var blob=await normalizePhoto(file);clearPhotoPreview();app.photoBlob=blob;app.photoPreviewUrl=URL.createObjectURL(blob);render()}catch(_){toast('사진을 불러오지 못했어요. 카메라 권한을 확인하거나 사진 보관함에서 다시 골라주세요.')}
+    }
+    function cameraErrorMessage(error){if(error&&error.name==='NotAllowedError')return 'Chrome 주소창의 카메라 권한을 허용한 뒤 다시 눌러주세요.';if(error&&error.name==='NotFoundError')return '사용할 수 있는 카메라를 찾지 못했어요.';if(error&&error.name==='NotReadableError')return '다른 앱이 카메라를 사용 중일 수 있어요. 다른 앱을 닫고 다시 시도해주세요.';return '카메라를 시작하지 못했어요. 전·후면 전환이나 사진 보관함을 이용해주세요.'}
+    async function startCamera(button){
+      if(app.busy||app.cameraStream)return;if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('이 브라우저에서는 직접 촬영을 열 수 없어요. 사진 보관함에서 선택해주세요.');return}
+      app.busy=true;if(button){button.disabled=true;button.textContent='카메라 연결 중…'}
+      try{var stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:app.cameraFacing},width:{ideal:960},height:{ideal:1280}}});app.cameraStream=stream;app.busy=false;render()}catch(error){app.busy=false;stopCamera();toast(cameraErrorMessage(error));render()}
+    }
+    async function switchCamera(button){stopCamera();app.cameraFacing=app.cameraFacing==='user'?'environment':'user';await startCamera(button)}
+    async function captureCameraPhoto(button){
+      var video=el('cameraPreview');if(!video||!app.cameraStream||video.videoWidth<1||video.videoHeight<1){toast('카메라 화면을 준비 중이에요. 잠시 뒤 다시 눌러주세요.');return}
+      if(app.busy)return;app.busy=true;if(button){button.disabled=true;button.textContent='사진 만드는 중…'}
+      try{var longest=Math.max(video.videoWidth,video.videoHeight),scale=Math.min(1,960/longest),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));var context=canvas.getContext('2d',{alpha:false});if(!context)throw new Error('INVALID_PHOTO');context.fillStyle='#000';context.fillRect(0,0,canvas.width,canvas.height);if(app.cameraFacing==='user'){context.translate(canvas.width,0);context.scale(-1,1)}context.drawImage(video,0,0,canvas.width,canvas.height);var blob=null,qualities=[.82,.72,.62,.52];for(var i=0;i<qualities.length;i++){blob=await canvasBlob(canvas,qualities[i]);if(blob.size<=512000)break}if(!blob||blob.size>512000)throw new Error('INVALID_PHOTO');stopCamera();if(app.photoPreviewUrl)URL.revokeObjectURL(app.photoPreviewUrl);app.photoBlob=blob;app.photoPreviewUrl=URL.createObjectURL(blob);app.busy=false;render()}catch(_){app.busy=false;toast('사진을 만들지 못했어요. 다시 촬영하거나 사진 보관함에서 골라주세요.');render()}
     }
     async function uploadPhoto(button){
       if(app.busy||!app.photoBlob)return;app.busy=true;button.disabled=true;button.textContent='안전하게 업로드 중…';
@@ -308,7 +321,7 @@ export function prototypePage(): string {
     function liarPhotoGrid(){var ids=app.snapshot.liarVoteCandidateIds||[];return '<div class="result-list">'+app.snapshot.participants.filter(function(p){return ids.includes(p.participantId)}).map(function(p){return '<div class="result '+(p.participantId===app.snapshot.meParticipantId?'mine':'')+'"><div class="result-top"><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+'</b></div><div class="photo-placeholder" data-room-photo="'+esc(p.participantId)+'">사진을 불러오는 중…</div></div>'}).join('')+'</div>'}
     function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS','VOID_MIN_PHOTOS','VOID_PHOTO_AI_FAILURE','VOID_MIN_VOTES','LIAR_PHOTO_MISSING'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO RESULT</b><span>이번 판은 판정 조건 또는 사진 안전 처리를 완료하지 못해 정상 승패를 만들지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 입력에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
     function render(){
-      var s=app.snapshot;if(!s)return;app.busy=false;
+      var s=app.snapshot;if(!s)return;if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       if(s.state==='LOBBY'){
@@ -338,7 +351,7 @@ export function prototypePage(): string {
         if(!s.myPhotoConsentAccepted){
           html+='<div class="photo-consent"><h3>이 판의 사진 처리에 동의해주세요</h3><p>촬영한 사진은 로컬 비공개 저장소와 Google Gemini로 전송됩니다. '+(isLiarGame?'안전검사 뒤 같은 방의 토론·투표 화면에서만 공개됩니다.':'같은 방의 결과 화면에서만 최대 15초 공개됩니다.')+' 안전검사 실패·판정 실패·나가기·로비 복귀 시 즉시 삭제를 시도합니다. 무료 Gemini API의 사업자 보관은 앱 서버 삭제와 별개일 수 있습니다.</p><button id="photoConsent" class="button violet">동의하고 카메라 준비</button></div>';
         }else if(!photoSubmitted){
-          html+='<div class="photo-picker">'+(app.photoPreviewUrl?'<img class="photo-preview" src="'+esc(app.photoPreviewUrl)+'" alt="제출 전 사진 미리보기">':'<div class="photo-placeholder">얼굴·손·상반신으로 주제를 표현해주세요.<br>타인 얼굴, 읽을 수 있는 개인정보, 위험한 소품은 넣지 마세요.</div>')+'<label class="button dark photo-capture"><span>'+(app.photoBlob?'다시 촬영하기':'카메라 열기')+'</span><input id="photoInput" class="photo-input" type="file" accept="image/*" capture="user"></label>'+(app.photoBlob?'<button id="photoSubmit" class="button">이 사진으로 잠그기</button>':'')+'<p class="photo-guide">전송 전에 긴 변 960px 이하 JPEG로 다시 만들며 EXIF는 제거합니다. 최대 500KB.</p></div>';
+          html+='<div class="photo-picker">'+(app.cameraStream?'<video id="cameraPreview" class="camera-preview '+(app.cameraFacing==='environment'?'environment':'')+'" autoplay playsinline muted></video><div class="camera-actions"><button id="takePhoto" class="button">사진 찍기</button><button id="switchCamera" class="button dark">전·후면 전환</button></div><button id="stopCamera" class="button dark">카메라 닫기</button>':(app.photoPreviewUrl?'<img class="photo-preview" src="'+esc(app.photoPreviewUrl)+'" alt="제출 전 사진 미리보기">':'<div class="photo-placeholder">얼굴·손·상반신으로 주제를 표현해주세요.<br>타인 얼굴, 읽을 수 있는 개인정보, 위험한 소품은 넣지 마세요.</div>')+'<button id="startCamera" class="button dark">'+(app.photoBlob?'다시 촬영하기':'카메라 시작')+'</button><label class="button dark photo-capture"><span>사진 보관함에서 선택</span><input id="photoInput" class="photo-input" type="file" accept="image/*"></label>'+(app.photoBlob?'<button id="photoSubmit" class="button">이 사진으로 잠그기</button>':'')+'<p class="photo-guide">카메라 영상은 기기 안에서만 미리 봅니다. 촬영 후 긴 변 960px 이하 JPEG로 다시 만들고 EXIF를 제거해 최대 500KB만 전송합니다.</p>')+'</div>';
         }else html+='<div class="locked"><span class="locked-icon">✓</span><h3>사진을 잠갔어요</h3><p>아직 다른 사람에게 공개되지 않으며, '+(isLiarGame?'안전검사가 끝나고 토론이 시작되면 함께 보여요.':'Gemini 안전검사와 판정이 끝난 뒤에만 잠깐 보여요.')+'</p></div>';
         html+='<div class="section-head" style="margin-top:22px;margin-bottom:12px"><div><span class="micro-label">PHOTOS</span><h2 style="font-size:20px">'+photoDone+' / '+s.requiredSubmissionCount+' 촬영</h2></div><span class="count-pill">'+(allPhotos?'판정 준비 완료':'사진 수집 중')+'</span></div><div class="progress"><span style="width:'+(photoDone/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false);
         if(host)html+='<div class="judge-zone"><p>'+(allPhotos?'모든 사진이 도착했어요.':'전원 촬영 또는 제한시간 종료 후 진행할 수 있어요.')+'</p><button id="judge" class="button violet" '+(allPhotos?'':'disabled')+'>'+(allPhotos?(isLiarGame?'안전검사 후 토론 시작':'AI피셜 결과 공개'):'사진을 기다리는 중')+'</button></div>';
@@ -412,7 +425,7 @@ export function prototypePage(): string {
       el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
-      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),photoConsent=el('photoConsent'),photoInput=el('photoInput'),photoSubmit=el('photoSubmit'),liarGuess=el('liarGuess'),submitLiarGuess=el('submitLiarGuess');
+      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),photoConsent=el('photoConsent'),photoInput=el('photoInput'),photoSubmit=el('photoSubmit'),cameraPreview=el('cameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),switchCameraButton=el('switchCamera'),stopCameraButton=el('stopCamera'),liarGuess=el('liarGuess'),submitLiarGuess=el('submitLiarGuess');
       document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){clearPhotoPreview();action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
       document.querySelectorAll('[data-side]').forEach(function(button){button.onclick=function(){action('choice',{side:button.getAttribute('data-side')},button,'선택 잠그는 중…')}});
       document.querySelectorAll('[data-liar-vote]').forEach(function(button){button.onclick=function(){action('liar-vote',{targetParticipantId:button.getAttribute('data-liar-vote')},button,'투표 잠그는 중…')}});
@@ -424,6 +437,11 @@ export function prototypePage(): string {
       if(photoConsent)photoConsent.onclick=function(){action('photo-consent',{accepted:true},photoConsent,'동의 저장 중…')};
       if(photoInput)photoInput.onchange=function(){if(this.files&&this.files[0])choosePhoto(this.files[0]);this.value=''};
       if(photoSubmit)photoSubmit.onclick=function(){uploadPhoto(photoSubmit)};
+      if(cameraPreview&&app.cameraStream){cameraPreview.srcObject=app.cameraStream;cameraPreview.play().catch(function(){toast('카메라 화면을 재생하지 못했어요. 전·후면 전환을 눌러보세요.')})}
+      if(startCameraButton)startCameraButton.onclick=function(){startCamera(startCameraButton)};
+      if(takePhoto)takePhoto.onclick=function(){captureCameraPhoto(takePhoto)};
+      if(switchCameraButton)switchCameraButton.onclick=function(){switchCamera(switchCameraButton)};
+      if(stopCameraButton)stopCameraButton.onclick=function(){stopCamera();render()};
       if(submitLiarGuess)submitLiarGuess.onclick=function(){action('liar-guess',{guess:liarGuess.value},submitLiarGuess,'정답 확인 중…')};
       if(liarGuess)liarGuess.onkeydown=function(event){if(event.key==='Enter')submitLiarGuess.click()};
       if(answer){answer.oninput=function(){el('counter').textContent=Array.from(answer.value).length+' / '+answer.getAttribute('data-max')};answer.onkeydown=function(event){if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();submit.click()}}}
@@ -449,7 +467,8 @@ export function prototypePage(): string {
     el('leave').onclick=leaveRoom;
     window.addEventListener('online',function(){setConnection(false);if(app.token){poll();connect()}});
     window.addEventListener('offline',function(){clearTimeout(app.reconnectTimer);setConnection(false)});
-    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&app.token){poll();connect()}});
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){stopCamera();return}if(app.token){poll();connect()}});
+    window.addEventListener('pagehide',stopCamera);
     window.addEventListener('pageshow',function(event){if(event.persisted&&app.token){poll();connect()}});
     async function boot(){
       sessionStorage.removeItem('aipicial-access');

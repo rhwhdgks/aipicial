@@ -97,6 +97,7 @@ describe("browser multiplayer prototype", () => {
     const response = await exports.default.fetch("https://prototype.test/");
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("text/html");
+    expect(response.headers.get("Permissions-Policy")).toBe("camera=(self), microphone=()");
     const html = await response.text();
     expect(html).toContain("브라우저 프로토타입");
     expect(html).not.toContain("비공개 테스트 암호");
@@ -105,6 +106,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("나가기");
     expect(html).toContain("async function decodePhoto(file)");
     expect(html).toContain("photo-capture");
+    expect(html).toContain("navigator.mediaDevices.getUserMedia");
+    expect(html).toContain('id="cameraPreview"');
+    expect(html).toContain("전·후면 전환");
+    expect(html).not.toContain('capture="user"');
   });
 
   it("requires consent but no admission password to create a room", async () => {
