@@ -353,7 +353,7 @@ export function prototypePage(): string {
       if(s.state==='GUESSING'){
         var accusedName=participantName(s.liarAccusedParticipantId);var iAmAccused=s.liarAccusedParticipantId===s.meParticipantId;
         html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 최후의 추측</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(accusedName)+' 지목</div></div>';
-        html+='<div class="panel">'+(iAmAccused?'<span class="micro-label">ONE CHANCE</span><h2>다수에게 주어진 직업은?</h2><p class="waiting-copy">정확한 직업명을 한 번만 입력하세요. 맞히면 살아납니다.</p><div class="input-wrap"><input id="liarGuess" maxlength="20" placeholder="직업명" autocomplete="off"></div><button id="submitLiarGuess" class="button">이 직업으로 추측하기</button>':'<div class="locked"><h3>'+esc(accusedName)+'의 추측을 기다리는 중</h3><p>맞히면 라이어가 살아나고, 틀리면 검거한 사람들이 더 높은 점수를 받아요.</p></div>')+liarPhotoGrid()+'</div>';
+        html+='<div class="panel">'+(iAmAccused?'<span class="micro-label">ONE CHANCE</span><h2>다수에게 주어진 직업은?</h2><p class="waiting-copy">직업명을 한 번만 입력하세요. 정확히 같지 않은 표현은 Gemini가 같은 직업인지 확인합니다.</p><div class="input-wrap"><input id="liarGuess" maxlength="20" placeholder="직업명" autocomplete="off"></div><button id="submitLiarGuess" class="button">이 직업으로 추측하기</button>':'<div class="locked"><h3>'+esc(accusedName)+'의 추측을 기다리는 중</h3><p>맞히면 라이어가 살아나고, 틀리면 검거한 사람들이 더 높은 점수를 받아요.</p></div>')+liarPhotoGrid()+'</div>';
       }
       if(s.state==='ANSWERING'){
         var submitted=mine&&mine.submitted;var done=submittedCount();var allDone=done>=s.requiredSubmissionCount;var isBalance=s.gameId==='BAL';
@@ -370,7 +370,7 @@ export function prototypePage(): string {
         html+='</div>';
       }
       if(s.state==='JUDGING'){
-        html+='<div class="panel judging"><div class="judge-orb"></div><span class="micro-label">ROUND '+s.roundNumber+' · JUDGING</span><h2>'+(s.gameId==='BAL'?'양쪽 변론을 읽고 있어요':s.gameId==='ACT'?'사진의 안전과 연기를 보고 있어요':s.gameId==='LIAR'?'사진을 안전하게 확인하고 있어요':'한 줄을 읽고 있어요')+'</h2><p>'+(s.judgeMode==='GEMINI_PENDING'?'Gemini가 정해진 기준으로 확인하는 중이에요.':'결과를 계산하는 중이에요.')+'<br>사진은 안전 처리를 통과한 경우에만 공개됩니다.</p><div class="judging-dots"><i></i><i></i><i></i></div></div>';
+        html+='<div class="panel judging"><div class="judge-orb"></div><span class="micro-label">ROUND '+s.roundNumber+' · JUDGING</span><h2>'+(s.gameId==='BAL'?'양쪽 변론을 읽고 있어요':s.gameId==='ACT'?'사진의 안전과 연기를 보고 있어요':s.gameId==='LIAR'?'사진 안전 또는 직업의 뜻을 확인하고 있어요':'한 줄을 읽고 있어요')+'</h2><p>'+(s.judgeMode==='GEMINI_PENDING'?'Gemini가 정해진 기준으로 확인하는 중이에요.':'결과를 계산하는 중이에요.')+'<br>사진은 안전 처리를 통과한 경우에만 공개됩니다.</p><div class="judging-dots"><i></i><i></i><i></i></div></div>';
       }
       if(s.state==='RESULTS'){
         if(s.gameId==='SAL'){

@@ -14,6 +14,7 @@ import {
   PrototypeGeminiError,
   judgeActPhotoWithGemini,
   judgeBalanceWithGemini,
+  judgeLiarGuessWithGemini,
   judgeSalWithGemini,
   type PrototypeActJudgeScore,
   type PrototypeBalanceJudgeResult,
@@ -2886,14 +2887,24 @@ export class RoomDurableObject extends DurableObject<Env> {
     ) {
       return { status: "INVALID_ANSWER" };
     }
-    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+    type PreparedSemanticGuess = {
+      readonly roundId: string;
+      readonly roundNumber: number;
+      readonly majorityJob: string;
+      readonly guess: string;
+      readonly votePhase: 1 | 2;
+    };
+    const prepared = this.ctx.storage.transactionSync(
+      (): { readonly terminal: PrototypeActionResult } | PreparedSemanticGuess => {
       const actor = this.prototypeActor(input.participantId);
-      if (actor === null) return { status: "NOT_VISIBLE" };
+      if (actor === null) return { terminal: { status: "NOT_VISIBLE" } };
       const game = this.prototypeGame();
       if (game.game_id !== "LIAR" || game.state !== "GUESSING" || game.round_id === null) {
-        return { status: "INVALID_STATE" };
+        return { terminal: { status: "INVALID_STATE" } };
       }
-      if (input.serverNowMs >= (game.deadline_ms ?? 0)) return { status: "DEADLINE_EXPIRED" };
+      if (input.serverNowMs >= (game.deadline_ms ?? 0)) {
+        return { terminal: { status: "DEADLINE_EXPIRED" } };
+      }
       const role = this.ctx.storage.sql
         .exec<{ liar_participant_id: string; majority_job: string }>(
           "SELECT liar_participant_id, majority_job FROM prototype_liar_roles WHERE round_id = ?",
@@ -2901,7 +2912,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         )
         .toArray()[0];
       if (role === undefined || role.liar_participant_id !== input.participantId) {
-        return { status: "INVALID_STATE" };
+        return { terminal: { status: "INVALID_STATE" } };
       }
       const existing = this.ctx.storage.sql
         .exec<{ count: number }>(
@@ -2909,17 +2920,9 @@ export class RoomDurableObject extends DurableObject<Env> {
           game.round_id,
         )
         .toArray()[0]?.count ?? 0;
-      if (existing !== 0) return { status: "ALREADY_SUBMITTED" };
-      const correct = guess.toLocaleLowerCase("ko-KR") ===
+      if (existing !== 0) return { terminal: { status: "ALREADY_SUBMITTED" } };
+      const exactMatch = guess.toLocaleLowerCase("ko-KR") ===
         role.majority_job.normalize("NFC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("ko-KR");
-      this.ctx.storage.sql.exec(
-        `INSERT INTO prototype_liar_guess(round_id, guess_text, correct, submitted_at_ms)
-         VALUES (?, ?, ?, ?)`,
-        game.round_id,
-        guess,
-        correct ? 1 : 0,
-        input.serverNowMs,
-      );
       const votePhase: 1 | 2 = this.ctx.storage.sql
           .exec<{ count: number }>(
             "SELECT COUNT(*) AS count FROM prototype_liar_votes WHERE round_id = ? AND vote_phase = 2",
@@ -2928,12 +2931,118 @@ export class RoomDurableObject extends DurableObject<Env> {
           .toArray()[0]?.count
         ? 2
         : 1;
-      this.finishPrototypeLiarScoredResult({
+      this.ctx.storage.sql.exec(
+        `INSERT INTO prototype_liar_guess(round_id, guess_text, correct, submitted_at_ms)
+         VALUES (?, ?, ?, ?)`,
+        game.round_id,
+        guess,
+        exactMatch ? 1 : 0,
+        input.serverNowMs,
+      );
+      if (exactMatch) {
+        this.finishPrototypeLiarScoredResult({
+          roundId: game.round_id,
+          roundNumber: game.round_number,
+          outcome: "LIAR_CAUGHT_CORRECT",
+          votePhase,
+          serverNowMs: input.serverNowMs,
+        });
+        this.bumpPrototypeVersion();
+        return {
+          terminal: {
+            status: "OK",
+            snapshot: this.prototypeSnapshot(input.participantId)!,
+          },
+        };
+      }
+      if (
+        this.prototypeRequestedJudgeMode() !== "GEMINI_PENDING" ||
+        this.env.GEMINI_API_KEY === undefined ||
+        this.env.PROTOTYPE_GEMINI_MODEL !== PROTOTYPE_GEMINI_MODEL
+      ) {
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET judge_mode = ?, judge_model = NULL
+            WHERE singleton_id = 1`,
+          this.prototypeRequestedJudgeMode() === "GEMINI_PENDING"
+            ? "DETERMINISTIC_MOCK_FALLBACK"
+            : "DETERMINISTIC_MOCK",
+        );
+        this.finishPrototypeLiarScoredResult({
+          roundId: game.round_id,
+          roundNumber: game.round_number,
+          outcome: "LIAR_CAUGHT_WRONG",
+          votePhase,
+          serverNowMs: input.serverNowMs,
+        });
+        this.bumpPrototypeVersion();
+        return {
+          terminal: {
+            status: "OK",
+            snapshot: this.prototypeSnapshot(input.participantId)!,
+          },
+        };
+      }
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'JUDGING', judge_mode = 'GEMINI_PENDING', judge_model = ?
+          WHERE singleton_id = 1 AND round_id = ? AND state = 'GUESSING'`,
+        PROTOTYPE_GEMINI_MODEL,
+        game.round_id,
+      );
+      this.bumpPrototypeVersion();
+      return {
         roundId: game.round_id,
         roundNumber: game.round_number,
-        outcome: correct ? "LIAR_CAUGHT_CORRECT" : "LIAR_CAUGHT_WRONG",
+        majorityJob: role.majority_job,
+        guess,
         votePhase,
-        serverNowMs: input.serverNowMs,
+      };
+    });
+    if ("terminal" in prepared) {
+      if (prepared.terminal.status === "OK") {
+        await this.rescheduleAlarm();
+        await this.broadcastPrototypeSnapshot();
+      }
+      return prepared.terminal;
+    }
+
+    await this.broadcastPrototypeSnapshot();
+    let correct = false;
+    let finalJudgeMode: "GEMINI_3_5_FLASH_LITE" | "DETERMINISTIC_MOCK_FALLBACK" =
+      "GEMINI_3_5_FLASH_LITE";
+    try {
+      correct = await judgeLiarGuessWithGemini({
+        apiKey: this.env.GEMINI_API_KEY!,
+        model: PROTOTYPE_GEMINI_MODEL,
+        canonicalJob: prepared.majorityJob,
+        guess: prepared.guess,
+      });
+    } catch {
+      finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
+      correct = false;
+    }
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const game = this.prototypeGame();
+      if (game.state !== "JUDGING" || game.round_id !== prepared.roundId) {
+        return { status: "INVALID_STATE" };
+      }
+      this.ctx.storage.sql.exec(
+        "UPDATE prototype_liar_guess SET correct = ? WHERE round_id = ?",
+        correct ? 1 : 0,
+        prepared.roundId,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game SET judge_mode = ?, judge_model = ? WHERE singleton_id = 1`,
+        finalJudgeMode,
+        finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
+      );
+      this.finishPrototypeLiarScoredResult({
+        roundId: prepared.roundId,
+        roundNumber: prepared.roundNumber,
+        outcome: correct ? "LIAR_CAUGHT_CORRECT" : "LIAR_CAUGHT_WRONG",
+        votePhase: prepared.votePhase,
+        serverNowMs: Date.now(),
       });
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
@@ -3899,7 +4008,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           )
           .toArray()
       : [];
-    const liarGuess = game.game_id === "LIAR" && game.round_id !== null
+    const storedLiarGuess = game.game_id === "LIAR" && game.round_id !== null
       ? this.ctx.storage.sql
           .exec<{ guess_text: string }>(
             "SELECT guess_text FROM prototype_liar_guess WHERE round_id = ?",
@@ -3985,7 +4094,10 @@ export class RoomDurableObject extends DurableObject<Env> {
         liarVotes.find((vote) => vote.voter_participant_id === participantId)
           ?.target_participant_id ?? null,
       liarAccusedParticipantId,
-      liarGuess,
+      liarGuess:
+        participantId === liarRole?.liar_participant_id || game.state === "RESULTS"
+          ? storedLiarGuess
+          : null,
       liarRolesRevealed,
       myChoice,
       requiredSubmissionCount,
@@ -4009,7 +4121,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           : game.state === "VOTING" || game.state === "RUNOFF"
             ? liarVotes.some((vote) => vote.voter_participant_id === row.participant_id)
             : game.state === "GUESSING"
-              ? row.participant_id === liarRole?.liar_participant_id && liarGuess !== null
+              ? row.participant_id === liarRole?.liar_participant_id && storedLiarGuess !== null
           : game.game_id === "ACT" || game.game_id === "LIAR"
             ? row.photo_submitted === 1
             : row.answer_submitted === 1,

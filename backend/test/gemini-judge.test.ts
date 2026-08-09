@@ -5,6 +5,7 @@ import {
   PrototypeGeminiError,
   judgeActPhotoWithGemini,
   judgeBalanceWithGemini,
+  judgeLiarGuessWithGemini,
   judgeSalWithGemini,
 } from "../src/prototype/gemini-judge";
 
@@ -249,5 +250,41 @@ describe("prototype Gemini judge adapter", () => {
       jpeg,
       fetcher: async () => Response.json({ candidates: [{ finishReason: "SAFETY" }] }),
     })).rejects.toMatchObject({ message: "GEMINI_SAFETY_BLOCK" });
+  });
+
+  it("accepts only an exact boolean LIAR semantic response", async () => {
+    let requestBody = "";
+    const result = await judgeLiarGuessWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      canonicalJob: "헤어 디자이너",
+      guess: "미용사",
+      fetcher: async (_input, init) => {
+        requestBody = String(init?.body);
+        return Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({ sameJob: true }) }] },
+          }],
+        });
+      },
+    });
+    expect(result).toBe(true);
+    expect(requestBody).toContain('"sameJob"');
+    expect(requestBody).toContain("canonicalJob");
+    expect(requestBody).not.toContain('"temperature"');
+
+    await expect(judgeLiarGuessWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      canonicalJob: "헤어 디자이너",
+      guess: "미용사",
+      fetcher: async () => Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({ sameJob: true, reason: "유사함" }) }] },
+        }],
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_LIAR_SCHEMA_INVALID" });
   });
 });

@@ -62,10 +62,13 @@ npm run dev:browser:gemini
 
 실제 응답은 candidate ID와 게임별 네 가지 정수 점수·짧은 피드백만 허용한다.
 BAL 팀 판정에는 양쪽 같은 수의 변론만 전달하고 A/B, B/A 순서 점수를 모두 받는다.
+LIAR 직업 추측은 canonical exact match를 먼저 적용하고, 불일치할 때만 Gemini에서
+추가 설명 없는 `sameJob` boolean 하나를 받는다.
 총점, 대표, 승리 진영, 동률, 순위와 별은 서버가 계산한다. timeout, provider 오류,
 schema 불일치나 key 누락 시 SAL/BAL 로컬 라운드는 mock fallback으로 끝나며 화면에
 `FALLBACK`이 표시된다. ACT 사진 라운드는 실제 Gemini 모드에서 fallback으로 사진을
-공개하지 않고 전원0 무효·삭제로 닫는다. 공식 key
+공개하지 않고 전원0 무효·삭제로 닫는다. LIAR 의미 판정 실패는 보수적으로 오답으로
+닫고 `FALLBACK`을 표시한다. 공식 key
 안내: https://ai.google.dev/gemini-api/docs/api-key
 
 ## 로컬 secret
