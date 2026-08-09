@@ -764,7 +764,7 @@ export async function judgeBalanceWithGemini(input: {
 }): Promise<PrototypeBalanceJudgeResult> {
   if (
     input.apiKey.length < 12 ||
-    input.candidates.length < 3 ||
+    input.candidates.length < 1 ||
     input.candidates.length > 8 ||
     input.sampleA.length < 1 ||
     input.sampleA.length !== input.sampleB.length ||

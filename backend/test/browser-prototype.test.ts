@@ -167,7 +167,7 @@ describe("browser multiplayer prototype", () => {
       prototype: true,
       judgeMode: "DETERMINISTIC_MOCK",
       state: "ANSWERING",
-      minimumPlayers: 3,
+      minimumPlayers: 1,
       minimumValidAnswers: 1,
     });
     expect(started.body.prompt).toEqual(expect.any(String));
@@ -700,20 +700,115 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
-  it("keeps minimum player and host authority on the server", async () => {
-    const host = await create("혼자");
-    const tooEarly = await action(host, "start");
-    expect(tooEarly.response.status).toBe(400);
-    expect(tooEarly.body).toEqual({ error: "MIN_PLAYERS" });
-
+  it("keeps game start authority on the host", async () => {
+    const host = await create("방장");
     const second = await join(host.roomCode, "비방장");
-    await join(host.roomCode, "세명째");
-    const liarTooEarly = await action(host, "start", { gameId: "LIAR" });
-    expect(liarTooEarly.response.status).toBe(400);
-    expect(liarTooEarly.body).toEqual({ error: "MIN_PLAYERS" });
     const nonHost = await action(second, "start");
     expect(nonHost.response.status).toBe(400);
     expect(nonHost.body).toEqual({ error: "NOT_HOST" });
+  });
+
+  it("runs SAL, ACT, and BAL with one participant", async () => {
+    const salHost = await create("혼자한줄");
+    const salStarted = await action(salHost, "start", { gameId: "SAL" });
+    expect(salStarted.body).toMatchObject({
+      state: "ANSWERING",
+      gameId: "SAL",
+      minimumPlayers: 1,
+      requiredSubmissionCount: 1,
+    });
+    expect((await action(salHost, "answer", { answer: "혼자서도 이 한 줄은 살아남는다" }))
+      .response.status).toBe(200);
+    const salResult = await action(salHost, "judge");
+    expect(salResult.body).toMatchObject({ state: "RESULTS", roundOutcome: "SCORED" });
+    expect(salResult.body.results).toEqual([
+      expect.objectContaining({ participantId: salHost.participantId, competitionRank: 1 }),
+    ]);
+
+    const actHost = await create("혼자연기");
+    expect((await action(actHost, "start", { gameId: "ACT" })).body).toMatchObject({
+      state: "CAPTURING",
+      requiredSubmissionCount: 1,
+    });
+    expect((await action(actHost, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await uploadPhoto(actHost)).response.status).toBe(200);
+    const actResult = await action(actHost, "judge");
+    expect(actResult.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "ACT",
+      roundOutcome: "SCORED",
+    });
+    expect(actResult.body.results).toEqual([
+      expect.objectContaining({
+        participantId: actHost.participantId,
+        competitionRank: 1,
+        photoAvailable: true,
+      }),
+    ]);
+
+    const balanceHost = await create("혼자재판");
+    expect((await action(balanceHost, "start", { gameId: "BAL" })).body).toMatchObject({
+      state: "CHOOSING",
+      requiredSubmissionCount: 1,
+    });
+    const balanceResult = await action(balanceHost, "choice", { side: "A" });
+    expect(balanceResult.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "BAL",
+      roundOutcome: "BAL_UNANIMOUS",
+      results: [],
+    });
+  });
+
+  it("runs a solo job liar round by skipping the vote", async () => {
+    const host = await create("혼자라이어");
+    const started = await action(host, "start", { gameId: "LIAR" });
+    expect(started.body).toMatchObject({
+      state: "CAPTURING",
+      gameId: "LIAR",
+      requiredSubmissionCount: 1,
+      myLiarJob: expect.any(String),
+    });
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await uploadPhoto(host)).response.status).toBe(200);
+    expect((await action(host, "judge")).body.state).toBe("DISCUSSING");
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let majorityJob = "";
+    await runInDurableObject(room, async (_instance, state) => {
+      majorityJob = state.storage.sql
+        .exec<{ majority_job: string }>(
+          "SELECT majority_job FROM prototype_liar_roles LIMIT 1",
+        )
+        .toArray()[0]!.majority_job;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+    });
+    const guessing = await action(host, "judge");
+    expect(guessing.body).toMatchObject({
+      state: "GUESSING",
+      requiredSubmissionCount: 1,
+      liarAccusedParticipantId: host.participantId,
+    });
+
+    const result = await action(host, "liar-guess", { guess: majorityJob });
+    expect(result.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "LIAR",
+      roundOutcome: "LIAR_CAUGHT_CORRECT",
+      liarRolesRevealed: true,
+    });
+    expect(result.body.results).toEqual([
+      expect.objectContaining({
+        participantId: host.participantId,
+        isLiar: true,
+        effectiveVoteTargetId: host.participantId,
+        voteMissing: false,
+        stars: 5,
+      }),
+    ]);
   });
 
   it("transfers host authority, preserves accepted input, and allows re-entry", async () => {

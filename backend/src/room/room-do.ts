@@ -1082,7 +1082,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" && gameId !== "BAL") {
         return { status: "INVALID_GAME" };
       }
-      if (roster.length < (gameId === "LIAR" ? 4 : 3)) return { status: "MIN_PLAYERS" };
+      if (roster.length < 1) return { status: "MIN_PLAYERS" };
       const roundNumber = game.round_number + 1;
       const roundId = `prototype-round-${roundNumber}`;
       const recentCardIds = this.prototypeRecentCardIds(gameId);
@@ -1619,7 +1619,8 @@ export class RoomDurableObject extends DurableObject<Env> {
           WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
         game.round_id,
       );
-      if (choices.length < PROTOTYPE_BAL_MIN_VALID_CHOICES) {
+      const minimumValidChoices = Math.min(PROTOTYPE_BAL_MIN_VALID_CHOICES, rosterCount);
+      if (choices.length < minimumValidChoices) {
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game
               SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
@@ -1956,6 +1957,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     type PreparedAct = {
       readonly roundId: string;
       readonly roundNumber: number;
+      readonly rosterCount: number;
       readonly prompt: string;
       readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
       readonly photos: ReadonlyArray<{
@@ -1996,7 +1998,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (photos.length < rosterCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
           return { terminal: { status: "WAITING_FOR_ANSWERS" } };
         }
-        if (photos.length < PROTOTYPE_ACT_MIN_VALID_PHOTOS) {
+        const minimumValidPhotos = Math.min(PROTOTYPE_ACT_MIN_VALID_PHOTOS, rosterCount);
+        if (photos.length < minimumValidPhotos) {
           this.ctx.storage.sql.exec(
             `UPDATE prototype_game
                 SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
@@ -2036,6 +2039,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         return {
           roundId: game.round_id,
           roundNumber: game.round_number,
+          rosterCount,
           prompt: game.prompt_text ?? "",
           requestedMode,
           photos,
@@ -2124,7 +2128,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         total: score.topicClear + score.expression + score.creativeFun,
       }))
       .sort((left, right) => right.total - left.total || left.seatOrdinal - right.seatOrdinal);
-    const shouldVoid = providerFailed || safeScores.length < PROTOTYPE_ACT_MIN_VALID_PHOTOS;
+    const minimumValidPhotos = Math.min(PROTOTYPE_ACT_MIN_VALID_PHOTOS, prepared.rosterCount);
+    const shouldVoid = providerFailed || safeScores.length < minimumValidPhotos;
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const game = this.prototypeGame();
       if (game.state !== "JUDGING" || game.round_id !== prepared.roundId) {
@@ -2396,8 +2401,11 @@ export class RoomDurableObject extends DurableObject<Env> {
         .map((vote) => [vote.voter_participant_id, vote.target_participant_id] as const),
     );
     this.ctx.storage.sql.exec("DELETE FROM prototype_liar_results WHERE round_id = ?", input.roundId);
+    const soloTestMode = roster.length === 1;
     for (const participant of roster) {
-      const effectiveTarget = effectiveVotes.get(participant.participant_id) ?? null;
+      const effectiveTarget = soloTestMode
+        ? role.liar_participant_id
+        : effectiveVotes.get(participant.participant_id) ?? null;
       const voteMissing = effectiveTarget === null;
       const isLiar = participant.participant_id === role.liar_participant_id;
       let stars: number;
@@ -2661,14 +2669,25 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (game.game_id !== "LIAR" || game.round_id === null) return { status: "INVALID_STATE" };
       if (game.state === "DISCUSSING") {
         if (input.serverNowMs < (game.deadline_ms ?? 0)) return { status: "WAITING_FOR_ANSWERS" };
-        this.enterPrototypeLiarPhase(
-          game.round_id,
-          game.round_number,
-          "VOTING",
-          PROTOTYPE_LIAR_VOTE_DURATION_MS,
-          2,
-          input.serverNowMs,
-        );
+        if (this.prototypeRosterCount(game.round_id) === 1) {
+          this.enterPrototypeLiarPhase(
+            game.round_id,
+            game.round_number,
+            "GUESSING",
+            PROTOTYPE_LIAR_GUESS_DURATION_MS,
+            4,
+            input.serverNowMs,
+          );
+        } else {
+          this.enterPrototypeLiarPhase(
+            game.round_id,
+            game.round_number,
+            "VOTING",
+            PROTOTYPE_LIAR_VOTE_DURATION_MS,
+            2,
+            input.serverNowMs,
+          );
+        }
       } else if (game.state === "VOTING" || game.state === "RUNOFF") {
         const votePhase: 1 | 2 = game.state === "RUNOFF" ? 2 : 1;
         const validVoteCount = this.ctx.storage.sql
@@ -2691,7 +2710,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (validVoteCount < requiredCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
           return { status: "WAITING_FOR_ANSWERS" };
         }
-        if (validVoteCount < 3) {
+        const minimumValidVotes = Math.min(3, this.prototypeRosterCount(game.round_id));
+        if (validVoteCount < minimumValidVotes) {
           this.finishPrototypeLiarHiddenResult({
             roundId: game.round_id,
             outcome: "VOID_MIN_VOTES",
@@ -3100,7 +3120,12 @@ export class RoomDurableObject extends DurableObject<Env> {
         }
         const sideA = argumentsForRound.filter((argument) => argument.side === "A");
         const sideB = argumentsForRound.filter((argument) => argument.side === "B");
-        if (argumentsForRound.length < 3 || sideA.length === 0 || sideB.length === 0) {
+        const minimumValidArguments = Math.min(3, choiceCount);
+        if (
+          argumentsForRound.length < minimumValidArguments ||
+          sideA.length === 0 ||
+          sideB.length === 0
+        ) {
           this.ctx.storage.sql.exec(
             `UPDATE prototype_game
                 SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
@@ -4043,6 +4068,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     const liarAccusedParticipantId = game.game_id === "LIAR" && game.round_id !== null &&
         (game.state === "GUESSING" || game.state === "RESULTS")
       ? (() => {
+          if (liarRosterIds.length === 1 && game.state === "GUESSING") {
+            return liarRole?.liar_participant_id ?? null;
+          }
           const phase2Count = this.ctx.storage.sql
             .exec<{ count: number }>(
               "SELECT COUNT(*) AS count FROM prototype_liar_votes WHERE round_id = ? AND vote_phase = 2",
@@ -4106,7 +4134,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       myPhotoConsentAccepted:
         participants.find((row) => row.participant_id === participantId)?.photo_consent_valid === 1,
       photoRevealDeadlineMs: game.photo_reveal_deadline_ms,
-      minimumPlayers: 3,
+      minimumPlayers: 1,
       minimumValidAnswers: PROTOTYPE_MIN_VALID_ANSWERS,
       participants: participants.map((row) => ({
         participantId: row.participant_id,
