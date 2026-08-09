@@ -3,7 +3,6 @@ import { issuePrototypeToken, prototypeOpaqueKey } from "./auth";
 
 const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const ROOM_MAX_AGE_MS = 6 * 60 * 60 * 1_000;
-const PROTOTYPE_ROOM_LOCATION_HINT = "apac-se" as const;
 
 export interface PrototypeJoinResponse {
   readonly roomCode: string;
@@ -25,12 +24,13 @@ export function normalizePrototypeCode(value: string): string | null {
 }
 
 function roomHandle(env: Env, code: string) {
-  return env.ROOM_DO.get(
-    env.ROOM_DO.idFromName(`prototype-room:${code}`),
-    // Keep Gemini egress in Southeast Asia. Northeast Asia may route through a
-    // location where the unpaid Gemini Developer API rejects the request.
-    { locationHint: PROTOTYPE_ROOM_LOCATION_HINT },
-  );
+  // A location hint is only best-effort and still placed Korean playtests in
+  // Hong Kong, where the unpaid Gemini Developer API rejected requests with
+  // FAILED_PRECONDITION. The US jurisdiction is an actual placement boundary.
+  const namespace = env.PROTOTYPE_ROOM_JURISDICTION === "us"
+    ? env.ROOM_DO.jurisdiction("us")
+    : env.ROOM_DO;
+  return namespace.get(namespace.idFromName(`prototype-room:${code}`));
 }
 
 export async function createPrototypeRoom(
