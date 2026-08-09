@@ -56,7 +56,7 @@ describe("fruit rhythm rules", () => {
     expect(RHYTHM_CLIENT_CONFIG).toMatchObject({
       countInBeats: 4,
       preparationBeats: 0,
-      judgmentWindowMs: 300,
+      judgmentWindowMs: 330,
       perfectWindowMs: 150,
       restBoundaryGraceMs: 50,
     });

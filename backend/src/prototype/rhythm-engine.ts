@@ -40,7 +40,7 @@ export const RHYTHM_CLIENT_CONFIG = {
   bpmStepAfterCycle: 10,
   countInBeats: 4,
   preparationBeats: 0,
-  judgmentWindowMs: 300,
+  judgmentWindowMs: 330,
   perfectWindowMs: 150,
   restBoundaryGraceMs: 50,
   debounceMs: 120,
