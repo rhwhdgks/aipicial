@@ -99,6 +99,7 @@ const PROTOTYPE_LIAR_VOTE_DURATION_MS = 10_000;
 const PROTOTYPE_LIAR_RUNOFF_DURATION_MS = 5_000;
 const PROTOTYPE_LIAR_GUESS_DURATION_MS = 10_000;
 const PROTOTYPE_PHOTO_MAX_BYTES = 512_000;
+const PROTOTYPE_PHOTO_UPLOAD_GRACE_MS = 5_000;
 
 interface DueEventRow extends Record<string, SqlStorageValue> {
   stable_due_event_id: string;
@@ -1337,8 +1338,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       if (
         game.state !== "CAPTURING" ||
-        input.serverNowMs > (game.deadline_ms ?? 0) + 5_000 ||
-        input.serverNowMs > photo.created_at_ms + 5_000
+        input.serverNowMs > (game.deadline_ms ?? 0) + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS ||
+        input.serverNowMs > photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS
       ) {
         this.ctx.storage.sql.exec(
           "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE upload_id = ?",
@@ -1358,6 +1359,51 @@ export class RoomDurableObject extends DurableObject<Env> {
     });
     if (result.status === "OK") await this.broadcastPrototypeSnapshot();
     return result;
+  }
+
+  private deferPrototypePhotoDeadlineForActiveClaims(input: {
+    roundId: string;
+    roundNumber: number;
+    deadlineMs: number;
+    serverNowMs: number;
+  }): boolean {
+    const activeClaims = this.ctx.storage.sql
+      .exec<{ created_at_ms: number }>(
+        `SELECT created_at_ms FROM prototype_photos
+          WHERE round_id = ? AND state = 'CLAIMED'`,
+        input.roundId,
+      )
+      .toArray();
+    let graceDeadlineMs = 0;
+    for (const claim of activeClaims) {
+      const claimHardEndMs = Math.min(
+        input.deadlineMs + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+        claim.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+      );
+      if (input.serverNowMs < claimHardEndMs) {
+        graceDeadlineMs = Math.max(graceDeadlineMs, claimHardEndMs);
+      }
+    }
+    if (graceDeadlineMs === 0) return false;
+
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+      input.roundId,
+    );
+    const room = this.readRoom();
+    this.insertDueEvent({
+      eventKind: "PROTOTYPE_ROUND_DEADLINE",
+      scopeType: "PROTOTYPE_ROUND",
+      scopeId: input.roundId,
+      generation: input.roundNumber,
+      creationServerSeq: room?.server_seq ?? 0,
+      ordinal: 0,
+      dueAtMs: graceDeadlineMs,
+      canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+      payload: { roundId: input.roundId, phase: "CAPTURING_UPLOAD_GRACE" },
+    });
+    return true;
   }
 
   async abortPrototypePhotoUpload(uploadId: string): Promise<void> {
@@ -2094,6 +2140,18 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (game.state !== "CAPTURING" || game.game_id !== "ACT" || game.round_id === null) {
           return { terminal: { status: "INVALID_STATE" } };
         }
+        const deadlineMs = game.deadline_ms ?? 0;
+        if (
+          input.serverNowMs >= deadlineMs &&
+          this.deferPrototypePhotoDeadlineForActiveClaims({
+            roundId: game.round_id,
+            roundNumber: game.round_number,
+            deadlineMs,
+            serverNowMs: input.serverNowMs,
+          })
+        ) {
+          return { terminal: { status: "WAITING_FOR_ANSWERS" } };
+        }
         const rosterCount = this.prototypeRosterCount(game.round_id);
         const photos = this.ctx.storage.sql
           .exec<{
@@ -2167,6 +2225,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         await this.deletePendingPrototypePhotos();
         await this.rescheduleAlarm();
         await this.broadcastPrototypeSnapshot();
+      } else if (prepared.terminal.status === "WAITING_FOR_ANSWERS") {
+        await this.rescheduleAlarm();
       }
       return prepared.terminal;
     }
@@ -2629,6 +2689,18 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (game.state !== "CAPTURING" || game.game_id !== "LIAR" || game.round_id === null) {
           return { terminal: { status: "INVALID_STATE" } };
         }
+        const deadlineMs = game.deadline_ms ?? 0;
+        if (
+          input.serverNowMs >= deadlineMs &&
+          this.deferPrototypePhotoDeadlineForActiveClaims({
+            roundId: game.round_id,
+            roundNumber: game.round_number,
+            deadlineMs,
+            serverNowMs: input.serverNowMs,
+          })
+        ) {
+          return { terminal: { status: "WAITING_FOR_ANSWERS" } };
+        }
         const role = this.ctx.storage.sql
           .exec<{
             liar_participant_id: string;
@@ -2681,7 +2753,12 @@ export class RoomDurableObject extends DurableObject<Env> {
         };
       },
     );
-    if ("terminal" in prepared) return prepared.terminal;
+    if ("terminal" in prepared) {
+      if (prepared.terminal.status === "WAITING_FOR_ANSWERS") {
+        await this.rescheduleAlarm();
+      }
+      return prepared.terminal;
+    }
 
     await this.broadcastPrototypeSnapshot();
     const photoBytes = new Map<string, Uint8Array>();

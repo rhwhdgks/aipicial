@@ -555,6 +555,115 @@ describe("browser multiplayer prototype", () => {
     await expect(env.PROTOTYPE_PHOTOS.head(objectKey)).resolves.toBeNull();
   });
 
+  it("lets an ACT upload that started before the deadline finish during its grace window", async () => {
+    const host = await create("느린연기업로드");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const claim = await room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: Date.now(),
+    });
+    if (claim.status !== "OK") throw new Error(`unexpected claim status: ${claim.status}`);
+
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredDeadlineMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        expiredDeadlineMs,
+      );
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        expiredDeadlineMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    const deferred = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(deferred.body.state).toBe("CAPTURING");
+    await runInDurableObject(room, async (_instance, state) => {
+      const retry = state.storage.sql
+        .exec<{ due_at_ms: number; payload_json: string }>(
+          "SELECT due_at_ms, payload_json FROM due_events WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        )
+        .toArray()[0];
+      expect(retry?.due_at_ms).toBeGreaterThan(Date.now());
+      expect(retry?.payload_json).toContain("CAPTURING_UPLOAD_GRACE");
+    });
+
+    await env.PROTOTYPE_PHOTOS.put(claim.objectKey, tinyJpeg, {
+      httpMetadata: { contentType: "image/jpeg", cacheControl: "no-store" },
+    });
+    const finalized = await room.finalizePrototypePhotoUpload({
+      participantId: host.participantId,
+      uploadId: claim.uploadId,
+      serverNowMs: Date.now(),
+    });
+    expect(finalized.status).toBe("OK");
+    const judged = await action(host, "judge");
+    expect(judged.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "ACT",
+      roundOutcome: "SCORED",
+    });
+  });
+
+  it("finishes a LIAR round when an in-flight upload never completes its grace window", async () => {
+    const host = await create("느린라이어업로드");
+    expect((await action(host, "start", { gameId: "LIAR" })).response.status).toBe(200);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const claim = await room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: Date.now(),
+    });
+    if (claim.status !== "OK") throw new Error(`unexpected claim status: ${claim.status}`);
+
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredDeadlineMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        expiredDeadlineMs,
+      );
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        expiredDeadlineMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_photos SET created_at_ms = ? WHERE upload_id = ?",
+        Date.now() - 6_000,
+        claim.uploadId,
+      );
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        Date.now() - 1,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    const result = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(result.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "LIAR",
+      roundOutcome: "LIAR_PHOTO_MISSING",
+    });
+  });
+
   it("expires ACT result photos after the private reveal window", async () => {
     const host = await create("사진만료방장");
     const second = await join(host.roomCode, "사진만료둘째");
