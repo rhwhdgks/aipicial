@@ -17,6 +17,7 @@ final class RoomSocket: ObservableObject {
     private var socket: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
     private let decoder = JSONDecoder()
+    private let session = URLSession(configuration: .ephemeral)
     private var intentionalDisconnect = false
 
     func connect(url: URL) {
@@ -24,7 +25,7 @@ final class RoomSocket: ObservableObject {
         intentionalDisconnect = false
         state = .connecting
 
-        let socket = URLSession.shared.webSocketTask(with: url)
+        let socket = session.webSocketTask(with: url)
         self.socket = socket
         socket.resume()
         state = .connected

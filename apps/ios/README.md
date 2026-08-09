@@ -1,17 +1,19 @@
-# iOS 앱 골격
+# iOS 네이티브 플레이테스트 앱
 
-브라우저 플레이테스트 backend에 연결하는 SwiftUI 클라이언트 골격이다. 현재 포함 범위는 다음과 같다.
+브라우저 플레이테스트 backend에 연결하는 SwiftUI 클라이언트다. 현재 포함 범위는 다음과 같다.
 
 - iOS 17 / SwiftUI 앱 진입점과 화면 라우팅
 - 방 생성·입장, 로비, 결과 화면
 - HTTP API client와 snapshot 모델
 - `URLSessionWebSocketTask` 기반 실시간 snapshot 수신·재연결
 - Keychain의 설치 ID와 방 session 보관
-- ACT/BAL/RHY 네이티브 화면을 끼울 feature 경계
+- BAL 선택·한 줄 답변·판정 대기·결과 화면
+- RHY 서버 시각 기반 박자 예약, 과일 입력과 즉시 효과음
+- ACT 카메라·사진 선택, 640px/500KB 메모리 JPEG 정규화, 업로드와 결과 공개
 
 현재 Swift DTO는 브라우저 플레이테스트 API용 임시 projection이다. production 계약의 Swift 생성 타입을 대신하지 않는다.
 
-사진 촬영·메모리 전용 JPEG 처리, `AVAudioEngine` 리듬 clock, App Attest와 production admission은 아직 연결하지 않았다. 이 골격의 endpoint는 현재 공개 브라우저 플레이테스트 경로다.
+App Attest와 production admission은 아직 연결하지 않았다. 이 골격의 endpoint는 현재 공개 브라우저 플레이테스트 경로다.
 
 ## macOS에서 프로젝트 생성
 
@@ -32,12 +34,20 @@ AIPICIAL_API_BASE_URL=http://127.0.0.1:8787
 
 실기기에서는 `127.0.0.1`이 Mac이 아니라 iPhone 자신을 가리키므로 Mac의 LAN 주소를 사용해야 한다.
 
+## 첫 앱 검수 순서
+
+1. 실기기에서 앱을 열고 성인 확인과 Gemini 전송 동의 후 새 방을 만든다.
+2. `지옥의 밸런스게임`을 1인으로 시작해 선택 → 답변 → 판정 → 결과를 확인한다.
+3. `AI 연기대결`에서 사진 처리 동의 → 전면 카메라 촬영 → 사진 잠금 → 결과 사진의 15초 만료를 확인한다. Simulator는 카메라 대신 사진 보관함 선택을 사용한다.
+4. 로비에서 `리듬게임 준비`를 누르고 `딸기당근수박참외메론`을 시작해 4박 카운트인, 즉시 과일음, 실패 감점과 다시 시작을 확인한다.
+5. 두 번째 기기에서는 공유한 6자리 방 코드로 들어가 실시간 진행과 리듬 재접속 일시정지를 확인한다.
+
+앱이 백그라운드로 가면 카메라와 WebSocket을 닫고, 복귀 시 최신 snapshot을 다시 받아 연결한다. 미제출 사진은 디스크에 저장하지 않으며 앱 전환기에는 게임 화면 대신 가림 화면을 표시한다.
+
 ## 다음 구현 순서
 
-1. BAL 선택·답변 네이티브 화면
-2. RHY `AVAudioEngine` clock과 과일 sound buffer
-3. ACT `AVCaptureSession`과 메모리 전용 사진 업로드
-4. 접근성·오류·백그라운드 복구 검수
-5. production endpoint와 App Attest 전환
+1. macOS/Xcode에서 compile·Simulator·실기기 검수
+2. 접근성·카메라 방향·오디오 route와 백그라운드 복구 조정
+3. production endpoint와 App Attest 전환
 
 App Store 제출용 SDK, 연령 확인, Privacy manifest와 실제 권한 문구는 외부 P0 gate 승인 뒤 최종 고정한다.

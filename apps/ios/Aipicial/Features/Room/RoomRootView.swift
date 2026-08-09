@@ -12,6 +12,14 @@ struct RoomRootView: View {
                     LobbyView(store: store, snapshot: snapshot)
                 case .results, .finalResults:
                     ResultsView(store: store, snapshot: snapshot)
+                case .choosing, .answering:
+                    BalanceGameView(store: store, snapshot: snapshot)
+                case .playing:
+                    RhythmGameView(store: store, snapshot: snapshot)
+                case .capturing:
+                    ActingGameView(store: store, snapshot: snapshot)
+                case .judging:
+                    JudgingView(snapshot: snapshot)
                 default:
                     NativeGamePlaceholderView(snapshot: snapshot)
                 }
@@ -20,12 +28,7 @@ struct RoomRootView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Label(
-                        store.roomSocket.state == .connected ? "연결됨" : "재연결 중",
-                        systemImage: store.roomSocket.state == .connected
-                            ? "wifi" : "wifi.exclamationmark"
-                    )
-                    .font(.caption)
+                    ConnectionStatusLabel(socket: store.roomSocket)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("나가기", role: .destructive) {
@@ -38,3 +41,14 @@ struct RoomRootView: View {
     }
 }
 
+private struct ConnectionStatusLabel: View {
+    @ObservedObject var socket: RoomSocket
+
+    var body: some View {
+        Label(
+            socket.state == .connected ? "연결됨" : "재연결 중",
+            systemImage: socket.state == .connected ? "wifi" : "wifi.exclamationmark"
+        )
+        .font(.caption)
+    }
+}

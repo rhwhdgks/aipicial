@@ -22,6 +22,12 @@ enum APIClientError: LocalizedError, Equatable {
         case "PLAYTEST_CONSENT_REQUIRED": "성인 확인과 AI 전송 동의가 필요해요."
         case "NOT_READY": "모든 참가자가 리듬게임 준비를 눌러야 해요."
         case "NOT_YOUR_TURN": "지금은 다른 참가자의 차례예요."
+        case "PHOTO_CONSENT_REQUIRED": "이 판의 사진 처리 동의가 필요해요."
+        case "INVALID_PHOTO": "사진을 처리하지 못했어요. 다시 촬영해주세요."
+        case "PHOTO_NOT_AVAILABLE": "사진 공개 시간이 끝났어요."
+        case "DEADLINE_EXPIRED": "제출 시간이 끝났어요."
+        case "ALREADY_SUBMITTED": "이미 이번 판의 입력을 제출했어요."
+        case "INVALID_RHYTHM_INPUT": "박자 입력을 확인하지 못했어요."
         default: "요청을 처리하지 못했어요. (\(code))"
         }
     }
@@ -33,9 +39,9 @@ final class APIClient {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    init(configuration: AppConfiguration, session: URLSession = .shared) {
+    init(configuration: AppConfiguration, session: URLSession? = nil) {
         self.configuration = configuration
-        self.session = session
+        self.session = session ?? URLSession(configuration: .ephemeral)
     }
 
     func createRoom(identity: JoinIdentity) async throws -> JoinResponse {
@@ -72,6 +78,47 @@ final class APIClient {
 
     func answer(_ answer: String, session: RoomSession) async throws -> RoomSnapshot {
         try await action("answer", body: AnswerBody(answer: answer), session: session)
+    }
+
+    func acceptPhotoConsent(session: RoomSession) async throws -> RoomSnapshot {
+        try await action(
+            "photo-consent",
+            body: PhotoConsentBody(accepted: true),
+            session: session
+        )
+    }
+
+    func uploadPhoto(_ jpeg: Data, session roomSession: RoomSession) async throws -> RoomSnapshot {
+        var request = URLRequest(
+            url: configuration.apiBaseURL.appending(
+                path: "dev/api/rooms/\(roomSession.roomCode)/photo"
+            )
+        )
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(roomSession.token)", forHTTPHeaderField: "Authorization")
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        request.setValue(String(jpeg.count), forHTTPHeaderField: "Content-Length")
+        request.setValue(String(jpeg.count), forHTTPHeaderField: "X-Photo-Bytes")
+        request.httpBody = jpeg
+        return try await response(for: request)
+    }
+
+    func photoData(participantId: String, session roomSession: RoomSession) async throws -> Data {
+        var request = URLRequest(
+            url: configuration.apiBaseURL.appending(
+                path: "dev/api/rooms/\(roomSession.roomCode)/photos/\(participantId)"
+            )
+        )
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(roomSession.token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw APIClientError.invalidResponse
+        }
+        guard (200..<300).contains(http.statusCode), !data.isEmpty else {
+            throw APIClientError.server(code: "PHOTO_NOT_AVAILABLE")
+        }
+        return data
     }
 
     func rhythmTap(
@@ -152,6 +199,10 @@ final class APIClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
 
+        return try await response(for: request)
+    }
+
+    private func response<Response: Decodable>(for request: URLRequest) async throws -> Response {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw APIClientError.invalidResponse
@@ -178,6 +229,7 @@ struct JoinIdentity: Codable, Sendable {
 private struct StartBody: Encodable { let gameId: GameID }
 private struct ReadyBody: Encodable { let ready: Bool }
 private struct ChoiceBody: Encodable { let side: BalanceSide }
+private struct PhotoConsentBody: Encodable { let accepted: Bool }
 private struct AnswerBody: Encodable { let answer: String }
 private struct RhythmTapBody: Encodable {
     let turnId: String
@@ -188,4 +240,3 @@ private struct RhythmTapBody: Encodable {
 private struct EmptyBody: Encodable {}
 private struct ErrorPayload: Decodable { let error: String }
 private struct LeftResponse: Decodable { let left: Bool }
-

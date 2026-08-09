@@ -6,6 +6,7 @@ final class RoomSnapshotDecodingTests: XCTestCase {
         let json = #"""
         {
           "prototype": true,
+          "judgeMode": "DETERMINISTIC_MOCK",
           "roomCode": "ABC123",
           "serverSeq": 4,
           "serverNowMs": 1786286000000,
@@ -48,4 +49,3 @@ final class RoomSnapshotDecodingTests: XCTestCase {
         XCTAssertTrue(snapshot.me?.isHost == true)
     }
 }
-

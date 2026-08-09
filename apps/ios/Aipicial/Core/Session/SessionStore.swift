@@ -84,12 +84,88 @@ final class SessionStore: ObservableObject {
         await mutate { try await apiClient.start(game: game, session: $0) }
     }
 
+    func choose(_ side: BalanceSide) async {
+        await mutate { try await apiClient.choose(side, session: $0) }
+    }
+
+    func submitAnswer(_ answer: String) async {
+        await mutate { try await apiClient.answer(answer, session: $0) }
+    }
+
+    func judge() async {
+        await mutate { try await apiClient.judge(session: $0) }
+    }
+
+    func acceptPhotoConsent() async {
+        await mutate { try await apiClient.acceptPhotoConsent(session: $0) }
+    }
+
+    func uploadPhoto(_ jpeg: Data) async -> Bool {
+        guard jpeg.count <= 512_000 else {
+            errorMessage = "사진 용량이 500KB를 넘었어요."
+            return false
+        }
+        var succeeded = false
+        await mutate {
+            let snapshot = try await apiClient.uploadPhoto(jpeg, session: $0)
+            succeeded = true
+            return snapshot
+        }
+        return succeeded
+    }
+
+    func rhythmTap(
+        turnId: String,
+        fruit: RhythmFruit,
+        sequenceNo: Int,
+        inputAtMs: Int64
+    ) async {
+        guard let session else { return }
+        do {
+            accept(
+                try await apiClient.rhythmTap(
+                    turnId: turnId,
+                    fruit: fruit,
+                    sequenceNo: sequenceNo,
+                    inputAtMs: inputAtMs,
+                    session: session
+                )
+            )
+        } catch let APIClientError.server(code) where code == "STALE_TURN" {
+            await refreshAndConnect()
+        } catch {
+            present(error)
+        }
+    }
+
+    func photoData(participantId: String) async throws -> Data {
+        guard let session else { throw APIClientError.server(code: "UNAUTHORIZED") }
+        return try await apiClient.photoData(participantId: participantId, session: session)
+    }
+
+    func serverNowMs() -> Int64 {
+        Int64(Date().timeIntervalSince1970 * 1_000) + serverClockOffsetMs
+    }
+
     func returnToLobby() async {
         await mutate { try await apiClient.returnToLobby(session: $0) }
     }
 
     func endParty() async {
         await mutate { try await apiClient.endParty(session: $0) }
+    }
+
+    func createNextRoom() async {
+        guard let displayName = snapshot?.me?.displayName else { return }
+        await joinFlow(displayName: displayName) {
+            try await apiClient.createRoom(
+                identity: identity(
+                    displayName: displayName,
+                    ageConfirmed: true,
+                    aiConsentAccepted: true
+                )
+            )
+        }
     }
 
     func leaveRoom() async {
@@ -112,11 +188,9 @@ final class SessionStore: ObservableObject {
         switch phase {
         case .active:
             Task { await refreshAndConnect() }
-        case .background:
+        case .inactive, .background:
             reconnectTask?.cancel()
             roomSocket.disconnect()
-        case .inactive:
-            break
         @unknown default:
             break
         }
@@ -135,7 +209,9 @@ final class SessionStore: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         do {
+            let requestStartedAtMs = localNowMs()
             let response = try await operation()
+            let responseReceivedAtMs = localNowMs()
             let nextSession = RoomSession(
                 roomCode: response.roomCode,
                 participantId: response.participantId,
@@ -144,7 +220,10 @@ final class SessionStore: ObservableObject {
             try sessionVault.saveSession(nextSession)
             UserDefaults.standard.set(trimmedName, forKey: "display-name")
             session = nextSession
-            accept(response.snapshot)
+            accept(
+                response.snapshot,
+                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2
+            )
             connectSocket()
         } catch {
             present(error)
@@ -169,7 +248,13 @@ final class SessionStore: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         do {
-            accept(try await operation(session))
+            let requestStartedAtMs = localNowMs()
+            let incoming = try await operation(session)
+            let responseReceivedAtMs = localNowMs()
+            accept(
+                incoming,
+                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2
+            )
         } catch {
             present(error)
         }
@@ -178,7 +263,13 @@ final class SessionStore: ObservableObject {
     private func refreshAndConnect() async {
         guard let session else { return }
         do {
-            accept(try await apiClient.snapshot(session: session))
+            let requestStartedAtMs = localNowMs()
+            let incoming = try await apiClient.snapshot(session: session)
+            let responseReceivedAtMs = localNowMs()
+            accept(
+                incoming,
+                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2
+            )
             reconnectAttempt = 0
             connectSocket()
         } catch let APIClientError.server(code) where code == "UNAUTHORIZED" {
@@ -189,14 +280,20 @@ final class SessionStore: ObservableObject {
         }
     }
 
-    private func accept(_ incoming: RoomSnapshot) {
+    private func accept(_ incoming: RoomSnapshot, clockReferenceMs: Int64? = nil) {
         guard incoming.prototype else { return }
         if let snapshot, snapshot.roomCode == incoming.roomCode,
            incoming.serverSeq < snapshot.serverSeq {
             return
         }
-        serverClockOffsetMs = incoming.serverNowMs - Int64(Date().timeIntervalSince1970 * 1_000)
+        if let clockReferenceMs {
+            serverClockOffsetMs = incoming.serverNowMs - clockReferenceMs
+        }
         snapshot = incoming
+    }
+
+    private func localNowMs() -> Int64 {
+        Int64(Date().timeIntervalSince1970 * 1_000)
     }
 
     private func connectSocket() {
@@ -235,4 +332,3 @@ final class SessionStore: ObservableObject {
         errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
 }
-

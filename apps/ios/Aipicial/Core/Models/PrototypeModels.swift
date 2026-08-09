@@ -104,6 +104,13 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
     let argument: String?
     let side: BalanceSide?
     let total: Int?
+    let persuasive: Int?
+    let hardToRebut: Int?
+    let novelAngle: Int?
+    let concisePoint: Int?
+    let topicClear: Int?
+    let expression: Int?
+    let creativeFun: Int?
     let competitionRank: Int?
     let stars: Int
     let feedback: String?
@@ -116,6 +123,7 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
 
 struct RoomSnapshot: Codable, Equatable, Sendable {
     let prototype: Bool
+    let judgeMode: String
     let roomCode: String
     let serverSeq: Int
     let serverNowMs: Int64

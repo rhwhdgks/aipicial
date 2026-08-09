@@ -20,12 +20,23 @@ struct AipicialApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(store: store)
-                .preferredColorScheme(.dark)
-                .onChange(of: scenePhase) { _, nextPhase in
-                    store.handleScenePhase(nextPhase)
+            ZStack {
+                RootView(store: store)
+
+                if scenePhase != .active {
+                    Color.black
+                        .ignoresSafeArea()
+                        .overlay {
+                            Text("AI피셜")
+                                .font(.title.bold())
+                                .foregroundStyle(.white)
+                        }
                 }
+            }
+            .preferredColorScheme(.dark)
+            .onChange(of: scenePhase) { _, nextPhase in
+                store.handleScenePhase(nextPhase)
+            }
         }
     }
 }
-

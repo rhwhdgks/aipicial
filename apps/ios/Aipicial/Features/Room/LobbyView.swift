@@ -18,6 +18,11 @@ struct LobbyView: View {
                 Text("\(activeParticipants.count)명이 모였어요")
                     .font(.largeTitle.bold())
 
+                ShareLink(item: "AI피셜 방 코드: \(snapshot.roomCode)") {
+                    Label("방 코드 공유", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.bordered)
+
                 ForEach(snapshot.participants.filter { !$0.left }) { participant in
                     HStack {
                         Text("\(participant.seatOrdinal)")
@@ -83,4 +88,3 @@ private struct GameStartButton: View {
         .disabled(disabled)
     }
 }
-
