@@ -99,6 +99,9 @@ describe("browser multiplayer prototype", () => {
     expect(response.headers.get("Content-Type")).toContain("text/html");
     expect(response.headers.get("Permissions-Policy")).toBe("camera=(self), microphone=()");
     const html = await response.text();
+    const embeddedScript = /<script>([\s\S]*)<\/script>/u.exec(html)?.[1];
+    expect(embeddedScript).toBeDefined();
+    expect(() => new Function(embeddedScript!)).not.toThrow();
     expect(html).toContain("브라우저 프로토타입");
     expect(html).not.toContain("비공개 테스트 암호");
     expect(html).toContain("aipicial-session");
@@ -114,6 +117,12 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('<button class="game-card" data-game="ACT"');
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
     expect(html).toContain("지옥의 밸런스게임");
+    expect(html).toContain("딸기당근수박참외메론");
+    expect(html).toContain("data-rhythm-practice");
+    expect(html).toContain("function rhythmTap(fruitId)");
+    expect(html).toContain("RHYTHM_CONFIG");
+    expect(html).toContain("2박 동안 위치 기억");
+    expect(html).toContain("1인 연습은 감점하지 않아요");
     expect(html).not.toContain("AI 밸런스 재판");
     expect(html).not.toContain('<button class="game-card" data-game="SAL"');
     expect(html).not.toContain('<button class="game-card" data-game="LIAR"');
