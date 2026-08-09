@@ -3,6 +3,7 @@ import { issuePrototypeToken, prototypeOpaqueKey } from "./auth";
 
 const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const ROOM_MAX_AGE_MS = 6 * 60 * 60 * 1_000;
+const PROTOTYPE_ROOM_LOCATION_HINT = "apac-se" as const;
 
 export interface PrototypeJoinResponse {
   readonly roomCode: string;
@@ -24,7 +25,12 @@ export function normalizePrototypeCode(value: string): string | null {
 }
 
 function roomHandle(env: Env, code: string) {
-  return env.ROOM_DO.get(env.ROOM_DO.idFromName(`prototype-room:${code}`));
+  return env.ROOM_DO.get(
+    env.ROOM_DO.idFromName(`prototype-room:${code}`),
+    // Keep Gemini egress in Southeast Asia. Northeast Asia may route through a
+    // location where the unpaid Gemini Developer API rejects the request.
+    { locationHint: PROTOTYPE_ROOM_LOCATION_HINT },
+  );
 }
 
 export async function createPrototypeRoom(

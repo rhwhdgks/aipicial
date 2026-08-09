@@ -587,7 +587,6 @@ const RETRYABLE_ACT_ERROR_CODES = new Set([
   "GEMINI_NETWORK_OR_TIMEOUT",
   "GEMINI_RATE_LIMITED",
   "GEMINI_PROVIDER_UNAVAILABLE",
-  "GEMINI_REQUEST_REJECTED",
   "GEMINI_RESPONSE_INVALID_JSON",
   "GEMINI_RESPONSE_EMPTY",
   "GEMINI_ACT_INVALID_JSON",
@@ -610,8 +609,7 @@ export async function judgeActPhotoWithGemini(
     if (
       error.code === "GEMINI_NETWORK_OR_TIMEOUT" ||
       error.code === "GEMINI_RATE_LIMITED" ||
-      error.code === "GEMINI_PROVIDER_UNAVAILABLE" ||
-      error.code === "GEMINI_REQUEST_REJECTED"
+      error.code === "GEMINI_PROVIDER_UNAVAILABLE"
     ) {
       await new Promise((resolve) => setTimeout(resolve, 300));
     }

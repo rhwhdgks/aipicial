@@ -422,9 +422,9 @@ describe("prototype Gemini judge adapter", () => {
     expect(result).toMatchObject({ participantId: "actor-1", topicClear: 42 });
   });
 
-  it("retries a rejected ACT image request and preserves safe provider diagnostics", async () => {
+  it("does not retry a rejected ACT image request and preserves safe provider diagnostics", async () => {
     let attempts = 0;
-    const result = await judgeActPhotoWithGemini({
+    await expect(judgeActPhotoWithGemini({
       apiKey: "test-only-api-key-value",
       model: PROTOTYPE_GEMINI_MODEL,
       participantId: "actor-1",
@@ -432,28 +432,16 @@ describe("prototype Gemini judge adapter", () => {
       jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
       fetcher: async () => {
         attempts += 1;
-        if (attempts === 1) {
-          return Response.json({
-            error: { status: "INVALID_ARGUMENT", message: "Unable to process input image" },
-          }, { status: 400 });
-        }
         return Response.json({
-          candidates: [{
-            finishReason: "STOP",
-            content: { parts: [{ text: JSON.stringify({
-              participantId: "actor-1",
-              topicClear: 40,
-              expression: 30,
-              creativeFun: 8,
-              feedback: "두 번째 판정에서 표정과 동작을 또렷하게 읽었어요.",
-              safetyFlag: "ALLOW",
-            }) }] },
-          }],
-        });
+          error: { status: "FAILED_PRECONDITION", message: "Request location unavailable" },
+        }, { status: 400 });
       },
+    })).rejects.toMatchObject({
+      message: "GEMINI_REQUEST_REJECTED",
+      providerHttpStatus: 400,
+      providerErrorStatus: "FAILED_PRECONDITION",
     });
-    expect(attempts).toBe(2);
-    expect(result.topicClear).toBe(40);
+    expect(attempts).toBe(1);
 
     await expect(judgeActPhotoWithGemini({
       apiKey: "test-only-api-key-value",
