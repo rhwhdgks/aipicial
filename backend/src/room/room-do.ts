@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 
 import { serviceNotReady } from "../shared/http";
 import {
+  PROTOTYPE_ACT_CARDS,
   PROTOTYPE_BAL_CARDS,
   PROTOTYPE_RECENT_CARD_LIMIT,
   PROTOTYPE_SAL_CARDS,
@@ -9,8 +10,11 @@ import {
 } from "../prototype/cards";
 import {
   PROTOTYPE_GEMINI_MODEL,
+  PrototypeGeminiError,
+  judgeActPhotoWithGemini,
   judgeBalanceWithGemini,
   judgeSalWithGemini,
+  type PrototypeActJudgeScore,
   type PrototypeBalanceJudgeResult,
   type PrototypeBalancePersonalScore,
   type PrototypeBalanceTeamScore,
@@ -76,12 +80,17 @@ interface RoomRow extends Record<string, SqlStorageValue> {
 }
 
 const PROTOTYPE_ROUND_DEADLINE_PRIORITY = 50;
+const PROTOTYPE_PHOTO_EXPIRE_PRIORITY = 51;
 const PROTOTYPE_HOST_TRANSFER_PRIORITY = 49;
 const PROTOTYPE_HOST_RECONNECT_GRACE_MS = 30_000;
 const PROTOTYPE_MIN_VALID_ANSWERS = 1;
 const PROTOTYPE_BAL_MIN_VALID_CHOICES = 3;
 const PROTOTYPE_BAL_CHOICE_DURATION_MS = 10_000;
 const PROTOTYPE_ANSWER_DURATION_MS = 30_000;
+const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 15_000;
+const PROTOTYPE_ACT_REVEAL_DURATION_MS = 15_000;
+const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 3;
+const PROTOTYPE_PHOTO_MAX_BYTES = 512_000;
 
 interface DueEventRow extends Record<string, SqlStorageValue> {
   stable_due_event_id: string;
@@ -130,6 +139,26 @@ function prototypeScore(answer: string): {
     concise,
     total,
     feedback: weighted[0]!.feedback,
+  };
+}
+
+function prototypeActScore(seed: string, participantId: string): PrototypeActJudgeScore {
+  const hash = prototypeHash(`${seed}:${participantId}`);
+  const topicClear = 30 + (hash % 26);
+  const expression = 18 + ((hash >>> 6) % 18);
+  const creativeFun = 4 + ((hash >>> 12) % 7);
+  const weighted = [
+    { value: topicClear / 55, feedback: "주제의 순간이 한눈에 들어왔어요." },
+    { value: expression / 35, feedback: "표정과 포즈가 장면을 또렷하게 살렸어요." },
+    { value: creativeFun / 10, feedback: "같은 주제를 자기 방식으로 재미있게 비틀었어요." },
+  ].sort((left, right) => right.value - left.value);
+  return {
+    participantId,
+    topicClear,
+    expression,
+    creativeFun,
+    feedback: weighted[0]!.feedback,
+    safetyFlag: "ALLOW",
   };
 }
 
@@ -190,7 +219,7 @@ export class RoomDurableObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      initializeRoomSchema(ctx.storage.sql);
+      ctx.storage.transactionSync(() => initializeRoomSchema(ctx.storage.sql));
       await this.rescheduleAlarm();
     });
   }
@@ -970,6 +999,11 @@ export class RoomDurableObject extends DurableObject<Env> {
       const game = this.prototypeGame();
       if (game.state === "FINAL_RESULTS") return { status: "INVALID_STATE" };
       this.ctx.storage.sql.exec(
+        `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+          WHERE participant_id = ? AND state IN ('CLAIMED', 'STORED')`,
+        input.participantId,
+      );
+      this.ctx.storage.sql.exec(
         `UPDATE participants
             SET membership = 'LEFT', presence = 'OFFLINE_EXPIRED', ready = 0
           WHERE participant_id = ? AND membership = 'ACTIVE'`,
@@ -999,6 +1033,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       return { status: "LEFT" };
     });
     if (result.status === "LEFT") {
+      await this.deletePendingPrototypePhotos();
+      await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
       for (const socket of this.ctx.getWebSockets()) {
         const attachment = socket.deserializeAttachment() as
@@ -1039,20 +1075,29 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (roster.length < 3) return { status: "MIN_PLAYERS" };
 
       const gameId = input.gameId ?? game.game_id ?? "SAL";
-      if (gameId !== "SAL" && gameId !== "BAL") return { status: "INVALID_GAME" };
+      if (gameId !== "SAL" && gameId !== "ACT" && gameId !== "BAL") {
+        return { status: "INVALID_GAME" };
+      }
       const roundNumber = game.round_number + 1;
       const roundId = `prototype-round-${roundNumber}`;
       const recentCardIds = this.prototypeRecentCardIds(gameId);
       const salCard = gameId === "SAL"
         ? selectPrototypeCard(PROTOTYPE_SAL_CARDS, recentCardIds)
         : null;
+      const actCard = gameId === "ACT"
+        ? selectPrototypeCard(PROTOTYPE_ACT_CARDS, recentCardIds)
+        : null;
       const balanceCard = gameId === "BAL"
         ? selectPrototypeCard(PROTOTYPE_BAL_CARDS, recentCardIds)
         : null;
-      const selectedCardId = salCard?.id ?? balanceCard?.id;
+      const selectedCardId = salCard?.id ?? actCard?.id ?? balanceCard?.id;
       if (selectedCardId === undefined) throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
       const deadlineMs = input.serverNowMs + (
-        gameId === "BAL" ? PROTOTYPE_BAL_CHOICE_DURATION_MS : PROTOTYPE_ANSWER_DURATION_MS
+        gameId === "BAL"
+          ? PROTOTYPE_BAL_CHOICE_DURATION_MS
+          : gameId === "ACT"
+            ? PROTOTYPE_ACT_CAPTURE_DURATION_MS
+            : PROTOTYPE_ANSWER_DURATION_MS
       );
       const requestedJudgeMode = this.prototypeRequestedJudgeMode();
       this.ctx.storage.sql.exec("DELETE FROM prototype_round_roster");
@@ -1060,6 +1105,13 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM prototype_results");
       this.ctx.storage.sql.exec("DELETE FROM prototype_balance_choices");
       this.ctx.storage.sql.exec("DELETE FROM prototype_balance_results");
+      this.ctx.storage.sql.exec("DELETE FROM prototype_act_results");
+      this.ctx.storage.sql.exec(
+        "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE state = 'STORED'",
+      );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM due_events WHERE event_kind = 'PROTOTYPE_PHOTO_EXPIRE'",
+      );
       this.recordPrototypeCard(gameId, selectedCardId, roundNumber);
       for (const participant of roster) {
         this.ctx.storage.sql.exec(
@@ -1077,14 +1129,14 @@ export class RoomDurableObject extends DurableObject<Env> {
                 prompt_id = ?, prompt_text = ?, started_at_ms = ?,
                 deadline_ms = ?, judged_at_ms = NULL,
                 option_a = ?, option_b = ?, round_outcome = NULL,
-                judge_mode = ?, judge_model = ?
+                judge_mode = ?, judge_model = ?, photo_reveal_deadline_ms = NULL
           WHERE singleton_id = 1`,
-        gameId === "BAL" ? "CHOOSING" : "ANSWERING",
+        gameId === "BAL" ? "CHOOSING" : gameId === "ACT" ? "CAPTURING" : "ANSWERING",
         roundNumber,
         roundId,
         gameId,
-        salCard?.id ?? balanceCard?.id ?? null,
-        salCard?.prompt ?? null,
+        salCard?.id ?? actCard?.id ?? balanceCard?.id ?? null,
+        salCard?.prompt ?? actCard?.prompt ?? null,
         input.serverNowMs,
         deadlineMs,
         balanceCard?.optionA ?? null,
@@ -1108,10 +1160,208 @@ export class RoomDurableObject extends DurableObject<Env> {
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
     if (result.status === "OK") {
+      await this.deletePendingPrototypePhotos();
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
     }
     return result;
+  }
+
+  async acceptPrototypePhotoConsent(input: {
+    participantId: string;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      const game = this.prototypeGame();
+      if (game.state !== "CAPTURING" || game.game_id !== "ACT" || game.round_id === null) {
+        return { status: "INVALID_STATE" };
+      }
+      const rostered = this.ctx.storage.sql
+        .exec<{ participant_id: string }>(
+          `SELECT participant_id FROM prototype_round_roster
+            WHERE round_id = ? AND participant_id = ?`,
+          game.round_id,
+          input.participantId,
+        )
+        .toArray()[0];
+      if (rostered === undefined) return { status: "INVALID_STATE" };
+      this.ctx.storage.sql.exec(
+        "UPDATE participants SET photo_consent_valid = 1 WHERE participant_id = ?",
+        input.participantId,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    return result;
+  }
+
+  async claimPrototypePhotoUpload(input: {
+    participantId: string;
+    byteSize: number;
+    serverNowMs: number;
+  }): Promise<
+    | { status: "OK"; uploadId: string; objectKey: string }
+    | { status: Exclude<PrototypeActionResult["status"], "OK" | "LEFT"> }
+  > {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    return this.ctx.storage.transactionSync(() => {
+      if (!Number.isInteger(input.byteSize) || input.byteSize < 4 || input.byteSize > PROTOTYPE_PHOTO_MAX_BYTES) {
+        return { status: "INVALID_PHOTO" as const };
+      }
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" as const };
+      const consent = this.ctx.storage.sql
+        .exec<{ photo_consent_valid: number }>(
+          "SELECT photo_consent_valid FROM participants WHERE participant_id = ?",
+          input.participantId,
+        )
+        .toArray()[0]?.photo_consent_valid ?? 0;
+      if (consent !== 1) return { status: "PHOTO_CONSENT_REQUIRED" as const };
+      const game = this.prototypeGame();
+      if (
+        game.state !== "CAPTURING" ||
+        game.game_id !== "ACT" ||
+        game.round_id === null
+      ) {
+        return { status: "INVALID_STATE" as const };
+      }
+      if (input.serverNowMs >= (game.deadline_ms ?? 0)) {
+        return { status: "DEADLINE_EXPIRED" as const };
+      }
+      const rostered = this.ctx.storage.sql
+        .exec<{ participant_id: string }>(
+          `SELECT participant_id FROM prototype_round_roster
+            WHERE round_id = ? AND participant_id = ?`,
+          game.round_id,
+          input.participantId,
+        )
+        .toArray()[0];
+      if (rostered === undefined) return { status: "INVALID_STATE" as const };
+      const existing = this.ctx.storage.sql
+        .exec<{ state: string }>(
+          `SELECT state FROM prototype_photos
+            WHERE round_id = ? AND participant_id = ?`,
+          game.round_id,
+          input.participantId,
+        )
+        .toArray()[0];
+      if (existing !== undefined) return { status: "ALREADY_SUBMITTED" as const };
+      const room = this.readRoom();
+      if (room === null) return { status: "INVALID_STATE" as const };
+      const uploadId = crypto.randomUUID();
+      const objectKey = `prototype/${room.room_id}/${game.round_id}/${input.participantId}/${uploadId}.jpg`;
+      this.ctx.storage.sql.exec(
+        `INSERT INTO prototype_photos(
+          round_id, participant_id, upload_id, object_key, byte_size,
+          state, created_at_ms
+        ) VALUES (?, ?, ?, ?, ?, 'CLAIMED', ?)`,
+        game.round_id,
+        input.participantId,
+        uploadId,
+        objectKey,
+        input.byteSize,
+        input.serverNowMs,
+      );
+      return { status: "OK" as const, uploadId, objectKey };
+    });
+  }
+
+  async finalizePrototypePhotoUpload(input: {
+    participantId: string;
+    uploadId: string;
+    serverNowMs: number;
+  }): Promise<PrototypeActionResult> {
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      const game = this.prototypeGame();
+      if (game.game_id !== "ACT" || game.round_id === null) {
+        return { status: "INVALID_STATE" };
+      }
+      const photo = this.ctx.storage.sql
+        .exec<{ state: string; created_at_ms: number }>(
+          `SELECT state, created_at_ms FROM prototype_photos
+            WHERE round_id = ? AND participant_id = ? AND upload_id = ?`,
+          game.round_id,
+          input.participantId,
+          input.uploadId,
+        )
+        .toArray()[0];
+      if (photo === undefined || photo.state !== "CLAIMED") {
+        return { status: "INVALID_STATE" };
+      }
+      if (
+        game.state !== "CAPTURING" ||
+        input.serverNowMs > (game.deadline_ms ?? 0) + 5_000 ||
+        input.serverNowMs > photo.created_at_ms + 5_000
+      ) {
+        this.ctx.storage.sql.exec(
+          "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE upload_id = ?",
+          input.uploadId,
+        );
+        return { status: "DEADLINE_EXPIRED" };
+      }
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_photos
+            SET state = 'STORED', stored_at_ms = ?
+          WHERE upload_id = ? AND state = 'CLAIMED'`,
+        input.serverNowMs,
+        input.uploadId,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    return result;
+  }
+
+  async abortPrototypePhotoUpload(uploadId: string): Promise<void> {
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+          WHERE upload_id = ? AND state IN ('CLAIMED', 'STORED')`,
+        uploadId,
+      );
+    });
+    await this.deletePendingPrototypePhotos();
+    await this.rescheduleAlarm();
+  }
+
+  async getPrototypePhotoObjectKey(input: {
+    requesterParticipantId: string;
+    targetParticipantId: string;
+    serverNowMs: number;
+  }): Promise<{ status: "OK"; objectKey: string } | { status: "NOT_FOUND" }> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "NOT_FOUND" };
+    const actor = this.prototypeActor(input.requesterParticipantId);
+    if (actor === null) return { status: "NOT_FOUND" };
+    const game = this.prototypeGame();
+    if (
+      game.state !== "RESULTS" ||
+      game.game_id !== "ACT" ||
+      game.round_id === null ||
+      game.photo_reveal_deadline_ms === null ||
+      input.serverNowMs >= game.photo_reveal_deadline_ms
+    ) {
+      return { status: "NOT_FOUND" };
+    }
+    const photo = this.ctx.storage.sql
+      .exec<{ object_key: string }>(
+        `SELECT p.object_key FROM prototype_photos p
+          JOIN prototype_act_results r
+            ON r.round_id = p.round_id AND r.participant_id = p.participant_id
+         WHERE p.round_id = ? AND p.participant_id = ?
+           AND p.state = 'STORED' AND r.excluded = 0`,
+        game.round_id,
+        input.targetParticipantId,
+      )
+      .toArray()[0];
+    return photo === undefined
+      ? { status: "NOT_FOUND" }
+      : { status: "OK", objectKey: photo.object_key };
   }
 
   async returnPrototypeToLobby(input: {
@@ -1127,13 +1377,23 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
             SET state = 'LOBBY', deadline_ms = NULL, judged_at_ms = NULL,
-                round_outcome = NULL
+                round_outcome = NULL, photo_reveal_deadline_ms = NULL
           WHERE singleton_id = 1`,
+      );
+      this.ctx.storage.sql.exec(
+        "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE state = 'STORED'",
+      );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM due_events WHERE event_kind = 'PROTOTYPE_PHOTO_EXPIRE'",
       );
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
-    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    if (result.status === "OK") {
+      await this.deletePendingPrototypePhotos();
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
     return result;
   }
 
@@ -1196,16 +1456,23 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
-            SET state = 'FINAL_RESULTS', deadline_ms = NULL
+            SET state = 'FINAL_RESULTS', deadline_ms = NULL,
+                photo_reveal_deadline_ms = NULL
           WHERE singleton_id = 1`,
       );
       this.ctx.storage.sql.exec(
-        "DELETE FROM due_events WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+          WHERE state IN ('CLAIMED', 'STORED')`,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind IN ('PROTOTYPE_ROUND_DEADLINE', 'PROTOTYPE_PHOTO_EXPIRE')`,
       );
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
     if (result.status === "OK") {
+      await this.deletePendingPrototypePhotos();
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
     }
@@ -1437,6 +1704,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       return { status: "INVALID_STATE" };
     }
     const currentGame = this.prototypeGame();
+    if (currentGame.game_id === "ACT") {
+      return this.judgePrototypeActRound(input);
+    }
     if (currentGame.game_id === "BAL") {
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" };
@@ -1618,6 +1888,295 @@ export class RoomDurableObject extends DurableObject<Env> {
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
     if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
+    return result;
+  }
+
+  private async judgePrototypeActRound(input: {
+    participantId: string;
+    serverNowMs: number;
+  }): Promise<PrototypeActionResult> {
+    type PreparedAct = {
+      readonly roundId: string;
+      readonly roundNumber: number;
+      readonly prompt: string;
+      readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
+      readonly photos: ReadonlyArray<{
+        readonly participant_id: string;
+        readonly seat_ordinal: number;
+        readonly object_key: string;
+        readonly upload_id: string;
+      }>;
+    };
+    const prepared = this.ctx.storage.transactionSync(
+      (): { readonly terminal: PrototypeActionResult } | PreparedAct => {
+        const actor = this.prototypeActor(input.participantId);
+        if (actor === null) return { terminal: { status: "NOT_VISIBLE" } };
+        const game = this.prototypeGame();
+        if (game.host_participant_id !== input.participantId) {
+          return { terminal: { status: "NOT_HOST" } };
+        }
+        if (game.state !== "CAPTURING" || game.game_id !== "ACT" || game.round_id === null) {
+          return { terminal: { status: "INVALID_STATE" } };
+        }
+        const rosterCount = this.prototypeRosterCount(game.round_id);
+        const photos = this.ctx.storage.sql
+          .exec<{
+            participant_id: string;
+            seat_ordinal: number;
+            object_key: string;
+            upload_id: string;
+          }>(
+            `SELECT p.participant_id, r.seat_ordinal, p.object_key, p.upload_id
+               FROM prototype_photos p
+               JOIN prototype_round_roster r
+                 ON r.round_id = p.round_id AND r.participant_id = p.participant_id
+              WHERE p.round_id = ? AND p.state = 'STORED'
+              ORDER BY r.seat_ordinal`,
+            game.round_id,
+          )
+          .toArray();
+        if (photos.length < rosterCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
+          return { terminal: { status: "WAITING_FOR_ANSWERS" } };
+        }
+        if (photos.length < PROTOTYPE_ACT_MIN_VALID_PHOTOS) {
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_game
+                SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                    round_outcome = 'VOID_MIN_PHOTOS',
+                    judge_mode = 'DETERMINISTIC_MOCK', judge_model = NULL,
+                    photo_reveal_deadline_ms = NULL
+              WHERE singleton_id = 1`,
+            input.serverNowMs,
+          );
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+              WHERE round_id = ? AND state IN ('CLAIMED', 'STORED')`,
+            game.round_id,
+          );
+          this.ctx.storage.sql.exec(
+            `DELETE FROM due_events
+              WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+            game.round_id,
+          );
+          this.bumpPrototypeVersion();
+          return {
+            terminal: {
+              status: "OK",
+              snapshot: this.prototypeSnapshot(input.participantId)!,
+            },
+          };
+        }
+        const requestedMode = this.prototypeRequestedJudgeMode();
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game SET state = 'JUDGING', judge_mode = ?, judge_model = ?
+            WHERE singleton_id = 1 AND state = 'CAPTURING' AND round_id = ?`,
+          requestedMode,
+          requestedMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
+          game.round_id,
+        );
+        this.bumpPrototypeVersion();
+        return {
+          roundId: game.round_id,
+          roundNumber: game.round_number,
+          prompt: game.prompt_text ?? "",
+          requestedMode,
+          photos,
+        };
+      },
+    );
+    if ("terminal" in prepared) {
+      if (prepared.terminal.status === "OK") {
+        await this.deletePendingPrototypePhotos();
+        await this.rescheduleAlarm();
+        await this.broadcastPrototypeSnapshot();
+      }
+      return prepared.terminal;
+    }
+
+    await this.broadcastPrototypeSnapshot();
+    const photoBytes = new Map<string, Uint8Array>();
+    let providerFailed = false;
+    try {
+      await Promise.all(prepared.photos.map(async (photo) => {
+        const object = await this.env.PROTOTYPE_PHOTOS.get(photo.object_key);
+        if (object === null) throw new Error("PROTOTYPE_PHOTO_MISSING");
+        const bytes = new Uint8Array(await object.arrayBuffer());
+        if (bytes.length < 4 || bytes.length > PROTOTYPE_PHOTO_MAX_BYTES) {
+          throw new Error("PROTOTYPE_PHOTO_SIZE_INVALID");
+        }
+        photoBytes.set(photo.participant_id, bytes);
+      }));
+    } catch {
+      providerFailed = true;
+    }
+
+    const scores: PrototypeActJudgeScore[] = [];
+    const blockedParticipantIds = new Set<string>();
+    let finalJudgeMode:
+      | "DETERMINISTIC_MOCK"
+      | "GEMINI_3_5_FLASH_LITE" = "DETERMINISTIC_MOCK";
+    if (!providerFailed && prepared.requestedMode === "GEMINI_PENDING") {
+      if (
+        this.env.GEMINI_API_KEY === undefined ||
+        this.env.PROTOTYPE_GEMINI_MODEL !== PROTOTYPE_GEMINI_MODEL
+      ) {
+        providerFailed = true;
+      } else {
+        const outcomes = await Promise.allSettled(prepared.photos.map((photo) =>
+          judgeActPhotoWithGemini({
+            apiKey: this.env.GEMINI_API_KEY!,
+            model: PROTOTYPE_GEMINI_MODEL,
+            participantId: photo.participant_id,
+            prompt: prepared.prompt,
+            jpeg: photoBytes.get(photo.participant_id)!,
+          })
+        ));
+        for (let index = 0; index < outcomes.length; index += 1) {
+          const outcome = outcomes[index]!;
+          const participantId = prepared.photos[index]!.participant_id;
+          if (outcome.status === "fulfilled") {
+            if (outcome.value.safetyFlag === "BLOCK") {
+              blockedParticipantIds.add(participantId);
+            } else {
+              scores.push(outcome.value);
+            }
+          } else if (
+            outcome.reason instanceof PrototypeGeminiError &&
+            outcome.reason.code === "GEMINI_SAFETY_BLOCK"
+          ) {
+            blockedParticipantIds.add(participantId);
+          } else {
+            providerFailed = true;
+          }
+        }
+        finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
+      }
+    } else if (!providerFailed) {
+      for (const photo of prepared.photos) {
+        scores.push(prototypeActScore(photo.upload_id, photo.participant_id));
+      }
+    }
+
+    const safeScores = scores
+      .map((score) => ({
+        ...score,
+        seatOrdinal: prepared.photos.find(
+          (photo) => photo.participant_id === score.participantId,
+        )!.seat_ordinal,
+        total: score.topicClear + score.expression + score.creativeFun,
+      }))
+      .sort((left, right) => right.total - left.total || left.seatOrdinal - right.seatOrdinal);
+    const shouldVoid = providerFailed || safeScores.length < PROTOTYPE_ACT_MIN_VALID_PHOTOS;
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const game = this.prototypeGame();
+      if (game.state !== "JUDGING" || game.round_id !== prepared.roundId) {
+        return { status: "INVALID_STATE" };
+      }
+      if (shouldVoid) {
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                  round_outcome = ?, judge_mode = ?, judge_model = ?,
+                  photo_reveal_deadline_ms = NULL
+            WHERE singleton_id = 1`,
+          Date.now(),
+          providerFailed ? "VOID_PHOTO_AI_FAILURE" : "VOID_MIN_PHOTOS",
+          finalJudgeMode,
+          finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
+        );
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+            WHERE round_id = ? AND state IN ('CLAIMED', 'STORED')`,
+          prepared.roundId,
+        );
+      } else {
+        let previousTotal: number | null = null;
+        let previousRank = 0;
+        for (let index = 0; index < safeScores.length; index += 1) {
+          const score = safeScores[index]!;
+          const competitionRank = score.total === previousTotal ? previousRank : index + 1;
+          const stars = competitionRank === 1 ? 5 : competitionRank === 2 ? 3 : competitionRank === 3 ? 2 : 1;
+          this.ctx.storage.sql.exec(
+            `INSERT INTO prototype_act_results(
+              round_id, participant_id, topic_clear, expression, creative_fun,
+              total, competition_rank, stars, feedback, excluded
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+            prepared.roundId,
+            score.participantId,
+            score.topicClear,
+            score.expression,
+            score.creativeFun,
+            score.total,
+            competitionRank,
+            stars,
+            score.feedback,
+          );
+          this.ctx.storage.sql.exec(
+            `INSERT INTO prototype_scores(participant_id, total_stars)
+             VALUES (?, ?)
+             ON CONFLICT(participant_id) DO UPDATE
+               SET total_stars = total_stars + excluded.total_stars`,
+            score.participantId,
+            stars,
+          );
+          previousTotal = score.total;
+          previousRank = competitionRank;
+        }
+        for (const participantId of blockedParticipantIds) {
+          this.ctx.storage.sql.exec(
+            `INSERT INTO prototype_act_results(
+              round_id, participant_id, topic_clear, expression, creative_fun,
+              total, competition_rank, stars, feedback, excluded
+            ) VALUES (?, ?, 0, 0, 0, 0, NULL, 0, ?, 1)`,
+            prepared.roundId,
+            participantId,
+            "사진 안전 기준을 통과하지 못해 이번 판 점수에서 제외됐어요.",
+          );
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+              WHERE round_id = ? AND participant_id = ?`,
+            prepared.roundId,
+            participantId,
+          );
+        }
+        const revealDeadlineMs = Date.now() + PROTOTYPE_ACT_REVEAL_DURATION_MS;
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                  round_outcome = 'SCORED', judge_mode = ?, judge_model = ?,
+                  photo_reveal_deadline_ms = ?
+            WHERE singleton_id = 1`,
+          Date.now(),
+          finalJudgeMode,
+          finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
+          revealDeadlineMs,
+        );
+        const room = this.readRoom();
+        this.insertDueEvent({
+          eventKind: "PROTOTYPE_PHOTO_EXPIRE",
+          scopeType: "PROTOTYPE_ROUND",
+          scopeId: prepared.roundId,
+          generation: prepared.roundNumber,
+          creationServerSeq: room?.server_seq ?? 0,
+          ordinal: 2,
+          dueAtMs: revealDeadlineMs,
+          canonicalPriority: PROTOTYPE_PHOTO_EXPIRE_PRIORITY,
+          payload: { roundId: prepared.roundId },
+        });
+      }
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+        prepared.roundId,
+      );
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") {
+      await this.deletePendingPrototypePhotos();
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
     }
@@ -1954,11 +2513,12 @@ export class RoomDurableObject extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.advanceOverdueWithinTransaction(serverNowMs);
     });
+    await this.deletePendingPrototypePhotos();
 
     const game = this.prototypeGame();
     if (
       this.env.ENVIRONMENT_MODE === "development" &&
-      (game.state === "ANSWERING" || game.state === "CHOOSING") &&
+      (game.state === "ANSWERING" || game.state === "CHOOSING" || game.state === "CAPTURING") &&
       game.deadline_ms !== null &&
       game.deadline_ms <= serverNowMs
     ) {
@@ -2230,6 +2790,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     judge_mode: PrototypeSnapshot["judgeMode"];
     judge_model: string | null;
     host_participant_id: string | null;
+    photo_reveal_deadline_ms: number | null;
   } {
     const row = this.ctx.storage.sql
       .exec<{
@@ -2245,10 +2806,12 @@ export class RoomDurableObject extends DurableObject<Env> {
         judge_mode: PrototypeSnapshot["judgeMode"];
         judge_model: string | null;
         host_participant_id: string | null;
+        photo_reveal_deadline_ms: number | null;
       }>(
         `SELECT state, round_number, round_id, game_id, prompt_text,
                 option_a, option_b, round_outcome, deadline_ms,
-                judge_mode, judge_model, host_participant_id
+                judge_mode, judge_model, host_participant_id,
+                photo_reveal_deadline_ms
            FROM prototype_game WHERE singleton_id = 1`,
       )
       .toArray()[0];
@@ -2268,14 +2831,18 @@ export class RoomDurableObject extends DurableObject<Env> {
         total_stars: number | null;
         answer_submitted: number;
         choice_submitted: number;
+        photo_submitted: number;
+        photo_consent_valid: number;
         membership: string;
         presence: string;
       }>(
         `SELECT p.participant_id,
                 a.prototype_display_name AS display_name,
                 p.seat_ordinal, s.total_stars, p.membership, p.presence,
+                p.photo_consent_valid,
                 CASE WHEN pa.participant_id IS NULL THEN 0 ELSE 1 END AS answer_submitted,
-                CASE WHEN pc.participant_id IS NULL THEN 0 ELSE 1 END AS choice_submitted
+                CASE WHEN pc.participant_id IS NULL THEN 0 ELSE 1 END AS choice_submitted,
+                CASE WHEN pp.participant_id IS NULL THEN 0 ELSE 1 END AS photo_submitted
            FROM participants p
            JOIN session_admissions a ON a.participant_id = p.participant_id
            LEFT JOIN prototype_scores s ON s.participant_id = p.participant_id
@@ -2283,8 +2850,12 @@ export class RoomDurableObject extends DurableObject<Env> {
              ON pa.participant_id = p.participant_id AND pa.round_id = ?
            LEFT JOIN prototype_balance_choices pc
              ON pc.participant_id = p.participant_id AND pc.round_id = ?
+           LEFT JOIN prototype_photos pp
+             ON pp.participant_id = p.participant_id AND pp.round_id = ?
+            AND pp.state = 'STORED'
           WHERE p.visibility_state = 'VISIBLE'
           ORDER BY p.seat_ordinal`,
+        game.round_id,
         game.round_id,
         game.round_id,
       )
@@ -2379,6 +2950,56 @@ export class RoomDurableObject extends DurableObject<Env> {
             stars: row.stars,
             feedback: row.feedback,
           }));
+    } else if (game.state === "RESULTS" && game.game_id === "ACT") {
+      results = this.ctx.storage.sql
+        .exec<{
+          participant_id: string;
+          display_name: string;
+          topic_clear: number;
+          expression: number;
+          creative_fun: number;
+          total: number;
+          competition_rank: number | null;
+          stars: number;
+          feedback: string;
+          excluded: number;
+          photo_state: string | null;
+          seat_ordinal: number;
+        }>(
+          `SELECT r.participant_id,
+                  COALESCE(sa.prototype_display_name, '참가자') AS display_name,
+                  r.topic_clear, r.expression, r.creative_fun, r.total,
+                  r.competition_rank, r.stars, r.feedback, r.excluded,
+                  p.state AS photo_state, rr.seat_ordinal
+             FROM prototype_act_results r
+             JOIN prototype_round_roster rr
+               ON rr.round_id = r.round_id AND rr.participant_id = r.participant_id
+             JOIN session_admissions sa ON sa.participant_id = r.participant_id
+             LEFT JOIN prototype_photos p
+               ON p.round_id = r.round_id AND p.participant_id = r.participant_id
+            WHERE r.round_id = ?
+            ORDER BY r.excluded ASC, r.competition_rank ASC, rr.seat_ordinal ASC`,
+          game.round_id,
+        )
+        .toArray()
+        .map((row) => ({
+          gameId: "ACT" as const,
+          participantId: row.participant_id,
+          displayName: row.display_name,
+          topicClear: row.topic_clear,
+          expression: row.expression,
+          creativeFun: row.creative_fun,
+          total: row.total,
+          competitionRank: row.competition_rank,
+          stars: row.stars,
+          feedback: row.feedback,
+          excluded: row.excluded === 1,
+          photoAvailable:
+            row.excluded === 0 &&
+            row.photo_state === "STORED" &&
+            game.photo_reveal_deadline_ms !== null &&
+            Date.now() < game.photo_reveal_deadline_ms,
+        }));
     } else if (game.state === "RESULTS" && game.game_id === "BAL") {
       results = this.ctx.storage.sql
         .exec<{
@@ -2462,6 +3083,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       requiredSubmissionCount,
       roundOutcome: game.round_outcome,
       deadlineMs: game.deadline_ms,
+      myPhotoConsentAccepted:
+        participants.find((row) => row.participant_id === participantId)?.photo_consent_valid === 1,
+      photoRevealDeadlineMs: game.photo_reveal_deadline_ms,
       minimumPlayers: 3,
       minimumValidAnswers: PROTOTYPE_MIN_VALID_ANSWERS,
       participants: participants.map((row) => ({
@@ -2474,7 +3098,9 @@ export class RoomDurableObject extends DurableObject<Env> {
         totalStars: row.total_stars ?? 0,
         submitted: game.state === "CHOOSING"
           ? row.choice_submitted === 1
-          : row.answer_submitted === 1,
+          : game.game_id === "ACT"
+            ? row.photo_submitted === 1
+            : row.answer_submitted === 1,
       })),
       standings,
       results,
@@ -2511,6 +3137,30 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (snapshot !== null) socket.send(JSON.stringify(snapshot));
       } catch {
         socket.close(1011, "snapshot failed");
+      }
+    }
+  }
+
+  private async deletePendingPrototypePhotos(): Promise<void> {
+    const pending = this.ctx.storage.sql
+      .exec<{ upload_id: string; object_key: string }>(
+        `SELECT upload_id, object_key FROM prototype_photos
+          WHERE state = 'DELETE_PENDING'
+          ORDER BY created_at_ms, upload_id LIMIT 100`,
+      )
+      .toArray();
+    for (const photo of pending) {
+      try {
+        await this.env.PROTOTYPE_PHOTOS.delete(photo.object_key);
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_photos
+              SET state = 'DELETED', deleted_at_ms = ?
+            WHERE upload_id = ? AND state = 'DELETE_PENDING'`,
+          Date.now(),
+          photo.upload_id,
+        );
+      } catch {
+        // The row remains DELETE_PENDING; rescheduleAlarm retries without exposing it.
       }
     }
   }
@@ -2604,6 +3254,20 @@ export class RoomDurableObject extends DurableObject<Env> {
         // performs scoring after this transaction so WebSocket broadcast and
         // alarm rescheduling stay outside the SQLite transaction.
       } else if (
+        event.event_kind === "PROTOTYPE_PHOTO_EXPIRE" &&
+        event.canonical_priority === PROTOTYPE_PHOTO_EXPIRE_PRIORITY
+      ) {
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+            WHERE round_id = ? AND state IN ('CLAIMED', 'STORED')`,
+          event.scope_id,
+        );
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game SET photo_reveal_deadline_ms = NULL
+            WHERE round_id = ?`,
+          event.scope_id,
+        );
+      } else if (
         event.event_kind === "PROTOTYPE_HOST_TRANSFER" &&
         event.canonical_priority === PROTOTYPE_HOST_TRANSFER_PRIORITY
       ) {
@@ -2667,17 +3331,28 @@ export class RoomDurableObject extends DurableObject<Env> {
     const game = this.prototypeGame();
     const prototypeDeadline =
       this.env.ENVIRONMENT_MODE === "development" &&
-      (game.state === "ANSWERING" || game.state === "CHOOSING") &&
+      (game.state === "ANSWERING" || game.state === "CHOOSING" || game.state === "CAPTURING") &&
       game.deadline_ms !== null &&
       game.deadline_ms > Date.now()
         ? game.deadline_ms
         : null;
-    const nextAt =
+    const pendingPhotoDelete = this.ctx.storage.sql
+      .exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM prototype_photos WHERE state = 'DELETE_PENDING'",
+      )
+      .toArray()[0]?.count ?? 0;
+    const retryDeleteAt = pendingPhotoDelete > 0 ? Date.now() + 5_000 : null;
+    const scheduledAt =
       nextDueEvent === undefined
         ? prototypeDeadline
         : prototypeDeadline === null
           ? nextDueEvent.due_at_ms
           : Math.min(nextDueEvent.due_at_ms, prototypeDeadline);
+    const nextAt = scheduledAt === null
+      ? retryDeleteAt
+      : retryDeleteAt === null
+        ? scheduledAt
+        : Math.min(scheduledAt, retryDeleteAt);
     if (nextAt === null) {
       await this.ctx.storage.deleteAlarm();
       return;

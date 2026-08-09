@@ -1,4 +1,5 @@
 import {
+  GENERATED_PROTOTYPE_ACT_CARDS,
   GENERATED_PROTOTYPE_BAL_CARDS,
   GENERATED_PROTOTYPE_SAL_CARDS,
 } from "./cards.generated";
@@ -21,6 +22,10 @@ export const PROTOTYPE_RECENT_CARD_LIMIT = 20;
 /** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
 export const PROTOTYPE_SAL_CARDS: readonly PrototypeCard[] =
   GENERATED_PROTOTYPE_SAL_CARDS;
+
+/** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
+export const PROTOTYPE_ACT_CARDS: readonly PrototypeCard[] =
+  GENERATED_PROTOTYPE_ACT_CARDS;
 
 /** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
 export const PROTOTYPE_BAL_CARDS: readonly PrototypeBalanceCard[] =

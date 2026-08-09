@@ -93,6 +93,8 @@ export function prototypePage(): string {
     .locked-icon{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 13px;border-radius:18px;background:rgba(92,229,189,.13);color:var(--mint);font-size:24px}.locked h3{margin:0 0 7px;font-size:20px}.locked p{margin:0;color:#9fc9bb;font-size:12px;line-height:1.5}
     .judging{padding:42px 18px;text-align:center}.judge-orb{position:relative;width:82px;height:82px;margin:0 auto 22px;border-radius:27px;background:linear-gradient(145deg,rgba(141,114,255,.3),rgba(255,83,124,.18));box-shadow:0 18px 50px rgba(141,114,255,.18)}.judge-orb:before{content:"AI";position:absolute;inset:0;display:grid;place-items:center;font-size:20px;font-weight:950}.judge-orb:after{content:"";position:absolute;inset:-7px;border:2px solid transparent;border-top-color:var(--mint);border-right-color:var(--violet);border-radius:32px;animation:spin 1.15s linear infinite}.judging h2{margin:0 0 9px;font-size:27px;letter-spacing:-.04em}.judging p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}.judging-dots{display:flex;justify-content:center;gap:5px;margin-top:18px}.judging-dots i{width:6px;height:6px;border-radius:50%;background:var(--violet);animation:pulse 1s ease-in-out infinite}.judging-dots i:nth-child(2){animation-delay:.15s}.judging-dots i:nth-child(3){animation-delay:.3s}
     .judge-zone{margin-top:16px;padding-top:16px;border-top:1px solid var(--line-soft)}.judge-zone p{margin:0 0 8px;color:var(--muted);font-size:11px;text-align:center}
+    .photo-consent{padding:18px;border:1px solid rgba(92,229,189,.22);border-radius:18px;background:rgba(92,229,189,.06)}.photo-consent h3{margin:0 0 8px}.photo-consent p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+    .photo-picker{display:grid;gap:12px}.photo-preview{display:block;width:100%;max-height:430px;aspect-ratio:3/4;border:1px solid var(--line);border-radius:22px;background:#09080d;object-fit:cover}.photo-placeholder{display:grid;place-items:center;min-height:260px;padding:24px;border:1px dashed #4d455f;border-radius:22px;background:#0d0b13;color:var(--muted);text-align:center;line-height:1.55}.photo-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.photo-guide{margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.5}.act-photo{display:block;width:100%;max-height:460px;margin:12px 0;border-radius:18px;background:#0a0910;object-fit:cover}.photo-expiry{margin:0 0 14px;padding:10px 12px;border-radius:13px;background:rgba(255,214,107,.08);color:#eadba8;font-size:11px;text-align:center}
     .results-hero{padding:24px 20px;text-align:center;border:1px solid rgba(255,214,107,.2);border-radius:23px;background:radial-gradient(circle at 50% 0,rgba(255,214,107,.13),transparent 58%),rgba(28,23,25,.62)}
     .crown{font-size:30px;filter:drop-shadow(0 7px 13px rgba(255,214,107,.25));animation:float 2.4s ease-in-out infinite}.winner-label{margin:7px 0 4px;color:var(--yellow);font-size:11px;font-weight:950;letter-spacing:.14em}.winner-name{font-size:26px;font-weight:950;letter-spacing:-.04em}.winner-answer{max-width:520px;margin:12px auto 0;font-size:20px;line-height:1.45;word-break:keep-all}.winner-score{display:inline-block;margin-top:12px;padding:6px 10px;border-radius:10px;background:rgba(255,214,107,.11);color:var(--yellow);font-weight:900;font-size:12px}
     .result-list{display:grid;gap:10px;margin-top:14px}.result{position:relative;padding:16px;border:1px solid var(--line-soft);border-radius:19px;background:rgba(9,8,14,.34)}.result.mine{border-color:rgba(141,114,255,.48);box-shadow:inset 0 0 0 1px rgba(141,114,255,.1)}
@@ -122,7 +124,7 @@ export function prototypePage(): string {
     <section id="landing">
       <p class="eyebrow">브라우저 프로토타입</p>
       <h1 class="hero">한 줄이면 충분해.<br><span>나머진 AI피셜.</span></h1>
-      <p class="lead">한 줄 대결부터 밸런스 재판까지. 친구들의 답을 모아 AI가 순위를 정합니다. 지금은 탭 3개로 빠르게 흐름을 시험해보세요.</p>
+      <p class="lead">한 줄 대결과 밸런스 재판, 사진 한 장 연기까지. 친구들의 표현을 모아 AI가 순위를 정합니다.</p>
       <div class="steps" aria-label="게임 방법">
         <div class="step"><b>01</b><span>방을 만들고<br>코드를 공유</span></div>
         <div class="step"><b>02</b><span>하고 싶은<br>게임 선택</span></div>
@@ -168,12 +170,12 @@ export function prototypePage(): string {
   <div id="toast" class="toast" role="alert" aria-live="assertive"></div>
 
   <script>
-    var app={token:null,code:null,snapshot:null,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,accessKey:sessionStorage.getItem('aipicial-access')||''};
+    var app={token:null,code:null,snapshot:null,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,photoBlob:null,photoPreviewUrl:null,actResultUrls:[],accessKey:sessionStorage.getItem('aipicial-access')||''};
     var installId=sessionStorage.getItem('aipicial-install')||crypto.randomUUID();
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
     var esc=function(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-    var labels={PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',PLAYTEST_ACCESS_NOT_CONFIGURED:'서버의 플레이테스트 암호 설정이 아직 끝나지 않았어요.',PLAYTEST_ACCESS_REQUIRED:'플레이테스트 암호가 맞지 않아요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'게임을 시작하려면 최소 3명이 필요해요.',INVALID_GAME:'지원하지 않는 게임이에요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_ANSWER:'답변은 줄바꿈과 URL 없이 1~60자로 써주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
+    var labels={PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',PLAYTEST_ACCESS_NOT_CONFIGURED:'서버의 플레이테스트 암호 설정이 아직 끝나지 않았어요.',PLAYTEST_ACCESS_REQUIRED:'플레이테스트 암호가 맞지 않아요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'게임을 시작하려면 최소 3명이 필요해요.',INVALID_GAME:'지원하지 않는 게임이에요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',INVALID_ANSWER:'답변은 줄바꿈과 URL 없이 1~60자로 써주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
 
     function toast(message){
       var box=el('toast');
@@ -204,7 +206,7 @@ export function prototypePage(): string {
     function persistSession(){if(app.token&&app.code)sessionStorage.setItem('aipicial-session',JSON.stringify({token:app.token,code:app.code}))}
     function inviteUrl(){var url=new URL(location.origin+location.pathname);url.searchParams.set('room',app.code);return url.toString()}
     function expireSession(){
-      sessionStorage.removeItem('aipicial-session');app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);
+      sessionStorage.removeItem('aipicial-session');clearPhotoPreview();clearActResultUrls();app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);
       var socket=app.socket;app.socket=null;if(socket)socket.close();
       el('room').classList.add('hidden');el('landing').classList.remove('hidden');
       if(app.code)el('joinCode').value=app.code;setConnection(false);
@@ -265,7 +267,7 @@ export function prototypePage(): string {
     function submittedCount(){return app.snapshot.participants.filter(function(p){return p.submitted}).length}
     function people(showScore){
       return '<div class="people">'+app.snapshot.participants.map(function(p){
-        var doneLabel=app.snapshot.state==='CHOOSING'?'선택 완료':'제출 완료';
+        var doneLabel=app.snapshot.state==='CHOOSING'?'선택 완료':app.snapshot.gameId==='ACT'?'촬영 완료':'제출 완료';
         var state=p.submitted?'<span class="person-state done"><i></i>'+doneLabel+'</span>':'<span class="person-state"><i></i>기다리는 중</span>';
         if(app.snapshot.state==='LOBBY')state='<span class="person-state done"><i></i>입장 완료</span>';
         if(showScore)state='<span class="star-total">★ '+p.totalStars+'</span>';
@@ -279,7 +281,31 @@ export function prototypePage(): string {
       if(!rows.length)return '<p class="waiting-copy">아직 확정된 점수가 없어요.</p>';
       return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+(p.left?' · 나감':'')+'</b><span class="star-total">★ '+p.totalStars+'</span></div>'}).join('')+'</div>';
     }
-    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO AI</b><span>이번 판은 판정 조건이 성립하지 않아 Gemini를 호출하지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 답변에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
+    function clearPhotoPreview(){if(app.photoPreviewUrl)URL.revokeObjectURL(app.photoPreviewUrl);app.photoPreviewUrl=null;app.photoBlob=null}
+    function clearActResultUrls(){app.actResultUrls.forEach(function(url){URL.revokeObjectURL(url)});app.actResultUrls=[]}
+    function canvasBlob(canvas,quality){return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('INVALID_PHOTO'))},'image/jpeg',quality)})}
+    async function normalizePhoto(file){
+      if(!file||!file.type.startsWith('image/'))throw new Error('INVALID_PHOTO');
+      var bitmap=await createImageBitmap(file);var longest=Math.max(bitmap.width,bitmap.height);var scale=Math.min(1,960/longest);var canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));var context=canvas.getContext('2d',{alpha:false});context.fillStyle='#000';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(bitmap,0,0,canvas.width,canvas.height);if(bitmap.close)bitmap.close();
+      var qualities=[.82,.72,.62,.52];for(var i=0;i<qualities.length;i++){var blob=await canvasBlob(canvas,qualities[i]);if(blob.size<=512000)return blob}throw new Error('INVALID_PHOTO');
+    }
+    async function choosePhoto(file){
+      try{var blob=await normalizePhoto(file);clearPhotoPreview();app.photoBlob=blob;app.photoPreviewUrl=URL.createObjectURL(blob);render()}catch(e){toast(e.message||'INVALID_PHOTO')}
+    }
+    async function uploadPhoto(button){
+      if(app.busy||!app.photoBlob)return;app.busy=true;button.disabled=true;button.textContent='안전하게 업로드 중…';
+      try{
+        var response=await fetch('/dev/api/rooms/'+app.code+'/photo',{method:'POST',headers:{Authorization:'Bearer '+app.token,'Content-Type':'image/jpeg','X-Photo-Bytes':String(app.photoBlob.size)},body:app.photoBlob});
+        var data;try{data=await response.json()}catch(_){data={error:'REQUEST_FAILED'}}if(!response.ok)throw new Error(data.error||'REQUEST_FAILED');app.snapshot=data;clearPhotoPreview();render();
+      }catch(e){app.busy=false;toast(e.message);render()}
+    }
+    async function loadActResultPhotos(){
+      clearActResultUrls();if(!app.snapshot||app.snapshot.state!=='RESULTS'||app.snapshot.gameId!=='ACT')return;var roundId=app.snapshot.roundId;
+      document.querySelectorAll('[data-act-photo]').forEach(async function(node){
+        try{var target=node.getAttribute('data-act-photo');var response=await fetch('/dev/api/rooms/'+app.code+'/photos/'+encodeURIComponent(target),{headers:{Authorization:'Bearer '+app.token}});if(!response.ok||!app.snapshot||app.snapshot.roundId!==roundId)return;var blob=await response.blob();var url=URL.createObjectURL(blob);app.actResultUrls.push(url);var image=document.createElement('img');image.className='act-photo';image.alt='AI 연기대결 제출 사진';image.src=url;node.replaceWith(image)}catch(_){}
+      });
+    }
+    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS','VOID_MIN_PHOTOS','VOID_PHOTO_AI_FAILURE'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO RESULT</b><span>이번 판은 판정 조건 또는 사진 안전 처리를 완료하지 못해 점수를 만들지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 입력에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
     function render(){
       var s=app.snapshot;if(!s)return;app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
@@ -287,10 +313,11 @@ export function prototypePage(): string {
       if(s.state==='LOBBY'){
         var activeCount=s.participants.filter(function(p){return !p.left&&p.connected}).length;var enough=activeCount>=s.minimumPlayers;
         var salCard='<span class="game-icon">✦</span><span class="game-arrow">→</span><strong>이걸 살리네</strong><p>위기의 상황을 한 줄로 뒤집고 AI 순위를 받아요.</p>';
+        var actCard='<span class="game-icon">◉</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>같은 순간을 사진 한 장으로 연기하고 표현력을 겨뤄요.</p>';
         var balCard='<span class="game-icon">⚖</span><span class="game-arrow">→</span><strong>AI 밸런스 재판</strong><p>A/B를 고르고 한 문장으로 내 선택을 변론해요.</p>';
         html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+(enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.')+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
-        if(host)html+='<button class="game-card" data-game="SAL" '+(enough?'':'disabled')+'>'+salCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
-        else html+='<div class="game-card">'+salCard+'</div><div class="game-card balance">'+balCard+'</div>';
+        if(host)html+='<button class="game-card" data-game="SAL" '+(enough?'':'disabled')+'>'+salCard+'</button><button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
+        else html+='<div class="game-card">'+salCard+'</div><div class="game-card">'+actCard+'</div><div class="game-card balance">'+balCard+'</div>';
         html+='</div>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }
       if(s.state==='CHOOSING'){
@@ -299,6 +326,19 @@ export function prototypePage(): string {
         html+='<div class="panel"><span class="micro-label">SECRET CHOICE</span><h2 style="margin:0;font-size:24px">선택은 아직 비공개예요</h2><div class="balance-options"><button class="balance-option '+(chosenA?'selected':'')+'" data-side="A" '+(chose?'disabled':'')+'><b>A</b><span>'+esc(s.optionA)+'</span></button><button class="balance-option side-b '+(chosenB?'selected':'')+'" data-side="B" '+(chose?'disabled':'')+'><b>B</b><span>'+esc(s.optionB)+'</span></button></div>';
         if(chose)html+='<div class="locked" style="padding:17px"><h3>선택을 잠갔어요</h3><p>모두 고른 뒤에도 어느 쪽이 몇 명인지는 공개되지 않아요.</p></div>';
         html+='<div class="section-head" style="margin-top:20px;margin-bottom:10px"><div><span class="micro-label">CHOICES</span><h2 style="font-size:20px">'+choiceDone+' / '+s.requiredSubmissionCount+' 선택</h2></div></div><div class="progress"><span style="width:'+(choiceDone/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false)+'</div>';
+      }
+      if(s.state==='CAPTURING'){
+        var photoSubmitted=mine&&mine.submitted;var photoDone=submittedCount();var allPhotos=photoDone>=s.requiredSubmissionCount;
+        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · AI 연기대결</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(s.prompt)+'</div></div>';
+        html+='<div class="panel"><span class="micro-label">ONE PHOTO · UPPER BODY</span>';
+        if(!s.myPhotoConsentAccepted){
+          html+='<div class="photo-consent"><h3>이 판의 사진 처리에 동의해주세요</h3><p>촬영한 사진은 비공개 R2 저장소와 Google Gemini로 전송됩니다. 같은 방의 결과 화면에서만 최대 15초 공개되고, 안전검사 실패·판정 실패·나가기·로비 복귀 시 즉시 삭제를 시도합니다. 무료 Gemini API의 사업자 보관은 앱 서버 삭제와 별개일 수 있습니다.</p><button id="photoConsent" class="button violet">동의하고 카메라 준비</button></div>';
+        }else if(!photoSubmitted){
+          html+='<div class="photo-picker">'+(app.photoPreviewUrl?'<img class="photo-preview" src="'+esc(app.photoPreviewUrl)+'" alt="제출 전 사진 미리보기">':'<div class="photo-placeholder">얼굴·손·상반신으로 주제를 표현해주세요.<br>타인 얼굴, 읽을 수 있는 개인정보, 위험한 소품은 넣지 마세요.</div>')+'<input id="photoInput" class="photo-input" type="file" accept="image/*" capture="user"><label class="button dark" for="photoInput">'+(app.photoBlob?'다시 촬영하기':'카메라 열기')+'</label>'+(app.photoBlob?'<button id="photoSubmit" class="button">이 사진으로 잠그기</button>':'')+'<p class="photo-guide">전송 전에 긴 변 1280px 이하 JPEG로 다시 만들며 EXIF는 제거합니다. 최대 500KB.</p></div>';
+        }else html+='<div class="locked"><span class="locked-icon">✓</span><h3>사진을 잠갔어요</h3><p>아직 다른 사람에게 공개되지 않으며, Gemini 안전검사와 판정이 끝난 뒤에만 잠깐 보여요.</p></div>';
+        html+='<div class="section-head" style="margin-top:22px;margin-bottom:12px"><div><span class="micro-label">PHOTOS</span><h2 style="font-size:20px">'+photoDone+' / '+s.requiredSubmissionCount+' 촬영</h2></div><span class="count-pill">'+(allPhotos?'판정 준비 완료':'사진 수집 중')+'</span></div><div class="progress"><span style="width:'+(photoDone/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false);
+        if(host)html+='<div class="judge-zone"><p>'+(allPhotos?'모든 사진이 도착했어요.':'전원 촬영 또는 제한시간 종료 후 판정할 수 있어요.')+'</p><button id="judge" class="button violet" '+(allPhotos?'':'disabled')+'>'+(allPhotos?'AI피셜 결과 공개':'사진을 기다리는 중')+'</button></div>';
+        html+='</div>';
       }
       if(s.state==='ANSWERING'){
         var submitted=mine&&mine.submitted;var done=submittedCount();var allDone=done>=s.requiredSubmissionCount;var isBalance=s.gameId==='BAL';
@@ -315,13 +355,18 @@ export function prototypePage(): string {
         html+='</div>';
       }
       if(s.state==='JUDGING'){
-        html+='<div class="panel judging"><div class="judge-orb"></div><span class="micro-label">ROUND '+s.roundNumber+' · JUDGING</span><h2>'+(s.gameId==='BAL'?'양쪽 변론을 읽고 있어요':'한 줄을 읽고 있어요')+'</h2><p>'+(s.judgeMode==='GEMINI_PENDING'?'Gemini가 네 가지 기준으로 점수를 만드는 중이에요.':'결과를 계산하는 중이에요.')+'<br>결과는 모든 화면에 동시에 공개됩니다.</p><div class="judging-dots"><i></i><i></i><i></i></div></div>';
+        html+='<div class="panel judging"><div class="judge-orb"></div><span class="micro-label">ROUND '+s.roundNumber+' · JUDGING</span><h2>'+(s.gameId==='BAL'?'양쪽 변론을 읽고 있어요':s.gameId==='ACT'?'사진의 안전과 연기를 보고 있어요':'한 줄을 읽고 있어요')+'</h2><p>'+(s.judgeMode==='GEMINI_PENDING'?'Gemini가 정해진 기준으로 점수를 만드는 중이에요.':'결과를 계산하는 중이에요.')+'<br>사진은 안전 처리를 통과한 경우에만 공개됩니다.</p><div class="judging-dots"><i></i><i></i><i></i></div></div>';
       }
       if(s.state==='RESULTS'){
         if(s.gameId==='SAL'){
           var winner=s.results[0];
           html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">ROUND WINNER</div><div class="winner-name">'+esc(winner.displayName)+'</div><div class="winner-answer">“'+esc(winner.answer)+'”</div><span class="winner-score">'+winner.total+'점 · +'+winner.stars+'★</span></div>';
           html+='<div class="panel"><div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>AI피셜, 이번 순위</h2></div></div><div class="result-list">'+s.results.map(function(r){return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div class="result-who"><span class="rank">'+r.competitionRank+'</span><b>'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">+'+r.stars+'★</span></div><div class="answer">“'+esc(r.answer)+'”</div><div class="scoreline"><span class="chip">뒤집기 '+r.goalFlip+'</span><span class="chip">재치 '+r.wit+'</span><span class="chip">의외성 '+r.surpriseFit+'</span><span class="chip">간결 '+r.concise+'</span><span class="chip total">총 '+r.total+'</span></div><div class="feedback">'+esc(r.feedback)+'</div></div>'}).join('')+'</div>';
+        }else if(s.gameId==='ACT'){
+          var actWinner=s.results.find(function(r){return !r.excluded&&r.competitionRank===1});
+          if(actWinner)html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">BEST ACTING</div><div class="winner-name">'+esc(actWinner.displayName)+'</div><span class="winner-score">'+actWinner.total+'점 · +'+actWinner.stars+'★</span></div>';
+          else html+='<div class="verdict"><div class="verdict-icon">◉</div><span class="micro-label">PHOTO ROUND CLOSED</span><h2>'+(s.roundOutcome==='VOID_MIN_PHOTOS'?'사진 부족':'사진 판정 실패')+'</h2><p>'+(s.roundOutcome==='VOID_MIN_PHOTOS'?'안전하게 판정할 사진이 3장보다 적어 모두 0점으로 마칩니다.':'사진을 안전하게 판정하지 못해 모두 0점이며 원본은 공개하지 않고 삭제합니다.')+'</p></div>';
+          html+='<div class="panel">'+(s.photoRevealDeadlineMs?'<div class="photo-expiry">안전검사를 통과한 사진만 표시 중 · 약 15초 뒤 서버 원본 자동 삭제</div>':'')+'<div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>AI피셜, 연기 순위</h2></div></div>'+(s.results.length?'<div class="result-list">'+s.results.map(function(r){return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div class="result-who"><span class="rank">'+(r.excluded?'—':r.competitionRank)+'</span><b>'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">'+(r.excluded?'제외':'+'+r.stars+'★')+'</span></div>'+(r.photoAvailable?'<div class="photo-placeholder" data-act-photo="'+esc(r.participantId)+'">안전한 사진을 불러오는 중…</div>':'')+'<div class="scoreline"><span class="chip">주제 전달 '+r.topicClear+'</span><span class="chip">표현력 '+r.expression+'</span><span class="chip">재미 '+r.creativeFun+'</span><span class="chip total">총 '+r.total+'</span></div><div class="feedback">'+esc(r.feedback)+'</div></div>'}).join('')+'</div>':'<p class="waiting-copy">공개할 사진과 점수가 없어요.</p>');
         }else{
           var outcomeTitle=s.roundOutcome==='BAL_A_WINS'?'A 진영 승리':s.roundOutcome==='BAL_B_WINS'?'B 진영 승리':s.roundOutcome==='BAL_TIE'?'대등한 재판':s.roundOutcome==='BAL_UNANIMOUS'?'의견 일치':s.roundOutcome==='VOID_MIN_CHOICES'?'선택 부족':'변론 부족';
           var outcomeText=s.roundOutcome==='BAL_UNANIMOUS'?'모두 같은 쪽을 골랐어요. 이번 판은 AI 판정과 별 없이 마칩니다.':s.roundOutcome==='VOID_MIN_CHOICES'?'유효 선택이 3개보다 적어 이번 판은 모두 0점이에요.':s.roundOutcome==='VOID_MIN_ARGUMENTS'?'양쪽의 유효 변론 조건을 채우지 못해 이번 판은 모두 0점이에요.':s.roundOutcome==='BAL_TIE'?'같은 수의 주장을 놓고 두 번 비교했지만 양쪽 점수가 정확히 같았어요.':'같은 수의 주장만 뽑아 순서를 바꿔 두 번 판정한 결과예요.';
@@ -338,17 +383,20 @@ export function prototypePage(): string {
         html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">FINAL RESULT</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div><p class="waiting-copy">'+(!winners.length?'아직 지급된 별이 없어 순위를 만들지 않았어요.':winners.length>1?'공동 1위로 게임을 마쳤어요.':'이번 게임의 최종 1위예요.')+'</p></div>';
         html+='<div class="panel"><div class="section-head"><div><span class="micro-label">GAME OVER</span><h2>최종 순위</h2><p>종료 순간의 별과 공동 순위가 서버에 고정됐어요.</p></div></div>'+scoreboard()+'<button id="newRoom" class="button">새 게임 시작하기</button></div>';
       }
-      el('game').innerHTML=html;bindActions();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
+      el('game').innerHTML=html;bindActions();loadActResultPhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
-      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom');
-      document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
+      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),photoConsent=el('photoConsent'),photoInput=el('photoInput'),photoSubmit=el('photoSubmit');
+      document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){clearPhotoPreview();action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
       document.querySelectorAll('[data-side]').forEach(function(button){button.onclick=function(){action('choice',{side:button.getAttribute('data-side')},button,'선택 잠그는 중…')}});
       if(submit)submit.onclick=function(){action('answer',{answer:answer.value},submit,'답변 잠그는 중…')};
       if(judge)judge.onclick=function(){action('judge',null,judge,'순위 계산 중…')};
       if(lobby)lobby.onclick=function(){action('lobby',null,lobby,'게임 목록 여는 중…')};
       if(endParty)endParty.onclick=function(){if(window.confirm('지금 게임을 끝내고 최종 순위를 확정할까요?'))action('end',null,endParty,'최종 순위 확정 중…')};
       if(newRoom)newRoom.onclick=function(){createNextRoom(newRoom)};
+      if(photoConsent)photoConsent.onclick=function(){action('photo-consent',{accepted:true},photoConsent,'동의 저장 중…')};
+      if(photoInput)photoInput.onchange=function(){if(this.files&&this.files[0])choosePhoto(this.files[0]);this.value=''};
+      if(photoSubmit)photoSubmit.onclick=function(){uploadPhoto(photoSubmit)};
       if(answer){answer.oninput=function(){el('counter').textContent=Array.from(answer.value).length+' / '+answer.getAttribute('data-max')};answer.onkeydown=function(event){if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();submit.click()}}}
     }
     async function action(name,body,button,busyText){
@@ -358,9 +406,9 @@ export function prototypePage(): string {
     function updateTimer(){
       var timer=el('timer');if(!timer||!app.snapshot.deadlineMs)return;
       var remaining=Math.max(0,app.snapshot.deadlineMs-Date.now());var seconds=Math.ceil(remaining/1000);
-      var duration=app.snapshot.state==='CHOOSING'?10000:30000;
+      var duration=app.snapshot.state==='CHOOSING'?10000:app.snapshot.state==='CAPTURING'?15000:30000;
       timer.textContent=seconds+'s';timer.style.setProperty('--progress',Math.min(1,remaining/duration));timer.classList.toggle('danger',seconds<=5);
-      if(remaining===0){var judge=el('judge'),mine=me(),phaseKey=app.snapshot.roundId+':'+app.snapshot.state;var canAdvance=app.snapshot.gameId==='BAL'||submittedCount()>=(app.snapshot.minimumValidAnswers||1);if(canAdvance&&mine&&mine.isHost&&app.autoJudgeRound!==phaseKey){app.autoJudgeRound=phaseKey;if(judge){judge.disabled=false;judge.textContent='결과 공개 중…'}action('judge',null,judge,'결과 공개 중…')}}
+      if(remaining===0){var judge=el('judge'),mine=me(),phaseKey=app.snapshot.roundId+':'+app.snapshot.state;var canAdvance=app.snapshot.gameId==='BAL'||app.snapshot.gameId==='ACT'||submittedCount()>=(app.snapshot.minimumValidAnswers||1);if(canAdvance&&mine&&mine.isHost&&app.autoJudgeRound!==phaseKey){app.autoJudgeRound=phaseKey;if(judge){judge.disabled=false;judge.textContent='결과 공개 중…'}action('judge',null,judge,'결과 공개 중…')}}
     }
     el('create').onclick=createRoom;el('join').onclick=joinRoom;
     el('joinCode').oninput=function(){this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')};

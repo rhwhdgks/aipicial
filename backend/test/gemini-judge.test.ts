@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
+  judgeActPhotoWithGemini,
   judgeBalanceWithGemini,
   judgeSalWithGemini,
 } from "../src/prototype/gemini-judge";
@@ -178,5 +179,75 @@ describe("prototype Gemini judge adapter", () => {
     expect(result.teamScoresAB.sideA.persuasive).toBe(31);
     expect(requestBody).toContain("teamViewAB");
     expect(requestBody).toContain("teamViewBA");
+  });
+
+  it("sends one ACT JPEG and accepts an exact safety-scored response", async () => {
+    let requestBody = "";
+    const fetcher: typeof fetch = async (_input, init) => {
+      requestBody = String(init?.body);
+      return Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({
+            participantId: "actor-1",
+            topicClear: 49,
+            expression: 31,
+            creativeFun: 8,
+            feedback: "당황한 표정과 손동작이 순간을 선명하게 살렸어요.",
+            safetyFlag: "ALLOW",
+          }) }] },
+        }],
+      });
+    };
+    const result = await judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "비밀을 숨기다 바로 질문받은 순간",
+      jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      fetcher,
+    });
+    expect(result).toMatchObject({
+      participantId: "actor-1",
+      topicClear: 49,
+      safetyFlag: "ALLOW",
+    });
+    expect(requestBody).toContain('"inlineData"');
+    expect(requestBody).toContain('"image/jpeg"');
+    expect(requestBody).toContain('"responseJsonSchema"');
+    expect(requestBody).not.toContain("attractiveness score");
+  });
+
+  it("rejects malformed ACT scores and provider safety blocks", async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    await expect(judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "주제",
+      jpeg,
+      fetcher: async () => Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({
+            participantId: "actor-1",
+            topicClear: 56,
+            expression: 20,
+            creativeFun: 5,
+            feedback: "범위를 벗어남",
+            safetyFlag: "ALLOW",
+          }) }] },
+        }],
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_ACT_SCORE_VALUE" });
+
+    await expect(judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "주제",
+      jpeg,
+      fetcher: async () => Response.json({ candidates: [{ finishReason: "SAFETY" }] }),
+    })).rejects.toMatchObject({ message: "GEMINI_SAFETY_BLOCK" });
   });
 });

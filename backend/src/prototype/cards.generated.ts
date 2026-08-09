@@ -504,6 +504,209 @@ export const GENERATED_PROTOTYPE_SAL_CARDS = [
   }
 ] as const;
 
+export const GENERATED_PROTOTYPE_ACT_CARDS = [
+  {
+    "id": "ACT-001",
+    "version": 1,
+    "prompt": "복권 1등에 당첨된 순간"
+  },
+  {
+    "id": "ACT-002",
+    "version": 2,
+    "prompt": "사진사가 `자연스럽게 웃어 주세요`라고 한 순간"
+  },
+  {
+    "id": "ACT-003",
+    "version": 1,
+    "prompt": "생각보다 열 배 매운 음식을 먹은 순간"
+  },
+  {
+    "id": "ACT-004",
+    "version": 2,
+    "prompt": "뒤에서 누군가 갑자기 어깨를 톡 건드린 순간"
+  },
+  {
+    "id": "ACT-005",
+    "version": 2,
+    "prompt": "얼음이 갑자기 목 뒤에 닿은 순간"
+  },
+  {
+    "id": "ACT-006",
+    "version": 2,
+    "prompt": "비밀을 숨기고 있는데 바로 그 얘기를 질문받은 순간"
+  },
+  {
+    "id": "ACT-007",
+    "version": 1,
+    "prompt": "단체사진을 찍기 직전에 재채기가 나오려는 순간"
+  },
+  {
+    "id": "ACT-008",
+    "version": 1,
+    "prompt": "레몬을 통째로 한입 베어 문 순간"
+  },
+  {
+    "id": "ACT-009",
+    "version": 2,
+    "prompt": "닫히는 문을 온몸으로 막으려는 순간"
+  },
+  {
+    "id": "ACT-010",
+    "version": 2,
+    "prompt": "자신 있게 가리킨 방향이 반대였다는 걸 안 순간"
+  },
+  {
+    "id": "ACT-011",
+    "version": 2,
+    "prompt": "약속 시간에 눈을 뜨고 첫 1초 동안 상황을 파악한 순간"
+  },
+  {
+    "id": "ACT-012",
+    "version": 2,
+    "prompt": "오래 기다린 사람이 예상보다 바로 앞에 나타난 순간"
+  },
+  {
+    "id": "ACT-013",
+    "version": 2,
+    "prompt": "몰래 마지막 한 입을 먹고 바로 들킨 순간"
+  },
+  {
+    "id": "ACT-014",
+    "version": 1,
+    "prompt": "화상회의 화면이 가장 이상한 표정에서 멈춘 순간"
+  },
+  {
+    "id": "ACT-015",
+    "version": 2,
+    "prompt": "몸은 앞을 향한 채 얼굴만 급히 뒤로 돌린 순간"
+  },
+  {
+    "id": "ACT-016",
+    "version": 1,
+    "prompt": "오래 기다리던 음식 냄새가 바로 앞에서 나는 순간"
+  },
+  {
+    "id": "ACT-017",
+    "version": 2,
+    "prompt": "계산 직전 양쪽 주머니가 모두 비었다는 걸 확인한 순간"
+  },
+  {
+    "id": "ACT-018",
+    "version": 2,
+    "prompt": "자신 있게 집었다가 가격을 보고 아주 조심히 내려놓는 순간"
+  },
+  {
+    "id": "ACT-019",
+    "version": 2,
+    "prompt": "강풍을 정면으로 맞으며 앞으로 가려는 순간"
+  },
+  {
+    "id": "ACT-020",
+    "version": 1,
+    "prompt": "웃으면 안 되는 조용한 자리에서 웃음이 터지려는 순간"
+  },
+  {
+    "id": "ACT-021",
+    "version": 2,
+    "prompt": "칭찬이 너무 좋지만 티 안 내려고 버티는 순간"
+  },
+  {
+    "id": "ACT-022",
+    "version": 1,
+    "prompt": "누군가 손을 흔들어 답했는데 나에게 한 인사가 아니었던 순간"
+  },
+  {
+    "id": "ACT-023",
+    "version": 2,
+    "prompt": "혼자 춤추다 다른 사람과 눈이 마주친 순간"
+  },
+  {
+    "id": "ACT-024",
+    "version": 1,
+    "prompt": "카메라가 생각보다 훨씬 일찍 녹화 중이었다는 걸 안 순간"
+  },
+  {
+    "id": "ACT-025",
+    "version": 2,
+    "prompt": "기대하며 열었는데 안이 완전히 비어 있는 걸 본 순간"
+  },
+  {
+    "id": "ACT-026",
+    "version": 1,
+    "prompt": "음식이 너무 뜨거운데 이미 입에 넣은 순간"
+  },
+  {
+    "id": "ACT-027",
+    "version": 2,
+    "prompt": "입 안에 음식이 가득한데 갑자기 대답을 요구받은 순간"
+  },
+  {
+    "id": "ACT-028",
+    "version": 2,
+    "prompt": "두 손으로 떨어지는 무언가를 간신히 받으려는 순간"
+  },
+  {
+    "id": "ACT-029",
+    "version": 2,
+    "prompt": "승리 세리머니를 시작했는데 아직 한 문제가 남았다는 걸 안 순간"
+  },
+  {
+    "id": "ACT-030",
+    "version": 2,
+    "prompt": "자신 있게 대답했는데 방 안의 모두가 침묵한 순간"
+  },
+  {
+    "id": "ACT-031",
+    "version": 2,
+    "prompt": "문이 열리자 안의 모두가 동시에 나를 보는 순간"
+  },
+  {
+    "id": "ACT-032",
+    "version": 2,
+    "prompt": "딸꾹질을 멈추려고 숨을 참는 순간"
+  },
+  {
+    "id": "ACT-033",
+    "version": 2,
+    "prompt": "몰래 한 장난이 바로 들킨 순간"
+  },
+  {
+    "id": "ACT-034",
+    "version": 2,
+    "prompt": "마지막 한 조각을 눈앞에서 다른 사람이 가져간 순간"
+  },
+  {
+    "id": "ACT-035",
+    "version": 1,
+    "prompt": "누군가 진지하게 `우리 얘기 좀 해`라고 말한 순간"
+  },
+  {
+    "id": "ACT-036",
+    "version": 2,
+    "prompt": "겁먹었지만 친구 앞에서 태연한 척하는 순간"
+  },
+  {
+    "id": "ACT-037",
+    "version": 2,
+    "prompt": "아무도 안 보는 줄 알고 춤추다 문이 열린 순간"
+  },
+  {
+    "id": "ACT-038",
+    "version": 2,
+    "prompt": "생일 노래를 자신 있게 시작했는데 아무도 따라 하지 않는 순간"
+  },
+  {
+    "id": "ACT-039",
+    "version": 1,
+    "prompt": "사람들 앞에서 넘어진 뒤 아무렇지 않은 척하는 순간"
+  },
+  {
+    "id": "ACT-040",
+    "version": 1,
+    "prompt": "붐비는 장소에서 멀리 있는 친구를 발견한 순간"
+  }
+] as const;
+
 export const GENERATED_PROTOTYPE_BAL_CARDS = [
   {
     "id": "BAL-001",

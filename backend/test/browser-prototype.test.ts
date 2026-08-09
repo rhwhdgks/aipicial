@@ -61,7 +61,7 @@ async function join(
 
 async function action(
   participant: JoinPayload,
-  name: "start" | "choice" | "answer" | "judge" | "lobby" | "end" | "leave",
+  name: "start" | "choice" | "answer" | "photo-consent" | "judge" | "lobby" | "end" | "leave",
   body: Record<string, unknown> = {},
 ) {
   return api(`/dev/api/rooms/${participant.roomCode}/${name}`, {
@@ -72,6 +72,24 @@ async function action(
     },
     body: JSON.stringify(body),
   });
+}
+
+const tinyJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+
+async function uploadPhoto(participant: JoinPayload) {
+  const response = await exports.default.fetch(
+    `https://prototype.test/dev/api/rooms/${participant.roomCode}/photo`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${participant.token}`,
+        "Content-Type": "image/jpeg",
+        "X-Photo-Bytes": String(tinyJpeg.length),
+      },
+      body: tinyJpeg,
+    },
+  );
+  return { response, body: await response.json() as any };
 }
 
 describe("browser multiplayer prototype", () => {
@@ -280,14 +298,14 @@ describe("browser multiplayer prototype", () => {
     );
   });
 
-  it("keeps separate 20-card no-repeat windows for SAL and BAL", async () => {
+  it("keeps separate 20-card no-repeat windows for SAL, ACT, and BAL", async () => {
     const host = await create("카드방장");
     await join(host.roomCode, "카드둘");
     await join(host.roomCode, "카드셋");
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     const servedByGame = new Map<string, string[]>();
 
-    for (const gameId of ["SAL", "BAL"] as const) {
+    for (const gameId of ["SAL", "ACT", "BAL"] as const) {
       const served: string[] = [];
       servedByGame.set(gameId, served);
       for (let round = 0; round < 21; round += 1) {
@@ -309,6 +327,7 @@ describe("browser multiplayer prototype", () => {
     }
 
     expect(new Set(servedByGame.get("SAL"))).toHaveProperty("size", 21);
+    expect(new Set(servedByGame.get("ACT"))).toHaveProperty("size", 21);
     expect(new Set(servedByGame.get("BAL"))).toHaveProperty("size", 21);
     await runInDurableObject(room, async (_instance, state) => {
       const counts = state.storage.sql
@@ -318,6 +337,7 @@ describe("browser multiplayer prototype", () => {
         )
         .toArray();
       expect(counts).toEqual([
+        { game_id: "ACT", count: 20 },
         { game_id: "BAL", count: 20 },
         { game_id: "SAL", count: 20 },
       ]);
@@ -390,6 +410,168 @@ describe("browser multiplayer prototype", () => {
       .not.toHaveLength(0);
     expect(judged.body.results.filter((row: any) => row.side === "B" && row.isRepresentative))
       .not.toHaveLength(0);
+  });
+
+  it("uploads, judges, privately reveals, and deletes an ACT photo round", async () => {
+    const host = await create("연기방장");
+    const second = await join(host.roomCode, "연기둘째");
+    const third = await join(host.roomCode, "연기셋째");
+
+    const beforeStartMs = Date.now();
+    const started = await action(host, "start", { gameId: "ACT" });
+    const afterStartMs = Date.now();
+    expect(started.response.status).toBe(200);
+    expect(started.body).toMatchObject({
+      state: "CAPTURING",
+      gameId: "ACT",
+      requiredSubmissionCount: 3,
+      myPhotoConsentAccepted: false,
+    });
+    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 15_000);
+    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 15_000);
+
+    const withoutConsent = await uploadPhoto(host);
+    expect(withoutConsent.response.status).toBe(400);
+    expect(withoutConsent.body).toEqual({ error: "PHOTO_CONSENT_REQUIRED" });
+
+    for (const participant of [host, second, third]) {
+      const consented = await action(participant, "photo-consent", { accepted: true });
+      expect(consented.response.status).toBe(200);
+      expect(consented.body.myPhotoConsentAccepted).toBe(true);
+      const uploaded = await uploadPhoto(participant);
+      expect(uploaded.response.status).toBe(200);
+      expect(uploaded.body.state).toBe("CAPTURING");
+    }
+    const duplicate = await uploadPhoto(host);
+    expect(duplicate.response.status).toBe(400);
+    expect(duplicate.body).toEqual({ error: "ALREADY_SUBMITTED" });
+
+    const judged = await action(host, "judge");
+    expect(judged.response.status).toBe(200);
+    expect(judged.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "ACT",
+      roundOutcome: "SCORED",
+      judgeMode: "DETERMINISTIC_MOCK",
+    });
+    expect(judged.body.photoRevealDeadlineMs).toEqual(expect.any(Number));
+    expect(judged.body.results).toHaveLength(3);
+    expect(judged.body.results[0]).toMatchObject({
+      gameId: "ACT",
+      competitionRank: 1,
+      topicClear: expect.any(Number),
+      expression: expect.any(Number),
+      creativeFun: expect.any(Number),
+      photoAvailable: true,
+      excluded: false,
+    });
+
+    const photoResponse = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
+      { headers: { Authorization: `Bearer ${host.token}` } },
+    );
+    expect(photoResponse.status).toBe(200);
+    expect(photoResponse.headers.get("Cache-Control")).toContain("no-store");
+    expect(new Uint8Array(await photoResponse.arrayBuffer())).toEqual(tinyJpeg);
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let objectKeys: string[] = [];
+    await runInDurableObject(room, async (_instance, state) => {
+      objectKeys = state.storage.sql
+        .exec<{ object_key: string }>(
+          "SELECT object_key FROM prototype_photos WHERE state = 'STORED' ORDER BY object_key",
+        )
+        .toArray()
+        .map((row) => row.object_key);
+    });
+    expect(objectKeys).toHaveLength(3);
+    await expect(env.PROTOTYPE_PHOTOS.head(objectKeys[0]!)).resolves.not.toBeNull();
+
+    expect((await action(host, "lobby")).response.status).toBe(200);
+    for (const objectKey of objectKeys) {
+      await expect(env.PROTOTYPE_PHOTOS.head(objectKey)).resolves.toBeNull();
+    }
+    const afterDelete = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
+      { headers: { Authorization: `Bearer ${host.token}` } },
+    );
+    expect(afterDelete.status).toBe(404);
+  });
+
+  it("voids and deletes an ACT round with fewer than three photos", async () => {
+    const host = await create("사진부족방장");
+    await join(host.roomCode, "사진부족둘째");
+    await join(host.roomCode, "사진부족셋째");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await uploadPhoto(host)).response.status).toBe(200);
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let objectKey = "";
+    await runInDurableObject(room, async (_instance, state) => {
+      objectKey = state.storage.sql
+        .exec<{ object_key: string }>("SELECT object_key FROM prototype_photos LIMIT 1")
+        .toArray()[0]!.object_key;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    const snapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(snapshot.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "ACT",
+      roundOutcome: "VOID_MIN_PHOTOS",
+      photoRevealDeadlineMs: null,
+      results: [],
+    });
+    await expect(env.PROTOTYPE_PHOTOS.head(objectKey)).resolves.toBeNull();
+  });
+
+  it("expires ACT result photos after the private reveal window", async () => {
+    const host = await create("사진만료방장");
+    const second = await join(host.roomCode, "사진만료둘째");
+    const third = await join(host.roomCode, "사진만료셋째");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    for (const participant of [host, second, third]) {
+      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+        .toBe(200);
+      expect((await uploadPhoto(participant)).response.status).toBe(200);
+    }
+    expect((await action(host, "judge")).body.roundOutcome).toBe("SCORED");
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let objectKeys: string[] = [];
+    await runInDurableObject(room, async (_instance, state) => {
+      objectKeys = state.storage.sql
+        .exec<{ object_key: string }>("SELECT object_key FROM prototype_photos")
+        .toArray()
+        .map((row) => row.object_key);
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_PHOTO_EXPIRE'",
+        Date.now() - 1,
+      );
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET photo_reveal_deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    const snapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(snapshot.body.photoRevealDeadlineMs).toBeNull();
+    expect(snapshot.body.results.every((row: any) => row.photoAvailable === false)).toBe(true);
+    for (const objectKey of objectKeys) {
+      await expect(env.PROTOTYPE_PHOTOS.head(objectKey)).resolves.toBeNull();
+    }
   });
 
   it("ends a unanimous balance choice without calling the judge", async () => {

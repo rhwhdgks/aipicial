@@ -1,8 +1,9 @@
-export type PrototypeGameId = "SAL" | "BAL";
+export type PrototypeGameId = "SAL" | "ACT" | "BAL";
 export type PrototypeBalanceSide = "A" | "B";
 export type PrototypeGameState =
   | "LOBBY"
   | "CHOOSING"
+  | "CAPTURING"
   | "ANSWERING"
   | "JUDGING"
   | "RESULTS"
@@ -64,8 +65,24 @@ export interface PrototypeBalanceResultView {
   readonly feedback: string;
 }
 
+export interface PrototypeActResultView {
+  readonly gameId: "ACT";
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly topicClear: number;
+  readonly expression: number;
+  readonly creativeFun: number;
+  readonly total: number;
+  readonly competitionRank: number | null;
+  readonly stars: number;
+  readonly feedback: string;
+  readonly photoAvailable: boolean;
+  readonly excluded: boolean;
+}
+
 export type PrototypeResultView =
   | PrototypeSalResultView
+  | PrototypeActResultView
   | PrototypeBalanceResultView;
 
 export type PrototypeRoundOutcome =
@@ -74,6 +91,8 @@ export type PrototypeRoundOutcome =
   | "BAL_B_WINS"
   | "BAL_TIE"
   | "BAL_UNANIMOUS"
+  | "VOID_MIN_PHOTOS"
+  | "VOID_PHOTO_AI_FAILURE"
   | "VOID_MIN_CHOICES"
   | "VOID_MIN_ARGUMENTS";
 
@@ -91,6 +110,8 @@ export interface PrototypeSnapshot {
   readonly optionA: string | null;
   readonly optionB: string | null;
   readonly myChoice: PrototypeBalanceSide | null;
+  readonly myPhotoConsentAccepted: boolean;
+  readonly photoRevealDeadlineMs: number | null;
   readonly requiredSubmissionCount: number;
   readonly roundOutcome: PrototypeRoundOutcome | null;
   readonly deadlineMs: number | null;
@@ -112,6 +133,8 @@ export type PrototypeActionResult =
         | "MIN_PLAYERS"
         | "INVALID_GAME"
         | "INVALID_CHOICE"
+        | "PHOTO_CONSENT_REQUIRED"
+        | "INVALID_PHOTO"
         | "INVALID_ANSWER"
         | "ALREADY_SUBMITTED"
         | "DEADLINE_EXPIRED"

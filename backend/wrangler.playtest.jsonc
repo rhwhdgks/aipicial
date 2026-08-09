@@ -8,6 +8,12 @@
   "observability": {
     "enabled": false
   },
+  "r2_buckets": [
+    {
+      "binding": "PROTOTYPE_PHOTOS",
+      "bucket_name": "aipicial-playtest-photos"
+    }
+  ],
   "vars": {
     "ENVIRONMENT_MODE": "development",
     "PROTOTYPE_ACCESS_MODE": "private",

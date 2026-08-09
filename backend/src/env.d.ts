@@ -13,4 +13,6 @@ interface Env {
   PROTOTYPE_ACCESS_KEY?: string;
   /** Local may be open; a deployed playtest must use private and fail closed. */
   PROTOTYPE_ACCESS_MODE?: "open_local" | "private";
+  /** Private prototype originals. Objects are never exposed through a public R2 URL. */
+  PROTOTYPE_PHOTOS: R2Bucket;
 }

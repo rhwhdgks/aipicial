@@ -16,15 +16,17 @@ SQLite transaction, 5초 Alarm, HMAC receipt, 멱등 replay로 연결되어 있�
 외부 공개 범위는 그대로 fail-closed다. `/healthz` 외 public route와 모든 DO
 `fetch()`는 `SERVICE_NOT_READY`를 반환하며 Worker 내부 RPC만 테스트할 수 있다.
 개발 모드에서는 브라우저 하네스, 공개 prototype admission orchestration,
-WebSocket 로비와 게임 선택, `이걸 살리네` 및 `AI 밸런스 재판`의 결정론적
-mock judge 라운드를 실행할 수 있다. BAL은 비공개 선택5초, 변론20초,
+WebSocket 로비와 게임 선택, `이걸 살리네`, `AI 연기대결`, `AI 밸런스 재판`의
+결정론적 mock judge 라운드를 실행할 수 있다. ACT는 인증된 방 API를 통한 local/private
+R2 사진 저장, 판정 뒤15초 공개와 삭제를 포함한다. BAL은 비공개 선택10초, 변론30초,
 만장일치 무판정, 같은 크기 진영 표본과 대표 점수를 포함한다.
 이 경로는 `ENVIRONMENT_MODE=development`일 때만 존재하며 production config는
 `disabled`다. App Attest/실제 연령 증명 검증, production reconnect credential,
-개발 모드의 SAL/BAL 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을
+개발 모드의 SAL/ACT/BAL 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을
 설정하면 `gemini-3.5-flash-lite`의 실제 `generateContent` 판정을 시험할 수 있다.
 이는 로컬 플레이테스트 adapter이며 production CostGate·AbuseGate dispatch 계약,
-동의·안전검사·외부 출시 gate를 대체하지 않는다. R2와 KMS는 아직 연결하지 않았다.
+동의·안전검사·외부 출시 gate를 대체하지 않는다. ACT의 단일 요청 upload는 비공개
+브라우저 알파 전용이며 production two-request upload 계약과 KMS는 아직 연결하지 않았다.
 
 ## 브라우저 프로토타입 실행
 
@@ -61,8 +63,9 @@ npm run dev:browser:gemini
 실제 응답은 candidate ID와 게임별 네 가지 정수 점수·짧은 피드백만 허용한다.
 BAL 팀 판정에는 양쪽 같은 수의 변론만 전달하고 A/B, B/A 순서 점수를 모두 받는다.
 총점, 대표, 승리 진영, 동률, 순위와 별은 서버가 계산한다. timeout, provider 오류,
-schema 불일치나 key 누락 시
-해당 로컬 라운드는 mock fallback으로 끝나며 화면에 `FALLBACK`이 표시된다. 공식 key
+schema 불일치나 key 누락 시 SAL/BAL 로컬 라운드는 mock fallback으로 끝나며 화면에
+`FALLBACK`이 표시된다. ACT 사진 라운드는 실제 Gemini 모드에서 fallback으로 사진을
+공개하지 않고 전원0 무효·삭제로 닫는다. 공식 key
 안내: https://ai.google.dev/gemini-api/docs/api-key
 
 ## 로컬 secret

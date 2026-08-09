@@ -91,10 +91,11 @@ const SCHEMA_STATEMENTS = [
     round_outcome TEXT,
     judge_mode TEXT NOT NULL DEFAULT 'DETERMINISTIC_MOCK',
     judge_model TEXT,
-    host_participant_id TEXT
+    host_participant_id TEXT,
+    photo_reveal_deadline_ms INTEGER
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_recent_cards (
-    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'BAL')),
+    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'BAL')),
     card_id TEXT NOT NULL,
     served_round_number INTEGER NOT NULL,
     PRIMARY KEY (game_id, card_id),
@@ -159,6 +160,31 @@ const SCHEMA_STATEMENTS = [
     feedback TEXT NOT NULL,
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_photos (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    upload_id TEXT NOT NULL UNIQUE,
+    object_key TEXT NOT NULL UNIQUE,
+    byte_size INTEGER NOT NULL CHECK (byte_size > 0 AND byte_size <= 512000),
+    state TEXT NOT NULL CHECK (state IN ('CLAIMED', 'STORED', 'DELETE_PENDING', 'DELETED')),
+    created_at_ms INTEGER NOT NULL,
+    stored_at_ms INTEGER,
+    deleted_at_ms INTEGER,
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_act_results (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    topic_clear INTEGER NOT NULL,
+    expression INTEGER NOT NULL,
+    creative_fun INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    competition_rank INTEGER,
+    stars INTEGER NOT NULL,
+    feedback TEXT NOT NULL,
+    excluded INTEGER NOT NULL CHECK (excluded IN (0, 1)),
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS due_events (
     stable_due_event_id TEXT PRIMARY KEY,
     event_kind TEXT NOT NULL,
@@ -206,6 +232,9 @@ export function initializeRoomSchema(sql: SqlStorage): void {
   if (!prototypeColumns.has("round_outcome")) {
     sql.exec("ALTER TABLE prototype_game ADD COLUMN round_outcome TEXT");
   }
+  if (!prototypeColumns.has("photo_reveal_deadline_ms")) {
+    sql.exec("ALTER TABLE prototype_game ADD COLUMN photo_reveal_deadline_ms INTEGER");
+  }
   const addedHostParticipantId = !prototypeColumns.has("host_participant_id");
   if (addedHostParticipantId) {
     sql.exec("ALTER TABLE prototype_game ADD COLUMN host_participant_id TEXT");
@@ -239,16 +268,32 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
     .toArray();
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (4)");
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (5)");
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
     rows[0]?.schema_version === 1 ||
     rows[0]?.schema_version === 2 ||
-    rows[0]?.schema_version === 3
+    rows[0]?.schema_version === 3 ||
+    rows[0]?.schema_version === 4
   ) {
-    sql.exec("UPDATE schema_meta SET schema_version = 4");
-  } else if (rows[0]?.schema_version !== 4) {
+    sql.exec(
+      `CREATE TABLE prototype_recent_cards_v5 (
+        game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'BAL')),
+        card_id TEXT NOT NULL,
+        served_round_number INTEGER NOT NULL,
+        PRIMARY KEY (game_id, card_id),
+        UNIQUE (game_id, served_round_number)
+      ) STRICT`,
+    );
+    sql.exec(
+      `INSERT INTO prototype_recent_cards_v5(game_id, card_id, served_round_number)
+       SELECT game_id, card_id, served_round_number FROM prototype_recent_cards`,
+    );
+    sql.exec("DROP TABLE prototype_recent_cards");
+    sql.exec("ALTER TABLE prototype_recent_cards_v5 RENAME TO prototype_recent_cards");
+    sql.exec("UPDATE schema_meta SET schema_version = 5");
+  } else if (rows[0]?.schema_version !== 5) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 
