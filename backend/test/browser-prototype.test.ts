@@ -332,7 +332,10 @@ describe("browser multiplayer prototype", () => {
               "SELECT prompt_id FROM prototype_game WHERE singleton_id = 1",
             )
             .toArray()[0];
-          expect(row?.prompt_id).toMatch(new RegExp(`^${gameId}-[0-9]{3}$`));
+          const expectedCardId = gameId === "BAL"
+            ? /^HB-[RSPFXC][0-9]{2}$/
+            : new RegExp(`^${gameId}-[0-9]{3}$`);
+          expect(row?.prompt_id).toMatch(expectedCardId);
           served.push(row!.prompt_id);
           state.storage.sql.exec(
             "UPDATE prototype_game SET state = 'LOBBY' WHERE singleton_id = 1",

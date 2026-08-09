@@ -1,9 +1,9 @@
 import {
   GENERATED_PROTOTYPE_ACT_CARDS,
-  GENERATED_PROTOTYPE_BAL_CARDS,
   GENERATED_PROTOTYPE_LIAR_CARDS,
   GENERATED_PROTOTYPE_SAL_CARDS,
 } from "./cards.generated";
+import { HELL_BALANCE_CARDS } from "./hell-balance-cards";
 
 export interface PrototypeCard {
   readonly id: string;
@@ -40,9 +40,9 @@ export const PROTOTYPE_ACT_CARDS: readonly PrototypeCard[] =
 export const PROTOTYPE_LIAR_CARDS: readonly PrototypeLiarCard[] =
   GENERATED_PROTOTYPE_LIAR_CARDS;
 
-/** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
+/** User-curated Hell Balance deck used for private playtesting. */
 export const PROTOTYPE_BAL_CARDS: readonly PrototypeBalanceCard[] =
-  GENERATED_PROTOTYPE_BAL_CARDS;
+  HELL_BALANCE_CARDS;
 
 function secureRandomUint32(): number {
   const value = new Uint32Array(1);
