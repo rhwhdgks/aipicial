@@ -80,6 +80,7 @@ function publicError(error: unknown): Response {
   const known = new Set([
     "ROOM_NOT_FOUND",
     "ROOM_FULL",
+    "ROOM_CLOSED",
     "INVALID_DISPLAY_NAME",
     "MIN_PLAYERS",
     "INVALID_GAME",
@@ -148,7 +149,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|judge|lobby|ws)$/u.exec(url.pathname);
+  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|judge|lobby|end|ws)$/u.exec(url.pathname);
   if (actionMatch === null) return json({ error: "NOT_FOUND" }, 404);
   const roomCode = normalizePrototypeCode(actionMatch[1]!);
   const action = actionMatch[2]!;
@@ -221,6 +222,10 @@ export async function handlePrototypeRequest(
       });
     } else if (action === "lobby") {
       result = await room.returnPrototypeToLobby({
+        participantId: auth.participantId,
+      });
+    } else if (action === "end") {
+      result = await room.endPrototypeParty({
         participantId: auth.participantId,
       });
     } else {

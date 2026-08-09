@@ -62,6 +62,7 @@ export function prototypePage(): string {
     .button.violet{background:linear-gradient(135deg,var(--violet),var(--blue));box-shadow:0 12px 28px rgba(102,141,255,.18)}
     .button.ghost{width:auto;min-height:auto;margin:0;padding:10px 13px;background:var(--surface-3);box-shadow:none;color:#e8e3f5;font-size:12px}
     .button.dark{background:#292438;box-shadow:none}
+    .button.end{margin-top:10px;border:1px solid rgba(255,83,124,.28);background:rgba(255,83,124,.07);box-shadow:none;color:#ffb3c3}
     .room-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-6px 0 18px}
     .room-code-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.room-code{font-size:23px;font-weight:950;letter-spacing:.15em}
     .mock-note{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;padding:12px 14px;border:1px solid rgba(141,114,255,.25);border-radius:15px;background:rgba(141,114,255,.08);color:#c7bee7;font-size:12px;line-height:1.45}
@@ -170,7 +171,7 @@ export function prototypePage(): string {
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
     var esc=function(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-    var labels={PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',PLAYTEST_ACCESS_NOT_CONFIGURED:'서버의 플레이테스트 암호 설정이 아직 끝나지 않았어요.',PLAYTEST_ACCESS_REQUIRED:'플레이테스트 암호가 맞지 않아요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'게임을 시작하려면 최소 3명이 필요해요.',INVALID_GAME:'지원하지 않는 게임이에요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_ANSWER:'답변은 줄바꿈과 URL 없이 1~60자로 써주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
+    var labels={PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',PLAYTEST_ACCESS_NOT_CONFIGURED:'서버의 플레이테스트 암호 설정이 아직 끝나지 않았어요.',PLAYTEST_ACCESS_REQUIRED:'플레이테스트 암호가 맞지 않아요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'게임을 시작하려면 최소 3명이 필요해요.',INVALID_GAME:'지원하지 않는 게임이에요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_ANSWER:'답변은 줄바꿈과 URL 없이 1~60자로 써주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
 
     function toast(message){
       var box=el('toast');
@@ -183,7 +184,7 @@ export function prototypePage(): string {
       options=options||{};
       options.headers=Object.assign({'Content-Type':'application/json'},options.headers||{});
       if(app.token)options.headers.Authorization='Bearer '+app.token;
-      else if(app.accessKey)options.headers['X-Prototype-Access']=app.accessKey;
+      if(app.accessKey)options.headers['X-Prototype-Access']=app.accessKey;
       var response=await fetch(path,options);
       var data;try{data=await response.json()}catch(_){data={error:'REQUEST_FAILED'}}
       if(!response.ok){if(data.error==='UNAUTHORIZED'&&app.token)expireSession();throw new Error(data.error||'REQUEST_FAILED')}
@@ -216,6 +217,15 @@ export function prototypePage(): string {
       var body=identity();if(!body||app.busy)return;
       app.busy=true;el('create').disabled=true;el('create').textContent='방 만드는 중…';
       try{await enter(await api('/dev/api/rooms',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);if(e.message==='PLAYTEST_ACCESS_REQUIRED')el('access').focus();app.busy=false;el('create').disabled=false;el('create').textContent='새 방 만들기 →'}
+    }
+    async function createNextRoom(button){
+      var player=me();if(!player||app.busy)return;
+      app.busy=true;if(button){button.disabled=true;button.textContent='새 방 만드는 중…'}
+      try{
+        var data=await api('/dev/api/rooms',{method:'POST',body:JSON.stringify({displayName:player.displayName,installId:installId,ageConfirmed:true,aiConsentAccepted:true})});
+        var oldSocket=app.socket;app.socket=null;if(oldSocket)oldSocket.close();
+        clearTimeout(app.reconnectTimer);await enter(data);
+      }catch(e){app.busy=false;toast(e.message);render()}
     }
     async function joinRoom(){
       var body=identity();if(!body||app.busy)return;
@@ -253,13 +263,14 @@ export function prototypePage(): string {
       }).join('')+'</div>';
     }
     function scoreboard(){
-      var rows=app.snapshot.participants.slice().sort(function(a,b){return b.totalStars-a.totalStars||a.seatOrdinal-b.seatOrdinal});
-      return '<div class="scoreboard">'+rows.map(function(p,index){return '<div class="score-row"><span class="score-rank">'+(index+1)+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+'</b><span class="star-total">★ '+p.totalStars+'</span></div>'}).join('')+'</div>';
+      var rows=app.snapshot.standings||[];
+      if(!rows.length)return '<p class="waiting-copy">아직 확정된 점수가 없어요.</p>';
+      return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+'</b><span class="star-total">★ '+p.totalStars+'</span></div>'}).join('')+'</div>';
     }
     function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO AI</b><span>이번 판은 판정 조건이 성립하지 않아 Gemini를 호출하지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 답변에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
     function render(){
       var s=app.snapshot;if(!s)return;app.busy=false;
-      var mine=me();var host=mine&&mine.isHost;var html=mockNote();
+      var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       if(s.state==='LOBBY'){
         var enough=s.participants.length>=s.minimumPlayers;
         var salCard='<span class="game-icon">✦</span><span class="game-arrow">→</span><strong>이걸 살리네</strong><p>위기의 상황을 한 줄로 뒤집고 AI 순위를 받아요.</p>';
@@ -267,7 +278,7 @@ export function prototypePage(): string {
         html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+s.participants.length+'명이 모였어요</h2><p>'+(enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-s.participants.length)+'명 남았어요.')+'</p></div><span class="count-pill">'+s.participants.length+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,s.participants.length/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="SAL" '+(enough?'':'disabled')+'>'+salCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
         else html+='<div class="game-card">'+salCard+'</div><div class="game-card balance">'+balCard+'</div>';
-        html+='</div>'+(host?'':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
+        html+='</div>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }
       if(s.state==='CHOOSING'){
         var chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();
@@ -304,19 +315,27 @@ export function prototypePage(): string {
           html+='<div class="verdict"><div class="verdict-icon">⚖</div><span class="micro-label">AI BALANCE VERDICT</span><h2>'+outcomeTitle+'</h2><p>'+outcomeText+'</p></div>';
           html+='<div class="panel"><div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>각 진영의 변론</h2></div></div>'+(s.results.length?'<div class="result-list">'+s.results.map(function(r){return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div><div class="result-meta"><span class="side-chip '+(r.side==='B'?'side-b':'')+'">'+r.side+' 진영</span>'+(r.isRepresentative?'<span class="rep-chip">대표 변론</span>':'')+'</div><b style="display:block;margin-top:8px">'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">+'+r.stars+'★</span></div><div class="answer">“'+esc(r.argument)+'”</div><div class="scoreline"><span class="chip">설득 '+r.persuasive+'</span><span class="chip">반박 난도 '+r.hardToRebut+'</span><span class="chip">새 관점 '+r.novelAngle+'</span><span class="chip">간결 '+r.concisePoint+'</span><span class="chip total">총 '+r.total+'</span></div><div class="feedback">'+esc(r.feedback)+'</div></div>'}).join('')+'</div>':'<p class="waiting-copy">공개할 유효 변론이 없어요.</p>');
         }
-        if(host)html+='<div class="result-actions"><button class="button" data-game="'+s.gameId+'">같은 게임 한 판 더</button><button id="lobby" class="button dark">다른 게임 고르기</button></div>';
+        if(host)html+='<div class="result-actions"><button class="button" data-game="'+s.gameId+'">같은 게임 한 판 더</button><button id="lobby" class="button dark">다른 게임 고르기</button></div><button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>';
         else html+='<p class="waiting-copy">방장이 다음 게임을 준비하고 있어요.</p>';
         html+='</div><div class="panel soft"><div class="section-head"><div><span class="micro-label">TOTAL</span><h2 style="font-size:22px">누적 순위</h2></div></div>'+scoreboard()+'</div>';
+      }
+      if(s.state==='FINAL_RESULTS'){
+        var winners=s.standings.filter(function(row){return row.competitionRank===1});
+        var winnerNames=winners.map(function(row){return row.displayName}).join(' · ');
+        html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">FINAL RESULT</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div><p class="waiting-copy">'+(!winners.length?'아직 지급된 별이 없어 순위를 만들지 않았어요.':winners.length>1?'공동 1위로 게임을 마쳤어요.':'이번 게임의 최종 1위예요.')+'</p></div>';
+        html+='<div class="panel"><div class="section-head"><div><span class="micro-label">GAME OVER</span><h2>최종 순위</h2><p>종료 순간의 별과 공동 순위가 서버에 고정됐어요.</p></div></div>'+scoreboard()+'<button id="newRoom" class="button">새 게임 시작하기</button></div>';
       }
       el('game').innerHTML=html;bindActions();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
-      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby');
+      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom');
       document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
       document.querySelectorAll('[data-side]').forEach(function(button){button.onclick=function(){action('choice',{side:button.getAttribute('data-side')},button,'선택 잠그는 중…')}});
       if(submit)submit.onclick=function(){action('answer',{answer:answer.value},submit,'답변 잠그는 중…')};
       if(judge)judge.onclick=function(){action('judge',null,judge,'순위 계산 중…')};
       if(lobby)lobby.onclick=function(){action('lobby',null,lobby,'게임 목록 여는 중…')};
+      if(endParty)endParty.onclick=function(){if(window.confirm('지금 게임을 끝내고 최종 순위를 확정할까요?'))action('end',null,endParty,'최종 순위 확정 중…')};
+      if(newRoom)newRoom.onclick=function(){createNextRoom(newRoom)};
       if(answer){answer.oninput=function(){el('counter').textContent=Array.from(answer.value).length+' / '+answer.getAttribute('data-max')};answer.onkeydown=function(event){if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();submit.click()}}}
     }
     async function action(name,body,button,busyText){
