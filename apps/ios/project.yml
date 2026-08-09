@@ -23,7 +23,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aipicial.app
-        PRODUCT_NAME: AI피셜
         INFOPLIST_FILE: Aipicial/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1"
@@ -42,4 +41,3 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aipicial.app.tests
         GENERATE_INFOPLIST_FILE: YES
-
