@@ -103,6 +103,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("aipicial-session");
     expect(html).toContain("초대 링크");
     expect(html).toContain("나가기");
+    expect(html).toContain("async function decodePhoto(file)");
+    expect(html).toContain("photo-capture");
   });
 
   it("requires consent but no admission password to create a room", async () => {
@@ -440,8 +442,8 @@ describe("browser multiplayer prototype", () => {
       requiredSubmissionCount: 3,
       myPhotoConsentAccepted: false,
     });
-    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 15_000);
-    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 15_000);
+    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 45_000);
+    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 45_000);
 
     const withoutConsent = await uploadPhoto(host);
     expect(withoutConsent.response.status).toBe(400);
