@@ -1,0 +1,31 @@
+import SwiftUI
+
+@main
+struct AipicialApp: App {
+    @StateObject private var store: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let configuration = AppConfiguration.playtest()
+        let vault = KeychainSessionVault()
+        let client = APIClient(configuration: configuration)
+        _store = StateObject(
+            wrappedValue: SessionStore(
+                configuration: configuration,
+                apiClient: client,
+                sessionVault: vault
+            )
+        )
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView(store: store)
+                .preferredColorScheme(.dark)
+                .onChange(of: scenePhase) { _, nextPhase in
+                    store.handleScenePhase(nextPhase)
+                }
+        }
+    }
+}
+

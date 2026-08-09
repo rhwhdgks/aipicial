@@ -1,0 +1,27 @@
+import Foundation
+
+struct AppConfiguration: Sendable {
+    let apiBaseURL: URL
+
+    static func playtest(processInfo: ProcessInfo = .processInfo) -> AppConfiguration {
+        if let override = processInfo.environment["AIPICIAL_API_BASE_URL"],
+           let url = URL(string: override),
+           let scheme = url.scheme?.lowercased(),
+           ["http", "https"].contains(scheme) {
+            return AppConfiguration(apiBaseURL: url)
+        }
+        return AppConfiguration(
+            apiBaseURL: URL(string: "https://llmgame.aipicial.workers.dev")!
+        )
+    }
+
+    func webSocketURL(roomCode: String, token: String) -> URL? {
+        var components = URLComponents(
+            url: apiBaseURL.appending(path: "dev/api/rooms/\(roomCode)/ws"),
+            resolvingAgainstBaseURL: false
+        )
+        components?.scheme = apiBaseURL.scheme == "https" ? "wss" : "ws"
+        components?.queryItems = [URLQueryItem(name: "token", value: token)]
+        return components?.url
+    }
+}

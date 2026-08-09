@@ -1,0 +1,51 @@
+import XCTest
+@testable import Aipicial
+
+final class RoomSnapshotDecodingTests: XCTestCase {
+    func testDecodesLobbySnapshotContract() throws {
+        let json = #"""
+        {
+          "prototype": true,
+          "roomCode": "ABC123",
+          "serverSeq": 4,
+          "serverNowMs": 1786286000000,
+          "meParticipantId": "p1",
+          "state": "LOBBY",
+          "gameId": null,
+          "roundNumber": 0,
+          "roundId": null,
+          "prompt": null,
+          "optionA": null,
+          "optionB": null,
+          "myChoice": null,
+          "myPhotoConsentAccepted": false,
+          "photoRevealDeadlineMs": null,
+          "requiredSubmissionCount": 1,
+          "roundOutcome": null,
+          "deadlineMs": null,
+          "minimumPlayers": 1,
+          "minimumValidAnswers": 1,
+          "participants": [{
+            "participantId": "p1",
+            "displayName": "테스터",
+            "seatOrdinal": 1,
+            "isHost": true,
+            "left": false,
+            "connected": true,
+            "totalStars": 0,
+            "submitted": false,
+            "ready": false
+          }],
+          "standings": [],
+          "results": [],
+          "rhythm": null
+        }
+        """#.data(using: .utf8)!
+
+        let snapshot = try JSONDecoder().decode(RoomSnapshot.self, from: json)
+        XCTAssertEqual(snapshot.roomCode, "ABC123")
+        XCTAssertEqual(snapshot.state, .lobby)
+        XCTAssertTrue(snapshot.me?.isHost == true)
+    }
+}
+
