@@ -314,12 +314,8 @@ export function prototypePage(): string {
         var index=RHYTHM_CONFIG.fruits.findIndex(function(row){return row.id===id});rhythmTone(620+index*95,.14,.1,'triangle');
       }
     }
-    function rhythmShuffleLayout(){
-      var result=RHYTHM_CONFIG.fruits.map(function(fruit){return fruit.id});
-      for(var index=result.length-1;index>0;index--){var bytes=new Uint32Array(1);crypto.getRandomValues(bytes);var swap=bytes[0]%(index+1),value=result[index];result[index]=result[swap];result[swap]=value}
-      var signature=result.join(':');
-      if(app.rhythm.previousLayout===signature){var first=result[0];result[0]=result[1];result[1]=first;signature=result.join(':')}
-      app.rhythm.previousLayout=signature;return result;
+    function rhythmFixedLayout(){
+      return RHYTHM_CONFIG.fruits.map(function(fruit){return fruit.id});
     }
     function rhythmPhaseBeatCount(){
       var rhythm=app.rhythm;if(!rhythm)return 0;
@@ -359,7 +355,7 @@ export function prototypePage(): string {
       rhythmQueue(function(){if(app.rhythm&&app.rhythm.generation===generation&&app.rhythm.running)onComplete(rhythm.phaseEndAt)},rhythm.phaseEndAt-performance.now());
     }
     function rhythmBeginPreparation(startAt){
-      var rhythm=app.rhythm;if(!rhythm||!rhythm.running)return;rhythm.layout=rhythmShuffleLayout();rhythm.pattern=RHYTHM_CONFIG.patterns[rhythm.level-1].slice();rhythm.marks=[];rhythm.feedback='새 배치를 기억하세요';rhythm.feedbackKind='';
+      var rhythm=app.rhythm;if(!rhythm||!rhythm.running)return;rhythm.layout=rhythmFixedLayout();rhythm.pattern=RHYTHM_CONFIG.patterns[rhythm.level-1].slice();rhythm.marks=[];rhythm.feedback='과일 위치는 매 턴 그대로예요';rhythm.feedbackKind='';
       rhythmSchedulePhase('PREP',RHYTHM_CONFIG.preparationBeats,startAt,rhythmBeginTurn);
     }
     function rhythmBeginTurn(startAt){
@@ -398,14 +394,14 @@ export function prototypePage(): string {
         game.innerHTML='<div class="rhythm-result"><div class="result-emoji">🍉</div><span class="micro-label">SOLO PRACTICE RESULT</span><h2>'+esc(rhythm.failureTitle)+'</h2><p>'+esc(rhythmFailureLabel(rhythm.failureReason))+' · 1인 연습은 감점하지 않아요.</p><div class="rhythm-result-grid"><div><span>성공한 턴</span><b>'+rhythm.completedTurns+'</b></div><div><span>도달 난이도</span><b>'+rhythm.maxLevel+'</b></div><div><span>최고 속도</span><b>'+rhythm.maxBpm+'</b></div></div></div><div class="panel"><div class="result-actions"><button id="rhythmRestart" class="button">다시 시작</button><button id="rhythmExit" class="button dark">다른 게임 고르기</button></div><p class="waiting-copy">현재 판정창 ±'+RHYTHM_CONFIG.judgmentWindowMs+'ms · 플레이 후 체감을 알려주세요.</p></div>';
         el('rhythmRestart').onclick=startRhythmPractice;el('rhythmExit').onclick=function(){rhythmStop(true)};return;
       }
-      var phaseTitle=rhythm.phase==='COUNTDOWN'?'4박 뒤 시작':rhythm.phase==='PREP'?'2박 동안 위치 기억':'LEVEL '+rhythm.level+' · 내 차례';var phaseCopy=rhythm.phase==='COUNTDOWN'?'소리를 켜고 박자를 느껴보세요.':rhythm.phase==='PREP'?'과일은 잠겨 있어요.':'박자에 맞는 과일을 직접 찾아 누르세요.';
+      var phaseTitle=rhythm.phase==='COUNTDOWN'?'4박 뒤 시작':rhythm.phase==='PREP'?'2박 동안 박자 준비':'LEVEL '+rhythm.level+' · 내 차례';var phaseCopy=rhythm.phase==='COUNTDOWN'?'소리를 켜고 박자를 느껴보세요.':rhythm.phase==='PREP'?'과일 위치는 바뀌지 않아요.':'박자에 맞는 과일을 눌러주세요.';
       var board=rhythm.phase==='COUNTDOWN'?'<div class="rhythm-sequence">딸기 → 당근 → 수박 → 참외 → 메론</div>':'<div class="fruit-board">'+rhythm.layout.map(function(id){var fruit=rhythmFruit(id);return '<button class="fruit-button" data-rhythm-fruit="'+id+'" '+(rhythm.phase==='TURN'?'':'disabled')+'><span class="fruit-emoji">'+fruit.emoji+'</span><span class="fruit-label">'+fruit.label+'</span></button>'}).join('')+'</div>';
       game.innerHTML='<div class="rhythm-shell"><div class="panel"><div class="rhythm-hud"><div class="rhythm-stat"><span>LEVEL</span><b>'+rhythm.level+'</b></div><div class="rhythm-stat"><span>BPM</span><b>'+rhythm.bpm+'</b></div><div class="rhythm-stat"><span>SUCCESS</span><b>'+rhythm.completedTurns+'</b></div></div></div><div class="panel"><div class="rhythm-callout"><span class="micro-label">딸기당근수박참외메론</span><h2>'+phaseTitle+'</h2><p>'+phaseCopy+'</p></div><div style="margin-top:18px">'+rhythmBeatBarsHtml(rhythmPhaseBeatCount())+'</div><div id="rhythmFeedback" class="rhythm-feedback" style="margin-top:12px">'+esc(rhythm.feedback||'')+'</div></div><div class="panel">'+board+'</div></div>';
       document.querySelectorAll('[data-rhythm-fruit]').forEach(function(button){button.onclick=function(){rhythmTap(button.getAttribute('data-rhythm-fruit'))}});rhythmPaintBeatTrack();
     }
     function startRhythmPractice(){
       if(!app.snapshot)return;var active=app.snapshot.participants.filter(function(player){return !player.left&&player.connected});if(active.length!==1){toast('1인 손맛 검수는 방에 혼자 있을 때 시작할 수 있어요.');return}
-      rhythmStop(false);document.body.classList.add('rhythm-active');window.scrollTo(0,0);var context=rhythmAudio();if(context&&context.state==='suspended')context.resume();app.rhythm={phase:'COUNTDOWN',running:true,generation:0,level:1,direction:'UP',bpm:RHYTHM_CONFIG.baseBpm,maxLevel:1,maxBpm:RHYTHM_CONFIG.baseBpm,completedTurns:0,previousLayout:null,layout:[],pattern:[],marks:[],consumed:[],acceptedAt:[],feedback:'소리를 켜고 준비하세요',feedbackKind:'',activeBeat:-1,failureReason:null,failureTitle:null,failedBeat:null};var startAt=performance.now()+180;rhythmSchedulePhase('COUNTDOWN',RHYTHM_CONFIG.countInBeats,startAt,rhythmBeginPreparation);
+      rhythmStop(false);document.body.classList.add('rhythm-active');window.scrollTo(0,0);var context=rhythmAudio();if(context&&context.state==='suspended')context.resume();app.rhythm={phase:'COUNTDOWN',running:true,generation:0,level:1,direction:'UP',bpm:RHYTHM_CONFIG.baseBpm,maxLevel:1,maxBpm:RHYTHM_CONFIG.baseBpm,completedTurns:0,layout:[],pattern:[],marks:[],consumed:[],acceptedAt:[],feedback:'소리를 켜고 준비하세요',feedbackKind:'',activeBeat:-1,failureReason:null,failureTitle:null,failedBeat:null};var startAt=performance.now()+180;rhythmSchedulePhase('COUNTDOWN',RHYTHM_CONFIG.countInBeats,startAt,rhythmBeginPreparation);
     }
     function stopCamera(){if(app.cameraStream){app.cameraStream.getTracks().forEach(function(track){track.stop()});app.cameraStream=null}}
     function clearPhotoPreview(){stopCamera();if(app.photoPreviewUrl)URL.revokeObjectURL(app.photoPreviewUrl);app.photoPreviewUrl=null;app.photoBlob=null}
@@ -464,7 +460,7 @@ export function prototypePage(): string {
         html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card rhythm" data-rhythm-practice '+(activeCount===1?'':'disabled')+'>'+rhythmCard+'</button>';
         else html+='<div class="game-card">'+actCard+'</div><div class="game-card balance">'+balCard+'</div><div class="game-card rhythm">'+rhythmCard+'</div>';
-        html+='</div><details class="rhythm-help"><summary>딸기당근수박참외메론 게임 방법</summary><p><strong>딸기 → 당근 → 수박 → 참외 → 메론</strong> 순서를 기억하세요. 새 배치를 2박 동안 본 뒤, 정답을 보여주지 않는 박자판에 맞춰 과일을 누릅니다. 쉼표 입력·틀린 과일·입력 누락은 실패예요. 난이도 1→8→1을 완주할 때마다 100→110→120→130 BPM으로 빨라집니다.</p></details>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
+        html+='</div><details class="rhythm-help"><summary>딸기당근수박참외메론 게임 방법</summary><p><strong>딸기 → 당근 → 수박 → 참외 → 메론</strong> 순서를 기억하세요. 과일 위치는 항상 고정이며, 2박 동안 준비한 뒤 정답을 보여주지 않는 박자판에 맞춰 과일을 누릅니다. 쉼표 입력·틀린 과일·입력 누락은 실패예요. 난이도 1→8→1을 완주할 때마다 80→90→100→110→120→130 BPM으로 빨라집니다.</p></details>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }
       if(s.state==='CHOOSING'){
         var chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();
