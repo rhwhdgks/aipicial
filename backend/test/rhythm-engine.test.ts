@@ -39,15 +39,15 @@ describe("fruit rhythm rules", () => {
   });
 
   it("moves 1 through 8 and back to 1 before raising BPM", () => {
-    let state: RhythmDifficultyState = { level: 1, direction: "UP", bpm: 100 };
+    let state: RhythmDifficultyState = { level: 1, direction: "UP", bpm: 80 };
     const levels = [state.level];
     for (let index = 0; index < 14; index += 1) {
       state = advanceRhythmDifficulty(state);
       levels.push(state.level);
     }
     expect(levels).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1]);
-    expect(state).toEqual({ level: 1, direction: "DOWN", bpm: 100 });
-    expect(advanceRhythmDifficulty(state)).toEqual({ level: 2, direction: "UP", bpm: 110 });
+    expect(state).toEqual({ level: 1, direction: "DOWN", bpm: 80 });
+    expect(advanceRhythmDifficulty(state)).toEqual({ level: 2, direction: "UP", bpm: 90 });
   });
 
   it("caps speed at 130 BPM", () => {
@@ -56,8 +56,8 @@ describe("fruit rhythm rules", () => {
     expect(RHYTHM_CLIENT_CONFIG).toMatchObject({
       countInBeats: 4,
       preparationBeats: 2,
-      judgmentWindowMs: 220,
-      perfectWindowMs: 100,
+      judgmentWindowMs: 300,
+      perfectWindowMs: 150,
     });
   });
 });
