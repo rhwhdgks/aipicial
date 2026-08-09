@@ -55,7 +55,7 @@ describe("fruit rhythm rules", () => {
       .toEqual({ level: 2, direction: "UP", bpm: 130 });
     expect(RHYTHM_CLIENT_CONFIG).toMatchObject({
       countInBeats: 4,
-      preparationBeats: 2,
+      preparationBeats: 0,
       judgmentWindowMs: 300,
       perfectWindowMs: 150,
       restBoundaryGraceMs: 50,

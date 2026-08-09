@@ -356,6 +356,7 @@ export function prototypePage(): string {
     }
     function rhythmBeginPreparation(startAt){
       var rhythm=app.rhythm;if(!rhythm||!rhythm.running)return;rhythm.layout=rhythmFixedLayout();rhythm.pattern=RHYTHM_CONFIG.patterns[rhythm.level-1].slice();rhythm.marks=[];rhythm.feedback='과일 위치는 매 턴 그대로예요';rhythm.feedbackKind='';
+      if(RHYTHM_CONFIG.preparationBeats===0){rhythmBeginTurn(startAt);return}
       rhythmSchedulePhase('PREP',RHYTHM_CONFIG.preparationBeats,startAt,rhythmBeginTurn);
     }
     function rhythmBeginTurn(startAt){
@@ -462,7 +463,7 @@ export function prototypePage(): string {
         html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card rhythm" data-rhythm-practice '+(activeCount===1?'':'disabled')+'>'+rhythmCard+'</button>';
         else html+='<div class="game-card">'+actCard+'</div><div class="game-card balance">'+balCard+'</div><div class="game-card rhythm">'+rhythmCard+'</div>';
-        html+='</div><details class="rhythm-help"><summary>딸기당근수박참외메론 게임 방법</summary><p><strong>딸기 → 당근 → 수박 → 참외 → 메론</strong> 순서를 기억하세요. 과일 위치는 항상 고정이며, 2박 동안 준비한 뒤 정답을 보여주지 않는 박자판에 맞춰 과일을 누릅니다. 쉼표 입력·틀린 과일·입력 누락은 실패예요. 난이도 1→8→1을 완주할 때마다 80→90→100→110→120→130 BPM으로 빨라집니다.</p></details>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
+        html+='</div><details class="rhythm-help"><summary>딸기당근수박참외메론 게임 방법</summary><p><strong>딸기 → 당근 → 수박 → 참외 → 메론</strong> 순서를 기억하세요. 과일 위치는 항상 고정이며, 첫 4박 카운트가 끝나면 정답을 보여주지 않는 박자판에 맞춰 바로 과일을 누릅니다. 쉼표 입력·틀린 과일·입력 누락은 실패예요. 난이도 1→8→1을 완주할 때마다 80→90→100→110→120→130 BPM으로 빨라집니다.</p></details>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }
       if(s.state==='CHOOSING'){
         var chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();

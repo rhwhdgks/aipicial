@@ -39,7 +39,7 @@ export const RHYTHM_CLIENT_CONFIG = {
   maximumBpm: 130,
   bpmStepAfterCycle: 10,
   countInBeats: 4,
-  preparationBeats: 2,
+  preparationBeats: 0,
   judgmentWindowMs: 300,
   perfectWindowMs: 150,
   restBoundaryGraceMs: 50,
