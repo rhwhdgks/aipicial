@@ -61,7 +61,7 @@ async function join(
 
 async function action(
   participant: JoinPayload,
-  name: "start" | "choice" | "answer" | "photo-consent" | "judge" | "lobby" | "end" | "leave",
+  name: "start" | "choice" | "answer" | "liar-vote" | "liar-guess" | "photo-consent" | "judge" | "lobby" | "end" | "leave",
   body: Record<string, unknown> = {},
 ) {
   return api(`/dev/api/rooms/${participant.roomCode}/${name}`, {
@@ -546,6 +546,104 @@ describe("browser multiplayer prototype", () => {
     }
   });
 
+  it("plays a four-person job liar round through photos, vote, and wrong guess", async () => {
+    const host = await create("라이어방장");
+    const second = await join(host.roomCode, "라이어둘째");
+    const third = await join(host.roomCode, "라이어셋째");
+    const fourth = await join(host.roomCode, "라이어넷째");
+    const players = [host, second, third, fourth];
+
+    const started = await action(host, "start", { gameId: "LIAR" });
+    expect(started.response.status).toBe(200);
+    expect(started.body).toMatchObject({
+      state: "CAPTURING",
+      gameId: "LIAR",
+      requiredSubmissionCount: 4,
+    });
+    expect(started.body.myLiarJob).toEqual(expect.any(String));
+    expect(started.body.optionA).toBeNull();
+    expect(started.body.optionB).toBeNull();
+    expect(started.body.liarRolesRevealed).toBe(false);
+
+    for (const participant of players) {
+      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+        .toBe(200);
+      expect((await uploadPhoto(participant)).response.status).toBe(200);
+    }
+    const discussed = await action(host, "judge");
+    expect(discussed.body).toMatchObject({
+      state: "DISCUSSING",
+      gameId: "LIAR",
+      judgeMode: "DETERMINISTIC_MOCK",
+      liarRolesRevealed: false,
+    });
+
+    const discussionPhoto = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
+      { headers: { Authorization: `Bearer ${host.token}` } },
+    );
+    expect(discussionPhoto.status).toBe(200);
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let liarParticipantId = "";
+    await runInDurableObject(room, async (_instance, state) => {
+      liarParticipantId = state.storage.sql
+        .exec<{ liar_participant_id: string }>(
+          "SELECT liar_participant_id FROM prototype_liar_roles LIMIT 1",
+        )
+        .toArray()[0]!.liar_participant_id;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        Date.now() - 1,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    const voting = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(voting.body).toMatchObject({ state: "VOTING", requiredSubmissionCount: 4 });
+
+    for (const participant of players) {
+      const targetParticipantId = participant.participantId === liarParticipantId
+        ? players.find((candidate) => candidate.participantId !== liarParticipantId)!.participantId
+        : liarParticipantId;
+      const voted = await action(participant, "liar-vote", { targetParticipantId });
+      expect(voted.response.status).toBe(200);
+    }
+
+    const liar = players.find((participant) => participant.participantId === liarParticipantId)!;
+    const guessing = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${liar.token}` },
+    });
+    expect(guessing.body).toMatchObject({
+      state: "GUESSING",
+      liarAccusedParticipantId: liarParticipantId,
+      liarRolesRevealed: false,
+    });
+    const guessed = await action(liar, "liar-guess", { guess: "완전히 다른 직업" });
+    expect(guessed.response.status).toBe(200);
+    expect(guessed.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "LIAR_CAUGHT_WRONG",
+      liarRolesRevealed: true,
+    });
+    expect(guessed.body.results).toHaveLength(4);
+    expect(guessed.body.results.find((row: any) => row.participantId === liarParticipantId))
+      .toMatchObject({ isLiar: true, stars: 0, assignedJob: expect.any(String) });
+    expect(guessed.body.results.filter((row: any) => row.isLiar === false))
+      .toHaveLength(3);
+    expect(guessed.body.results.filter((row: any) => row.isLiar === false))
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ stars: 3, assignedJob: expect.any(String) }),
+      ]));
+  });
+
   it("ends a unanimous balance choice without calling the judge", async () => {
     const host = await create("만장일치방장");
     const second = await join(host.roomCode, "만장일치둘");
@@ -610,6 +708,9 @@ describe("browser multiplayer prototype", () => {
 
     const second = await join(host.roomCode, "비방장");
     await join(host.roomCode, "세명째");
+    const liarTooEarly = await action(host, "start", { gameId: "LIAR" });
+    expect(liarTooEarly.response.status).toBe(400);
+    expect(liarTooEarly.body).toEqual({ error: "MIN_PLAYERS" });
     const nonHost = await action(second, "start");
     expect(nonHost.response.status).toBe(400);
     expect(nonHost.body).toEqual({ error: "NOT_HOST" });

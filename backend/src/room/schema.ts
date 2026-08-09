@@ -95,7 +95,7 @@ const SCHEMA_STATEMENTS = [
     photo_reveal_deadline_ms INTEGER
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_recent_cards (
-    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'BAL')),
+    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL')),
     card_id TEXT NOT NULL,
     served_round_number INTEGER NOT NULL,
     PRIMARY KEY (game_id, card_id),
@@ -185,6 +185,35 @@ const SCHEMA_STATEMENTS = [
     excluded INTEGER NOT NULL CHECK (excluded IN (0, 1)),
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_liar_roles (
+    round_id TEXT PRIMARY KEY,
+    liar_participant_id TEXT NOT NULL,
+    majority_job TEXT NOT NULL,
+    minority_job TEXT NOT NULL
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_liar_votes (
+    round_id TEXT NOT NULL,
+    vote_phase INTEGER NOT NULL CHECK (vote_phase IN (1, 2)),
+    voter_participant_id TEXT NOT NULL,
+    target_participant_id TEXT NOT NULL,
+    submitted_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (round_id, vote_phase, voter_participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_liar_guess (
+    round_id TEXT PRIMARY KEY,
+    guess_text TEXT NOT NULL,
+    correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
+    submitted_at_ms INTEGER NOT NULL
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_liar_results (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    stars INTEGER NOT NULL,
+    effective_vote_target_id TEXT,
+    vote_missing INTEGER NOT NULL CHECK (vote_missing IN (0, 1)),
+    roles_revealed INTEGER NOT NULL CHECK (roles_revealed IN (0, 1)),
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS due_events (
     stable_due_event_id TEXT PRIMARY KEY,
     event_kind TEXT NOT NULL,
@@ -267,15 +296,17 @@ export function initializeRoomSchema(sql: SqlStorage): void {
   const rows = sql
     .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
     .toArray();
+  let schemaVersion = rows[0]?.schema_version;
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (5)");
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (6)");
+    schemaVersion = 6;
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
-    rows[0]?.schema_version === 1 ||
-    rows[0]?.schema_version === 2 ||
-    rows[0]?.schema_version === 3 ||
-    rows[0]?.schema_version === 4
+    schemaVersion === 1 ||
+    schemaVersion === 2 ||
+    schemaVersion === 3 ||
+    schemaVersion === 4
   ) {
     sql.exec(
       `CREATE TABLE prototype_recent_cards_v5 (
@@ -293,7 +324,28 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("DROP TABLE prototype_recent_cards");
     sql.exec("ALTER TABLE prototype_recent_cards_v5 RENAME TO prototype_recent_cards");
     sql.exec("UPDATE schema_meta SET schema_version = 5");
-  } else if (rows[0]?.schema_version !== 5) {
+    schemaVersion = 5;
+  }
+  if (schemaVersion === 5) {
+    sql.exec(
+      `CREATE TABLE prototype_recent_cards_v6 (
+        game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL')),
+        card_id TEXT NOT NULL,
+        served_round_number INTEGER NOT NULL,
+        PRIMARY KEY (game_id, card_id),
+        UNIQUE (game_id, served_round_number)
+      ) STRICT`,
+    );
+    sql.exec(
+      `INSERT INTO prototype_recent_cards_v6(game_id, card_id, served_round_number)
+       SELECT game_id, card_id, served_round_number FROM prototype_recent_cards`,
+    );
+    sql.exec("DROP TABLE prototype_recent_cards");
+    sql.exec("ALTER TABLE prototype_recent_cards_v6 RENAME TO prototype_recent_cards");
+    sql.exec("UPDATE schema_meta SET schema_version = 6");
+    schemaVersion = 6;
+  }
+  if (schemaVersion !== 6) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

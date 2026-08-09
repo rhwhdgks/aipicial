@@ -1,6 +1,7 @@
 import {
   GENERATED_PROTOTYPE_ACT_CARDS,
   GENERATED_PROTOTYPE_BAL_CARDS,
+  GENERATED_PROTOTYPE_LIAR_CARDS,
   GENERATED_PROTOTYPE_SAL_CARDS,
 } from "./cards.generated";
 
@@ -17,6 +18,14 @@ export interface PrototypeBalanceCard {
   readonly optionB: string;
 }
 
+export interface PrototypeLiarCard {
+  readonly id: string;
+  readonly version: number;
+  readonly location: string;
+  readonly jobA: string;
+  readonly jobB: string;
+}
+
 export const PROTOTYPE_RECENT_CARD_LIMIT = 20;
 
 /** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
@@ -26,6 +35,10 @@ export const PROTOTYPE_SAL_CARDS: readonly PrototypeCard[] =
 /** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
 export const PROTOTYPE_ACT_CARDS: readonly PrototypeCard[] =
   GENERATED_PROTOTYPE_ACT_CARDS;
+
+/** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
+export const PROTOTYPE_LIAR_CARDS: readonly PrototypeLiarCard[] =
+  GENERATED_PROTOTYPE_LIAR_CARDS;
 
 /** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
 export const PROTOTYPE_BAL_CARDS: readonly PrototypeBalanceCard[] =

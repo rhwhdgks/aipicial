@@ -1,9 +1,13 @@
-export type PrototypeGameId = "SAL" | "ACT" | "BAL";
+export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL";
 export type PrototypeBalanceSide = "A" | "B";
 export type PrototypeGameState =
   | "LOBBY"
   | "CHOOSING"
   | "CAPTURING"
+  | "DISCUSSING"
+  | "VOTING"
+  | "RUNOFF"
+  | "GUESSING"
   | "ANSWERING"
   | "JUDGING"
   | "RESULTS"
@@ -80,9 +84,22 @@ export interface PrototypeActResultView {
   readonly excluded: boolean;
 }
 
+export interface PrototypeLiarResultView {
+  readonly gameId: "LIAR";
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly stars: number;
+  readonly isLiar: boolean | null;
+  readonly assignedJob: string | null;
+  readonly effectiveVoteTargetId: string | null;
+  readonly voteMissing: boolean;
+  readonly photoAvailable: boolean;
+}
+
 export type PrototypeResultView =
   | PrototypeSalResultView
   | PrototypeActResultView
+  | PrototypeLiarResultView
   | PrototypeBalanceResultView;
 
 export type PrototypeRoundOutcome =
@@ -91,6 +108,12 @@ export type PrototypeRoundOutcome =
   | "BAL_B_WINS"
   | "BAL_TIE"
   | "BAL_UNANIMOUS"
+  | "LIAR_SURVIVED"
+  | "LIAR_RUNOFF_TIE"
+  | "LIAR_CAUGHT_CORRECT"
+  | "LIAR_CAUGHT_WRONG"
+  | "LIAR_PHOTO_MISSING"
+  | "VOID_MIN_VOTES"
   | "VOID_MIN_PHOTOS"
   | "VOID_PHOTO_AI_FAILURE"
   | "VOID_MIN_CHOICES"
@@ -109,13 +132,19 @@ export interface PrototypeSnapshot {
   readonly prompt: string | null;
   readonly optionA: string | null;
   readonly optionB: string | null;
+  readonly myLiarJob: string | null;
+  readonly liarVoteCandidateIds: readonly string[];
+  readonly myLiarVoteTargetId: string | null;
+  readonly liarAccusedParticipantId: string | null;
+  readonly liarGuess: string | null;
+  readonly liarRolesRevealed: boolean;
   readonly myChoice: PrototypeBalanceSide | null;
   readonly myPhotoConsentAccepted: boolean;
   readonly photoRevealDeadlineMs: number | null;
   readonly requiredSubmissionCount: number;
   readonly roundOutcome: PrototypeRoundOutcome | null;
   readonly deadlineMs: number | null;
-  readonly minimumPlayers: 3;
+  readonly minimumPlayers: number;
   readonly minimumValidAnswers: 1;
   readonly participants: readonly PrototypeParticipantView[];
   readonly standings: readonly PrototypeStandingView[];
@@ -133,6 +162,7 @@ export type PrototypeActionResult =
         | "MIN_PLAYERS"
         | "INVALID_GAME"
         | "INVALID_CHOICE"
+        | "INVALID_VOTE"
         | "PHOTO_CONSENT_REQUIRED"
         | "INVALID_PHOTO"
         | "INVALID_ANSWER"

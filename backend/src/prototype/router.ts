@@ -78,6 +78,7 @@ function publicError(error: unknown): Response {
     "MIN_PLAYERS",
     "INVALID_GAME",
     "INVALID_CHOICE",
+    "INVALID_VOTE",
     "PHOTO_CONSENT_REQUIRED",
     "INVALID_PHOTO",
     "INVALID_ANSWER",
@@ -140,7 +141,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|photo-consent|photo|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
+  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|liar-vote|liar-guess|photo-consent|photo|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
   const photoMatch = /^\/dev\/api\/rooms\/([^/]+)\/photos\/([^/]+)$/u.exec(url.pathname);
   if (actionMatch === null && photoMatch === null) return json({ error: "NOT_FOUND" }, 404);
   const roomCode = normalizePrototypeCode((actionMatch ?? photoMatch)![1]!);
@@ -200,7 +201,13 @@ export async function handlePrototypeRequest(
     if (action === "start") {
       const body = await bodyObject(request);
       const gameId = body?.gameId;
-      if (gameId !== undefined && gameId !== "SAL" && gameId !== "ACT" && gameId !== "BAL") {
+      if (
+        gameId !== undefined &&
+        gameId !== "SAL" &&
+        gameId !== "ACT" &&
+        gameId !== "LIAR" &&
+        gameId !== "BAL"
+      ) {
         return json({ error: "INVALID_REQUEST" }, 400);
       }
       result = await room.startPrototypeRound({
@@ -224,6 +231,24 @@ export async function handlePrototypeRequest(
       result = await room.submitPrototypeAnswer({
         participantId: auth.participantId,
         answer: body.answer,
+        serverNowMs: Date.now(),
+      });
+    } else if (action === "liar-vote") {
+      const body = await bodyObject(request);
+      if (typeof body?.targetParticipantId !== "string") {
+        return json({ error: "INVALID_REQUEST" }, 400);
+      }
+      result = await room.submitPrototypeLiarVote({
+        participantId: auth.participantId,
+        targetParticipantId: body.targetParticipantId,
+        serverNowMs: Date.now(),
+      });
+    } else if (action === "liar-guess") {
+      const body = await bodyObject(request);
+      if (typeof body?.guess !== "string") return json({ error: "INVALID_REQUEST" }, 400);
+      result = await room.submitPrototypeLiarGuess({
+        participantId: auth.participantId,
+        guess: body.guess,
         serverNowMs: Date.now(),
       });
     } else if (action === "photo-consent") {
@@ -271,7 +296,7 @@ export async function handlePrototypeRequest(
         }
         await env.PROTOTYPE_PHOTOS.put(claim.objectKey, bytes, {
           httpMetadata: { contentType: "image/jpeg", cacheControl: "no-store" },
-          customMetadata: { purpose: "private-act-playtest" },
+          customMetadata: { purpose: "prototype-photo-playtest" },
         });
         result = await room.finalizePrototypePhotoUpload({
           participantId: auth.participantId,

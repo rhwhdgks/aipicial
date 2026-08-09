@@ -707,6 +707,289 @@ export const GENERATED_PROTOTYPE_ACT_CARDS = [
   }
 ] as const;
 
+export const GENERATED_PROTOTYPE_LIAR_CARDS = [
+  {
+    "id": "LIAR-001",
+    "version": 1,
+    "location": "식당",
+    "jobA": "요리사",
+    "jobB": "웨이터"
+  },
+  {
+    "id": "LIAR-002",
+    "version": 1,
+    "location": "영화 촬영장",
+    "jobA": "배우",
+    "jobB": "감독"
+  },
+  {
+    "id": "LIAR-003",
+    "version": 1,
+    "location": "콘서트장",
+    "jobA": "가수",
+    "jobB": "댄서"
+  },
+  {
+    "id": "LIAR-004",
+    "version": 1,
+    "location": "경기장",
+    "jobA": "선수",
+    "jobB": "심판"
+  },
+  {
+    "id": "LIAR-005",
+    "version": 2,
+    "location": "범죄 현장",
+    "jobA": "형사",
+    "jobB": "현장 기자"
+  },
+  {
+    "id": "LIAR-006",
+    "version": 1,
+    "location": "사고 현장",
+    "jobA": "소방관",
+    "jobB": "구급대원"
+  },
+  {
+    "id": "LIAR-007",
+    "version": 1,
+    "location": "비행기",
+    "jobA": "조종사",
+    "jobB": "승무원"
+  },
+  {
+    "id": "LIAR-008",
+    "version": 1,
+    "location": "법정",
+    "jobA": "판사",
+    "jobB": "변호사"
+  },
+  {
+    "id": "LIAR-009",
+    "version": 2,
+    "location": "뷰티숍",
+    "jobA": "헤어 디자이너",
+    "jobB": "네일 아티스트"
+  },
+  {
+    "id": "LIAR-010",
+    "version": 2,
+    "location": "TV 스튜디오",
+    "jobA": "토크쇼 진행자",
+    "jobB": "요리 시연자"
+  },
+  {
+    "id": "LIAR-011",
+    "version": 2,
+    "location": "수영장",
+    "jobA": "안전요원",
+    "jobB": "수영 선수"
+  },
+  {
+    "id": "LIAR-012",
+    "version": 2,
+    "location": "박물관",
+    "jobA": "박물관 해설사",
+    "jobB": "경비원"
+  },
+  {
+    "id": "LIAR-013",
+    "version": 2,
+    "location": "응급실",
+    "jobA": "의사",
+    "jobB": "응급구조사"
+  },
+  {
+    "id": "LIAR-014",
+    "version": 2,
+    "location": "학교",
+    "jobA": "교사",
+    "jobB": "행정실 직원"
+  },
+  {
+    "id": "LIAR-015",
+    "version": 2,
+    "location": "건설 현장",
+    "jobA": "현장 감독",
+    "jobB": "건설 작업자"
+  },
+  {
+    "id": "LIAR-016",
+    "version": 1,
+    "location": "호텔",
+    "jobA": "프런트 직원",
+    "jobB": "객실 관리 직원"
+  },
+  {
+    "id": "LIAR-017",
+    "version": 2,
+    "location": "공항",
+    "jobA": "보안 검색요원",
+    "jobB": "항공권 발권 직원"
+  },
+  {
+    "id": "LIAR-018",
+    "version": 2,
+    "location": "극장",
+    "jobA": "무대 배우",
+    "jobB": "매표 직원"
+  },
+  {
+    "id": "LIAR-019",
+    "version": 1,
+    "location": "빵집",
+    "jobA": "제빵사",
+    "jobB": "계산원"
+  },
+  {
+    "id": "LIAR-020",
+    "version": 1,
+    "location": "선박",
+    "jobA": "선장",
+    "jobB": "선박 정비사"
+  },
+  {
+    "id": "LIAR-021",
+    "version": 1,
+    "location": "동물원",
+    "jobA": "사육사",
+    "jobB": "수의사"
+  },
+  {
+    "id": "LIAR-022",
+    "version": 2,
+    "location": "농장",
+    "jobA": "농부",
+    "jobB": "수의사"
+  },
+  {
+    "id": "LIAR-023",
+    "version": 2,
+    "location": "사진 스튜디오",
+    "jobA": "사진사",
+    "jobB": "헤어 스타일리스트"
+  },
+  {
+    "id": "LIAR-024",
+    "version": 2,
+    "location": "라디오 스튜디오",
+    "jobA": "라디오 진행자",
+    "jobB": "광고 성우"
+  },
+  {
+    "id": "LIAR-025",
+    "version": 1,
+    "location": "결혼식장",
+    "jobA": "주례자",
+    "jobB": "사진사"
+  },
+  {
+    "id": "LIAR-026",
+    "version": 2,
+    "location": "도서관",
+    "jobA": "사서",
+    "jobB": "독서 프로그램 강사"
+  },
+  {
+    "id": "LIAR-027",
+    "version": 2,
+    "location": "스키장",
+    "jobA": "스키 강사",
+    "jobB": "매표 직원"
+  },
+  {
+    "id": "LIAR-028",
+    "version": 2,
+    "location": "놀이공원",
+    "jobA": "놀이기구 운영자",
+    "jobB": "퍼레이드 진행자"
+  },
+  {
+    "id": "LIAR-029",
+    "version": 2,
+    "location": "물류창고",
+    "jobA": "지게차 운전원",
+    "jobB": "포장 직원"
+  },
+  {
+    "id": "LIAR-030",
+    "version": 2,
+    "location": "연구실",
+    "jobA": "연구원",
+    "jobB": "장비 수리 기사"
+  },
+  {
+    "id": "LIAR-031",
+    "version": 1,
+    "location": "열차",
+    "jobA": "기관사",
+    "jobB": "객실 승무원"
+  },
+  {
+    "id": "LIAR-032",
+    "version": 2,
+    "location": "항구",
+    "jobA": "어부",
+    "jobB": "화물 하역 기사"
+  },
+  {
+    "id": "LIAR-033",
+    "version": 1,
+    "location": "뉴스 현장",
+    "jobA": "기자",
+    "jobB": "카메라 기사"
+  },
+  {
+    "id": "LIAR-034",
+    "version": 1,
+    "location": "고급 식당",
+    "jobA": "소믈리에",
+    "jobB": "요리사"
+  },
+  {
+    "id": "LIAR-035",
+    "version": 1,
+    "location": "꽃집",
+    "jobA": "플로리스트",
+    "jobB": "배달 기사"
+  },
+  {
+    "id": "LIAR-036",
+    "version": 1,
+    "location": "체육관",
+    "jobA": "헬스 트레이너",
+    "jobB": "요가 강사"
+  },
+  {
+    "id": "LIAR-037",
+    "version": 2,
+    "location": "녹음실",
+    "jobA": "가수",
+    "jobB": "드럼 연주자"
+  },
+  {
+    "id": "LIAR-038",
+    "version": 2,
+    "location": "패션쇼장",
+    "jobA": "패션 디자이너",
+    "jobB": "무대 진행자"
+  },
+  {
+    "id": "LIAR-039",
+    "version": 2,
+    "location": "유적 발굴지",
+    "jobA": "고고학자",
+    "jobB": "유적 해설사"
+  },
+  {
+    "id": "LIAR-040",
+    "version": 1,
+    "location": "동물병원",
+    "jobA": "수의사",
+    "jobB": "반려동물 미용사"
+  }
+] as const;
+
 export const GENERATED_PROTOTYPE_BAL_CARDS = [
   {
     "id": "BAL-001",

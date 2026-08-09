@@ -22,7 +22,7 @@ R2 사진 저장, 판정 뒤15초 공개와 삭제를 포함한다. BAL은 비�
 만장일치 무판정, 같은 크기 진영 표본과 대표 점수를 포함한다.
 이 경로는 `ENVIRONMENT_MODE=development`일 때만 존재하며 production config는
 `disabled`다. App Attest/실제 연령 증명 검증, production reconnect credential,
-개발 모드의 SAL/ACT/BAL 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을
+개발 모드의 SAL/ACT/LIAR/BAL 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을
 설정하면 `gemini-3.5-flash-lite`의 실제 `generateContent` 판정을 시험할 수 있다.
 이는 로컬 플레이테스트 adapter이며 production CostGate·AbuseGate dispatch 계약,
 동의·안전검사·외부 출시 gate를 대체하지 않는다. ACT의 단일 요청 upload는 비공개
