@@ -19,7 +19,7 @@ SQLite transaction, 5초 Alarm, HMAC receipt, 멱등 replay로 연결되어 있�
 WebSocket 로비와 게임 선택, `이걸 살리네`, `AI 연기대결`, `AI 밸런스 재판`의
 결정론적 mock judge 라운드를 실행할 수 있다. ACT는 인증된 방 API를 통한 local/private
 R2 사진 저장, 판정 뒤15초 공개와 삭제를 포함한다. BAL은 비공개 선택10초, 변론30초,
-만장일치 무판정, 같은 크기 진영 표본과 대표 점수를 포함한다.
+분할 선택의 같은 크기 진영 표본·대표 점수, 만장일치의 AI 상대 주장·한 줄 반박 순위를 포함한다.
 이 경로는 `ENVIRONMENT_MODE=development`일 때만 존재하며 production config는
 `disabled`다. App Attest/실제 연령 증명 검증, production reconnect credential,
 개발 모드의 SAL/ACT/LIAR/BAL 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을
@@ -43,12 +43,13 @@ npm run dev:browser
 key는 오직 로컬 프로토타입용이며 공유 서버나 production 배포에 사용하지 않는다.
 
 1인 LIAR는 사진·토론 뒤 투표를 생략하고 본인이 지목된 것으로 처리해 직업 추측을
-시험한다. 1인 BAL은 단독 선택을 만장일치로 종료한다. 이는 브라우저 플레이테스트
-완화이며 production 최소 인원 규칙을 바꾸지 않는다.
+시험한다. 1인 BAL도 만장일치 AI 상대 주장을 받은 뒤 한 줄로 반박하고 결과를 확인한다.
+이는 브라우저 플레이테스트 완화이며 production 최소 인원 규칙을 바꾸지 않는다.
 
 BAL의 일반 대결은 2명부터 가능하다. 두 참가자가 서로 다른 쪽을 선택하면 각 진영의
-변론 1개씩을 같은 크기로 비교해 mock 또는 Gemini 판정과 순위를 만들고, 같은 쪽을
-선택하면 만장일치 무판정으로 종료한다.
+변론 1개씩을 같은 크기로 비교해 mock 또는 Gemini 판정과 순위를 만든다. 전원이 같은
+쪽이면 mock 또는 Gemini가 반대편 주장을 만들고, 참가자 반박을 평가해 최우수5개·그 외
+유효 반박1개의 별을 지급한다. 이 만장일치 분기는 동결 v0.11과 다른 플레이테스트 실험이다.
 
 브라우저 탭에는 room bearer를 `sessionStorage`로 저장하므로 새로고침 뒤 같은 방으로
 복구한다. 방장은 방 코드가 포함된 링크를 복사하거나 모바일 공유 sheet로 보낼 수 있다.

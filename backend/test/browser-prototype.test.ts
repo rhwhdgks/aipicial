@@ -685,7 +685,7 @@ describe("browser multiplayer prototype", () => {
       ]));
   });
 
-  it("ends a unanimous balance choice without calling the judge", async () => {
+  it("lets AI oppose a unanimous balance choice and ranks the rebuttals", async () => {
     const host = await create("만장일치방장");
     const second = await join(host.roomCode, "만장일치둘");
     const third = await join(host.roomCode, "만장일치셋");
@@ -693,16 +693,35 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "start", { gameId: "BAL" })).body.state).toBe("CHOOSING");
     await action(host, "choice", { side: "A" });
     await action(second, "choice", { side: "A" });
-    const finished = await action(third, "choice", { side: "A" });
+    const challenged = await action(third, "choice", { side: "A" });
+    expect(challenged.body).toMatchObject({
+      state: "ANSWERING",
+      gameId: "BAL",
+      judgeMode: "DETERMINISTIC_MOCK",
+      prompt: expect.any(String),
+      requiredSubmissionCount: 3,
+    });
+    for (const [participant, answer] of [
+      [host, "AI 주장은 결정적인 비용을 빠뜨렸다"],
+      [second, "반대편 장점은 예외 상황에서만 성립한다"],
+      [third, "우리 선택은 매일 얻는 이득이 더 크다"],
+    ] as const) {
+      expect((await action(participant, "answer", { answer })).response.status).toBe(200);
+    }
+    const finished = await action(host, "judge");
     expect(finished.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
-      roundOutcome: "BAL_UNANIMOUS",
-      judgeMode: "DETERMINISTIC_MOCK",
-      results: [],
+      roundOutcome: "BAL_AI_CHALLENGE",
+      prompt: challenged.body.prompt,
     });
-    expect(finished.body.participants.every((participant: any) => participant.totalStars === 0))
-      .toBe(true);
+    expect(finished.body.results).toHaveLength(3);
+    expect(finished.body.results.filter((row: any) => row.isRepresentative))
+      .not.toHaveLength(0);
+    expect(finished.body.results.filter((row: any) => row.isRepresentative)
+      .every((row: any) => row.stars === 5)).toBe(true);
+    expect(finished.body.results.filter((row: any) => !row.isRepresentative)
+      .every((row: any) => row.stars === 1)).toBe(true);
 
     const lobby = await action(host, "lobby");
     expect(lobby.body.state).toBe("LOBBY");
@@ -794,11 +813,26 @@ describe("browser multiplayer prototype", () => {
     });
     const balanceResult = await action(balanceHost, "choice", { side: "A" });
     expect(balanceResult.body).toMatchObject({
+      state: "ANSWERING",
+      gameId: "BAL",
+      prompt: expect.any(String),
+      requiredSubmissionCount: 1,
+    });
+    expect((await action(balanceHost, "answer", { answer: "AI 주장보다 내 선택이 실용적이다" }))
+      .response.status).toBe(200);
+    const soloBalanceJudged = await action(balanceHost, "judge");
+    expect(soloBalanceJudged.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
-      roundOutcome: "BAL_UNANIMOUS",
-      results: [],
+      roundOutcome: "BAL_AI_CHALLENGE",
     });
+    expect(soloBalanceJudged.body.results).toEqual([
+      expect.objectContaining({
+        participantId: balanceHost.participantId,
+        isRepresentative: true,
+        stars: 5,
+      }),
+    ]);
   });
 
   it("runs a solo job liar round by skipping the vote", async () => {

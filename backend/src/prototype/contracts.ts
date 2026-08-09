@@ -107,6 +107,7 @@ export type PrototypeRoundOutcome =
   | "BAL_A_WINS"
   | "BAL_B_WINS"
   | "BAL_TIE"
+  | "BAL_AI_CHALLENGE"
   | "BAL_UNANIMOUS"
   | "LIAR_SURVIVED"
   | "LIAR_RUNOFF_TIE"

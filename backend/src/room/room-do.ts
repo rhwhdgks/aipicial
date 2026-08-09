@@ -12,7 +12,9 @@ import {
 import {
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
+  generateBalanceOpponentWithGemini,
   judgeActPhotoWithGemini,
+  judgeBalanceRebuttalsWithGemini,
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
@@ -114,6 +116,11 @@ function prototypeHash(value: string): number {
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash;
+}
+
+function prototypeBalanceOpponentArgument(opponentOption: string): string {
+  const shortenedOption = [...opponentOption.normalize("NFC")].slice(0, 42).join("");
+  return `${shortenedOption} 쪽은 포기할 것이 적고 실제로 얻는 이점이 더 분명하다.`;
 }
 
 function prototypeScore(answer: string): {
@@ -1593,73 +1600,182 @@ export class RoomDurableObject extends DurableObject<Env> {
     participantId: string,
     serverNowMs: number,
   ): Promise<PrototypeActionResult> {
+    type PreparedUnanimousOpponent = {
+      readonly roundId: string;
+      readonly roundNumber: number;
+      readonly unanimousSide: PrototypeBalanceSide;
+      readonly chosenOption: string;
+      readonly opponentOption: string;
+      readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
+    };
+    const prepared = this.ctx.storage.transactionSync(
+      (): { readonly terminal: PrototypeActionResult } | PreparedUnanimousOpponent => {
+        const actor = this.prototypeActor(participantId);
+        if (actor === null) return { terminal: { status: "NOT_VISIBLE" } };
+        const game = this.prototypeGame();
+        if (game.state !== "CHOOSING" || game.game_id !== "BAL" || game.round_id === null) {
+          return { terminal: { status: "INVALID_STATE" } };
+        }
+        const rosterCount = this.prototypeRosterCount(game.round_id);
+        const choices = this.ctx.storage.sql
+          .exec<{ participant_id: string; side: PrototypeBalanceSide }>(
+            `SELECT c.participant_id, c.side
+               FROM prototype_balance_choices c
+               JOIN prototype_round_roster r
+                 ON r.round_id = c.round_id AND r.participant_id = c.participant_id
+              WHERE c.round_id = ? ORDER BY r.seat_ordinal`,
+            game.round_id,
+          )
+          .toArray();
+        if (choices.length < rosterCount && serverNowMs < (game.deadline_ms ?? 0)) {
+          return { terminal: { status: "WAITING_FOR_ANSWERS" } };
+        }
+        this.ctx.storage.sql.exec(
+          `DELETE FROM due_events
+            WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+          game.round_id,
+        );
+        const minimumValidChoices = Math.min(PROTOTYPE_BAL_MIN_VALID_CHOICES, rosterCount);
+        if (choices.length < minimumValidChoices) {
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_game
+                SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                    round_outcome = 'VOID_MIN_CHOICES',
+                    judge_mode = 'DETERMINISTIC_MOCK', judge_model = NULL
+              WHERE singleton_id = 1`,
+            serverNowMs,
+          );
+          this.bumpPrototypeVersion();
+          return {
+            terminal: {
+              status: "OK",
+              snapshot: this.prototypeSnapshot(participantId)!,
+            },
+          };
+        }
+        const sides = new Set(choices.map((choice) => choice.side));
+        if (sides.size !== 1) {
+          const deadlineMs = serverNowMs + PROTOTYPE_ANSWER_DURATION_MS;
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_game
+                SET state = 'ANSWERING', started_at_ms = ?, deadline_ms = ?,
+                    prompt_text = NULL
+              WHERE singleton_id = 1`,
+            serverNowMs,
+            deadlineMs,
+          );
+          const room = this.readRoom();
+          this.insertDueEvent({
+            eventKind: "PROTOTYPE_ROUND_DEADLINE",
+            scopeType: "PROTOTYPE_ROUND",
+            scopeId: game.round_id,
+            generation: game.round_number,
+            creationServerSeq: room?.server_seq ?? 0,
+            ordinal: 1,
+            dueAtMs: deadlineMs,
+            canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+            payload: { roundId: game.round_id, phase: "ANSWERING" },
+          });
+          this.bumpPrototypeVersion();
+          return {
+            terminal: {
+              status: "OK",
+              snapshot: this.prototypeSnapshot(participantId)!,
+            },
+          };
+        }
+        const unanimousSide = choices[0]!.side;
+        const chosenOption = unanimousSide === "A" ? game.option_a ?? "" : game.option_b ?? "";
+        const opponentOption = unanimousSide === "A" ? game.option_b ?? "" : game.option_a ?? "";
+        const requestedMode = this.prototypeRequestedJudgeMode();
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET state = 'JUDGING', deadline_ms = NULL,
+                  judge_mode = ?, judge_model = ?
+            WHERE singleton_id = 1`,
+          requestedMode,
+          requestedMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
+        );
+        this.bumpPrototypeVersion();
+        return {
+          roundId: game.round_id,
+          roundNumber: game.round_number,
+          unanimousSide,
+          chosenOption,
+          opponentOption,
+          requestedMode,
+        };
+      },
+    );
+    if ("terminal" in prepared) {
+      if (prepared.terminal.status === "OK") {
+        await this.rescheduleAlarm();
+        await this.broadcastPrototypeSnapshot();
+      }
+      return prepared.terminal;
+    }
+
+    await this.broadcastPrototypeSnapshot();
+    let opponentArgument = prototypeBalanceOpponentArgument(prepared.opponentOption);
+    let finalJudgeMode:
+      | "DETERMINISTIC_MOCK"
+      | "GEMINI_3_5_FLASH_LITE"
+      | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
+    if (
+      prepared.requestedMode === "GEMINI_PENDING" &&
+      this.env.GEMINI_API_KEY !== undefined &&
+      this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
+    ) {
+      try {
+        opponentArgument = await generateBalanceOpponentWithGemini({
+          apiKey: this.env.GEMINI_API_KEY,
+          model: PROTOTYPE_GEMINI_MODEL,
+          chosenOption: prepared.chosenOption,
+          opponentOption: prepared.opponentOption,
+        });
+        finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
+      } catch {
+        finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
+      }
+    } else if (prepared.requestedMode === "GEMINI_PENDING") {
+      finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
+    }
+
+    const answeringAtMs = Date.now();
+    const deadlineMs = answeringAtMs + PROTOTYPE_ANSWER_DURATION_MS;
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
-      const actor = this.prototypeActor(participantId);
-      if (actor === null) return { status: "NOT_VISIBLE" };
       const game = this.prototypeGame();
-      if (game.state !== "CHOOSING" || game.game_id !== "BAL" || game.round_id === null) {
+      if (game.state !== "JUDGING" || game.round_id !== prepared.roundId) {
         return { status: "INVALID_STATE" };
       }
-      const rosterCount = this.prototypeRosterCount(game.round_id);
-      const choices = this.ctx.storage.sql
-        .exec<{ participant_id: string; side: PrototypeBalanceSide }>(
-          `SELECT c.participant_id, c.side
-             FROM prototype_balance_choices c
-             JOIN prototype_round_roster r
-               ON r.round_id = c.round_id AND r.participant_id = c.participant_id
-            WHERE c.round_id = ? ORDER BY r.seat_ordinal`,
-          game.round_id,
-        )
-        .toArray();
-      if (choices.length < rosterCount && serverNowMs < (game.deadline_ms ?? 0)) {
-        return { status: "WAITING_FOR_ANSWERS" };
-      }
       this.ctx.storage.sql.exec(
-        `DELETE FROM due_events
-          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
-        game.round_id,
+        `UPDATE prototype_game
+            SET state = 'ANSWERING', prompt_text = ?, started_at_ms = ?, deadline_ms = ?,
+                judge_mode = ?, judge_model = ?
+          WHERE singleton_id = 1`,
+        opponentArgument,
+        answeringAtMs,
+        deadlineMs,
+        finalJudgeMode,
+        finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
       );
-      const minimumValidChoices = Math.min(PROTOTYPE_BAL_MIN_VALID_CHOICES, rosterCount);
-      if (choices.length < minimumValidChoices) {
-        this.ctx.storage.sql.exec(
-          `UPDATE prototype_game
-              SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
-                  round_outcome = 'VOID_MIN_CHOICES',
-                  judge_mode = 'DETERMINISTIC_MOCK', judge_model = NULL
-            WHERE singleton_id = 1`,
-          serverNowMs,
-        );
-      } else if (new Set(choices.map((choice) => choice.side)).size === 1) {
-        this.ctx.storage.sql.exec(
-          `UPDATE prototype_game
-              SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
-                  round_outcome = 'BAL_UNANIMOUS',
-                  judge_mode = 'DETERMINISTIC_MOCK', judge_model = NULL
-            WHERE singleton_id = 1`,
-          serverNowMs,
-        );
-      } else {
-        const deadlineMs = serverNowMs + PROTOTYPE_ANSWER_DURATION_MS;
-        this.ctx.storage.sql.exec(
-          `UPDATE prototype_game
-              SET state = 'ANSWERING', started_at_ms = ?, deadline_ms = ?
-            WHERE singleton_id = 1`,
-          serverNowMs,
-          deadlineMs,
-        );
-        const room = this.readRoom();
-        this.insertDueEvent({
-          eventKind: "PROTOTYPE_ROUND_DEADLINE",
-          scopeType: "PROTOTYPE_ROUND",
-          scopeId: game.round_id,
-          generation: game.round_number,
-          creationServerSeq: room?.server_seq ?? 0,
-          ordinal: 1,
-          dueAtMs: deadlineMs,
-          canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
-          payload: { roundId: game.round_id, phase: "ANSWERING" },
-        });
-      }
+      const room = this.readRoom();
+      this.insertDueEvent({
+        eventKind: "PROTOTYPE_ROUND_DEADLINE",
+        scopeType: "PROTOTYPE_ROUND",
+        scopeId: prepared.roundId,
+        generation: prepared.roundNumber,
+        creationServerSeq: room?.server_seq ?? 0,
+        ordinal: 1,
+        dueAtMs: deadlineMs,
+        canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+        payload: {
+          roundId: prepared.roundId,
+          phase: "ANSWERING",
+          mode: "AI_OPPONENT",
+          unanimousSide: prepared.unanimousSide,
+        },
+      });
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(participantId)! };
     });
@@ -3090,6 +3206,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       readonly optionB: string;
       readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
       readonly arguments: readonly BalanceArgument[];
+      readonly unanimousSide: PrototypeBalanceSide | null;
+      readonly opponentArgument: string | null;
       readonly sampleA: readonly string[];
       readonly sampleB: readonly string[];
     };
@@ -3103,6 +3221,16 @@ export class RoomDurableObject extends DurableObject<Env> {
           return { status: "INVALID_STATE" };
         }
         const choiceCount = this.prototypeBalanceChoiceCount(game.round_id);
+        const choiceSides = this.ctx.storage.sql
+          .exec<{ side: PrototypeBalanceSide }>(
+            `SELECT DISTINCT side FROM prototype_balance_choices
+              WHERE round_id = ? ORDER BY side`,
+            game.round_id,
+          )
+          .toArray()
+          .map((row) => row.side);
+        const unanimousSide = choiceSides.length === 1 ? choiceSides[0]! : null;
+        const opponentArgument = unanimousSide === null ? null : game.prompt_text;
         const argumentsForRound = this.ctx.storage.sql
           .exec<BalanceArgument>(
             `SELECT a.participant_id, a.answer_text, c.side, r.seat_ordinal
@@ -3123,8 +3251,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         const minimumValidArguments = Math.min(3, choiceCount);
         if (
           argumentsForRound.length < minimumValidArguments ||
-          sideA.length === 0 ||
-          sideB.length === 0
+          (unanimousSide === null && (sideA.length === 0 || sideB.length === 0)) ||
+          (unanimousSide !== null && opponentArgument === null)
         ) {
           this.ctx.storage.sql.exec(
             `UPDATE prototype_game
@@ -3168,8 +3296,10 @@ export class RoomDurableObject extends DurableObject<Env> {
           optionB: game.option_b ?? "",
           requestedMode,
           arguments: argumentsForRound,
-          sampleA: sample(sideA, "A"),
-          sampleB: sample(sideB, "B"),
+          unanimousSide,
+          opponentArgument,
+          sampleA: unanimousSide === null ? sample(sideA, "A") : [],
+          sampleB: unanimousSide === null ? sample(sideB, "B") : [],
         };
       },
     );
@@ -3182,11 +3312,17 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
 
     await this.broadcastPrototypeSnapshot();
-    const mockJudge = (): PrototypeBalanceJudgeResult => ({
-      personalScores: prepared.arguments.map((argument) => ({
-        ...prototypeBalanceScore(argument.answer_text),
+    const mockPersonalScores = (): readonly PrototypeBalancePersonalScore[] =>
+      prepared.arguments.map((argument) => ({
+        ...prototypeBalanceScore(
+          prepared.opponentArgument === null
+            ? argument.answer_text
+            : `${prepared.opponentArgument}\n${argument.answer_text}`,
+        ),
         participantId: argument.participant_id,
-      })),
+      }));
+    const mockJudge = (): PrototypeBalanceJudgeResult => ({
+      personalScores: mockPersonalScores(),
       teamScoresAB: {
         sideA: prototypeBalanceTeamScore(prepared.sampleA, "AB:A"),
         sideB: prototypeBalanceTeamScore(prepared.sampleB, "AB:B"),
@@ -3200,40 +3336,68 @@ export class RoomDurableObject extends DurableObject<Env> {
       | "DETERMINISTIC_MOCK"
       | "GEMINI_3_5_FLASH_LITE"
       | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
-    let judged: PrototypeBalanceJudgeResult;
+    let personalScores: readonly PrototypeBalancePersonalScore[];
+    let judgedTeams: Pick<PrototypeBalanceJudgeResult, "teamScoresAB" | "teamScoresBA"> | null =
+      null;
     if (
       prepared.requestedMode === "GEMINI_PENDING" &&
       this.env.GEMINI_API_KEY !== undefined &&
       this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
     ) {
       try {
-        judged = await judgeBalanceWithGemini({
-          apiKey: this.env.GEMINI_API_KEY,
-          model: PROTOTYPE_GEMINI_MODEL,
-          optionA: prepared.optionA,
-          optionB: prepared.optionB,
-          candidates: prepared.arguments.map((argument) => ({
+        const candidates = prepared.arguments.map((argument) => ({
             participantId: argument.participant_id,
             selectedOption: argument.side === "A" ? prepared.optionA : prepared.optionB,
             argument: argument.answer_text,
-          })),
-          sampleA: prepared.sampleA,
-          sampleB: prepared.sampleB,
-        });
+          }));
+        if (prepared.unanimousSide !== null && prepared.opponentArgument !== null) {
+          personalScores = await judgeBalanceRebuttalsWithGemini({
+            apiKey: this.env.GEMINI_API_KEY,
+            model: PROTOTYPE_GEMINI_MODEL,
+            chosenOption: prepared.unanimousSide === "A" ? prepared.optionA : prepared.optionB,
+            opponentOption: prepared.unanimousSide === "A" ? prepared.optionB : prepared.optionA,
+            opposingArgument: prepared.opponentArgument,
+            candidates,
+          });
+        } else {
+          const judged = await judgeBalanceWithGemini({
+            apiKey: this.env.GEMINI_API_KEY,
+            model: PROTOTYPE_GEMINI_MODEL,
+            optionA: prepared.optionA,
+            optionB: prepared.optionB,
+            candidates,
+            sampleA: prepared.sampleA,
+            sampleB: prepared.sampleB,
+          });
+          personalScores = judged.personalScores;
+          judgedTeams = judged;
+        }
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
       } catch {
-        judged = mockJudge();
+        if (prepared.unanimousSide !== null) {
+          personalScores = mockPersonalScores();
+        } else {
+          const judged = mockJudge();
+          personalScores = judged.personalScores;
+          judgedTeams = judged;
+        }
         finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
       }
     } else {
-      judged = mockJudge();
+      if (prepared.unanimousSide !== null) {
+        personalScores = mockPersonalScores();
+      } else {
+        const judged = mockJudge();
+        personalScores = judged.personalScores;
+        judgedTeams = judged;
+      }
       finalJudgeMode = prepared.requestedMode === "GEMINI_PENDING"
         ? "DETERMINISTIC_MOCK_FALLBACK"
         : "DETERMINISTIC_MOCK";
     }
 
     const personalById = new Map(
-      judged.personalScores.map((score) => [score.participantId, score] as const),
+      personalScores.map((score) => [score.participantId, score] as const),
     );
     const scored = prepared.arguments.map((argument) => {
       const score = personalById.get(argument.participant_id);
@@ -3244,20 +3408,27 @@ export class RoomDurableObject extends DurableObject<Env> {
         total: score.persuasive + score.hardToRebut + score.novelAngle + score.concisePoint,
       };
     });
+    const aiChallengeMax = Math.max(...scored.map((row) => row.total));
     const sideMax = (side: PrototypeBalanceSide) => Math.max(
       ...scored.filter((row) => row.side === side).map((row) => row.total),
     );
-    const maxA = sideMax("A");
-    const maxB = sideMax("B");
-    const totalA = prototypeTeamTotal(judged.teamScoresAB.sideA)
-      + prototypeTeamTotal(judged.teamScoresBA.sideA);
-    const totalB = prototypeTeamTotal(judged.teamScoresAB.sideB)
-      + prototypeTeamTotal(judged.teamScoresBA.sideB);
-    const outcome: PrototypeRoundOutcome = totalA === totalB
-      ? "BAL_TIE"
-      : totalA > totalB
-        ? "BAL_A_WINS"
-        : "BAL_B_WINS";
+    const maxA = prepared.unanimousSide === null ? sideMax("A") : null;
+    const maxB = prepared.unanimousSide === null ? sideMax("B") : null;
+    const totalA = judgedTeams === null
+      ? null
+      : prototypeTeamTotal(judgedTeams.teamScoresAB.sideA)
+        + prototypeTeamTotal(judgedTeams.teamScoresBA.sideA);
+    const totalB = judgedTeams === null
+      ? null
+      : prototypeTeamTotal(judgedTeams.teamScoresAB.sideB)
+        + prototypeTeamTotal(judgedTeams.teamScoresBA.sideB);
+    const outcome: PrototypeRoundOutcome = prepared.unanimousSide !== null
+      ? "BAL_AI_CHALLENGE"
+      : totalA === totalB
+        ? "BAL_TIE"
+        : totalA! > totalB!
+          ? "BAL_A_WINS"
+          : "BAL_B_WINS";
     const winningSide: PrototypeBalanceSide | null = outcome === "BAL_A_WINS"
       ? "A"
       : outcome === "BAL_B_WINS"
@@ -3269,12 +3440,16 @@ export class RoomDurableObject extends DurableObject<Env> {
         return { status: "INVALID_STATE" };
       }
       for (const entry of scored) {
-        const isRepresentative = entry.total === (entry.side === "A" ? maxA : maxB);
-        const stars = winningSide === null
-          ? isRepresentative ? 3 : 1
-          : entry.side === winningSide
-            ? isRepresentative ? 5 : 2
-            : isRepresentative ? 3 : 1;
+        const isRepresentative = prepared.unanimousSide !== null
+          ? entry.total === aiChallengeMax
+          : entry.total === (entry.side === "A" ? maxA : maxB);
+        const stars = prepared.unanimousSide !== null
+          ? isRepresentative ? 5 : 1
+          : winningSide === null
+            ? isRepresentative ? 3 : 1
+            : entry.side === winningSide
+              ? isRepresentative ? 5 : 2
+              : isRepresentative ? 3 : 1;
         this.ctx.storage.sql.exec(
           `INSERT INTO prototype_balance_results(
             round_id, participant_id, side, persuasive, hard_to_rebut,

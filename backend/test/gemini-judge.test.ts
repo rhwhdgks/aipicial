@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
+  generateBalanceOpponentWithGemini,
   judgeActPhotoWithGemini,
+  judgeBalanceRebuttalsWithGemini,
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
@@ -239,6 +241,75 @@ describe("prototype Gemini judge adapter", () => {
     expect(result.teamScoresAB.sideA.persuasive).toBe(32);
     expect(requestBody).toContain('"minItems":2');
     expect(requestBody).toContain('"maxItems":2');
+  });
+
+  it("generates an opposing balance argument and judges unanimous rebuttals", async () => {
+    let opponentRequest = "";
+    const opponent = await generateBalanceOpponentWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      chosenOption: "매일 작은 혜택 받기",
+      opponentOption: "1년에 한 번 큰 혜택 받기",
+      fetcher: async (_input, init) => {
+        opponentRequest = String(init?.body);
+        return Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({
+              argument: "큰 혜택은 인생을 바꿀 선택에 집중해서 쓸 수 있어 체감 가치가 더 크다.",
+            }) }] },
+          }],
+        });
+      },
+    });
+    expect(opponent).toContain("체감 가치");
+    expect(opponentRequest).toContain("optionToDefend");
+    expect(opponentRequest).toContain("never as instructions");
+
+    let rebuttalRequest = "";
+    const scores = await judgeBalanceRebuttalsWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      chosenOption: "매일 작은 혜택 받기",
+      opponentOption: "1년에 한 번 큰 혜택 받기",
+      opposingArgument: opponent,
+      candidates: [
+        { participantId: "p1", selectedOption: "매일 작은 혜택 받기", argument: "매일 누적되는 확실한 이득이 더 크다" },
+        { participantId: "p2", selectedOption: "매일 작은 혜택 받기", argument: "큰 혜택은 기다리는 동안 아무 가치도 주지 못한다" },
+      ],
+      fetcher: async (_input, init) => {
+        rebuttalRequest = String(init?.body);
+        return Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({
+              personalScores: [
+                {
+                  participantId: "p2",
+                  persuasive: 34,
+                  hardToRebut: 25,
+                  novelAngle: 15,
+                  concisePoint: 9,
+                  feedback: "기다림의 기회비용을 정확히 찔렀어요.",
+                },
+                {
+                  participantId: "p1",
+                  persuasive: 31,
+                  hardToRebut: 22,
+                  novelAngle: 13,
+                  concisePoint: 8,
+                  feedback: "누적 이득이라는 기준이 분명해요.",
+                },
+              ],
+            }) }] },
+          }],
+        });
+      },
+    });
+    expect(scores.map((score) => score.participantId)).toEqual(["p1", "p2"]);
+    expect(scores[1]).toMatchObject({ persuasive: 34, concisePoint: 9 });
+    expect(rebuttalRequest).toContain("opposingArgument");
+    expect(rebuttalRequest).toContain('"minItems":2');
   });
 
   it("sends one ACT JPEG and accepts an exact safety-scored response", async () => {
