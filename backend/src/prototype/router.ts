@@ -22,41 +22,6 @@ function json(payload: unknown, status = 200): Response {
   });
 }
 
-async function privatePlaytestAccessStatus(
-  request: Request,
-  env: Env,
-): Promise<"ALLOWED" | "REQUIRED" | "NOT_CONFIGURED"> {
-  const expected = env.PROTOTYPE_ACCESS_KEY;
-  if (expected === undefined || expected.length === 0) {
-    return env.PROTOTYPE_ACCESS_MODE === "private" ? "NOT_CONFIGURED" : "ALLOWED";
-  }
-  const provided = request.headers.get("X-Prototype-Access") ?? "";
-  if (provided.length > 256) return "REQUIRED";
-  const [expectedHash, providedHash] = await Promise.all([
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(expected)),
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(provided)),
-  ]);
-  const expectedBytes = new Uint8Array(expectedHash);
-  const providedBytes = new Uint8Array(providedHash);
-  let difference = expectedBytes.length ^ providedBytes.length;
-  for (let index = 0; index < expectedBytes.length; index += 1) {
-    difference |= expectedBytes[index]! ^ providedBytes[index]!;
-  }
-  return difference === 0 ? "ALLOWED" : "REQUIRED";
-}
-
-async function privatePlaytestAccessResponse(
-  request: Request,
-  env: Env,
-): Promise<Response | null> {
-  const status = await privatePlaytestAccessStatus(request, env);
-  if (status === "ALLOWED") return null;
-  return json(
-    { error: status === "NOT_CONFIGURED" ? "PLAYTEST_ACCESS_NOT_CONFIGURED" : "PLAYTEST_ACCESS_REQUIRED" },
-    status === "NOT_CONFIGURED" ? 503 : 401,
-  );
-}
-
 async function bodyObject(request: Request): Promise<Record<string, unknown> | null> {
   const declaredLength = request.headers.get("Content-Length");
   if (
@@ -145,8 +110,6 @@ export async function handlePrototypeRequest(
   if (!url.pathname.startsWith("/dev/api/")) return null;
 
   if (request.method === "POST" && url.pathname === "/dev/api/rooms") {
-    const accessError = await privatePlaytestAccessResponse(request, env);
-    if (accessError !== null) return accessError;
     const body = await bodyObject(request);
     if (typeof body?.displayName !== "string" || typeof body.installId !== "string") {
       return json({ error: "INVALID_REQUEST" }, 400);
@@ -163,8 +126,6 @@ export async function handlePrototypeRequest(
 
   const joinMatch = /^\/dev\/api\/rooms\/([^/]+)\/join$/u.exec(url.pathname);
   if (request.method === "POST" && joinMatch !== null) {
-    const accessError = await privatePlaytestAccessResponse(request, env);
-    if (accessError !== null) return accessError;
     const body = await bodyObject(request);
     if (typeof body?.displayName !== "string" || typeof body.installId !== "string") {
       return json({ error: "INVALID_REQUEST" }, 400);

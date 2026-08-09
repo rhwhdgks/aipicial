@@ -131,9 +131,7 @@ export function prototypePage(): string {
         <div class="step"><b>03</b><span>AI 판정과<br>순위 확인</span></div>
       </div>
       <div class="panel panel-glow">
-        <label class="field-label" for="access">비공개 테스트 암호 <span style="color:#6f697e">· 초대받은 경우</span></label>
-        <input id="access" type="password" maxlength="256" placeholder="플레이테스트 암호" autocomplete="current-password">
-        <label class="field-label" for="name" style="margin-top:14px">게임에서 사용할 이름</label>
+        <label class="field-label" for="name">게임에서 사용할 이름</label>
         <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
         <div class="consent-box">
           <label class="consent-row"><input id="ageConsent" type="checkbox"><span>나는 만 19세 이상이며 비공개 개발 플레이테스트에 참여합니다.</span></label>
@@ -170,12 +168,12 @@ export function prototypePage(): string {
   <div id="toast" class="toast" role="alert" aria-live="assertive"></div>
 
   <script>
-    var app={token:null,code:null,snapshot:null,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,photoBlob:null,photoPreviewUrl:null,actResultUrls:[],accessKey:sessionStorage.getItem('aipicial-access')||''};
+    var app={token:null,code:null,snapshot:null,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,photoBlob:null,photoPreviewUrl:null,actResultUrls:[]};
     var installId=sessionStorage.getItem('aipicial-install')||crypto.randomUUID();
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
     var esc=function(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-    var labels={PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',PLAYTEST_ACCESS_NOT_CONFIGURED:'서버의 플레이테스트 암호 설정이 아직 끝나지 않았어요.',PLAYTEST_ACCESS_REQUIRED:'플레이테스트 암호가 맞지 않아요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'게임을 시작하려면 최소 3명이 필요해요.',INVALID_GAME:'지원하지 않는 게임이에요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',INVALID_ANSWER:'답변은 줄바꿈과 URL 없이 1~60자로 써주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
+    var labels={PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'게임을 시작하려면 최소 3명이 필요해요.',INVALID_GAME:'지원하지 않는 게임이에요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',INVALID_ANSWER:'답변은 줄바꿈과 URL 없이 1~60자로 써주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
 
     function toast(message){
       var box=el('toast');
@@ -188,15 +186,12 @@ export function prototypePage(): string {
       options=options||{};
       options.headers=Object.assign({'Content-Type':'application/json'},options.headers||{});
       if(app.token)options.headers.Authorization='Bearer '+app.token;
-      if(app.accessKey)options.headers['X-Prototype-Access']=app.accessKey;
       var response=await fetch(path,options);
       var data;try{data=await response.json()}catch(_){data={error:'REQUEST_FAILED'}}
       if(!response.ok){if(data.error==='UNAUTHORIZED'&&app.token)expireSession();throw new Error(data.error||'REQUEST_FAILED')}
       return data;
     }
     function identity(){
-      app.accessKey=el('access').value;
-      if(app.accessKey)sessionStorage.setItem('aipicial-access',app.accessKey);else sessionStorage.removeItem('aipicial-access');
       var name=el('name').value.trim();
       if(!name){toast('닉네임을 먼저 입력해주세요.');el('name').focus();return null}
       if(!el('ageConsent').checked||!el('aiConsent').checked){toast('PLAYTEST_CONSENT_REQUIRED');return null}
@@ -220,7 +215,7 @@ export function prototypePage(): string {
     async function createRoom(){
       var body=identity();if(!body||app.busy)return;
       app.busy=true;el('create').disabled=true;el('create').textContent='방 만드는 중…';
-      try{await enter(await api('/dev/api/rooms',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);if(e.message==='PLAYTEST_ACCESS_REQUIRED')el('access').focus();app.busy=false;el('create').disabled=false;el('create').textContent='새 방 만들기 →'}
+      try{await enter(await api('/dev/api/rooms',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);app.busy=false;el('create').disabled=false;el('create').textContent='새 방 만들기 →'}
     }
     async function createNextRoom(button){
       var player=me();if(!player||app.busy)return;
@@ -244,7 +239,7 @@ export function prototypePage(): string {
       var code=el('joinCode').value.trim().toUpperCase();
       if(code.length!==6){toast('6자리 방 코드를 입력해주세요.');el('joinCode').focus();return}
       app.busy=true;el('join').disabled=true;el('join').textContent='입장하는 중…';
-      try{await enter(await api('/dev/api/rooms/'+encodeURIComponent(code)+'/join',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);if(e.message==='PLAYTEST_ACCESS_REQUIRED')el('access').focus();app.busy=false;el('join').disabled=false;el('join').textContent='코드로 입장'}
+      try{await enter(await api('/dev/api/rooms/'+encodeURIComponent(code)+'/join',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);app.busy=false;el('join').disabled=false;el('join').textContent='코드로 입장'}
     }
     function setConnection(live){
       var node=el('connection');if(!node)return;
@@ -423,7 +418,8 @@ export function prototypePage(): string {
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&app.token){poll();connect()}});
     window.addEventListener('pageshow',function(event){if(event.persisted&&app.token){poll();connect()}});
     async function boot(){
-      el('access').value=app.accessKey;el('name').value=sessionStorage.getItem('aipicial-name')||'';
+      sessionStorage.removeItem('aipicial-access');
+      el('name').value=sessionStorage.getItem('aipicial-name')||'';
       var requested=(new URL(location.href)).searchParams.get('room');requested=requested?requested.toUpperCase().replace(/[^0-9ABCDEFGHJKMNPQRSTVWXYZ]/g,''):'';
       if(requested.length===6)el('joinCode').value=requested;
       var raw=sessionStorage.getItem('aipicial-session');if(!raw)return;

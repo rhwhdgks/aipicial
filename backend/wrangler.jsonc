@@ -16,7 +16,6 @@
   ],
   "vars": {
     "ENVIRONMENT_MODE": "disabled",
-    "PROTOTYPE_ACCESS_MODE": "private",
     "PROTOTYPE_JUDGE_MODE": "mock",
     "PROTOTYPE_GEMINI_MODEL": "gemini-3.5-flash-lite"
   },

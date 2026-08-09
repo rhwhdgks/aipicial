@@ -43,9 +43,9 @@ key는 오직 로컬 프로토타입용이며 공유 서버나 production 배포
 
 브라우저 탭에는 room bearer를 `sessionStorage`로 저장하므로 새로고침 뒤 같은 방으로
 복구한다. 방장은 방 코드가 포함된 링크를 복사하거나 모바일 공유 sheet로 보낼 수 있다.
-외부 비공개 테스트 배포 절차는 `docs/PLAYTEST_DEPLOYMENT.md`를 따른다. 전용 playtest
-config는 접근 암호 secret이 없으면 create/join을 503으로 닫으며 production config를
-열지 않는다.
+외부 테스트 배포 절차는 `docs/PLAYTEST_DEPLOYMENT.md`를 따른다. 전용 playtest config에는
+별도 접근 암호가 없으므로 배포 URL을 아는 누구나 방을 만들 수 있다. production config는
+계속 비활성화하고, 외부 테스트가 끝나면 playtest Worker를 즉시 비활성화한다.
 
 ## 실제 Gemini 로컬 판정
 

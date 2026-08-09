@@ -13,7 +13,7 @@
     "cf:typegen": "wrangler types --config backend/wrangler.jsonc backend/src/worker-configuration.d.ts",
     "typecheck": "tsc --noEmit -p backend/tsconfig.json",
     "test": "vitest run --config backend/vitest.config.ts",
-    "dev:browser": "wrangler dev --config backend/wrangler.jsonc --ip 0.0.0.0 --port 8787 --var ENVIRONMENT_MODE:development --var PROTOTYPE_ACCESS_MODE:open_local --var PROTOTYPE_JUDGE_MODE:mock --var PROTOTYPE_GEMINI_MODEL:gemini-3.5-flash-lite --var SESSION_RECEIPT_HMAC_KEY:local-browser-prototype-key-change-before-sharing",
+    "dev:browser": "wrangler dev --config backend/wrangler.jsonc --ip 0.0.0.0 --port 8787 --var ENVIRONMENT_MODE:development --var PROTOTYPE_JUDGE_MODE:mock --var PROTOTYPE_GEMINI_MODEL:gemini-3.5-flash-lite --var SESSION_RECEIPT_HMAC_KEY:local-browser-prototype-key-change-before-sharing",
     "dev:browser:gemini": "wrangler dev --config backend/wrangler.jsonc --ip 0.0.0.0 --port 8787",
     "deploy:playtest:dry-run": "wrangler deploy --dry-run --config backend/wrangler.playtest.jsonc",
     "deploy:playtest": "wrangler deploy --config backend/wrangler.playtest.jsonc",

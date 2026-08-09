@@ -99,30 +99,25 @@ describe("browser multiplayer prototype", () => {
     expect(response.headers.get("Content-Type")).toContain("text/html");
     const html = await response.text();
     expect(html).toContain("브라우저 프로토타입");
-    expect(html).toContain("비공개 테스트 암호");
+    expect(html).not.toContain("비공개 테스트 암호");
     expect(html).toContain("aipicial-session");
     expect(html).toContain("초대 링크");
     expect(html).toContain("나가기");
   });
 
-  it("fails a deployed private playtest closed until the admission password matches", async () => {
+  it("requires consent but no admission password to create a room", async () => {
     const { handlePrototypeRequest } = await import("../src/prototype/router");
-    const privateEnv: Env = {
+    const developmentEnv: Env = {
       ...env,
       ENVIRONMENT_MODE: "development",
       PROTOTYPE_JUDGE_MODE: "mock",
       PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite",
-      PROTOTYPE_ACCESS_MODE: "private",
-      PROTOTYPE_ACCESS_KEY: "vitest-private-alpha-password",
       SESSION_RECEIPT_HMAC_KEY:
         "vitest-only-session-receipt-key-32-bytes-minimum",
     };
-    const request = (access?: string) => new Request("https://prototype.test/dev/api/rooms", {
+    const request = () => new Request("https://prototype.test/dev/api/rooms", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(access === undefined ? {} : { "X-Prototype-Access": access }),
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         displayName: "초대손님",
         installId: crypto.randomUUID(),
@@ -130,18 +125,10 @@ describe("browser multiplayer prototype", () => {
         aiConsentAccepted: true,
       }),
     });
-    const missing = await handlePrototypeRequest(request(), privateEnv);
-    expect(missing?.status).toBe(401);
-    await expect(missing?.json()).resolves.toEqual({ error: "PLAYTEST_ACCESS_REQUIRED" });
-    const wrong = await handlePrototypeRequest(request("wrong-password"), privateEnv);
-    expect(wrong?.status).toBe(401);
     const missingConsent = await handlePrototypeRequest(
       new Request("https://prototype.test/dev/api/rooms", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Prototype-Access": "vitest-private-alpha-password",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           displayName: "미동의",
           installId: crypto.randomUUID(),
@@ -149,32 +136,17 @@ describe("browser multiplayer prototype", () => {
           aiConsentAccepted: false,
         }),
       }),
-      privateEnv,
+      developmentEnv,
     );
     expect(missingConsent?.status).toBe(400);
     await expect(missingConsent?.json()).resolves.toEqual({
       error: "PLAYTEST_CONSENT_REQUIRED",
     });
     const allowed = await handlePrototypeRequest(
-      request("vitest-private-alpha-password"),
-      privateEnv,
+      request(),
+      developmentEnv,
     );
     expect(allowed?.status).toBe(201);
-
-    const notConfiguredEnv: Env = {
-      ...env,
-      ENVIRONMENT_MODE: "development",
-      PROTOTYPE_JUDGE_MODE: "mock",
-      PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite",
-      PROTOTYPE_ACCESS_MODE: "private",
-      SESSION_RECEIPT_HMAC_KEY:
-        "vitest-only-session-receipt-key-32-bytes-minimum",
-    };
-    const notConfigured = await handlePrototypeRequest(request(), notConfiguredEnv);
-    expect(notConfigured?.status).toBe(503);
-    await expect(notConfigured?.json()).resolves.toEqual({
-      error: "PLAYTEST_ACCESS_NOT_CONFIGURED",
-    });
   });
 
   it("plays one complete three-person mock-judged SAL round", async () => {

@@ -8,7 +8,6 @@ export default defineConfig({
       miniflare: {
         bindings: {
           ENVIRONMENT_MODE: "development",
-          PROTOTYPE_ACCESS_MODE: "open_local",
           PROTOTYPE_JUDGE_MODE: "mock",
           PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite",
           SESSION_RECEIPT_HMAC_KEY:

@@ -9,10 +9,6 @@ interface Env {
   PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite";
   /** Server-side secret. Never expose it to the browser or commit it. */
   GEMINI_API_KEY?: string;
-  /** Optional local/private-alpha admission password; store as a Worker secret. */
-  PROTOTYPE_ACCESS_KEY?: string;
-  /** Local may be open; a deployed playtest must use private and fail closed. */
-  PROTOTYPE_ACCESS_MODE?: "open_local" | "private";
   /** Private prototype originals. Objects are never exposed through a public R2 URL. */
   PROTOTYPE_PHOTOS: R2Bucket;
 }
