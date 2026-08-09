@@ -5,6 +5,7 @@ import {
   RHYTHM_FRUITS,
   advanceRhythmDifficulty,
   rhythmPattern,
+  rhythmTransitionLeadInBeats,
   type RhythmDifficultyState,
 } from "../src/prototype/rhythm-engine";
 
@@ -48,6 +49,12 @@ describe("fruit rhythm rules", () => {
     expect(levels).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1]);
     expect(state).toEqual({ level: 1, direction: "DOWN", bpm: 100 });
     expect(advanceRhythmDifficulty(state)).toEqual({ level: 2, direction: "UP", bpm: 110 });
+  });
+
+  it("adds one transition beat before patterns that start with an immediate fruit", () => {
+    expect(rhythmTransitionLeadInBeats(3)).toBe(0);
+    expect(rhythmTransitionLeadInBeats(4)).toBe(1);
+    expect(rhythmTransitionLeadInBeats(8)).toBe(1);
   });
 
   it("caps speed at 130 BPM", () => {

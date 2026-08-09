@@ -39,6 +39,7 @@ import {
   RHYTHM_CLIENT_CONFIG,
   advanceRhythmDifficulty,
   rhythmPattern,
+  rhythmTransitionLeadInBeats,
   type RhythmFruit,
 } from "../prototype/rhythm-engine";
 import type {
@@ -4433,8 +4434,11 @@ export class RoomDurableObject extends DurableObject<Env> {
     const nextPattern = rhythmPattern(nextDifficulty.level);
     const nextExpected = prototypeRhythmNextRequiredIndex(nextPattern, -1);
     if (nextExpected === null) throw new Error("PROTOTYPE_RHYTHM_PATTERN_EMPTY");
+    const currentBeatDurationMs = 60_000 / rhythm.bpm;
     const nextTurnStartAtMs = Math.round(
-      rhythm.turn_start_at_ms + rhythmPattern(rhythm.level).length * (60_000 / rhythm.bpm),
+      rhythm.turn_start_at_ms +
+        rhythmPattern(rhythm.level).length * currentBeatDurationMs +
+        rhythmTransitionLeadInBeats(nextDifficulty.level) * currentBeatDurationMs,
     );
     const nextTurnId = crypto.randomUUID();
     const nextTurnNumber = rhythm.turn_number + 1;

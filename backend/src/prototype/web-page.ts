@@ -314,13 +314,9 @@ export function prototypePage(): string {
     }
     function rhythmBeatSound(accent){rhythmTone(accent?880:540,.07,accent ? .11 : .065,'square')}
     function rhythmFailureSound(){rhythmTone(190,.32,.13,'sawtooth');rhythmQueue(function(){rhythmTone(125,.38,.1,'sawtooth')},110)}
-    function rhythmSpeakFruit(id){
-      var fruit=rhythmFruit(id);if(!fruit)return;
-      if('speechSynthesis' in window&&'SpeechSynthesisUtterance' in window){
-        window.speechSynthesis.cancel();var utterance=new SpeechSynthesisUtterance(fruit.label);utterance.lang='ko-KR';utterance.rate=1.65;utterance.pitch=1.12;utterance.volume=1;window.speechSynthesis.speak(utterance);
-      }else{
-        var index=RHYTHM_CONFIG.fruits.findIndex(function(row){return row.id===id});rhythmTone(620+index*95,.14,.1,'triangle');
-      }
+    function rhythmFruitSound(id){
+      var index=RHYTHM_CONFIG.fruits.findIndex(function(row){return row.id===id});if(index<0)return;
+      var frequencies=[760,620,470,690,550],types=['triangle','square','sine','triangle','sine'];rhythmTone(frequencies[index],.115,.12,types[index]);
     }
     function rhythmGameLayout(){
       var result=RHYTHM_CONFIG.fruits.map(function(fruit){return fruit.id});
@@ -342,7 +338,7 @@ export function prototypePage(): string {
     }
     function rhythmFailureLabel(reason){return{WRONG_FRUIT:'틀린 과일',REST_INPUT:'쉼표 입력',EARLY_OR_LATE:'빠름 또는 늦음',MISSING:'입력 누락',EXTRA_INPUT:'중복 입력',DISCONNECTED:'연결 종료',APP_HIDDEN:'화면 이탈'}[reason]||'판정 실패'}
     function rhythmStop(returnToLobby){
-      rhythmClearClock();if('speechSynthesis' in window)window.speechSynthesis.cancel();app.rhythm=null;document.body.classList.remove('rhythm-active');
+      rhythmClearClock();app.rhythm=null;document.body.classList.remove('rhythm-active');
       if(returnToLobby)render();
     }
     function rhythmFinish(reason,beatIndex){
@@ -399,7 +395,7 @@ export function prototypePage(): string {
       if(rhythm.pattern[nearest]===null){rhythmFinish('REST_INPUT',nearest);return}
       if(rhythm.consumed[nearest]){if(now-rhythm.acceptedAt[nearest]<=RHYTHM_CONFIG.debounceMs)return;rhythmFinish('EXTRA_INPUT',nearest);return}
       if(rhythm.pattern[nearest]!==fruitId){rhythmFinish('WRONG_FRUIT',nearest);return}
-      rhythm.consumed[nearest]=true;rhythm.acceptedAt[nearest]=now;var fruit=rhythmFruit(fruitId);rhythm.marks[nearest]=fruit?fruit.emoji:'✓';rhythm.feedback=usedRestGrace?'GOOD · 쉼표 경계 구제':absolute<=RHYTHM_CONFIG.perfectWindowMs?'PERFECT · '+Math.round(delta)+'ms':'GOOD · '+Math.round(delta)+'ms';rhythm.feedbackKind=absolute<=RHYTHM_CONFIG.perfectWindowMs&&!usedRestGrace?'perfect':'';rhythmSpeakFruit(fruitId);if(navigator.vibrate)navigator.vibrate(28);var button=document.querySelector('[data-rhythm-fruit="'+fruitId+'"]');if(button){button.classList.add('flash');rhythmQueue(function(){button.classList.remove('flash')},130)}rhythmPaintBeatTrack();
+      rhythm.consumed[nearest]=true;rhythm.acceptedAt[nearest]=now;var fruit=rhythmFruit(fruitId);rhythm.marks[nearest]=fruit?fruit.emoji:'✓';rhythm.feedback=usedRestGrace?'GOOD · 쉼표 경계 구제':absolute<=RHYTHM_CONFIG.perfectWindowMs?'PERFECT · '+Math.round(delta)+'ms':'GOOD · '+Math.round(delta)+'ms';rhythm.feedbackKind=absolute<=RHYTHM_CONFIG.perfectWindowMs&&!usedRestGrace?'perfect':'';rhythmFruitSound(fruitId);if(navigator.vibrate)navigator.vibrate(28);var button=document.querySelector('[data-rhythm-fruit="'+fruitId+'"]');if(button){button.classList.add('flash');rhythmQueue(function(){button.classList.remove('flash')},130)}rhythmPaintBeatTrack();
     }
     function renderRhythmPractice(){
       var rhythm=app.rhythm;if(!rhythm)return;var game=el('game');app.busy=false;el('leave').disabled=false;el('leave').textContent='나가기';
@@ -456,7 +452,7 @@ export function prototypePage(): string {
       var duration=runtime.beatDurationMs,nearest=Math.round((inputAtMs-(app.snapshot.rhythm.turnStartAtMs))/duration),pattern=runtime.pattern;if(nearest<0||nearest>=pattern.length)return null;if(pattern[nearest]===null){var rescued=[nearest-1,nearest+1].filter(function(index){return index>=0&&index<pattern.length&&pattern[index]===fruitId&&Math.abs(inputAtMs-(app.snapshot.rhythm.turnStartAtMs+index*duration))<=duration/2+RHYTHM_CONFIG.restBoundaryGraceMs});if(rescued.length)nearest=rescued[0]}return pattern[nearest]===fruitId?nearest:null;
     }
     async function rhythmMultiplayerTap(fruitId){
-      var s=app.snapshot,r=s&&s.rhythm,runtime=app.rhythm;if(!s||!r||!runtime||runtime.mode!=='MULTI'||r.phase!=='PLAYING'||r.currentParticipantId!==s.meParticipantId)return;var inputAtMs=Math.round(rhythmServerNow()),sequenceNo=runtime.nextSequenceNo++,localBeat=rhythmLocalBeatForFruit(runtime,fruitId,inputAtMs);if(localBeat!==null){var fruit=rhythmFruit(fruitId);runtime.marks[localBeat]=fruit?fruit.emoji:'✓';runtime.feedback='입력 확인 중…';rhythmSpeakFruit(fruitId);rhythmPaintBeatTrack()}try{var snapshot=await api('/dev/api/rooms/'+app.code+'/rhythm-tap',{method:'POST',body:JSON.stringify({turnId:r.turnId,fruit:fruitId,sequenceNo:sequenceNo,inputAtMs:inputAtMs})});if(applySnapshot(snapshot))render()}catch(error){if(error.message==='STALE_TURN'){await poll();return}toast(error.message);await poll()}
+      var s=app.snapshot,r=s&&s.rhythm,runtime=app.rhythm;if(!s||!r||!runtime||runtime.mode!=='MULTI'||r.phase!=='PLAYING'||r.currentParticipantId!==s.meParticipantId)return;var inputAtMs=Math.round(rhythmServerNow()),sequenceNo=runtime.nextSequenceNo++,localBeat=rhythmLocalBeatForFruit(runtime,fruitId,inputAtMs);if(localBeat!==null){var fruit=rhythmFruit(fruitId);runtime.marks[localBeat]=fruit?fruit.emoji:'✓';runtime.feedback='입력 확인 중…';rhythmFruitSound(fruitId);rhythmPaintBeatTrack()}try{var snapshot=await api('/dev/api/rooms/'+app.code+'/rhythm-tap',{method:'POST',body:JSON.stringify({turnId:r.turnId,fruit:fruitId,sequenceNo:sequenceNo,inputAtMs:inputAtMs})});if(applySnapshot(snapshot))render()}catch(error){if(error.message==='STALE_TURN'){await poll();return}toast(error.message);await poll()}
     }
     function renderRhythmMultiplayer(){
       var s=app.snapshot,r=s.rhythm,runtime=syncRhythmMultiplayer();if(!r||!runtime)return;clearInterval(app.timer);var game=el('game'),currentName=participantName(r.currentParticipantId),mine=r.currentParticipantId===s.meParticipantId,paused=r.phase==='PAUSED',beforeStart=rhythmServerNow()<r.turnStartAtMs&&r.turnNumber===1;var board='<div class="fruit-board">'+r.layout.map(function(id){var fruit=rhythmFruit(id);return '<button class="fruit-button" data-rhythm-multi-fruit="'+id+'" disabled><span class="fruit-emoji">'+fruit.emoji+'</span><span class="fruit-label">'+fruit.label+'</span></button>'}).join('')+'</div>';

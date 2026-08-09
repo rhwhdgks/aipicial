@@ -55,6 +55,10 @@ export function rhythmPattern(level: number): readonly (RhythmFruit | null)[] {
   return RHYTHM_PATTERNS[level - 1]!;
 }
 
+export function rhythmTransitionLeadInBeats(level: number): number {
+  return rhythmPattern(level)[0] === null ? 0 : 1;
+}
+
 export function advanceRhythmDifficulty(
   state: RhythmDifficultyState,
 ): RhythmDifficultyState {

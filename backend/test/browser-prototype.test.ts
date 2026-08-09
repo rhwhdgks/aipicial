@@ -121,6 +121,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('data-game="RHY"');
     expect(html).toContain("function rhythmTap(fruitId)");
     expect(html).toContain("function rhythmMultiplayerTap(fruitId)");
+    expect(html).toContain("function rhythmFruitSound(id)");
+    expect(html).not.toContain("speechSynthesis");
     expect(html).toContain("function syncRhythmMultiplayer()");
     expect(html).toContain("RHYTHM_CONFIG");
     expect(html).toContain("쉼표 경계 구제");
