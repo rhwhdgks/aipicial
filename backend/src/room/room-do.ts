@@ -76,9 +76,12 @@ interface RoomRow extends Record<string, SqlStorageValue> {
 }
 
 const PROTOTYPE_ROUND_DEADLINE_PRIORITY = 50;
+const PROTOTYPE_HOST_TRANSFER_PRIORITY = 49;
+const PROTOTYPE_HOST_RECONNECT_GRACE_MS = 30_000;
 const PROTOTYPE_MIN_VALID_ANSWERS = 1;
 const PROTOTYPE_BAL_MIN_VALID_CHOICES = 3;
 const PROTOTYPE_BAL_CHOICE_DURATION_MS = 10_000;
+const PROTOTYPE_ANSWER_DURATION_MS = 30_000;
 
 interface DueEventRow extends Record<string, SqlStorageValue> {
   stable_due_event_id: string;
@@ -361,7 +364,8 @@ export class RoomDurableObject extends DurableObject<Env> {
             WHERE visibility_state IN (?, ?, ?)
               AND age_access_valid = 1
               AND base_consent_valid = 1
-              AND service_access_valid = 1`,
+              AND service_access_valid = 1
+              AND (membership IS NULL OR membership NOT IN ('LEFT', 'KICKED'))`,
           ...ACTIVE_STAGED_VISIBILITY_STATES,
         )
         .toArray()[0]?.count;
@@ -900,8 +904,12 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (visible !== 1) return "NOT_VISIBLE" as const;
       const duplicate = this.ctx.storage.sql
         .exec<{ count: number }>(
-          `SELECT COUNT(*) AS count FROM session_admissions
-            WHERE prototype_display_name = ? AND participant_id != ?`,
+          `SELECT COUNT(*) AS count
+             FROM session_admissions a
+             JOIN participants p ON p.participant_id = a.participant_id
+            WHERE a.prototype_display_name = ? AND a.participant_id != ?
+              AND p.visibility_state = 'VISIBLE'
+              AND p.membership NOT IN ('LEFT', 'KICKED')`,
           displayName,
           input.participantId,
         )
@@ -916,6 +924,12 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec(
         `INSERT OR IGNORE INTO prototype_scores(participant_id, total_stars)
          VALUES (?, 0)`,
+        input.participantId,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET host_participant_id = COALESCE(host_participant_id, ?)
+          WHERE singleton_id = 1`,
         input.participantId,
       );
       this.ctx.storage.sql.exec(
@@ -937,6 +951,67 @@ export class RoomDurableObject extends DurableObject<Env> {
     return this.prototypeSnapshot(participantId);
   }
 
+  async leavePrototypeRoom(input: {
+    participantId: string;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const participant = this.ctx.storage.sql
+        .exec<{ membership: string | null }>(
+          `SELECT membership FROM participants
+            WHERE participant_id = ? AND visibility_state = 'VISIBLE'`,
+          input.participantId,
+        )
+        .toArray()[0];
+      if (participant === undefined) return { status: "NOT_VISIBLE" };
+      if (participant.membership === "LEFT") return { status: "LEFT" };
+      if (participant.membership !== "ACTIVE") return { status: "NOT_VISIBLE" };
+
+      const game = this.prototypeGame();
+      if (game.state === "FINAL_RESULTS") return { status: "INVALID_STATE" };
+      this.ctx.storage.sql.exec(
+        `UPDATE participants
+            SET membership = 'LEFT', presence = 'OFFLINE_EXPIRED', ready = 0
+          WHERE participant_id = ? AND membership = 'ACTIVE'`,
+        input.participantId,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
+        input.participantId,
+      );
+      if (game.host_participant_id === input.participantId) {
+        const nextHost = this.ctx.storage.sql
+          .exec<{ participant_id: string }>(
+            `SELECT participant_id FROM participants
+              WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+                AND age_access_valid = 1 AND base_consent_valid = 1
+                AND service_access_valid = 1 AND presence = 'CONNECTED'
+              ORDER BY join_order ASC LIMIT 1`,
+          )
+          .toArray()[0]?.participant_id ?? null;
+        this.ctx.storage.sql.exec(
+          "UPDATE prototype_game SET host_participant_id = ? WHERE singleton_id = 1",
+          nextHost,
+        );
+      }
+      this.bumpPrototypeVersion();
+      return { status: "LEFT" };
+    });
+    if (result.status === "LEFT") {
+      await this.broadcastPrototypeSnapshot();
+      for (const socket of this.ctx.getWebSockets()) {
+        const attachment = socket.deserializeAttachment() as
+          | { participantId?: string }
+          | null;
+        if (attachment?.participantId === input.participantId) {
+          socket.close(1000, "left room");
+        }
+      }
+    }
+    return result;
+  }
+
   async startPrototypeRound(input: {
     participantId: string;
     serverNowMs: number;
@@ -948,8 +1023,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" };
-      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
       const game = this.prototypeGame();
+      if (game.host_participant_id !== input.participantId) return { status: "NOT_HOST" };
       if (game.state !== "LOBBY" && game.state !== "RESULTS") {
         return { status: "INVALID_STATE" };
       }
@@ -957,6 +1032,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         .exec<{ participant_id: string; seat_ordinal: number }>(
           `SELECT participant_id, seat_ordinal FROM participants
             WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+              AND presence = 'CONNECTED'
             ORDER BY seat_ordinal`,
         )
         .toArray();
@@ -976,7 +1052,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       const selectedCardId = salCard?.id ?? balanceCard?.id;
       if (selectedCardId === undefined) throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
       const deadlineMs = input.serverNowMs + (
-        gameId === "BAL" ? PROTOTYPE_BAL_CHOICE_DURATION_MS : 20_000
+        gameId === "BAL" ? PROTOTYPE_BAL_CHOICE_DURATION_MS : PROTOTYPE_ANSWER_DURATION_MS
       );
       const requestedJudgeMode = this.prototypeRequestedJudgeMode();
       this.ctx.storage.sql.exec("DELETE FROM prototype_round_roster");
@@ -1045,8 +1121,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" };
-      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
       const game = this.prototypeGame();
+      if (game.host_participant_id !== input.participantId) return { status: "NOT_HOST" };
       if (game.state !== "RESULTS") return { status: "INVALID_STATE" };
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
@@ -1068,8 +1144,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" };
-      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
       const game = this.prototypeGame();
+      if (game.host_participant_id !== input.participantId) return { status: "NOT_HOST" };
       if (game.state === "FINAL_RESULTS") {
         return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
       }
@@ -1083,13 +1159,15 @@ export class RoomDurableObject extends DurableObject<Env> {
           display_name: string | null;
           seat_ordinal: number;
           total_stars: number | null;
+          membership: string;
         }>(
           `SELECT p.participant_id, a.prototype_display_name AS display_name,
-                  p.seat_ordinal, s.total_stars
+                  p.seat_ordinal, s.total_stars, p.membership
              FROM participants p
              JOIN session_admissions a ON a.participant_id = p.participant_id
              LEFT JOIN prototype_scores s ON s.participant_id = p.participant_id
-            WHERE p.visibility_state = 'VISIBLE' AND p.membership = 'ACTIVE'
+            WHERE p.visibility_state = 'VISIBLE'
+              AND p.membership IN ('ACTIVE', 'LEFT')
             ORDER BY COALESCE(s.total_stars, 0) DESC, p.seat_ordinal ASC`,
         )
         .toArray();
@@ -1103,13 +1181,15 @@ export class RoomDurableObject extends DurableObject<Env> {
         const competitionRank = totalStars === previousTotal ? previousRank : index + 1;
         this.ctx.storage.sql.exec(
           `INSERT INTO prototype_final_standings(
-            participant_id, display_name, seat_ordinal, total_stars, competition_rank
-          ) VALUES (?, ?, ?, ?, ?)`,
+            participant_id, display_name, seat_ordinal, total_stars,
+            competition_rank, left
+          ) VALUES (?, ?, ?, ?, ?, ?)`,
           score.participant_id,
           score.display_name ?? `참가자 ${score.seat_ordinal}`,
           score.seat_ordinal,
           totalStars,
           competitionRank,
+          score.membership === "LEFT" ? 1 : 0,
         );
         previousTotal = totalStars;
         previousRank = competitionRank;
@@ -1239,7 +1319,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           serverNowMs,
         );
       } else {
-        const deadlineMs = serverNowMs + 20_000;
+        const deadlineMs = serverNowMs + PROTOTYPE_ANSWER_DURATION_MS;
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game
               SET state = 'ANSWERING', started_at_ms = ?, deadline_ms = ?
@@ -1360,7 +1440,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     if (currentGame.game_id === "BAL") {
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" };
-      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
+      if (currentGame.host_participant_id !== input.participantId) {
+        return { status: "NOT_HOST" };
+      }
       if (currentGame.state === "CHOOSING") {
         return this.advancePrototypeBalanceChoices(input.participantId, input.serverNowMs);
       }
@@ -1380,8 +1462,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       (): PrototypeActionResult | PreparedJudge => {
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" };
-      if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
       const game = this.prototypeGame();
+      if (game.host_participant_id !== input.participantId) return { status: "NOT_HOST" };
       if (game.state !== "ANSWERING" || game.game_id !== "SAL" || game.round_id === null) {
         return { status: "INVALID_STATE" };
       }
@@ -1565,8 +1647,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       (): PrototypeActionResult | PreparedBalanceJudge => {
         const actor = this.prototypeActor(input.participantId);
         if (actor === null) return { status: "NOT_VISIBLE" };
-        if (actor.seat_ordinal !== 1) return { status: "NOT_HOST" };
         const game = this.prototypeGame();
+        if (game.host_participant_id !== input.participantId) return { status: "NOT_HOST" };
         if (game.state !== "ANSWERING" || game.game_id !== "BAL" || game.round_id === null) {
           return { status: "INVALID_STATE" };
         }
@@ -1791,6 +1873,7 @@ export class RoomDurableObject extends DurableObject<Env> {
 
   async getDebugSnapshot(): Promise<DebugRoomSnapshot> {
     const room = this.readRoom();
+    const game = this.prototypeGame();
     const participants = this.ctx.storage.sql
       .exec<{
         participant_id: string;
@@ -1839,7 +1922,7 @@ export class RoomDurableObject extends DurableObject<Env> {
               logicalCloseAtMs: room.logical_close_at_ms,
               closeReason: room.close_reason,
               nextSeatOrdinal: room.next_seat_ordinal,
-              hostParticipantId: null,
+              hostParticipantId: game.host_participant_id,
               roomConnectionEpoch: room.room_connection_epoch,
             },
       participants: participants.map((participant) => ({
@@ -1879,21 +1962,17 @@ export class RoomDurableObject extends DurableObject<Env> {
       game.deadline_ms !== null &&
       game.deadline_ms <= serverNowMs
     ) {
-      const host = this.ctx.storage.sql
-        .exec<{ participant_id: string }>(
-          `SELECT participant_id FROM prototype_round_roster
-            WHERE round_id = ? AND seat_ordinal = 1 LIMIT 1`,
-          game.round_id,
-        )
-        .toArray()[0];
-      if (host !== undefined) {
+      if (game.host_participant_id !== null) {
         await this.judgePrototypeRound({
-          participantId: host.participant_id,
+          participantId: game.host_participant_id,
           serverNowMs,
         });
       }
     }
     await this.rescheduleAlarm();
+    if (this.env.ENVIRONMENT_MODE === "development") {
+      await this.broadcastPrototypeSnapshot();
+    }
   }
 
   async fetch(_request: Request): Promise<Response> {
@@ -1918,12 +1997,57 @@ export class RoomDurableObject extends DurableObject<Env> {
     ) {
       return new Response(null, { status: 403 });
     }
+    const previousSockets = this.ctx.getWebSockets(participantId);
+    const socketGeneration = this.ctx.storage.transactionSync(() => {
+      const participant = this.ctx.storage.sql
+        .exec<{ prototype_socket_generation: number }>(
+          `SELECT prototype_socket_generation FROM participants
+            WHERE participant_id = ? AND visibility_state = 'VISIBLE'
+              AND membership = 'ACTIVE'`,
+          participantId,
+        )
+        .toArray()[0];
+      if (participant === undefined) return null;
+      const nextGeneration = participant.prototype_socket_generation + 1;
+      this.ctx.storage.sql.exec(
+        `UPDATE participants
+            SET prototype_socket_generation = ?, presence = 'CONNECTED'
+          WHERE participant_id = ?`,
+        nextGeneration,
+        participantId,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
+        participantId,
+      );
+      const game = this.prototypeGame();
+      if (game.host_participant_id === null) {
+        const nextHost = this.ctx.storage.sql
+          .exec<{ participant_id: string }>(
+            `SELECT participant_id FROM participants
+              WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+                AND presence = 'CONNECTED'
+              ORDER BY join_order ASC LIMIT 1`,
+          )
+          .toArray()[0]?.participant_id ?? null;
+        this.ctx.storage.sql.exec(
+          "UPDATE prototype_game SET host_participant_id = ? WHERE singleton_id = 1",
+          nextHost,
+        );
+      }
+      this.bumpPrototypeVersion();
+      return nextGeneration;
+    });
+    if (socketGeneration === null) return new Response(null, { status: 403 });
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    server.serializeAttachment({ participantId });
+    server.serializeAttachment({ participantId, socketGeneration });
     this.ctx.acceptWebSocket(server, [participantId]);
-    server.send(JSON.stringify(this.prototypeSnapshot(participantId)));
+    for (const previous of previousSockets) previous.close(1000, "replaced");
+    await this.rescheduleAlarm();
+    await this.broadcastPrototypeSnapshot();
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -1932,6 +2056,69 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
+    const attachment = socket.deserializeAttachment() as
+      | { participantId?: string; socketGeneration?: number }
+      | null;
+    const participantId = attachment?.participantId;
+    const socketGeneration = attachment?.socketGeneration;
+    let changed = false;
+    if (participantId !== undefined && socketGeneration !== undefined) {
+      changed = this.ctx.storage.transactionSync(() => {
+        const participant = this.ctx.storage.sql
+          .exec<{
+            membership: string | null;
+            presence: string | null;
+            prototype_socket_generation: number;
+          }>(
+            `SELECT membership, presence, prototype_socket_generation
+               FROM participants
+              WHERE participant_id = ? AND visibility_state = 'VISIBLE'`,
+            participantId,
+          )
+          .toArray()[0];
+        if (
+          participant === undefined ||
+          participant.membership !== "ACTIVE" ||
+          participant.prototype_socket_generation !== socketGeneration
+        ) {
+          return false;
+        }
+        const serverNowMs = Date.now();
+        this.ctx.storage.sql.exec(
+          "UPDATE participants SET presence = 'DISCONNECTED_GRACE' WHERE participant_id = ?",
+          participantId,
+        );
+        const game = this.prototypeGame();
+        if (
+          game.state !== "FINAL_RESULTS" &&
+          game.host_participant_id === participantId
+        ) {
+          const room = this.readRoom();
+          this.ctx.storage.sql.exec(
+            `DELETE FROM due_events
+              WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
+            participantId,
+          );
+          this.insertDueEvent({
+            eventKind: "PROTOTYPE_HOST_TRANSFER",
+            scopeType: "PARTICIPANT",
+            scopeId: participantId,
+            generation: socketGeneration,
+            creationServerSeq: room?.server_seq ?? 0,
+            ordinal: 0,
+            dueAtMs: serverNowMs + PROTOTYPE_HOST_RECONNECT_GRACE_MS,
+            canonicalPriority: PROTOTYPE_HOST_TRANSFER_PRIORITY,
+            payload: {},
+          });
+        }
+        this.bumpPrototypeVersion();
+        return true;
+      });
+    }
+    if (changed) {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
     // 1005 means that the peer did not put a status code on the wire. It is a
     // reporting sentinel and cannot itself be sent in a close frame.
     const sendableCode = code === 1000 || (code >= 3_000 && code <= 4_999) ? code : 1000;
@@ -2042,6 +2229,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     deadline_ms: number | null;
     judge_mode: PrototypeSnapshot["judgeMode"];
     judge_model: string | null;
+    host_participant_id: string | null;
   } {
     const row = this.ctx.storage.sql
       .exec<{
@@ -2056,10 +2244,11 @@ export class RoomDurableObject extends DurableObject<Env> {
         deadline_ms: number | null;
         judge_mode: PrototypeSnapshot["judgeMode"];
         judge_model: string | null;
+        host_participant_id: string | null;
       }>(
         `SELECT state, round_number, round_id, game_id, prompt_text,
                 option_a, option_b, round_outcome, deadline_ms,
-                judge_mode, judge_model
+                judge_mode, judge_model, host_participant_id
            FROM prototype_game WHERE singleton_id = 1`,
       )
       .toArray()[0];
@@ -2079,10 +2268,12 @@ export class RoomDurableObject extends DurableObject<Env> {
         total_stars: number | null;
         answer_submitted: number;
         choice_submitted: number;
+        membership: string;
+        presence: string;
       }>(
         `SELECT p.participant_id,
                 a.prototype_display_name AS display_name,
-                p.seat_ordinal, s.total_stars,
+                p.seat_ordinal, s.total_stars, p.membership, p.presence,
                 CASE WHEN pa.participant_id IS NULL THEN 0 ELSE 1 END AS answer_submitted,
                 CASE WHEN pc.participant_id IS NULL THEN 0 ELSE 1 END AS choice_submitted
            FROM participants p
@@ -2106,9 +2297,10 @@ export class RoomDurableObject extends DurableObject<Env> {
             seat_ordinal: number;
             total_stars: number;
             competition_rank: number;
+            left: number;
           }>(
             `SELECT participant_id, display_name, seat_ordinal,
-                    total_stars, competition_rank
+                    total_stars, competition_rank, left
                FROM prototype_final_standings
               ORDER BY competition_rank ASC, seat_ordinal ASC`,
           )
@@ -2119,6 +2311,7 @@ export class RoomDurableObject extends DurableObject<Env> {
             seatOrdinal: row.seat_ordinal,
             totalStars: row.total_stars,
             competitionRank: row.competition_rank,
+            left: row.left === 1,
           }))
       : (() => {
           const sorted = [...participants].sort(
@@ -2139,6 +2332,7 @@ export class RoomDurableObject extends DurableObject<Env> {
               seatOrdinal: row.seat_ordinal,
               totalStars,
               competitionRank,
+              left: row.membership === "LEFT",
             };
           });
         })();
@@ -2274,7 +2468,9 @@ export class RoomDurableObject extends DurableObject<Env> {
         participantId: row.participant_id,
         displayName: row.display_name ?? `참가자 ${row.seat_ordinal}`,
         seatOrdinal: row.seat_ordinal,
-        isHost: row.seat_ordinal === 1,
+        isHost: game.host_participant_id === row.participant_id,
+        left: row.membership === "LEFT",
+        connected: row.presence === "CONNECTED",
         totalStars: row.total_stars ?? 0,
         submitted: game.state === "CHOOSING"
           ? row.choice_submitted === 1
@@ -2407,6 +2603,43 @@ export class RoomDurableObject extends DurableObject<Env> {
         // The durable due-event is the wake-up authority. The alarm handler
         // performs scoring after this transaction so WebSocket broadcast and
         // alarm rescheduling stay outside the SQLite transaction.
+      } else if (
+        event.event_kind === "PROTOTYPE_HOST_TRANSFER" &&
+        event.canonical_priority === PROTOTYPE_HOST_TRANSFER_PRIORITY
+      ) {
+        const disconnectedHost = this.ctx.storage.sql
+          .exec<{
+            membership: string | null;
+            presence: string | null;
+            prototype_socket_generation: number;
+          }>(
+            `SELECT membership, presence, prototype_socket_generation
+               FROM participants WHERE participant_id = ?`,
+            event.scope_id,
+          )
+          .toArray()[0];
+        const game = this.prototypeGame();
+        if (
+          disconnectedHost?.membership === "ACTIVE" &&
+          disconnectedHost.presence === "DISCONNECTED_GRACE" &&
+          disconnectedHost.prototype_socket_generation === event.generation &&
+          game.state !== "FINAL_RESULTS" &&
+          game.host_participant_id === event.scope_id
+        ) {
+          const nextHost = this.ctx.storage.sql
+            .exec<{ participant_id: string }>(
+              `SELECT participant_id FROM participants
+                WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+                  AND presence = 'CONNECTED' AND participant_id != ?
+                ORDER BY join_order ASC LIMIT 1`,
+              event.scope_id,
+            )
+            .toArray()[0]?.participant_id ?? null;
+          this.ctx.storage.sql.exec(
+            "UPDATE prototype_game SET host_participant_id = ? WHERE singleton_id = 1",
+            nextHost,
+          );
+        }
       } else {
         throw new Error("UNKNOWN_OR_MISPRIORITIZED_DUE_EVENT");
       }

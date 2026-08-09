@@ -46,7 +46,8 @@ const SCHEMA_STATEMENTS = [
     connection_attempt_id TEXT NOT NULL UNIQUE,
     session_lease_expires_at_ms INTEGER NOT NULL,
     created_at_ms INTEGER NOT NULL,
-    visible_at_ms INTEGER
+    visible_at_ms INTEGER,
+    prototype_socket_generation INTEGER NOT NULL DEFAULT 0
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS client_event_heads (
     actor_key TEXT PRIMARY KEY,
@@ -89,7 +90,8 @@ const SCHEMA_STATEMENTS = [
     option_b TEXT,
     round_outcome TEXT,
     judge_mode TEXT NOT NULL DEFAULT 'DETERMINISTIC_MOCK',
-    judge_model TEXT
+    judge_model TEXT,
+    host_participant_id TEXT
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_recent_cards (
     game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'BAL')),
@@ -140,7 +142,8 @@ const SCHEMA_STATEMENTS = [
     display_name TEXT NOT NULL,
     seat_ordinal INTEGER NOT NULL UNIQUE,
     total_stars INTEGER NOT NULL,
-    competition_rank INTEGER NOT NULL
+    competition_rank INTEGER NOT NULL,
+    left INTEGER NOT NULL CHECK (left IN (0, 1))
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_balance_results (
     round_id TEXT NOT NULL,
@@ -203,17 +206,49 @@ export function initializeRoomSchema(sql: SqlStorage): void {
   if (!prototypeColumns.has("round_outcome")) {
     sql.exec("ALTER TABLE prototype_game ADD COLUMN round_outcome TEXT");
   }
+  const addedHostParticipantId = !prototypeColumns.has("host_participant_id");
+  if (addedHostParticipantId) {
+    sql.exec("ALTER TABLE prototype_game ADD COLUMN host_participant_id TEXT");
+  }
+
+  const participantColumns = new Set(
+    sql
+      .exec<{ name: string }>("PRAGMA table_info(participants)")
+      .toArray()
+      .map((column) => column.name),
+  );
+  if (!participantColumns.has("prototype_socket_generation")) {
+    sql.exec(
+      "ALTER TABLE participants ADD COLUMN prototype_socket_generation INTEGER NOT NULL DEFAULT 0",
+    );
+  }
+
+  const finalStandingColumns = new Set(
+    sql
+      .exec<{ name: string }>("PRAGMA table_info(prototype_final_standings)")
+      .toArray()
+      .map((column) => column.name),
+  );
+  if (!finalStandingColumns.has("left")) {
+    sql.exec(
+      "ALTER TABLE prototype_final_standings ADD COLUMN left INTEGER NOT NULL DEFAULT 0 CHECK (left IN (0, 1))",
+    );
+  }
 
   const rows = sql
     .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
     .toArray();
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (3)");
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (4)");
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
-  } else if (rows[0]?.schema_version === 1 || rows[0]?.schema_version === 2) {
-    sql.exec("UPDATE schema_meta SET schema_version = 3");
-  } else if (rows[0]?.schema_version !== 3) {
+  } else if (
+    rows[0]?.schema_version === 1 ||
+    rows[0]?.schema_version === 2 ||
+    rows[0]?.schema_version === 3
+  ) {
+    sql.exec("UPDATE schema_meta SET schema_version = 4");
+  } else if (rows[0]?.schema_version !== 4) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 
@@ -222,4 +257,15 @@ export function initializeRoomSchema(sql: SqlStorage): void {
       singleton_id, state, round_number
     ) VALUES (1, 'LOBBY', 0)`,
   );
+  if (addedHostParticipantId) {
+    sql.exec(
+      `UPDATE prototype_game
+          SET host_participant_id = (
+            SELECT participant_id FROM participants
+             WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+             ORDER BY join_order ASC LIMIT 1
+          )
+        WHERE singleton_id = 1 AND host_participant_id IS NULL`,
+    );
+  }
 }

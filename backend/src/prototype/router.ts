@@ -149,7 +149,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|judge|lobby|end|ws)$/u.exec(url.pathname);
+  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
   if (actionMatch === null) return json({ error: "NOT_FOUND" }, 404);
   const roomCode = normalizePrototypeCode(actionMatch[1]!);
   const action = actionMatch[2]!;
@@ -228,10 +228,16 @@ export async function handlePrototypeRequest(
       result = await room.endPrototypeParty({
         participantId: auth.participantId,
       });
+    } else if (action === "leave") {
+      result = await room.leavePrototypeRoom({
+        participantId: auth.participantId,
+      });
     } else {
       return json({ error: "NOT_FOUND" }, 404);
     }
-    return result.status === "OK" ? json(result.snapshot) : json({ error: result.status }, 400);
+    if (result.status === "OK") return json(result.snapshot);
+    if (result.status === "LEFT") return json({ left: true });
+    return json({ error: result.status }, 400);
   } catch (error) {
     return publicError(error);
   }

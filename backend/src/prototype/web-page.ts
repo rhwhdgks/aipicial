@@ -63,7 +63,8 @@ export function prototypePage(): string {
     .button.ghost{width:auto;min-height:auto;margin:0;padding:10px 13px;background:var(--surface-3);box-shadow:none;color:#e8e3f5;font-size:12px}
     .button.dark{background:#292438;box-shadow:none}
     .button.end{margin-top:10px;border:1px solid rgba(255,83,124,.28);background:rgba(255,83,124,.07);box-shadow:none;color:#ffb3c3}
-    .room-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-6px 0 18px}
+    .room-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-6px 0 18px}
+    .room-actions{display:flex;align-items:center;gap:7px;margin-left:auto}
     .room-code-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.room-code{font-size:23px;font-weight:950;letter-spacing:.15em}
     .mock-note{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;padding:12px 14px;border:1px solid rgba(141,114,255,.25);border-radius:15px;background:rgba(141,114,255,.08);color:#c7bee7;font-size:12px;line-height:1.45}
     .mock-note.live{border-color:rgba(92,229,189,.28);background:rgba(92,229,189,.07);color:#b9eadb}.mock-note.fallback{border-color:rgba(255,214,107,.3);background:rgba(255,214,107,.07);color:#eadba8}
@@ -77,6 +78,7 @@ export function prototypePage(): string {
     .person-main{display:flex;align-items:center;min-width:0;gap:11px}.avatar{display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:13px;background:linear-gradient(145deg,#3a3154,#29223c);color:#f7f3ff;font-weight:950;font-size:14px}.avatar.a2{background:linear-gradient(145deg,#513148,#382333)}.avatar.a3{background:linear-gradient(145deg,#245247,#19382f)}.avatar.a4{background:linear-gradient(145deg,#50451e,#342d14)}
     .person-name{min-width:0}.person-name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.person-name small{display:block;margin-top:3px;color:var(--muted);font-size:10px}.host-tag{color:var(--yellow)}
     .person-state{display:flex;align-items:center;gap:7px;flex:none;color:var(--muted);font-size:11px;font-weight:850}.person-state i{width:7px;height:7px;border-radius:50%;background:#686173}.person-state.done{color:#a9f5dc}.person-state.done i{background:var(--mint);box-shadow:0 0 0 4px rgba(92,229,189,.08)}
+    .person-state.left{color:#8a8394}.person-state.left i{background:#4d4856}
     .star-total{color:var(--yellow);font-weight:900}
     .waiting-copy{margin:16px 0 0;color:var(--muted);font-size:12px;text-align:center}
     .game-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}.game-card{position:relative;padding:18px;border:1px solid var(--line);border-radius:21px;background:linear-gradient(145deg,#201b2d,#14111c);text-align:left;color:var(--text);overflow:hidden}.game-card:hover:not(:disabled){border-color:#66588a;transform:translateY(-1px)}.game-card strong{display:block;margin:8px 0 7px;font-size:19px}.game-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.45}.game-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:rgba(255,83,124,.13);font-size:18px}.game-card.balance .game-icon{background:rgba(92,229,189,.12)}.game-arrow{position:absolute;right:15px;top:15px;color:#7f7693;font-weight:900}
@@ -158,7 +160,7 @@ export function prototypePage(): string {
           <button id="copy" class="button ghost" aria-label="초대 링크 복사">링크 복사</button>
           <button id="share" class="button ghost" aria-label="초대 링크 공유">공유</button>
         </div>
-        <span id="connection" class="connection"><i></i><span>연결 중</span></span>
+        <div class="room-actions"><span id="connection" class="connection"><i></i><span>연결 중</span></span><button id="leave" class="button ghost">나가기</button></div>
       </div>
       <div id="game" aria-live="polite"></div>
     </section>
@@ -202,7 +204,7 @@ export function prototypePage(): string {
     function persistSession(){if(app.token&&app.code)sessionStorage.setItem('aipicial-session',JSON.stringify({token:app.token,code:app.code}))}
     function inviteUrl(){var url=new URL(location.origin+location.pathname);url.searchParams.set('room',app.code);return url.toString()}
     function expireSession(){
-      sessionStorage.removeItem('aipicial-session');app.token=null;app.snapshot=null;clearTimeout(app.reconnectTimer);
+      sessionStorage.removeItem('aipicial-session');app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);
       var socket=app.socket;app.socket=null;if(socket)socket.close();
       el('room').classList.add('hidden');el('landing').classList.remove('hidden');
       if(app.code)el('joinCode').value=app.code;setConnection(false);
@@ -227,6 +229,14 @@ export function prototypePage(): string {
         clearTimeout(app.reconnectTimer);await enter(data);
       }catch(e){app.busy=false;toast(e.message);render()}
     }
+    async function leaveRoom(){
+      if(!app.snapshot||app.busy||!window.confirm('이 방에서 나갈까요?'))return;
+      if(app.snapshot.state==='FINAL_RESULTS'){
+        expireSession();history.replaceState(null,'',location.pathname);return;
+      }
+      app.busy=true;el('leave').disabled=true;el('leave').textContent='나가는 중…';
+      try{await api('/dev/api/rooms/'+app.code+'/leave',{method:'POST',body:'{}'});expireSession();history.replaceState(null,'',location.pathname);toast('방에서 나왔어요. 같은 코드로 다시 들어갈 수 있어요.')}catch(e){app.busy=false;el('leave').disabled=false;el('leave').textContent='나가기';toast(e.message)}
+    }
     async function joinRoom(){
       var body=identity();if(!body||app.busy)return;
       var code=el('joinCode').value.trim().toUpperCase();
@@ -246,7 +256,7 @@ export function prototypePage(): string {
       app.socket=socket;setConnection(false);
       socket.onopen=function(){if(app.socket===socket){app.reconnectAttempt=0;setConnection(true)}};
       socket.onmessage=function(event){if(event.data==='PONG')return;try{app.snapshot=JSON.parse(event.data);render()}catch(_){}};
-      socket.onclose=function(){if(app.socket!==socket)return;app.socket=null;setConnection(false);var delay=Math.min(10000,800*Math.pow(2,app.reconnectAttempt++));app.reconnectTimer=setTimeout(async function(){if(!navigator.onLine)return;await poll();connect()},delay)};
+      socket.onclose=function(event){if(app.socket!==socket)return;if(event.reason==='replaced'){expireSession();toast('다른 창에서 같은 세션으로 연결해 이 창의 연결을 종료했어요.');return}app.socket=null;setConnection(false);var delay=Math.min(10000,800*Math.pow(2,app.reconnectAttempt++));app.reconnectTimer=setTimeout(async function(){if(!navigator.onLine)return;await poll();connect()},delay)};
       socket.onerror=function(){setConnection(false)};
     }
     async function poll(){if(!app.token)return;try{app.snapshot=await api('/dev/api/rooms/'+app.code+'/snapshot');render()}catch(e){if(e.message!=='UNAUTHORIZED')toast(e.message)}}
@@ -259,23 +269,26 @@ export function prototypePage(): string {
         var state=p.submitted?'<span class="person-state done"><i></i>'+doneLabel+'</span>':'<span class="person-state"><i></i>기다리는 중</span>';
         if(app.snapshot.state==='LOBBY')state='<span class="person-state done"><i></i>입장 완료</span>';
         if(showScore)state='<span class="star-total">★ '+p.totalStars+'</span>';
+        if(!p.connected)state='<span class="person-state"><i></i>재접속 대기</span>';
+        if(p.left)state='<span class="person-state left"><i></i>나감</span>';
         return '<div class="person"><div class="person-main"><span class="avatar a'+(((p.seatOrdinal-1)%4)+1)+'">'+esc(initial(p.displayName))+'</span><span class="person-name"><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' <small style="display:inline">(나)</small>':'')+'</b><small>'+p.seatOrdinal+'번 참가자 '+(p.isHost?'<span class="host-tag">· 방장</span>':'')+'</small></span></div>'+state+'</div>';
       }).join('')+'</div>';
     }
     function scoreboard(){
       var rows=app.snapshot.standings||[];
       if(!rows.length)return '<p class="waiting-copy">아직 확정된 점수가 없어요.</p>';
-      return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+'</b><span class="star-total">★ '+p.totalStars+'</span></div>'}).join('')+'</div>';
+      return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+(p.left?' · 나감':'')+'</b><span class="star-total">★ '+p.totalStars+'</span></div>'}).join('')+'</div>';
     }
     function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO AI</b><span>이번 판은 판정 조건이 성립하지 않아 Gemini를 호출하지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 답변에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
     function render(){
       var s=app.snapshot;if(!s)return;app.busy=false;
+      el('leave').disabled=false;el('leave').textContent='나가기';
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       if(s.state==='LOBBY'){
-        var enough=s.participants.length>=s.minimumPlayers;
+        var activeCount=s.participants.filter(function(p){return !p.left&&p.connected}).length;var enough=activeCount>=s.minimumPlayers;
         var salCard='<span class="game-icon">✦</span><span class="game-arrow">→</span><strong>이걸 살리네</strong><p>위기의 상황을 한 줄로 뒤집고 AI 순위를 받아요.</p>';
         var balCard='<span class="game-icon">⚖</span><span class="game-arrow">→</span><strong>AI 밸런스 재판</strong><p>A/B를 고르고 한 문장으로 내 선택을 변론해요.</p>';
-        html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+s.participants.length+'명이 모였어요</h2><p>'+(enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-s.participants.length)+'명 남았어요.')+'</p></div><span class="count-pill">'+s.participants.length+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,s.participants.length/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
+        html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+(enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.')+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="SAL" '+(enough?'':'disabled')+'>'+salCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
         else html+='<div class="game-card">'+salCard+'</div><div class="game-card balance">'+balCard+'</div>';
         html+='</div>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
@@ -345,7 +358,7 @@ export function prototypePage(): string {
     function updateTimer(){
       var timer=el('timer');if(!timer||!app.snapshot.deadlineMs)return;
       var remaining=Math.max(0,app.snapshot.deadlineMs-Date.now());var seconds=Math.ceil(remaining/1000);
-      var duration=app.snapshot.state==='CHOOSING'?10000:20000;
+      var duration=app.snapshot.state==='CHOOSING'?10000:30000;
       timer.textContent=seconds+'s';timer.style.setProperty('--progress',Math.min(1,remaining/duration));timer.classList.toggle('danger',seconds<=5);
       if(remaining===0){var judge=el('judge'),mine=me(),phaseKey=app.snapshot.roundId+':'+app.snapshot.state;var canAdvance=app.snapshot.gameId==='BAL'||submittedCount()>=(app.snapshot.minimumValidAnswers||1);if(canAdvance&&mine&&mine.isHost&&app.autoJudgeRound!==phaseKey){app.autoJudgeRound=phaseKey;if(judge){judge.disabled=false;judge.textContent='결과 공개 중…'}action('judge',null,judge,'결과 공개 중…')}}
     }
@@ -356,6 +369,7 @@ export function prototypePage(): string {
     function copyInvite(){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){el('copy').textContent='복사됨';toast('초대 링크를 복사했어요.');setTimeout(function(){el('copy').textContent='링크 복사'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}
     el('copy').onclick=copyInvite;
     el('share').onclick=function(){var link=inviteUrl();if(navigator.share)navigator.share({title:'AI피셜 초대',text:'AI피셜 방 '+app.code+'에 들어와!',url:link}).catch(function(error){if(error.name!=='AbortError')copyInvite()});else copyInvite()};
+    el('leave').onclick=leaveRoom;
     window.addEventListener('online',function(){setConnection(false);if(app.token){poll();connect()}});
     window.addEventListener('offline',function(){clearTimeout(app.reconnectTimer);setConnection(false)});
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&app.token){poll();connect()}});

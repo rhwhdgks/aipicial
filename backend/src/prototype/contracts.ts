@@ -18,6 +18,8 @@ export interface PrototypeParticipantView {
   readonly displayName: string;
   readonly seatOrdinal: number;
   readonly isHost: boolean;
+  readonly left: boolean;
+  readonly connected: boolean;
   readonly totalStars: number;
   readonly submitted: boolean;
 }
@@ -28,6 +30,7 @@ export interface PrototypeStandingView {
   readonly seatOrdinal: number;
   readonly totalStars: number;
   readonly competitionRank: number;
+  readonly left: boolean;
 }
 
 export interface PrototypeSalResultView {
@@ -100,6 +103,7 @@ export interface PrototypeSnapshot {
 
 export type PrototypeActionResult =
   | { readonly status: "OK"; readonly snapshot: PrototypeSnapshot }
+  | { readonly status: "LEFT" }
   | {
       readonly status:
         | "NOT_VISIBLE"
