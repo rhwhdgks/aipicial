@@ -31,7 +31,7 @@ struct ResultsView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(store.isBusy)
                 } else if snapshot.me?.isHost == true {
-                    if let game = snapshot.gameId {
+                    if let game = snapshot.gameId, GameID.activeCases.contains(game) {
                         Button("같은 게임 한 판 더") {
                             Task { await store.start(game) }
                         }

@@ -135,7 +135,7 @@ export function prototypePage(): string {
     <section id="landing">
       <p class="eyebrow">브라우저 프로토타입</p>
       <h1 class="hero">한 줄이면 충분해.<br><span>나머진 AI피셜.</span></h1>
-      <p class="lead">사진 한 장 연기, 지옥의 밸런스게임, 그리고 딸기당근수박참외메론. AI 판정과 실시간 리듬을 한 방에서 즐겨요.</p>
+      <p class="lead">사진 한 장 연기와 지옥의 밸런스게임. 두 가지 AI 판정 게임을 한 방에서 즐겨요.</p>
       <div class="steps" aria-label="게임 방법">
         <div class="step"><b>01</b><span>방을 만들고<br>코드를 공유</span></div>
         <div class="step"><b>02</b><span>하고 싶은<br>게임 선택</span></div>
@@ -286,7 +286,7 @@ export function prototypePage(): string {
       return '<div class="people">'+app.snapshot.participants.map(function(p){
         var doneLabel=app.snapshot.state==='CHOOSING'?'선택 완료':app.snapshot.state==='VOTING'||app.snapshot.state==='RUNOFF'?'투표 완료':app.snapshot.gameId==='ACT'||app.snapshot.gameId==='LIAR'?'촬영 완료':'제출 완료';
         var state=p.submitted?'<span class="person-state done"><i></i>'+doneLabel+'</span>':'<span class="person-state"><i></i>기다리는 중</span>';
-        if(app.snapshot.state==='LOBBY')state=p.ready?'<span class="person-state done"><i></i>리듬 준비</span>':'<span class="person-state"><i></i>입장 완료</span>';
+        if(app.snapshot.state==='LOBBY')state='<span class="person-state"><i></i>입장 완료</span>';
         if(showScore)state='<span class="star-total">'+p.totalStars+'점</span>';
         if(!p.connected)state='<span class="person-state"><i></i>재접속 대기</span>';
         if(p.left)state='<span class="person-state left"><i></i>나감</span>';
@@ -510,15 +510,14 @@ export function prototypePage(): string {
       if(app.rhythm){renderRhythmPractice();return}
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       if(s.state==='LOBBY'){
-        var activePlayers=s.participants.filter(function(p){return !p.left&&p.connected}),activeCount=activePlayers.length;var enough=activeCount>=s.minimumPlayers,allRhythmReady=activePlayers.length>0&&activePlayers.every(function(p){return p.ready});
+        var activePlayers=s.participants.filter(function(p){return !p.left&&p.connected}),activeCount=activePlayers.length;var enough=activeCount>=s.minimumPlayers;
         var actCard='<span class="game-icon">◉</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>같은 순간을 사진 한 장으로 연기하고 표현력을 겨뤄요.</p>';
         var balCard='<span class="game-icon">⚖</span><span class="game-arrow">→</span><strong>지옥의 밸런스게임</strong><p>2명부터 서로 다른 선택을 변론해 AI 판정을 받아요. 혼자서는 흐름을 연습할 수 있어요.</p>';
-        var rhythmCard='<span class="game-icon">🍓</span><span class="game-arrow">→</span><strong>딸기당근수박참외메론</strong><p>모두 같은 박자를 보고, 자기 차례에만 과일을 눌러요.</p>';
         var lobbyGuide=activeCount===1?'혼자 테스트 중이에요. 한 명만 더 오면 실제 대결이 가능해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
         html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
-        if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card rhythm" data-game="RHY" '+(enough&&allRhythmReady?'':'disabled')+'>'+rhythmCard+'</button>';
-        else html+='<div class="game-card">'+actCard+'</div><div class="game-card balance">'+balCard+'</div><div class="game-card rhythm">'+rhythmCard+'</div>';
-        html+='</div><div class="locked" style="margin-top:14px;padding:17px"><h3>리듬게임 준비 '+activePlayers.filter(function(p){return p.ready}).length+' / '+activeCount+'</h3><p>소리를 켠 뒤 준비를 눌러주세요. 모든 휴대전화가 같은 박자를 재생합니다.</p><button id="rhythmReady" class="button '+(mine.ready?'dark':'violet')+'">'+(mine.ready?'준비 취소':'리듬게임 준비')+'</button></div><details class="rhythm-help"><summary>딸기당근수박참외메론 게임 방법</summary><p><strong>딸기 → 당근 → 수박 → 참외 → 메론</strong> 순서를 기억하세요. 과일 위치는 게임을 시작할 때 한 번 섞이고 그 판이 끝날 때까지 유지됩니다. 첫 4박 카운트가 끝나면 정답을 보여주지 않는 박자판에 맞춰 바로 과일을 누릅니다. 첫 실패자는 -1점이며 방장이 다시 시작합니다. 난이도 1→8→1을 완주할 때마다 100→110→120→130 BPM으로 빨라집니다.</p></details>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
+        if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
+        else html+='<div class="game-card">'+actCard+'</div><div class="game-card balance">'+balCard+'</div>';
+        html+='</div>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }
       if(s.state==='CHOOSING'){
         var chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();
@@ -599,7 +598,7 @@ export function prototypePage(): string {
           html+='<div class="verdict"><div class="verdict-icon">⚖</div><span class="micro-label">AI BALANCE VERDICT</span><h2>'+outcomeTitle+'</h2><p>'+outcomeText+'</p></div>';
           html+='<div class="panel">'+(s.roundOutcome==='BAL_AI_CHALLENGE'&&s.prompt?'<div class="locked" style="margin-bottom:20px;text-align:left"><span class="micro-label">AI OPPONENT</span><h3>반대편이 내민 주장</h3><p>“'+esc(s.prompt)+'”</p></div>':'')+'<div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>'+(s.roundOutcome==='BAL_AI_CHALLENGE'?'AI를 상대한 반박 순위':'각 진영의 변론')+'</h2></div></div>'+(s.results.length?'<div class="result-list">'+s.results.map(function(r){return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div><div class="result-meta"><span class="side-chip '+(r.side==='B'?'side-b':'')+'">'+r.side+' 진영</span>'+(r.isRepresentative?'<span class="rep-chip">'+(s.roundOutcome==='BAL_AI_CHALLENGE'?'최우수 반박':'대표 변론')+'</span>':'')+'</div><b style="display:block;margin-top:8px">'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">+'+r.stars+'점</span></div><div class="answer">“'+esc(r.argument)+'”</div><div class="scoreline"><span class="chip">설득 '+r.persuasive+'</span><span class="chip">반박 난도 '+r.hardToRebut+'</span><span class="chip">새 관점 '+r.novelAngle+'</span><span class="chip">간결 '+r.concisePoint+'</span><span class="chip total">총 '+r.total+'</span></div><div class="feedback">'+esc(r.feedback)+'</div></div>'}).join('')+'</div>':'<p class="waiting-copy">공개할 유효 변론이 없어요.</p>');
         }
-        if(host)html+='<div class="result-actions"><button class="button" data-game="'+s.gameId+'">같은 게임 한 판 더</button><button id="lobby" class="button dark">다른 게임 고르기</button></div><button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>';
+        if(host)html+='<div class="result-actions">'+(s.gameId==='ACT'||s.gameId==='BAL'?'<button class="button" data-game="'+s.gameId+'">같은 게임 한 판 더</button>':'')+'<button id="lobby" class="button dark">다른 게임 고르기</button></div><button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>';
         else html+='<p class="waiting-copy">방장이 다음 게임을 준비하고 있어요.</p>';
         html+='</div><div class="panel soft"><div class="section-head"><div><span class="micro-label">TOTAL</span><h2 style="font-size:22px">누적 순위</h2></div></div>'+scoreboard()+'</div>';
       }

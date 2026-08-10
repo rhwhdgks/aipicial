@@ -1,7 +1,6 @@
 ENVIRONMENT_MODE=development
-PROTOTYPE_ACCESS_MODE=private
 SESSION_RECEIPT_HMAC_KEY=replace-with-at-least-32-random-bytes
 PROTOTYPE_JUDGE_MODE=gemini
 PROTOTYPE_GEMINI_MODEL=gemini-3.5-flash-lite
+PROTOTYPE_ENABLED_GAME_IDS=ACT,BAL
 GEMINI_API_KEY=replace-with-google-ai-studio-auth-key
-PROTOTYPE_ACCESS_KEY=replace-with-private-playtest-password

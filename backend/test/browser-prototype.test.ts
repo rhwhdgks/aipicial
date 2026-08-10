@@ -117,8 +117,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('<button class="game-card" data-game="ACT"');
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
     expect(html).toContain("지옥의 밸런스게임");
-    expect(html).toContain("딸기당근수박참외메론");
-    expect(html).toContain('data-game="RHY"');
+    expect(html).not.toContain("<strong>딸기당근수박참외메론</strong>");
+    expect(html).not.toContain('data-game="RHY"');
+    expect(html).not.toContain('id="rhythmReady"');
+    expect(html).not.toContain("<summary>딸기당근수박참외메론 게임 방법</summary>");
     expect(html).toContain("function rhythmTap(fruitId)");
     expect(html).toContain("function rhythmMultiplayerTap(fruitId)");
     expect(html).toContain("function rhythmFruitSound(id)");
@@ -126,9 +128,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("function syncRhythmMultiplayer()");
     expect(html).toContain("RHYTHM_CONFIG");
     expect(html).toContain("쉼표 경계 구제");
-    expect(html).toContain("첫 4박 카운트가 끝나면");
+    expect(html).not.toContain("첫 4박 카운트가 끝나면");
     expect(html).toContain("function rhythmGameLayout()");
-    expect(html).toContain("게임을 시작할 때 한 번 섞이고");
+    expect(html).not.toContain("게임을 시작할 때 한 번 섞이고");
     expect(html).not.toContain("function rhythmFixedLayout()");
     expect(html).toContain("1인 연습은 감점하지 않아요");
     expect(html).not.toContain("AI 밸런스 재판");
@@ -156,7 +158,7 @@ describe("browser multiplayer prototype", () => {
       restrictedEnv,
     );
 
-    for (const removedGameId of ["SAL", "LIAR"]) {
+    for (const removedGameId of ["SAL", "LIAR", "RHY"]) {
       const response = await start(removedGameId);
       expect(response?.status).toBe(400);
       await expect(response?.json()).resolves.toEqual({ error: "INVALID_GAME" });

@@ -9,7 +9,7 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    static let activeCases: [GameID] = [.acting, .balance, .rhythm]
+    static let activeCases: [GameID] = [.acting, .balance]
 
     var title: String {
         switch self {

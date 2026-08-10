@@ -9,14 +9,6 @@ struct LobbyView: View {
         snapshot.participants.filter { !$0.left && $0.connected }
     }
 
-    private var allRhythmReady: Bool {
-        !activeParticipants.isEmpty && activeParticipants.allSatisfy(\.ready)
-    }
-
-    private var readyCount: Int {
-        activeParticipants.filter(\.ready).count
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -66,8 +58,6 @@ struct LobbyView: View {
                     }
                 }
 
-                rhythmReadyPanel
-
                 if snapshot.me?.isHost == true {
                     Text("게임 고르기").font(.title2.bold())
                     GameStartButton(
@@ -80,15 +70,6 @@ struct LobbyView: View {
                         icon: "scale.3d",
                         description: "극단적인 선택을 한 문장으로 변론하고 AI 판정을 받아요."
                     ) { await store.start(.balance) }
-                    GameStartButton(
-                        game: .rhythm,
-                        icon: "metronome.fill",
-                        description: "모두 같은 박자를 보고 자기 차례에만 과일을 눌러요.",
-                        disabled: !allRhythmReady
-                    ) {
-                        await store.start(.rhythm)
-                    }
-
                     Button("게임 끝내고 최종 순위 보기", role: .destructive) {
                         confirmsEndParty = true
                     }
@@ -97,13 +78,6 @@ struct LobbyView: View {
                 } else {
                     Text("방장이 게임을 고르면 모두 동시에 넘어가요.")
                         .foregroundStyle(.secondary)
-                }
-
-                DisclosureGroup("딸기당근수박참외메론 게임 방법") {
-                    Text("딸기 → 당근 → 수박 → 참외 → 메론 순서를 기억하세요. 과일 위치는 게임 시작 때 한 번 섞이고 그 판이 끝날 때까지 유지됩니다. 첫 4박 뒤 바로 시작하며, 첫 실패자는 -1점입니다. 난이도 1→8→1을 완주할 때마다 100→110→120→130 BPM으로 빨라집니다.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 8)
                 }
             }
             .padding(20)
@@ -128,38 +102,17 @@ struct LobbyView: View {
                 .background(.pink.opacity(0.25), in: Circle())
             VStack(alignment: .leading) {
                 Text(participant.displayName).font(.headline)
-                Text(participant.connected ? "접속 중" : "재접속 대기")
+                Text(participant.connected ? "입장 완료" : "재접속 대기")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if participant.ready {
-                Text("리듬 준비").font(.caption).foregroundStyle(.green)
-            }
             if participant.isHost { Text("방장").font(.caption.bold()) }
         }
         .padding(12)
         .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private var rhythmReadyPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("리듬게임 준비 \(readyCount) / \(activeParticipants.count)")
-                .font(.headline)
-            Text("소리를 켠 뒤 준비해주세요. 모든 휴대전화가 같은 박자를 재생해요.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Button(snapshot.me?.ready == true ? "준비 취소" : "리듬게임 준비") {
-                Task { await store.setRhythmReady(!(snapshot.me?.ready ?? false)) }
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(snapshot.me?.ready == true ? .gray : .purple)
-            .disabled(store.isBusy)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
-    }
 }
 
 private struct GameStartButton: View {
@@ -191,7 +144,7 @@ private struct GameStartButton: View {
             .padding(.vertical, 8)
         }
         .buttonStyle(.borderedProminent)
-        .tint(game == .rhythm ? .green : game == .balance ? .purple : .pink)
+        .tint(game == .balance ? .purple : .pink)
         .disabled(disabled)
     }
 }

@@ -4,7 +4,7 @@ import XCTest
 
 final class ActiveGameParityTests: XCTestCase {
     func testNativeActiveGamesMatchBrowserPlaytest() {
-        XCTAssertEqual(GameID.activeCases, [.acting, .balance, .rhythm])
+        XCTAssertEqual(GameID.activeCases, [.acting, .balance])
     }
 
     func testNormalizesAndParsesBrowserInviteLinks() throws {
