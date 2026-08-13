@@ -1,6 +1,6 @@
 # 플레이테스트 메특
 
-이 문서는 `llmgame` 플레이테스트 Worker가 Cloudflare Analytics Engine에 기록하는 익명 운영 지표 v1의 계약이다. 데이터셋은 `aipicial_playtest_round_metrics_v1`, Worker binding은 `PLAYTEST_METRICS`다. 바인딩이 없는 로컬·production 설정에서는 기록을 건너뛰고 게임은 계속한다.
+이 문서는 `llmgame` 플레이테스트 Worker가 Cloudflare Analytics Engine에 기록할 익명 운영 지표 v1의 계약이다. 데이터셋은 `aipicial_playtest_round_metrics_v1`, Worker binding은 `PLAYTEST_METRICS`다. 현재 플레이테스트 배포는 Cloudflare 계정 활성화가 확인될 때까지 binding을 두지 않는다. 바인딩이 없는 환경에서는 기록을 건너뛰고 게임은 계속한다.
 
 ## 기록 원칙
 

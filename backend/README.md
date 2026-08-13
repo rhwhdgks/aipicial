@@ -25,8 +25,9 @@ WebSocket 로비와 게임 선택, `AI 연기대결`, `지옥의 밸런스게임
 차단하고, 다음 라운드부터 참가시킨다.
 방장은 아무도 입력하기 전 ACT/BAL 카드를 라운드당 한 번 교체할 수 있다.
 판정 결과는 `judged_at_ms + 3초`의 서버 경계를 공유해 낮은 점수부터 순차 공개한다.
-플레이테스트 배포는 Analytics Engine에 식별자 없는 라운드 운영 지표만 비동기로
-기록하며 필드 계약과 쿼리는 [`docs/PLAYTEST_METRICS.md`](../docs/PLAYTEST_METRICS.md)에 고정한다.
+플레이테스트 코드는 Analytics Engine binding이 있을 때만 식별자 없는 라운드 운영
+지표를 비동기로 기록한다. 현재 배포는 계정 활성화가 확인될 때까지 binding을 두지
+않으며, 필드 계약과 쿼리는 [`docs/PLAYTEST_METRICS.md`](../docs/PLAYTEST_METRICS.md)에 고정한다.
 이 경로는 `ENVIRONMENT_MODE=development`일 때만 존재하며 production config는
 `disabled`다. App Attest/실제 연령 증명 검증, production reconnect credential,
 개발 모드의 ACT/BAL 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을
