@@ -191,11 +191,9 @@ struct ResultsView: View {
                         Text("변론 미제출").font(.title3)
                     } else {
                         Text("“\(result.argument ?? "")”").font(.title3)
-                        Text("AI 평가 \(result.total ?? 0)/100")
-                            .font(.subheadline.bold())
                         scoreChips(result)
                     }
-                    Text(result.feedback ?? "").font(.footnote).foregroundStyle(.secondary)
+                    feedbackRow(result.feedback)
                 }
                 .padding(16)
                 .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
@@ -249,9 +247,7 @@ struct ResultsView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         scoreChips(result)
-                        Text(result.feedback ?? "")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        feedbackRow(result.feedback)
                     }
                 }
                 .padding(16)
@@ -284,28 +280,47 @@ struct ResultsView: View {
 
     private func scoreChips(_ result: GameResult) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
+            HStack(alignment: .center, spacing: 8) {
                 if snapshot.gameId == .balance {
                     chip("설득", result.persuasive)
                     chip("반박", result.hardToRebut)
                     chip("새 관점", result.novelAngle)
                     chip("간결", result.concisePoint)
+                    chip("AI 평가", result.total, emphasized: true)
                 } else {
                     chip("전달", result.topicClear)
                     chip("표현", result.expression)
                     chip("재미", result.creativeFun)
-                    chip("총", result.total)
+                    chip("AI 평가", result.total, emphasized: true)
                 }
             }
         }
     }
 
-    private func chip(_ label: String, _ value: Int?) -> some View {
+    private func chip(_ label: String, _ value: Int?, emphasized: Bool = false) -> some View {
         Text("\(label) \(value ?? 0)")
-            .font(.caption2.bold())
+            .font(.caption.bold())
+            .foregroundStyle(emphasized ? Color.primary : Color.secondary)
             .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .frame(minHeight: 28)
             .background(.white.opacity(0.10), in: Capsule())
+    }
+
+    @ViewBuilder
+    private func feedbackRow(_ feedback: String?) -> some View {
+        if let feedback, !feedback.isEmpty {
+            HStack(alignment: .center, spacing: 12) {
+                Text("AI 평가")
+                    .font(.caption.bold())
+                    .frame(height: 28)
+                    .padding(.horizontal, 8)
+                    .overlay(Capsule().stroke(Color.secondary.opacity(0.45)))
+                Text(feedback)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 
     private var balanceOutcomeTitle: String {

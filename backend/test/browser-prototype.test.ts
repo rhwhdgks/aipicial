@@ -141,6 +141,11 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("전·후면 전환");
     expect(html).toContain("사진 처리 자세히");
     expect(html).toContain("결과에서 같은 방에 최대 15초만 보여요");
+    expect(html).toContain('.feedback{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center');
+    expect(html).toContain('font-size:var(--text-sm);font-weight:650');
+    expect(html).toContain('.feedback:before{content:"AI 평가"');
+    expect(html).toContain('.scoreline{display:flex;align-items:center');
+    expect(html).toContain('min-height:28px');
     expect(html).not.toContain("카메라 영상은 기기 안에서만 미리 봅니다");
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain('<button class="game-card" data-game="ACT"');
