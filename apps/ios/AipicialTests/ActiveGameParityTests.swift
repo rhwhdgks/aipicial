@@ -43,11 +43,11 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertEqual(snapshot.requiredSubmissionCount, 1)
     }
 
-    func testDecodesBalanceAIChallengeSnapshot() throws {
+    func testDecodesBalanceOpinionSnapshot() throws {
         let snapshot = try decode(
             gameId: "BAL",
             state: "ANSWERING",
-            prompt: "차라리 매일 솔직하게 말하는 편이 덜 지친다.",
+            prompt: nil,
             deadlineMs: 1_786_286_030_000,
             optionA: "평생 거짓말 못 하기",
             optionB: "평생 진실 말 못 하기",
@@ -57,18 +57,11 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertEqual(snapshot.gameId, .balance)
         XCTAssertEqual(snapshot.state, .answering)
         XCTAssertEqual(snapshot.myChoice, .a)
-        XCTAssertNotNil(snapshot.prompt)
+        XCTAssertNil(snapshot.prompt)
         XCTAssertNil(snapshot.balanceJudgeStage)
     }
 
-    func testDecodesBalanceJudgeStageWhenPromptCannotDistinguishIt() throws {
-        let preparingOpponent = try decode(
-            gameId: "BAL",
-            state: "JUDGING",
-            prompt: nil,
-            deadlineMs: 1_786_286_030_000,
-            balanceJudgeStage: "OPPONENT"
-        )
+    func testDecodesBalanceVerdictStage() throws {
         let judgingVerdict = try decode(
             gameId: "BAL",
             state: "JUDGING",
@@ -77,9 +70,7 @@ final class ActiveGameParityTests: XCTestCase {
             balanceJudgeStage: "VERDICT"
         )
 
-        XCTAssertNil(preparingOpponent.prompt)
         XCTAssertNil(judgingVerdict.prompt)
-        XCTAssertEqual(preparingOpponent.balanceJudgeStage, "OPPONENT")
         XCTAssertEqual(judgingVerdict.balanceJudgeStage, "VERDICT")
     }
 
@@ -181,12 +172,12 @@ final class ActiveGameParityTests: XCTestCase {
         let snapshot = try decode(
             gameId: "BAL",
             state: "RESULTS",
-            prompt: "반대 선택도 충분히 예측 가능해서 마음이 편하다.",
+            prompt: nil,
             deadlineMs: 1_786_286_030_000,
             optionA: "완벽한 계획 여행",
             optionB: "완전한 무계획 여행",
             myChoice: "A",
-            roundOutcome: "BAL_AI_CHALLENGE",
+            roundOutcome: "BAL_UNANIMOUS",
             balanceIsPractice: true
         )
 

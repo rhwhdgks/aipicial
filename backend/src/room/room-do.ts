@@ -13,9 +13,7 @@ import {
 import {
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
-  generateBalanceOpponentWithGemini,
   judgeActPhotoWithGemini,
-  judgeBalanceRebuttalsWithGemini,
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
@@ -106,7 +104,6 @@ const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 45_000;
 const PROTOTYPE_ACT_REVEAL_DURATION_MS = 15_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 3;
 const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
-const PROTOTYPE_BAL_OPPONENT_JUDGE_TIMEOUT_MS = 12_000;
 const PROTOTYPE_BAL_VERDICT_JUDGE_TIMEOUT_MS = 15_000;
 const PROTOTYPE_LIAR_DISCUSSION_DURATION_MS = 30_000;
 const PROTOTYPE_LIAR_VOTE_DURATION_MS = 10_000;
@@ -142,11 +139,6 @@ function prototypeHash(value: string): number {
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash;
-}
-
-function prototypeBalanceOpponentArgument(opponentOption: string): string {
-  const shortenedOption = [...opponentOption.normalize("NFC")].slice(0, 42).join("");
-  return `${shortenedOption} 쪽은 포기할 것이 적고 실제로 얻는 이점이 더 분명하다.`;
 }
 
 function prototypeScore(answer: string): {
@@ -2186,7 +2178,6 @@ export class RoomDurableObject extends DurableObject<Env> {
     roundId: string;
     roundNumber: number;
     serverNowMs: number;
-    prompt: string | null;
     judgeMode: "DETERMINISTIC_MOCK" | "DETERMINISTIC_MOCK_FALLBACK";
   }): void {
     const deadlineMs = input.serverNowMs + PROTOTYPE_ANSWER_DURATION_MS;
@@ -2202,7 +2193,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           SET state = 'ANSWERING', prompt_text = ?, started_at_ms = ?, deadline_ms = ?,
               judge_mode = ?, judge_model = NULL
         WHERE singleton_id = 1 AND round_id = ?`,
-      input.prompt,
+      null,
       input.serverNowMs,
       deadlineMs,
       input.judgeMode,
@@ -2221,50 +2212,21 @@ export class RoomDurableObject extends DurableObject<Env> {
       payload: {
         roundId: input.roundId,
         phase: "ANSWERING",
-        mode: input.prompt === null ? "SPLIT" : "AI_OPPONENT_FALLBACK",
+        mode: "OPINION_SCORING",
       },
     });
   }
 
+  /** Converts an in-flight legacy opponent-generation event into the current opinion flow. */
   private recoverPrototypeBalanceOpponentWithinTransaction(input: {
     roundId: string;
     roundNumber: number;
     serverNowMs: number;
   }): void {
-    const game = this.prototypeGame();
-    const sides = this.ctx.storage.sql
-      .exec<{ side: PrototypeBalanceSide }>(
-        `SELECT DISTINCT side FROM prototype_balance_choices
-          WHERE round_id = ? ORDER BY side`,
-        input.roundId,
-      )
-      .toArray();
-    if (sides.length !== 1) {
-      this.ctx.storage.sql.exec(
-        `UPDATE prototype_game
-            SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
-                round_outcome = 'VOID_MIN_CHOICES',
-                judge_mode = 'DETERMINISTIC_MOCK_FALLBACK', judge_model = NULL
-          WHERE singleton_id = 1 AND round_id = ?`,
-        input.serverNowMs,
-        input.roundId,
-      );
-      this.ctx.storage.sql.exec(
-        `DELETE FROM due_events
-          WHERE event_kind IN ('PROTOTYPE_ROUND_DEADLINE',
-                               'PROTOTYPE_BAL_JUDGE_DEADLINE')
-            AND scope_id = ?`,
-        input.roundId,
-      );
-      return;
-    }
-    const unanimousSide = sides[0]!.side;
-    const opponentOption = unanimousSide === "A" ? game.option_b ?? "" : game.option_a ?? "";
     this.enterPrototypeBalanceAnsweringWithinTransaction({
       roundId: input.roundId,
       roundNumber: input.roundNumber,
       serverNowMs: input.serverNowMs,
-      prompt: prototypeBalanceOpponentArgument(opponentOption),
       judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
     });
   }
@@ -2329,14 +2291,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     const choiceSides = [...new Set(choices.map((choice) => choice.side))];
     const unanimousSide = choiceSides.length === 1 ? choiceSides[0]! : null;
     const scored = argumentsForRound.map((argument) => {
-      const score = prototypeBalanceScore(
-        unanimousSide === null
-          ? argument.answer_text
-          : `${game.prompt_text ?? ""}\n${argument.answer_text}`,
-      );
+      const score = prototypeBalanceScore(argument.answer_text);
       return { ...argument, ...score, participant_id: argument.participant_id };
     });
-    const aiChallengeMax = Math.max(...scored.map((row) => row.total));
+    const opinionMax = Math.max(...scored.map((row) => row.total));
     const sideMax = (side: PrototypeBalanceSide) => Math.max(
       ...scored.filter((row) => row.side === side).map((row) => row.total),
     );
@@ -2352,7 +2310,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const averageA = unanimousSide === null ? sideAverageHundredths("A") : null;
     const averageB = unanimousSide === null ? sideAverageHundredths("B") : null;
     const outcome: PrototypeRoundOutcome = unanimousSide !== null
-      ? "BAL_AI_CHALLENGE"
+      ? "BAL_UNANIMOUS"
       : averageA === averageB
         ? "BAL_TIE"
         : averageA! > averageB! ? "BAL_A_WINS" : "BAL_B_WINS";
@@ -2362,7 +2320,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const soloPractice = choices.length === 1;
     for (const entry of scored) {
       const isRepresentative = unanimousSide !== null
-        ? entry.total === aiChallengeMax
+        ? entry.total === opinionMax
         : entry.total === (entry.side === "A" ? maxA : maxB);
       const stars = soloPractice
         ? 0
@@ -2483,19 +2441,11 @@ export class RoomDurableObject extends DurableObject<Env> {
       );
       return true;
     }
-    const sides = [...new Set(choices.map((choice) => choice.side))];
-    const unanimousSide = sides.length === 1 ? sides[0]! : null;
-    const opponentOption = unanimousSide === "A"
-      ? game.option_b ?? ""
-      : unanimousSide === "B" ? game.option_a ?? "" : null;
     this.enterPrototypeBalanceAnsweringWithinTransaction({
       roundId: input.roundId,
       roundNumber: input.roundNumber,
       serverNowMs: input.serverNowMs,
-      prompt: opponentOption === null ? null : prototypeBalanceOpponentArgument(opponentOption),
-      judgeMode: opponentOption === null
-        ? "DETERMINISTIC_MOCK"
-        : "DETERMINISTIC_MOCK_FALLBACK",
+      judgeMode: "DETERMINISTIC_MOCK",
     });
     return true;
   }
@@ -2505,17 +2455,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     serverNowMs: number,
     systemAuthority = false,
   ): Promise<PrototypeActionResult> {
-    type PreparedUnanimousOpponent = {
-      readonly roundId: string;
-      readonly roundNumber: number;
-      readonly unanimousSide: PrototypeBalanceSide;
-      readonly chosenOption: string;
-      readonly opponentOption: string;
-      readonly judgeDeadlineMs: number;
-      readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
-    };
     const prepared = this.ctx.storage.transactionSync(
-      (): { readonly terminal: PrototypeActionResult } | PreparedUnanimousOpponent => {
+      (): { readonly terminal: PrototypeActionResult } => {
         const actor = this.prototypeActor(participantId);
         if (actor === null && !systemAuthority) {
           return { terminal: { status: "NOT_VISIBLE" } };
@@ -2561,217 +2502,26 @@ export class RoomDurableObject extends DurableObject<Env> {
             },
           };
         }
-        const sides = new Set(choices.map((choice) => choice.side));
-        if (sides.size !== 1) {
-          const deadlineMs = serverNowMs + PROTOTYPE_ANSWER_DURATION_MS;
-          this.ctx.storage.sql.exec(
-            `UPDATE prototype_game
-                SET state = 'ANSWERING', started_at_ms = ?, deadline_ms = ?,
-                    prompt_text = NULL
-              WHERE singleton_id = 1`,
-            serverNowMs,
-            deadlineMs,
-          );
-          const room = this.readRoom();
-          this.insertDueEvent({
-            eventKind: "PROTOTYPE_ROUND_DEADLINE",
-            scopeType: "PROTOTYPE_ROUND",
-            scopeId: game.round_id,
-            generation: game.round_number,
-            creationServerSeq: room?.server_seq ?? 0,
-            ordinal: 1,
-            dueAtMs: deadlineMs,
-            canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
-            payload: { roundId: game.round_id, phase: "ANSWERING" },
-          });
-          this.bumpPrototypeVersion();
-          return {
-            terminal: {
-              status: "OK",
-              snapshot: this.prototypeSnapshot(participantId)!,
-            },
-          };
-        }
-        const unanimousSide = choices[0]!.side;
-        const chosenOption = unanimousSide === "A" ? game.option_a ?? "" : game.option_b ?? "";
-        const opponentOption = unanimousSide === "A" ? game.option_b ?? "" : game.option_a ?? "";
-        const requestedMode = this.prototypeRequestedJudgeMode();
-        const judgeDeadlineMs = serverNowMs + PROTOTYPE_BAL_OPPONENT_JUDGE_TIMEOUT_MS;
-        this.ctx.storage.sql.exec(
-          `UPDATE prototype_game
-              SET state = 'JUDGING', deadline_ms = ?,
-                  judge_mode = ?, judge_model = ?
-            WHERE singleton_id = 1`,
-          judgeDeadlineMs,
-          requestedMode,
-          requestedMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
-        );
-        const room = this.readRoom();
-        this.insertDueEvent({
-          eventKind: "PROTOTYPE_BAL_JUDGE_DEADLINE",
-          scopeType: "PROTOTYPE_ROUND",
-          scopeId: game.round_id,
-          generation: game.round_number,
-          creationServerSeq: room?.server_seq ?? 0,
-          ordinal: 1,
-          dueAtMs: judgeDeadlineMs,
-          canonicalPriority: PROTOTYPE_BAL_JUDGE_DEADLINE_PRIORITY,
-          payload: { roundId: game.round_id, stage: "OPPONENT" },
+        this.enterPrototypeBalanceAnsweringWithinTransaction({
+          roundId: game.round_id,
+          roundNumber: game.round_number,
+          serverNowMs,
+          judgeMode: "DETERMINISTIC_MOCK",
         });
         this.bumpPrototypeVersion();
         return {
-          roundId: game.round_id,
-          roundNumber: game.round_number,
-          unanimousSide,
-          chosenOption,
-          opponentOption,
-          judgeDeadlineMs,
-          requestedMode,
+          terminal: {
+            status: "OK",
+            snapshot: this.prototypeSnapshot(participantId)!,
+          },
         };
       },
     );
-    if ("terminal" in prepared) {
-      if (prepared.terminal.status === "OK") {
-        await this.rescheduleAlarm();
-        await this.broadcastPrototypeSnapshot();
-      }
-      return prepared.terminal;
-    }
-
-    await this.rescheduleAlarm();
-    await this.broadcastPrototypeSnapshot();
-    const transmissionNowMs = Date.now();
-    const opponentLeaseActive = this.ctx.storage.transactionSync(() => {
-      const game = this.prototypeGame();
-      return game.state === "JUDGING" &&
-        game.game_id === "BAL" &&
-        game.round_id === prepared.roundId &&
-        game.round_number === prepared.roundNumber &&
-        game.deadline_ms === prepared.judgeDeadlineMs &&
-        transmissionNowMs < prepared.judgeDeadlineMs &&
-        (this.ctx.storage.sql
-          .exec<{ count: number }>(
-            `SELECT COUNT(*) AS count FROM due_events
-              WHERE event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE'
-                AND scope_id = ? AND generation = ? AND ordinal = 1
-                AND due_at_ms = ?`,
-            prepared.roundId,
-            prepared.roundNumber,
-            prepared.judgeDeadlineMs,
-          )
-          .toArray()[0]?.count ?? 0) === 1;
-    });
-    if (!opponentLeaseActive) {
-      const recovered = this.ctx.storage.transactionSync(() => {
-        const game = this.prototypeGame();
-        if (
-          game.state !== "JUDGING" || game.game_id !== "BAL" ||
-          game.round_id !== prepared.roundId || game.round_number !== prepared.roundNumber ||
-          game.deadline_ms !== prepared.judgeDeadlineMs ||
-          transmissionNowMs < prepared.judgeDeadlineMs
-        ) return false;
-        this.recoverPrototypeBalanceOpponentWithinTransaction({
-          roundId: prepared.roundId,
-          roundNumber: prepared.roundNumber,
-          serverNowMs: transmissionNowMs,
-        });
-        this.bumpPrototypeVersion();
-        return true;
-      });
-      if (recovered) {
-        await this.rescheduleAlarm();
-        await this.broadcastPrototypeSnapshot();
-        return { status: "OK", snapshot: this.prototypeSnapshot(participantId)! };
-      }
-      return { status: "INVALID_STATE" };
-    }
-    let opponentArgument = prototypeBalanceOpponentArgument(prepared.opponentOption);
-    let finalJudgeMode:
-      | "DETERMINISTIC_MOCK"
-      | "GEMINI_3_5_FLASH_LITE"
-      | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
-    if (
-      prepared.requestedMode === "GEMINI_PENDING" &&
-      this.env.GEMINI_API_KEY !== undefined &&
-      this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
-    ) {
-      try {
-        opponentArgument = await generateBalanceOpponentWithGemini({
-          apiKey: this.env.GEMINI_API_KEY,
-          model: PROTOTYPE_GEMINI_MODEL,
-          chosenOption: prepared.chosenOption,
-          opponentOption: prepared.opponentOption,
-        });
-        finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
-      } catch {
-        finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
-      }
-    } else if (prepared.requestedMode === "GEMINI_PENDING") {
-      finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
-    }
-
-    const answeringAtMs = Date.now();
-    const deadlineMs = answeringAtMs + PROTOTYPE_ANSWER_DURATION_MS;
-    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
-      const game = this.prototypeGame();
-      const completionNowMs = Date.now();
-      if (
-        game.state !== "JUDGING" || game.game_id !== "BAL" ||
-        game.round_id !== prepared.roundId || game.round_number !== prepared.roundNumber ||
-        game.deadline_ms !== prepared.judgeDeadlineMs
-      ) {
-        return { status: "INVALID_STATE" };
-      }
-      if (completionNowMs >= prepared.judgeDeadlineMs) {
-        this.recoverPrototypeBalanceOpponentWithinTransaction({
-          roundId: prepared.roundId,
-          roundNumber: prepared.roundNumber,
-          serverNowMs: completionNowMs,
-        });
-        this.bumpPrototypeVersion();
-        return { status: "OK", snapshot: this.prototypeSnapshot(participantId)! };
-      }
-      this.ctx.storage.sql.exec(
-        `DELETE FROM due_events
-          WHERE event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE' AND scope_id = ?`,
-        prepared.roundId,
-      );
-      this.ctx.storage.sql.exec(
-        `UPDATE prototype_game
-            SET state = 'ANSWERING', prompt_text = ?, started_at_ms = ?, deadline_ms = ?,
-                judge_mode = ?, judge_model = ?
-          WHERE singleton_id = 1`,
-        opponentArgument,
-        answeringAtMs,
-        deadlineMs,
-        finalJudgeMode,
-        finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
-      );
-      const room = this.readRoom();
-      this.insertDueEvent({
-        eventKind: "PROTOTYPE_ROUND_DEADLINE",
-        scopeType: "PROTOTYPE_ROUND",
-        scopeId: prepared.roundId,
-        generation: prepared.roundNumber,
-        creationServerSeq: room?.server_seq ?? 0,
-        ordinal: 1,
-        dueAtMs: deadlineMs,
-        canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
-        payload: {
-          roundId: prepared.roundId,
-          phase: "ANSWERING",
-          mode: "AI_OPPONENT",
-          unanimousSide: prepared.unanimousSide,
-        },
-      });
-      this.bumpPrototypeVersion();
-      return { status: "OK", snapshot: this.prototypeSnapshot(participantId)! };
-    });
-    if (result.status === "OK") {
+    if (prepared.terminal.status === "OK") {
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
     }
-    return result;
+    return prepared.terminal;
   }
 
   async submitPrototypeAnswer(input: {
@@ -4526,7 +4276,6 @@ export class RoomDurableObject extends DurableObject<Env> {
       readonly choices: readonly BalanceChoice[];
       readonly arguments: readonly BalanceArgument[];
       readonly unanimousSide: PrototypeBalanceSide | null;
-      readonly opponentArgument: string | null;
     };
     const prepared = this.ctx.storage.transactionSync(
       (): PrototypeActionResult | PreparedBalanceJudge => {
@@ -4552,7 +4301,6 @@ export class RoomDurableObject extends DurableObject<Env> {
         const choiceCount = choicesForRound.length;
         const choiceSides = [...new Set(choicesForRound.map((choice) => choice.side))];
         const unanimousSide = choiceSides.length === 1 ? choiceSides[0]! : null;
-        const opponentArgument = unanimousSide === null ? null : game.prompt_text;
         const argumentsForRound = this.ctx.storage.sql
           .exec<BalanceArgument>(
             `SELECT a.participant_id, a.answer_text, c.side, r.seat_ordinal
@@ -4568,10 +4316,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (argumentsForRound.length < choiceCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
           return { status: "WAITING_FOR_ANSWERS" };
         }
-        if (
-          argumentsForRound.length < PROTOTYPE_MIN_VALID_ANSWERS ||
-          (unanimousSide !== null && opponentArgument === null)
-        ) {
+        if (argumentsForRound.length < PROTOTYPE_MIN_VALID_ANSWERS) {
           this.ctx.storage.sql.exec(
             `UPDATE prototype_game
                 SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
@@ -4627,7 +4372,6 @@ export class RoomDurableObject extends DurableObject<Env> {
           choices: choicesForRound,
           arguments: argumentsForRound,
           unanimousSide,
-          opponentArgument,
         };
       },
     );
@@ -4687,11 +4431,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     const mockPersonalScores = (): readonly PrototypeBalancePersonalScore[] =>
       prepared.arguments.map((argument) => ({
-        ...prototypeBalanceScore(
-          prepared.opponentArgument === null
-            ? argument.answer_text
-            : `${prepared.opponentArgument}\n${argument.answer_text}`,
-        ),
+        ...prototypeBalanceScore(argument.answer_text),
         participantId: argument.participant_id,
       }));
     let finalJudgeMode:
@@ -4710,25 +4450,14 @@ export class RoomDurableObject extends DurableObject<Env> {
             selectedOption: argument.side === "A" ? prepared.optionA : prepared.optionB,
             argument: argument.answer_text,
           }));
-        if (prepared.unanimousSide !== null && prepared.opponentArgument !== null) {
-          personalScores = await judgeBalanceRebuttalsWithGemini({
-            apiKey: this.env.GEMINI_API_KEY,
-            model: PROTOTYPE_GEMINI_MODEL,
-            chosenOption: prepared.unanimousSide === "A" ? prepared.optionA : prepared.optionB,
-            opponentOption: prepared.unanimousSide === "A" ? prepared.optionB : prepared.optionA,
-            opposingArgument: prepared.opponentArgument,
-            candidates,
-          });
-        } else {
-          const judged = await judgeBalanceWithGemini({
-            apiKey: this.env.GEMINI_API_KEY,
-            model: PROTOTYPE_GEMINI_MODEL,
-            optionA: prepared.optionA,
-            optionB: prepared.optionB,
-            candidates,
-          });
-          personalScores = judged.personalScores;
-        }
+        const judged = await judgeBalanceWithGemini({
+          apiKey: this.env.GEMINI_API_KEY,
+          model: PROTOTYPE_GEMINI_MODEL,
+          optionA: prepared.optionA,
+          optionB: prepared.optionB,
+          candidates,
+        });
+        personalScores = judged.personalScores;
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
       } catch {
         personalScores = mockPersonalScores();
@@ -4753,7 +4482,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         total: score.persuasive + score.hardToRebut + score.novelAngle + score.concisePoint,
       };
     });
-    const aiChallengeMax = Math.max(...scored.map((row) => row.total));
+    const opinionMax = Math.max(...scored.map((row) => row.total));
     const sideMax = (side: PrototypeBalanceSide) => Math.max(
       ...scored.filter((row) => row.side === side).map((row) => row.total),
     );
@@ -4768,7 +4497,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const averageA = prepared.unanimousSide === null ? sideAverageHundredths("A") : null;
     const averageB = prepared.unanimousSide === null ? sideAverageHundredths("B") : null;
     const outcome: PrototypeRoundOutcome = prepared.unanimousSide !== null
-      ? "BAL_AI_CHALLENGE"
+      ? "BAL_UNANIMOUS"
       : averageA === averageB
         ? "BAL_TIE"
         : averageA! > averageB!
@@ -4801,7 +4530,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       for (const entry of scored) {
         const isRepresentative = prepared.unanimousSide !== null
-          ? entry.total === aiChallengeMax
+          ? entry.total === opinionMax
           : entry.total === (entry.side === "A" ? maxA : maxB);
         const stars = soloPractice
           ? 0
@@ -5868,6 +5597,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           novelAngle: row.novel_angle ?? 0,
           concisePoint: row.concise_point ?? 0,
           total: row.total ?? 0,
+          competitionRank: null,
           isRepresentative: row.is_representative === 1,
           stars: row.stars ?? 0,
           feedback: row.side === null
@@ -5887,6 +5617,23 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (representativeDifference !== 0) return representativeDifference;
         return right.total - left.total;
       });
+      if (game.round_outcome === "BAL_UNANIMOUS") {
+        let submittedIndex = 0;
+        let previousTotal: number | null = null;
+        let previousRank = 0;
+        results = results.map((result) => {
+          if (result.gameId !== "BAL" || !result.choiceSubmitted || !result.submitted) {
+            return result;
+          }
+          submittedIndex += 1;
+          const competitionRank = result.total === previousTotal
+            ? previousRank
+            : submittedIndex;
+          previousTotal = result.total;
+          previousRank = competitionRank;
+          return { ...result, competitionRank };
+        });
+      }
     }
     const balanceRosterCount = game.game_id === "BAL" && game.round_id !== null
       ? this.prototypeRosterCount(game.round_id)
@@ -6094,7 +5841,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       balanceAverageScoreB: balanceAverage("B"),
       balanceIsPractice: game.game_id === "BAL" && balanceRosterCount === 1,
       balanceJudgeStage: game.game_id === "BAL" && game.state === "JUDGING"
-        ? participants.some((row) => row.answer_submitted === 1) ? "VERDICT" : "OPPONENT"
+        ? "VERDICT"
         : null,
       requiredSubmissionCount,
       roundOutcome: game.round_outcome,

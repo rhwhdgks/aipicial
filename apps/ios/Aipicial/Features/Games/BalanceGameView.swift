@@ -73,11 +73,7 @@ struct BalanceGameView: View {
         Text("둘 중 하나를 골라라")
             .font(.largeTitle.bold())
 
-        Text(
-            snapshot.balanceIsPractice == true
-                ? "혼자 연습에서는 선택을 잠그면 AI가 반대 선택을 맡아요."
-                : "선택은 변론이 끝날 때까지 비공개예요. 유효 선택이 모두 같은 쪽이면 AI가 반대편을 맡습니다."
-        )
+        Text("선택은 변론이 끝날 때까지 비공개예요. 같은 쪽을 골라도 각자 의견을 AI 점수순으로 공개해요.")
             .foregroundStyle(.secondary)
 
         choiceButton(side: .a, text: snapshot.optionA ?? "A")
@@ -86,11 +82,7 @@ struct BalanceGameView: View {
         if let choice = snapshot.myChoice {
             Label("\(choice.rawValue) 선택을 잠갔어요", systemImage: "lock.fill")
                 .foregroundStyle(.green)
-            Text(
-                snapshot.balanceIsPractice == true
-                    ? "AI가 반대 선택의 주장을 준비해요."
-                    : "A/B 인원은 결과에서 공개해요."
-            )
+            Text("A/B 인원과 모든 의견은 결과에서 공개해요.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -104,22 +96,6 @@ struct BalanceGameView: View {
             Text("\(side.rawValue) · \(selected)")
                 .font(.title.bold())
 
-            if let opponent = snapshot.prompt {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(snapshot.balanceIsPractice == true ? "혼자 연습 · AI 상대" : "의견 일치 · AI 상대")
-                        .font(.caption.bold())
-                        .foregroundStyle(.pink)
-                    if let opposingChoice {
-                        Text("AI는 \(opposingChoice.side.rawValue) · \(opposingChoice.text)을 맡았어요")
-                            .font(.headline)
-                    }
-                    Text("AI 주장").font(.caption.bold()).foregroundStyle(.secondary)
-                    Text("“\(opponent)”")
-                }
-                .padding(16)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-            }
-
             if snapshot.me?.submitted == true {
                 Label("답변을 잠갔어요", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
@@ -128,7 +104,7 @@ struct BalanceGameView: View {
                     .foregroundStyle(.secondary)
             } else {
                 TextField(
-                    snapshot.prompt == nil ? "내 선택을 지킬 한 문장" : "AI 주장에 맞설 한 문장",
+                    "내 선택을 지킬 한 문장",
                     text: $answer,
                     axis: .vertical
                 )
@@ -181,16 +157,4 @@ struct BalanceGameView: View {
         .disabled(store.isBusy || snapshot.myChoice != nil)
     }
 
-    private var opposingChoice: (side: BalanceSide, text: String)? {
-        switch snapshot.myChoice {
-        case .a:
-            guard let optionB = snapshot.optionB else { return nil }
-            return (.b, optionB)
-        case .b:
-            guard let optionA = snapshot.optionA else { return nil }
-            return (.a, optionA)
-        case nil:
-            return nil
-        }
-    }
 }

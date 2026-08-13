@@ -77,7 +77,6 @@ struct JudgeModeBadge: View {
     private var noResult: Bool {
         guard let roundOutcome else { return false }
         return [
-            "BAL_UNANIMOUS",
             "VOID_MIN_CHOICES",
             "VOID_MIN_ARGUMENTS",
             "VOID_MIN_PHOTOS",
@@ -105,21 +104,20 @@ struct JudgingView: View {
 
     private var judgingTitle: String {
         if snapshot.gameId == .acting {
-            return "사진의 안전과 연기를 보고 있어요"
+            return "사진 속 연기를 채점하고 있어요"
         }
         if snapshot.gameId == .balance {
-            return snapshot.balanceJudgeStage == "OPPONENT"
-                ? "AI가 반대편 주장을 준비하고 있어요"
-                : "변론을 비교하고 있어요"
+            return "의견을 비교하고 있어요"
         }
         return "한 줄을 읽고 있어요"
     }
 
     private var judgingDescription: String {
         if snapshot.gameId == .balance {
-            return snapshot.balanceJudgeStage == "OPPONENT"
-                ? "잠시 뒤 30초 반박 시간이 시작돼요."
-                : "판정 뒤 A/B 결과와 개인 점수를 공개해요."
+            return "판정 뒤 A/B 선택과 모든 의견의 개인 점수를 공개해요."
+        }
+        if snapshot.gameId == .acting {
+            return "결과가 준비되면 순위와 사진을 함께 공개해요."
         }
         return snapshot.judgeMode == "GEMINI_PENDING"
             ? "Gemini 판정 결과가 도착하면 자동으로 넘어갑니다."

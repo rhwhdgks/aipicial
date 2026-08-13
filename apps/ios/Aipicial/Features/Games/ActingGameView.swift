@@ -31,7 +31,7 @@ struct ActingGameView: View {
                 Text(snapshot.prompt ?? "주제를 표현해주세요")
                     .font(.largeTitle.bold())
 
-                Text("얼굴·손·상반신만으로 표현해보세요. 소품을 실제로 사용하지 말고 연기만 하며, 타인의 얼굴이나 읽을 수 있는 개인정보는 넣지 마세요.")
+                Text("소품 없이 얼굴·손·상반신으로 연기하세요. 다른 사람이 화면에 들어오지 않게 한 컷.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
 
@@ -195,10 +195,17 @@ struct ActingGameView: View {
 
     private var consentContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("이 방의 사진 게임 처리에 동의해주세요").font(.title2.bold())
-            Text("동의는 이 방에서 나갈 때까지 유지됩니다. 촬영한 사진은 서버 비공개 저장소와 Google Gemini로 전송됩니다. 안전검사와 판정 뒤 같은 방에서만 최대 15초 공개됩니다. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.")
-                .foregroundStyle(.secondary)
-            Button("동의하고 카메라 준비") {
+            Text("사진 판정에 동의할까요?").font(.title2.bold())
+            Text("사진은 서버와 Google Gemini로 전송되고, 결과에서 같은 방에 최대 15초만 보여요.")
+                .font(.subheadline)
+            DisclosureGroup("사진 처리 자세히") {
+                Text("동의는 이 방에서 나갈 때까지 유지됩니다. 안전검사 실패·판정 실패·나가기·로비 복귀 시 서버 원본 삭제를 시도합니다. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+            .font(.subheadline.bold())
+            Button("동의하고 사진 찍기") {
                 Task { await store.acceptPhotoConsent() }
             }
             .buttonStyle(.borderedProminent)
@@ -326,12 +333,8 @@ struct ActingGameView: View {
             .disabled(isCaptureDeadlineExpired)
         }
 
-        Text("사진은 긴 변 640px 이하 JPEG로 다시 만들고 메타데이터를 제거해 500KB 이하만 전송합니다.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
         if store.isBusy {
-            ProgressView("사진을 안전하게 전송하는 중…")
+            ProgressView("사진을 전송하는 중…")
                 .tint(.pink)
         }
     }

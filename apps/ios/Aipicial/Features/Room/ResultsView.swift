@@ -120,15 +120,6 @@ struct ResultsView: View {
             Text(balanceOutcomeDescription).foregroundStyle(.secondary)
             balanceOptionsSummary
             balanceAverageSummary
-            if snapshot.roundOutcome == "BAL_AI_CHALLENGE", let prompt = snapshot.prompt {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("AI 상대편 주장").font(.caption.bold()).foregroundStyle(.pink)
-                    Text("“\(prompt)”")
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-            }
         } else if snapshot.gameId == .acting {
             Text(actResultEyebrow)
                 .font(.caption.bold())
@@ -170,10 +161,17 @@ struct ResultsView: View {
             ForEach(snapshot.results) { result in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
+                        if snapshot.roundOutcome == "BAL_UNANIMOUS",
+                           result.choiceSubmitted != false,
+                           result.submitted != false,
+                           let competitionRank = result.competitionRank {
+                            Text("\(competitionRank)위")
+                                .font(.headline.bold())
+                        }
                         Text(result.choiceSubmitted == false ? "선택 없음" : "\(result.side?.rawValue ?? "—") 진영")
                             .font(.caption.bold())
                         if result.isRepresentative == true {
-                            Text(snapshot.roundOutcome == "BAL_AI_CHALLENGE" ? "최우수 반박" : "대표 변론")
+                            Text(snapshot.roundOutcome == "BAL_UNANIMOUS" ? "최고 의견" : "대표 변론")
                                 .font(.caption2.bold()).foregroundStyle(.pink)
                         }
                         Spacer()
@@ -318,7 +316,7 @@ struct ResultsView: View {
         case "BAL_A_WINS": return "A 진영 승리"
         case "BAL_B_WINS": return "B 진영 승리"
         case "BAL_TIE": return "대등한 재판"
-        case "BAL_AI_CHALLENGE": return "AI 반론전 결과"
+        case "BAL_UNANIMOUS": return "의견 순위"
         case "VOID_MIN_CHOICES": return "선택 부족"
         case "VOID_MIN_ARGUMENTS": return "변론 부족"
         default: return "의견 일치"
@@ -327,13 +325,11 @@ struct ResultsView: View {
 
     private var balanceOutcomeDescription: String {
         if isScoredBalancePractice {
-            return "AI가 반대 선택을 맡아 내 한 줄을 100점 기준으로 평가했어요. 연습판은 누적 점수에 반영되지 않아요."
+            return "내 의견을 100점 기준으로 평가했어요. 연습판은 누적 점수에 반영되지 않아요."
         }
         switch snapshot.roundOutcome {
-        case "BAL_AI_CHALLENGE":
-            return "유효 선택이 모두 같은 쪽이라 AI가 반대편을 맡았어요. AI와 승패를 단정하지 않고 참가자 반박만 평가했습니다."
         case "BAL_UNANIMOUS":
-            return "모두 같은 쪽을 골랐어요."
+            return "유효 선택이 같은 쪽으로 모여, 진영 승패 없이 각 의견을 AI 점수순으로 세웠어요."
         case "VOID_MIN_CHOICES":
             return "참가 인원에 필요한 선택 수를 채우지 못해 모두 0점이에요."
         case "VOID_MIN_ARGUMENTS":
@@ -412,15 +408,15 @@ struct ResultsView: View {
     }
 
     private var balanceChallengeSide: BalanceSide? {
-        snapshot.roundOutcome == "BAL_AI_CHALLENGE" ? snapshot.results.first?.side : nil
+        snapshot.roundOutcome == "BAL_UNANIMOUS" ? snapshot.results.first?.side : nil
     }
 
     private func balanceOptionBadge(_ side: BalanceSide) -> String? {
         if balanceWinningSide == side { return "승리" }
         if snapshot.roundOutcome == "BAL_TIE" { return "동률" }
-        guard snapshot.roundOutcome == "BAL_AI_CHALLENGE",
+        guard snapshot.roundOutcome == "BAL_UNANIMOUS",
               let challengeSide = balanceChallengeSide else { return nil }
-        return challengeSide == side ? "참가자 선택" : "AI 선택"
+        return challengeSide == side ? "의견 일치" : nil
     }
 
     private var isPracticeRound: Bool {
@@ -430,7 +426,7 @@ struct ResultsView: View {
     }
 
     private var isScoredBalancePractice: Bool {
-        snapshot.balanceIsPractice == true && snapshot.roundOutcome == "BAL_AI_CHALLENGE"
+        snapshot.balanceIsPractice == true && snapshot.roundOutcome == "BAL_UNANIMOUS"
     }
 
     private var isScoredActPractice: Bool {

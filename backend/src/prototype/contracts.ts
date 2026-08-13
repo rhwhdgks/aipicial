@@ -103,6 +103,8 @@ export interface PrototypeBalanceResultView {
   readonly novelAngle: number;
   readonly concisePoint: number;
   readonly total: number;
+  /** Personal opinion rank for BAL_UNANIMOUS; null for side verdicts and omissions. */
+  readonly competitionRank: number | null;
   readonly isRepresentative: boolean;
   readonly stars: number;
   readonly feedback: string;
@@ -147,7 +149,6 @@ export type PrototypeRoundOutcome =
   | "BAL_A_WINS"
   | "BAL_B_WINS"
   | "BAL_TIE"
-  | "BAL_AI_CHALLENGE"
   | "BAL_UNANIMOUS"
   | "LIAR_SURVIVED"
   | "LIAR_RUNOFF_TIE"
@@ -190,7 +191,7 @@ export interface PrototypeSnapshot {
   readonly balanceAverageScoreB: number | null;
   /** Solo BAL rounds are flow practice and never change cumulative scores. */
   readonly balanceIsPractice: boolean;
-  readonly balanceJudgeStage: "OPPONENT" | "VERDICT" | null;
+  readonly balanceJudgeStage: "VERDICT" | null;
   readonly myPhotoConsentAccepted: boolean;
   readonly photoRevealDeadlineMs: number | null;
   readonly requiredSubmissionCount: number;

@@ -139,19 +139,24 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("navigator.mediaDevices.getUserMedia");
     expect(html).toContain('id="cameraPreview"');
     expect(html).toContain("전·후면 전환");
-    expect(html).toContain("긴 변 640px 이하 JPEG");
+    expect(html).toContain("사진 처리 자세히");
+    expect(html).toContain("결과에서 같은 방에 최대 15초만 보여요");
+    expect(html).not.toContain("카메라 영상은 기기 안에서만 미리 봅니다");
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain('<button class="game-card" data-game="ACT"');
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
     expect(html).toContain("지옥의 밸런스게임");
-    expect(html).toContain("AI 반론전 결과");
+    expect(html).toContain("같은 쪽을 골라도 괜찮아요");
+    expect(html).toContain("진영 승패 없이 각 의견을 AI 점수순으로 세웠어요");
+    expect(html).not.toContain("AI의 주장을 반박하세요");
+    expect(html).not.toContain("AI 반론전");
     expect(html).toContain("유효 선택자 전원의 AI 평균 점수");
     expect(html).toContain("연습판은 누적 점수에 반영되지 않아요");
     expect(html).toContain(
-      "completedBalancePractice=balancePractice&&s.roundOutcome==='BAL_AI_CHALLENGE'",
+      "completedBalancePractice=balancePractice&&s.roundOutcome==='BAL_UNANIMOUS'",
     );
     expect(html).toContain("balance-verdict-options");
-    expect(html).toContain("aiOpponent=!!s.prompt&&!!s.myChoice");
+    expect(html).not.toContain("aiOpponent=!!s.prompt&&!!s.myChoice");
     expect(html).toContain("var s=app.snapshot;if(!s)return false");
     expect(html).toContain("document.visibilityState==='visible'&&s.state==='CAPTURING'");
     expect(html).toContain("s.roundId===roundId&&s.meRoundEligible===true");
@@ -188,7 +193,7 @@ describe("browser multiplayer prototype", () => {
     const response = await exports.default.fetch("https://prototype.test/");
     const html = await response.text();
 
-    expect(html).toContain("앱 서버의 비공개 저장소와 Google Gemini로 전송됩니다.");
+    expect(html).toContain("사진은 서버와 Google Gemini로 전송되고");
     expect(html).not.toContain("로컬 비공개 저장소");
     expect(html).toContain("실제 소품을 사용하지 말고 얼굴·손·상반신 연기만으로 표현하세요.");
     expect(html).not.toContain("위험한 소품은 넣지 마세요");
@@ -885,7 +890,7 @@ describe("browser multiplayer prototype", () => {
     )).toBe(true);
   });
 
-  it("runs a unanimous AI-opponent round with one rebuttal and one omission", async () => {
+  it("ranks same-side opinions with one submission and one omission", async () => {
     const host = await create("2인반론방장");
     const second = await join(host.roomCode, "2인반론상대");
 
@@ -894,7 +899,7 @@ describe("browser multiplayer prototype", () => {
     const answering = await action(second, "choice", { side: "B" });
     expect(answering.body).toMatchObject({
       state: "ANSWERING",
-      prompt: expect.any(String),
+      prompt: null,
       minimumValidAnswers: 1,
       balanceIsPractice: false,
     });
@@ -909,7 +914,7 @@ describe("browser multiplayer prototype", () => {
     const judged = await action(host, "judge");
     expect(judged.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: "BAL_AI_CHALLENGE",
+      roundOutcome: "BAL_UNANIMOUS",
       balanceAverageScoreA: null,
       balanceAverageScoreB: null,
       balanceIsPractice: false,
@@ -920,6 +925,7 @@ describe("browser multiplayer prototype", () => {
       expect.objectContaining({
         participantId: host.participantId,
         submitted: true,
+        competitionRank: 1,
         isRepresentative: true,
         stars: 5,
       }),
@@ -956,7 +962,7 @@ describe("browser multiplayer prototype", () => {
       roundOutcome: null,
       requiredSubmissionCount: 3,
       minimumValidAnswers: 1,
-      prompt: expect.any(String),
+      prompt: null,
     });
     await action(host, "answer", { answer: "A의 손해는 매일 줄일 수 있어 더 현실적이다" });
     await runInDurableObject(room, async (_instance, state) => {
@@ -968,7 +974,7 @@ describe("browser multiplayer prototype", () => {
     const judged = await action(host, "judge");
     expect(judged.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: "BAL_AI_CHALLENGE",
+      roundOutcome: "BAL_UNANIMOUS",
     });
     expect(judged.body.results).toHaveLength(4);
     expect(judged.body.results.filter((row: any) => row.submitted === false)).toHaveLength(3);
@@ -986,7 +992,7 @@ describe("browser multiplayer prototype", () => {
     ]));
   });
 
-  it("runs the normal BAL opponent judge path when the choice timer alarm fires", async () => {
+  it("opens same-side opinion writing when the choice timer alarm fires", async () => {
     const host = await create("알람반론방장");
     const second = await join(host.roomCode, "알람반론둘");
     const third = await join(host.roomCode, "알람반론셋");
@@ -1014,7 +1020,7 @@ describe("browser multiplayer prototype", () => {
     });
     expect(snapshot.body).toMatchObject({
       state: "ANSWERING",
-      prompt: expect.any(String),
+      prompt: null,
       judgeMode: "DETERMINISTIC_MOCK",
     });
   });
@@ -1059,7 +1065,7 @@ describe("browser multiplayer prototype", () => {
       headers: { Authorization: `Bearer ${host.token}` },
     })).body).toMatchObject({
       state: "ANSWERING",
-      prompt: expect.any(String),
+      prompt: null,
       judgeMode: "DETERMINISTIC_MOCK",
     });
   });
@@ -1094,7 +1100,7 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
-  it("recovers a crashed BAL OPPONENT stage with a stage-fenced fallback", async () => {
+  it("converts a legacy BAL OPPONENT stage into opinion writing", async () => {
     const host = await create("반론생성복구");
     await action(host, "start", { gameId: "BAL" });
     expect((await action(host, "choice", { side: "A" })).body.state).toBe("ANSWERING");
@@ -1117,16 +1123,24 @@ describe("browser multiplayer prototype", () => {
       );
       await state.storage.setAlarm(Date.now() + 1_000);
     });
+    const beforeRecoveryMs = Date.now();
     await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    const afterRecoveryMs = Date.now();
     const recovered = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
       headers: { Authorization: `Bearer ${host.token}` },
     });
     expect(recovered.body).toMatchObject({
       state: "ANSWERING",
-      prompt: expect.any(String),
+      prompt: null,
       judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
       balanceJudgeStage: null,
     });
+    expect(recovered.body.deadlineMs).toBeGreaterThanOrEqual(
+      beforeRecoveryMs + 30_000,
+    );
+    expect(recovered.body.deadlineMs).toBeLessThanOrEqual(
+      afterRecoveryMs + 30_000,
+    );
     await runInDurableObject(room, async (_instance, state) => {
       expect(state.storage.sql
         .exec<{ count: number }>(
@@ -1173,7 +1187,7 @@ describe("browser multiplayer prototype", () => {
     });
     expect(recovered.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: "BAL_AI_CHALLENGE",
+      roundOutcome: "BAL_UNANIMOUS",
       judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
       results: [expect.objectContaining({
         participantId: host.participantId,
@@ -2124,7 +2138,7 @@ describe("browser multiplayer prototype", () => {
       ]));
   });
 
-  it("lets AI oppose a unanimous balance choice and ranks the rebuttals", async () => {
+  it("ranks opinions when every balance choice is the same", async () => {
     const host = await create("만장일치방장");
     const second = await join(host.roomCode, "만장일치둘");
     const third = await join(host.roomCode, "만장일치셋");
@@ -2132,16 +2146,24 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "start", { gameId: "BAL" })).body.state).toBe("CHOOSING");
     await action(host, "choice", { side: "A" });
     await action(second, "choice", { side: "A" });
-    const challenged = await action(third, "choice", { side: "A" });
-    expect(challenged.body).toMatchObject({
+    const beforeOpinionMs = Date.now();
+    const answering = await action(third, "choice", { side: "A" });
+    const afterOpinionMs = Date.now();
+    expect(answering.body).toMatchObject({
       state: "ANSWERING",
       gameId: "BAL",
       judgeMode: "DETERMINISTIC_MOCK",
-      prompt: expect.any(String),
+      prompt: null,
       requiredSubmissionCount: 3,
     });
+    expect(answering.body.deadlineMs).toBeGreaterThanOrEqual(
+      beforeOpinionMs + 30_000,
+    );
+    expect(answering.body.deadlineMs).toBeLessThanOrEqual(
+      afterOpinionMs + 30_000,
+    );
     for (const [participant, answer] of [
-      [host, "AI 주장은 결정적인 비용을 빠뜨렸다"],
+      [host, "이 선택은 결정적인 비용을 줄여준다"],
       [second, "반대편 장점은 예외 상황에서만 성립한다"],
       [third, "우리 선택은 매일 얻는 이득이 더 크다"],
     ] as const) {
@@ -2151,13 +2173,21 @@ describe("browser multiplayer prototype", () => {
     expect(finished.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
-      roundOutcome: "BAL_AI_CHALLENGE",
-      prompt: challenged.body.prompt,
+      roundOutcome: "BAL_UNANIMOUS",
+      prompt: null,
       balanceAverageScoreA: null,
       balanceAverageScoreB: null,
       balanceIsPractice: false,
     });
     expect(finished.body.results).toHaveLength(3);
+    expect(finished.body.results.map((row: any) => row.competitionRank)).toEqual(
+      [...finished.body.results]
+        .sort((left: any, right: any) => right.total - left.total)
+        .map((row: any, index: number, rows: any[]) =>
+          index > 0 && row.total === rows[index - 1].total
+            ? rows.findIndex((candidate: any) => candidate.total === row.total) + 1
+            : index + 1),
+    );
     expect(finished.body.results.filter((row: any) => row.isRepresentative))
       .not.toHaveLength(0);
     expect(finished.body.results.filter((row: any) => row.isRepresentative)
@@ -2301,16 +2331,16 @@ describe("browser multiplayer prototype", () => {
     expect(balanceResult.body).toMatchObject({
       state: "ANSWERING",
       gameId: "BAL",
-      prompt: expect.any(String),
+      prompt: null,
       requiredSubmissionCount: 1,
     });
-    expect((await action(balanceHost, "answer", { answer: "AI 주장보다 내 선택이 실용적이다" }))
+    expect((await action(balanceHost, "answer", { answer: "내 선택이 일상에서 더 실용적이다" }))
       .response.status).toBe(200);
     const soloBalanceJudged = await action(balanceHost, "judge");
     expect(soloBalanceJudged.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
-      roundOutcome: "BAL_AI_CHALLENGE",
+      roundOutcome: "BAL_UNANIMOUS",
       balanceIsPractice: true,
     });
     expect(soloBalanceJudged.body.results).toEqual([
