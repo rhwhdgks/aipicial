@@ -6,6 +6,7 @@ final class SessionStore: ObservableObject {
     @Published private(set) var session: RoomSession?
     @Published private(set) var snapshot: RoomSnapshot?
     @Published private(set) var isBusy = false
+    @Published private(set) var isPhotoUploadUncertain = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var pendingInviteCode: String?
 
@@ -18,6 +19,8 @@ final class SessionStore: ObservableObject {
     private var reconnectAttempt = 0
     private var autoAdvanceKey: String?
     private(set) var serverClockOffsetMs: Int64 = 0
+    private var bestClockRoundTripMs: Int64?
+    private var photoUploadUncertainRoundId: String?
 
     var isShowingError: Binding<Bool> {
         Binding(
@@ -131,13 +134,48 @@ final class SessionStore: ObservableObject {
             errorMessage = "사진 용량이 500KB를 넘었어요."
             return false
         }
-        var succeeded = false
-        await mutate {
-            let snapshot = try await apiClient.uploadPhoto(jpeg, session: $0)
-            succeeded = true
-            return snapshot
+        guard let session, !isBusy, !isPhotoUploadUncertain else { return false }
+        let uploadRoundId = snapshot?.roundId
+        isBusy = true
+        isPhotoUploadUncertain = false
+        photoUploadUncertainRoundId = nil
+        defer { isBusy = false }
+        do {
+            let requestStartedAtMs = localNowMs()
+            let incoming = try await apiClient.uploadPhoto(jpeg, session: session)
+            let responseReceivedAtMs = localNowMs()
+            accept(
+                incoming,
+                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2,
+                clockRoundTripMs: responseReceivedAtMs - requestStartedAtMs
+            )
+            return true
+        } catch let APIClientError.server(code) where code == "UNAUTHORIZED" {
+            clearSession()
+        } catch let error as APIClientError {
+            switch error {
+            case .server(let code) where code != "REQUEST_FAILED":
+                // A server error is a definitive response. The server may allow the documented
+                // second claim after its prior object deletion completes.
+                present(error)
+            case .server, .invalidResponse:
+                // An unreadable response or a generic request failure cannot prove whether the
+                // server stored the body. Fence the round that actually initiated this upload,
+                // even if a newer snapshot arrived while the request was in flight.
+                isPhotoUploadUncertain = true
+                photoUploadUncertainRoundId = uploadRoundId
+                errorMessage = "사진 접수 결과가 불확실해 같은 사진은 다시 보내지 않습니다. 서버 상태를 확인합니다."
+            }
+            await refreshAndConnect()
+        } catch {
+            // A transport timeout cannot prove whether the server stored the body. Keep this
+            // round locked and refresh only; never resend the same private photo automatically.
+            isPhotoUploadUncertain = true
+            photoUploadUncertainRoundId = uploadRoundId
+            errorMessage = "사진 접수 결과가 불확실해 같은 사진은 다시 보내지 않습니다. 서버 상태를 확인합니다."
+            await refreshAndConnect()
         }
-        return succeeded
+        return false
     }
 
     func rhythmTap(
@@ -274,7 +312,8 @@ final class SessionStore: ObservableObject {
             session = nextSession
             accept(
                 response.snapshot,
-                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2
+                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2,
+                clockRoundTripMs: responseReceivedAtMs - requestStartedAtMs
             )
             connectSocket()
         } catch {
@@ -308,7 +347,8 @@ final class SessionStore: ObservableObject {
             let responseReceivedAtMs = localNowMs()
             accept(
                 incoming,
-                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2
+                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2,
+                clockRoundTripMs: responseReceivedAtMs - requestStartedAtMs
             )
         } catch let APIClientError.server(code) where code == "UNAUTHORIZED" {
             clearSession()
@@ -327,7 +367,8 @@ final class SessionStore: ObservableObject {
             let responseReceivedAtMs = localNowMs()
             accept(
                 incoming,
-                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2
+                clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2,
+                clockRoundTripMs: responseReceivedAtMs - requestStartedAtMs
             )
             reconnectAttempt = 0
             connectSocket()
@@ -339,16 +380,27 @@ final class SessionStore: ObservableObject {
         }
     }
 
-    private func accept(_ incoming: RoomSnapshot, clockReferenceMs: Int64? = nil) {
+    private func accept(
+        _ incoming: RoomSnapshot,
+        clockReferenceMs: Int64? = nil,
+        clockRoundTripMs: Int64? = nil
+    ) {
         guard incoming.prototype else { return }
         if let snapshot, snapshot.roomCode == incoming.roomCode,
            incoming.serverSeq < snapshot.serverSeq {
             return
         }
-        if let clockReferenceMs {
+        if let clockReferenceMs, let clockRoundTripMs,
+           bestClockRoundTripMs == nil || clockRoundTripMs <= bestClockRoundTripMs! {
             serverClockOffsetMs = incoming.serverNowMs - clockReferenceMs
+            bestClockRoundTripMs = clockRoundTripMs
         }
         snapshot = incoming
+        if incoming.state != .capturing || incoming.me?.submitted == true ||
+            incoming.roundId != photoUploadUncertainRoundId {
+            isPhotoUploadUncertain = false
+            photoUploadUncertainRoundId = nil
+        }
         if incoming.state == .lobby || incoming.state == .results || incoming.state == .finalResults {
             autoAdvanceKey = nil
         }
@@ -389,6 +441,9 @@ final class SessionStore: ObservableObject {
         snapshot = nil
         reconnectAttempt = 0
         autoAdvanceKey = nil
+        isPhotoUploadUncertain = false
+        photoUploadUncertainRoundId = nil
+        bestClockRoundTripMs = nil
     }
 
     private func present(_ error: Error) {

@@ -58,6 +58,29 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertEqual(snapshot.state, .answering)
         XCTAssertEqual(snapshot.myChoice, .a)
         XCTAssertNotNil(snapshot.prompt)
+        XCTAssertNil(snapshot.balanceJudgeStage)
+    }
+
+    func testDecodesBalanceJudgeStageWhenPromptCannotDistinguishIt() throws {
+        let preparingOpponent = try decode(
+            gameId: "BAL",
+            state: "JUDGING",
+            prompt: nil,
+            deadlineMs: 1_786_286_030_000,
+            balanceJudgeStage: "OPPONENT"
+        )
+        let judgingVerdict = try decode(
+            gameId: "BAL",
+            state: "JUDGING",
+            prompt: nil,
+            deadlineMs: 1_786_286_030_000,
+            balanceJudgeStage: "VERDICT"
+        )
+
+        XCTAssertNil(preparingOpponent.prompt)
+        XCTAssertNil(judgingVerdict.prompt)
+        XCTAssertEqual(preparingOpponent.balanceJudgeStage, "OPPONENT")
+        XCTAssertEqual(judgingVerdict.balanceJudgeStage, "VERDICT")
     }
 
     func testDecodesPausedMultiplayerRhythmSnapshot() throws {
@@ -78,7 +101,7 @@ final class ActiveGameParityTests: XCTestCase {
     }
 
     func testDecodesActResultAndTemporaryPhotoAvailability() throws {
-        let results = #"[{"gameId":"ACT","participantId":"p1","displayName":"테스터","topicClear":28,"expression":27,"creativeFun":25,"total":80,"competitionRank":1,"stars":5,"feedback":"상황이 바로 보여요.","photoAvailable":true,"excluded":false}]"#
+        let results = #"[{"gameId":"ACT","participantId":"p1","displayName":"테스터","submitted":true,"topicClear":45,"expression":27,"creativeFun":8,"total":80,"competitionRank":1,"stars":5,"feedback":"상황이 바로 보여요.","photoAvailable":true,"excluded":false}]"#
         let snapshot = try decode(
             gameId: "ACT",
             state: "RESULTS",
@@ -91,12 +114,46 @@ final class ActiveGameParityTests: XCTestCase {
 
         XCTAssertEqual(snapshot.results.first?.gameId, .acting)
         XCTAssertEqual(snapshot.results.first?.competitionRank, 1)
+        XCTAssertTrue(snapshot.results.first?.submitted == true)
         XCTAssertTrue(snapshot.results.first?.photoAvailable == true)
         XCTAssertNotNil(snapshot.photoRevealDeadlineMs)
     }
 
+    func testDecodesLegacyActResultWithoutOptionalSubmittedField() throws {
+        let legacyResults = #"[{"gameId":"ACT","participantId":"p1","displayName":"테스터","topicClear":45,"expression":27,"creativeFun":8,"total":80,"competitionRank":1,"stars":5,"feedback":"상황이 바로 보여요.","photoAvailable":true,"excluded":false}]"#
+        let snapshot = try decode(
+            gameId: "ACT",
+            state: "RESULTS",
+            prompt: "엘리베이터 문이 닫히기 직전",
+            deadlineMs: 1_786_286_045_000,
+            roundOutcome: "SCORED",
+            photoRevealDeadlineMs: 1_786_286_060_000,
+            resultsJSON: legacyResults
+        )
+
+        XCTAssertNil(snapshot.results.first?.submitted)
+        XCTAssertTrue(snapshot.results.first?.photoAvailable == true)
+    }
+
+    func testDecodesActMissingSubmissionWithoutInventingRankOrPhoto() throws {
+        let results = #"[{"gameId":"ACT","participantId":"p1","displayName":"테스터","submitted":false,"total":0,"competitionRank":null,"stars":0,"feedback":"사진 미제출로 이번 판은 0점이에요.","photoAvailable":false,"excluded":false}]"#
+        let snapshot = try decode(
+            gameId: "ACT",
+            state: "RESULTS",
+            prompt: "엘리베이터 문이 닫히기 직전",
+            deadlineMs: 1_786_286_045_000,
+            roundOutcome: "SCORED",
+            photoRevealDeadlineMs: 1_786_286_060_000,
+            resultsJSON: results
+        )
+
+        XCTAssertTrue(snapshot.results.first?.submitted == false)
+        XCTAssertNil(snapshot.results.first?.competitionRank)
+        XCTAssertTrue(snapshot.results.first?.photoAvailable == false)
+    }
+
     func testDecodesBalanceResultScoring() throws {
-        let results = #"[{"gameId":"BAL","participantId":"p1","displayName":"테스터","side":"A","argument":"적어도 내 말에는 책임질 수 있다.","persuasive":27,"hardToRebut":25,"novelAngle":23,"concisePoint":20,"total":95,"isRepresentative":true,"stars":5,"feedback":"핵심이 선명해요."}]"#
+        let results = #"[{"gameId":"BAL","participantId":"p1","displayName":"테스터","side":"A","argument":"적어도 내 말에는 책임질 수 있다.","submitted":true,"persuasive":38,"hardToRebut":28,"novelAngle":19,"concisePoint":10,"total":95,"isRepresentative":true,"stars":5,"feedback":"핵심이 선명해요."}]"#
         let snapshot = try decode(
             gameId: "BAL",
             state: "RESULTS",
@@ -105,13 +162,37 @@ final class ActiveGameParityTests: XCTestCase {
             optionA: "평생 거짓말 못 하기",
             optionB: "평생 진실 말 못 하기",
             roundOutcome: "BAL_A_WINS",
+            balanceAverageScoreA: 95,
+            balanceAverageScoreB: 82.5,
             resultsJSON: results
         )
 
         XCTAssertEqual(snapshot.results.first?.gameId, .balance)
         XCTAssertEqual(snapshot.results.first?.side, .a)
         XCTAssertEqual(snapshot.results.first?.total, 95)
+        XCTAssertTrue(snapshot.results.first?.submitted == true)
         XCTAssertTrue(snapshot.results.first?.isRepresentative == true)
+        XCTAssertEqual(snapshot.balanceAverageScoreA, 95)
+        XCTAssertEqual(snapshot.balanceAverageScoreB, 82.5)
+        XCTAssertEqual(snapshot.balanceIsPractice, false)
+    }
+
+    func testDecodesBalancePracticeFlag() throws {
+        let snapshot = try decode(
+            gameId: "BAL",
+            state: "RESULTS",
+            prompt: "반대 선택도 충분히 예측 가능해서 마음이 편하다.",
+            deadlineMs: 1_786_286_030_000,
+            optionA: "완벽한 계획 여행",
+            optionB: "완전한 무계획 여행",
+            myChoice: "A",
+            roundOutcome: "BAL_AI_CHALLENGE",
+            balanceIsPractice: true
+        )
+
+        XCTAssertEqual(snapshot.balanceIsPractice, true)
+        XCTAssertNil(snapshot.balanceAverageScoreA)
+        XCTAssertNil(snapshot.balanceAverageScoreB)
     }
 
     private func decode(
@@ -122,6 +203,10 @@ final class ActiveGameParityTests: XCTestCase {
         optionA: String? = nil,
         optionB: String? = nil,
         myChoice: String? = nil,
+        balanceAverageScoreA: Double? = nil,
+        balanceAverageScoreB: Double? = nil,
+        balanceIsPractice: Bool = false,
+        balanceJudgeStage: String? = nil,
         photoConsent: Bool = false,
         roundOutcome: String? = nil,
         photoRevealDeadlineMs: Int64? = nil,
@@ -149,6 +234,10 @@ final class ActiveGameParityTests: XCTestCase {
           "optionA":\(encoded(optionA)),
           "optionB":\(encoded(optionB)),
           "myChoice":\(encoded(myChoice)),
+          "balanceAverageScoreA":\(balanceAverageScoreA.map { String($0) } ?? "null"),
+          "balanceAverageScoreB":\(balanceAverageScoreB.map { String($0) } ?? "null"),
+          "balanceIsPractice":\(balanceIsPractice),
+          "balanceJudgeStage":\(encoded(balanceJudgeStage)),
           "myPhotoConsentAccepted":\(photoConsent),
           "photoRevealDeadlineMs":\(photoRevealDeadlineMs.map { String($0) } ?? "null"),
           "requiredSubmissionCount":1,

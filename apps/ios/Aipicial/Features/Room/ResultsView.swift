@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import UIKit
 
@@ -20,9 +21,18 @@ struct ResultsView: View {
                     roundResults
                 }
 
-                Text(snapshot.state == .finalResults ? "최종 순위" : "누적 순위")
-                    .font(.title2.bold())
-                standings
+                if isPracticeRound {
+                    Label("연습판은 누적 점수에 반영되지 않아요.", systemImage: "figure.play")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                } else {
+                    Text(snapshot.state == .finalResults ? "최종 순위" : "누적 순위")
+                        .font(.title2.bold())
+                    standings
+                }
 
                 if snapshot.state == .finalResults {
                     Button("새 게임 시작하기") {
@@ -108,14 +118,30 @@ struct ResultsView: View {
             Text("AI BALANCE VERDICT").font(.caption.bold()).foregroundStyle(.pink)
             Text(balanceOutcomeTitle).font(.largeTitle.bold())
             Text(balanceOutcomeDescription).foregroundStyle(.secondary)
+            balanceOptionsSummary
+            balanceAverageSummary
             if snapshot.roundOutcome == "BAL_AI_CHALLENGE", let prompt = snapshot.prompt {
-                Text("AI 상대편 주장 · “\(prompt)”").foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("AI 상대편 주장").font(.caption.bold()).foregroundStyle(.pink)
+                    Text("“\(prompt)”")
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
             }
         } else if snapshot.gameId == .acting {
-            Text("BEST ACTING").font(.caption.bold()).foregroundStyle(.pink)
-            if let winner = snapshot.results.first(where: { $0.excluded != true && $0.competitionRank == 1 }) {
-                Text(winner.displayName).font(.largeTitle.bold())
-                Text("\(winner.total ?? 0)점 · +\(winner.stars)점")
+            Text(actResultEyebrow)
+                .font(.caption.bold())
+                .foregroundStyle(.pink)
+            Text("주제 · “\(snapshot.prompt ?? "")”")
+                .font(.headline)
+            if snapshot.roundOutcome == "SCORED", let winner = actWinner {
+                Text(actWinners.map(\.displayName).joined(separator: " · "))
+                    .font(.largeTitle.bold())
+                Text(
+                    "AI 평가 \(winner.total ?? 0)/100 · " +
+                        (isScoredActPractice ? "연습판" : "누적 +\(winner.stars)점")
+                )
                     .foregroundStyle(.secondary)
             } else {
                 Text(snapshot.roundOutcome == "VOID_MIN_PHOTOS" ? "사진 부족" : "사진 판정 실패")
@@ -144,17 +170,33 @@ struct ResultsView: View {
             ForEach(snapshot.results) { result in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("\(result.side?.rawValue ?? "—") 진영").font(.caption.bold())
+                        Text(result.choiceSubmitted == false ? "선택 없음" : "\(result.side?.rawValue ?? "—") 진영")
+                            .font(.caption.bold())
                         if result.isRepresentative == true {
                             Text(snapshot.roundOutcome == "BAL_AI_CHALLENGE" ? "최우수 반박" : "대표 변론")
                                 .font(.caption2.bold()).foregroundStyle(.pink)
                         }
                         Spacer()
-                        Text("+\(result.stars)점").bold()
+                        Text(
+                            result.choiceSubmitted == false
+                                ? "선택 미제출 · 0"
+                                : result.submitted == false
+                                    ? "변론 미제출 · 0"
+                                : snapshot.balanceIsPractice == true ? "연습판" : "누적 +\(result.stars)점"
+                        )
+                        .bold()
                     }
                     Text(result.displayName).font(.headline)
-                    Text("“\(result.argument ?? "")”").font(.title3)
-                    scoreChips(result)
+                    if result.choiceSubmitted == false {
+                        Text("선택 미제출").font(.title3)
+                    } else if result.submitted == false {
+                        Text("변론 미제출").font(.title3)
+                    } else {
+                        Text("“\(result.argument ?? "")”").font(.title3)
+                        Text("AI 평가 \(result.total ?? 0)/100")
+                            .font(.subheadline.bold())
+                        scoreChips(result)
+                    }
                     Text(result.feedback ?? "").font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(16)
@@ -162,7 +204,7 @@ struct ResultsView: View {
             }
         } else if snapshot.gameId == .acting {
             if let expiry = snapshot.photoRevealDeadlineMs {
-                DeadlineBadge(
+                PhotoDeletionCountdown(
                     deadlineMs: expiry,
                     serverClockOffsetMs: store.serverClockOffsetMs
                 )
@@ -176,25 +218,43 @@ struct ResultsView: View {
             ForEach(snapshot.results) { result in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
+                        Text(
+                            result.submitted == false || result.excluded == true
+                                ? "—"
+                                : "\(result.competitionRank ?? 0)위"
+                        )
+                        .font(.headline.bold())
                         Text(result.displayName).font(.headline)
                         Spacer()
-                        Text(result.excluded == true ? "제외" : "+\(result.stars)점").bold()
+                        Text(
+                            result.submitted == false
+                                ? "미제출 · 0"
+                                : result.excluded == true
+                                    ? "사진 판정 제외 · 공개하지 않음"
+                                    : isScoredActPractice ? "연습판" : "누적 +\(result.stars)점"
+                        )
+                        .bold()
                     }
-                    if result.photoAvailable == true {
+                    if snapshot.meRoundEligible == true, result.photoAvailable == true {
                         PhotoResultImage(
                             store: store,
                             participantId: result.participantId,
                             expiresAtMs: snapshot.photoRevealDeadlineMs
                         )
                     }
-                    if result.excluded == true {
-                        Text("안전 처리에서 제외되어 사진과 점수를 공개하지 않아요.")
+                    if result.submitted == false {
+                        Text("사진 미제출")
+                            .font(.title3)
+                    } else if result.excluded == true {
+                        Text("사진 판정 제외 · 공개하지 않음")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     } else {
                         scoreChips(result)
+                        Text(result.feedback ?? "")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
-                    Text(result.feedback ?? "").font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(16)
                 .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
@@ -236,8 +296,8 @@ struct ResultsView: View {
                     chip("전달", result.topicClear)
                     chip("표현", result.expression)
                     chip("재미", result.creativeFun)
+                    chip("총", result.total)
                 }
-                chip("총", result.total)
             }
         }
     }
@@ -251,32 +311,154 @@ struct ResultsView: View {
     }
 
     private var balanceOutcomeTitle: String {
+        if isScoredBalancePractice {
+            return "혼자 연습 결과"
+        }
         switch snapshot.roundOutcome {
-        case "BAL_A_WINS": "A 진영 승리"
-        case "BAL_B_WINS": "B 진영 승리"
-        case "BAL_TIE": "대등한 재판"
-        case "BAL_AI_CHALLENGE": "AI 반론 돌파"
-        case "VOID_MIN_CHOICES": "선택 부족"
-        case "VOID_MIN_ARGUMENTS": "변론 부족"
-        default: "의견 일치"
+        case "BAL_A_WINS": return "A 진영 승리"
+        case "BAL_B_WINS": return "B 진영 승리"
+        case "BAL_TIE": return "대등한 재판"
+        case "BAL_AI_CHALLENGE": return "AI 반론전 결과"
+        case "VOID_MIN_CHOICES": return "선택 부족"
+        case "VOID_MIN_ARGUMENTS": return "변론 부족"
+        default: return "의견 일치"
         }
     }
 
     private var balanceOutcomeDescription: String {
+        if isScoredBalancePractice {
+            return "AI가 반대 선택을 맡아 내 한 줄을 100점 기준으로 평가했어요. 연습판은 누적 점수에 반영되지 않아요."
+        }
         switch snapshot.roundOutcome {
         case "BAL_AI_CHALLENGE":
-            "전원이 같은 쪽을 골라 AI가 반대편을 맡았어요. 가장 강한 한 줄 반박을 대표로 뽑았습니다."
+            return "유효 선택이 모두 같은 쪽이라 AI가 반대편을 맡았어요. AI와 승패를 단정하지 않고 참가자 반박만 평가했습니다."
         case "BAL_UNANIMOUS":
-            "모두 같은 쪽을 골랐어요."
+            return "모두 같은 쪽을 골랐어요."
         case "VOID_MIN_CHOICES":
-            "참가 인원에 필요한 선택 수를 채우지 못해 모두 0점이에요."
+            return "참가 인원에 필요한 선택 수를 채우지 못해 모두 0점이에요."
         case "VOID_MIN_ARGUMENTS":
-            "유효 변론 조건을 채우지 못해 모두 0점이에요."
+            return "유효 변론 조건을 채우지 못해 모두 0점이에요."
         case "BAL_TIE":
-            "같은 수의 주장을 순서를 바꿔 두 번 비교했지만 양쪽 점수가 정확히 같았어요."
+            return "유효 선택자 전원의 AI 평균 점수가 같았어요. 변론 미제출은 0점으로 포함합니다."
         default:
-            "같은 수의 주장만 뽑아 순서를 바꿔 두 번 판정한 결과예요."
+            return "유효 선택자 전원의 AI 평균 점수를 비교했어요. 변론 미제출은 0점으로 포함합니다."
         }
+    }
+
+    @ViewBuilder
+    private var balanceOptionsSummary: some View {
+        if let optionA = snapshot.optionA, let optionB = snapshot.optionB {
+            VStack(spacing: 8) {
+                balanceOptionRow(side: .a, text: optionA)
+                balanceOptionRow(side: .b, text: optionB)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var balanceAverageSummary: some View {
+        if let averageA = snapshot.balanceAverageScoreA,
+           let averageB = snapshot.balanceAverageScoreB {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("진영 평균").font(.caption.bold()).foregroundStyle(.secondary)
+                Text(
+                    "A \(formattedBalanceAverage(averageA))/100 · " +
+                        "B \(formattedBalanceAverage(averageB))/100"
+                )
+                .font(.title3.bold())
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private func balanceOptionRow(side: BalanceSide, text: String) -> some View {
+        let isWinner = balanceWinningSide == side
+        let badge = balanceOptionBadge(side)
+        let isHighlighted = isWinner || balanceChallengeSide == side
+        return HStack(alignment: .top, spacing: 10) {
+            Text(side.rawValue)
+                .font(.headline.bold())
+                .frame(width: 28, height: 28)
+                .background((side == .a ? Color.pink : Color.purple).opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
+            Text(text).font(.headline)
+            Spacer(minLength: 4)
+            if let badge {
+                Text(badge)
+                    .font(.caption.bold())
+                    .foregroundStyle(isWinner ? Color.green : Color.secondary)
+            }
+        }
+        .padding(14)
+        .background(
+            isWinner
+                ? Color.green.opacity(0.12)
+                : isHighlighted ? Color.pink.opacity(0.09) : Color.white.opacity(0.06),
+            in: RoundedRectangle(cornerRadius: 16)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(isWinner ? Color.green.opacity(0.65) : Color.white.opacity(0.08))
+        }
+    }
+
+    private var balanceWinningSide: BalanceSide? {
+        switch snapshot.roundOutcome {
+        case "BAL_A_WINS": return .a
+        case "BAL_B_WINS": return .b
+        default: return nil
+        }
+    }
+
+    private var balanceChallengeSide: BalanceSide? {
+        snapshot.roundOutcome == "BAL_AI_CHALLENGE" ? snapshot.results.first?.side : nil
+    }
+
+    private func balanceOptionBadge(_ side: BalanceSide) -> String? {
+        if balanceWinningSide == side { return "승리" }
+        if snapshot.roundOutcome == "BAL_TIE" { return "동률" }
+        guard snapshot.roundOutcome == "BAL_AI_CHALLENGE",
+              let challengeSide = balanceChallengeSide else { return nil }
+        return challengeSide == side ? "참가자 선택" : "AI 선택"
+    }
+
+    private var isPracticeRound: Bool {
+        guard snapshot.state == .results else { return false }
+        return snapshot.gameId == .balance && snapshot.balanceIsPractice == true ||
+            snapshot.gameId == .acting && snapshot.requiredSubmissionCount == 1
+    }
+
+    private var isScoredBalancePractice: Bool {
+        snapshot.balanceIsPractice == true && snapshot.roundOutcome == "BAL_AI_CHALLENGE"
+    }
+
+    private var isScoredActPractice: Bool {
+        snapshot.gameId == .acting && snapshot.requiredSubmissionCount == 1 &&
+            snapshot.roundOutcome == "SCORED"
+    }
+
+    private var actWinner: GameResult? {
+        actWinners.first
+    }
+
+    private var actWinners: [GameResult] {
+        snapshot.results.filter {
+            $0.submitted != false && $0.excluded != true && $0.competitionRank == 1
+        }
+    }
+
+    private var actResultEyebrow: String {
+        guard snapshot.roundOutcome == "SCORED", actWinner != nil else {
+            return "PHOTO ROUND CLOSED"
+        }
+        if isScoredActPractice { return "SOLO PRACTICE" }
+        return actWinners.count > 1 ? "JOINT BEST ACTING" : "BEST ACTING"
+    }
+
+    private func formattedBalanceAverage(_ value: Double) -> String {
+        String(format: "%.2f", value)
+            .replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
     }
 
     private func failureLabel(_ reason: String?) -> String {
@@ -303,45 +485,134 @@ private struct PhotoResultImage: View {
     let participantId: String
     let expiresAtMs: Int64?
 
-    @State private var image: UIImage?
-    @State private var unavailable = false
+    @State private var loadState = PhotoLoadState.loading
+    @State private var retryCount = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
-            if let image {
+            switch loadState {
+            case let .image(image):
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .privacySensitive()
-            } else if unavailable {
+            case .expired:
                 Text("사진 공개 시간이 끝났어요.")
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .foregroundStyle(.secondary)
-            } else {
+            case .failed:
+                VStack(spacing: 10) {
+                    Text(
+                        retryCount == 0
+                            ? "사진을 불러오지 못했어요. 공개 시간 안에 한 번 더 시도할 수 있어요."
+                            : "사진을 다시 불러오지 못했어요."
+                    )
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    if retryCount == 0, !hasExpired {
+                        Button("한 번 더 불러오기") {
+                            retryCount = 1
+                            loadState = .loading
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 120)
+            case .loading:
                 ProgressView("안전한 사진 불러오는 중…")
                     .frame(maxWidth: .infinity, minHeight: 120)
             }
         }
-        .task(id: "\(participantId):\(expiresAtMs ?? 0)") {
-            if let expiresAtMs, expiresAtMs <= store.serverNowMs() {
-                unavailable = true
+        .task(id: "\(participantId):\(expiresAtMs ?? 0):\(retryCount):\(scenePhase)") {
+            guard scenePhase == .active else {
+                loadState = .loading
                 return
             }
+            if hasExpired {
+                loadState = .expired
+                return
+            }
+            loadState = .loading
             do {
                 let data = try await store.photoData(participantId: participantId)
-                image = UIImage(data: data)
-                unavailable = image == nil
+                guard !Task.isCancelled else { return }
+                // The response may have arrived after the reveal deadline. Never flash a
+                // late image even for a single render pass.
+                guard !hasExpired else {
+                    loadState = .expired
+                    return
+                }
+                guard let image = UIImage(data: data) else {
+                    loadState = .failed
+                    return
+                }
+                loadState = .image(image)
             } catch {
-                unavailable = true
+                guard !Task.isCancelled else { return }
+                loadState = hasExpired ? .expired : .failed
             }
-            guard let expiresAtMs else { return }
-            let remaining = max(0, expiresAtMs - store.serverNowMs())
-            try? await Task.sleep(for: .milliseconds(remaining))
-            guard !Task.isCancelled else { return }
-            image = nil
-            unavailable = true
         }
-        .onDisappear { image = nil }
+        .task(id: expiresAtMs) {
+            guard let expiresAtMs else { return }
+            let remainingMs = max(0, expiresAtMs - store.serverNowMs() - Self.expirySafetyMarginMs)
+            do {
+                try await Task.sleep(for: .milliseconds(remainingMs))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            loadState = .expired
+        }
+        .onChange(of: expiresAtMs) { _, _ in
+            retryCount = 0
+            loadState = .loading
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                // Drop decoded pixels immediately. Returning active starts a fresh task only
+                // when the server reveal window remains open.
+                loadState = .loading
+            }
+        }
+        .onDisappear {
+            retryCount = 0
+            loadState = .loading
+        }
+    }
+
+    private var hasExpired: Bool {
+        guard let expiresAtMs else { return true }
+        return expiresAtMs <= store.serverNowMs() + Self.expirySafetyMarginMs
+    }
+
+    private enum PhotoLoadState {
+        case loading
+        case image(UIImage)
+        case failed
+        case expired
+    }
+
+    private static let expirySafetyMarginMs: Int64 = 250
+}
+
+private struct PhotoDeletionCountdown: View {
+    let deadlineMs: Int64
+    let serverClockOffsetMs: Int64
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { context in
+            let serverNowMs = Int64(context.date.timeIntervalSince1970 * 1_000) +
+                serverClockOffsetMs
+            let remainingMs = max(0, deadlineMs - serverNowMs - 250)
+            let remainingSeconds = Int(ceil(Double(remainingMs) / 1_000))
+            Label(
+                "사진 삭제까지 \(remainingSeconds)초",
+                systemImage: remainingMs == 0 ? "photo.badge.checkmark" : "timer"
+            )
+            .font(.headline.monospacedDigit())
+            .foregroundStyle(remainingMs <= 5_000 ? .red : .secondary)
+        }
     }
 }

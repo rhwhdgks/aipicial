@@ -145,8 +145,8 @@ const output = generatedSource(salCards, actCards, liarCards, balanceCards);
 if (process.argv.includes("--check")) {
   const current = await readFile(outputPath, "utf8").catch(() => "");
   if (current !== output) fail("generated card file is stale; run npm run generate:prototype-cards");
-  console.log(`PROTOTYPE_CARD_SNAPSHOT=PASS SAL=${salCards.length} ACT=${actCards.length} LIAR=${liarCards.length} BAL=${balanceCards.length}`);
+  console.log(`PROTOTYPE_CARD_SNAPSHOT=PASS SAL=${salCards.length} ACT=${actCards.length} LIAR=${liarCards.length} FROZEN_BAL=${balanceCards.length}`);
 } else {
   await writeFile(outputPath, output, "utf8");
-  console.log(`Generated ${salCards.length} SAL, ${actCards.length} ACT, ${liarCards.length} LIAR, and ${balanceCards.length} BAL cards.`);
+  console.log(`Generated ${salCards.length} SAL, ${actCards.length} ACT, ${liarCards.length} LIAR, and ${balanceCards.length} frozen BAL cards.`);
 }

@@ -21,7 +21,8 @@ struct SubmissionProgress: View {
     let label: String
 
     var body: some View {
-        let submitted = participants.filter(\.submitted).count
+        let submitted = participants.filter { $0.roundEligible != false && $0.submitted }.count
+        let observerCount = participants.filter { $0.roundEligible == false }.count
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(label).font(.headline)
@@ -31,6 +32,11 @@ struct SubmissionProgress: View {
             }
             ProgressView(value: Double(submitted), total: Double(max(1, requiredCount)))
                 .tint(.pink)
+            if observerCount > 0 {
+                Text("진행 중 입장한 관전자 \(observerCount)명은 다음 판부터 참여해요.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }
@@ -87,20 +93,36 @@ struct JudgingView: View {
         VStack(spacing: 20) {
             ProgressView().controlSize(.large).tint(.pink)
             JudgeModeBadge(mode: snapshot.judgeMode)
-            Text(
-                snapshot.gameId == .acting
-                    ? "사진의 안전과 연기를 보고 있어요"
-                    : "양쪽 변론을 읽고 있어요"
-            )
+            Text(judgingTitle)
             .font(.title2.bold())
             .multilineTextAlignment(.center)
-            Text(
-                snapshot.judgeMode == "GEMINI_PENDING"
-                    ? "Gemini 판정 결과가 도착하면 자동으로 넘어갑니다."
-                    : "테스트 판정 결과를 계산하면 자동으로 넘어갑니다."
-            )
+            Text(judgingDescription)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
         .padding(24)
+    }
+
+    private var judgingTitle: String {
+        if snapshot.gameId == .acting {
+            return "사진의 안전과 연기를 보고 있어요"
+        }
+        if snapshot.gameId == .balance {
+            return snapshot.balanceJudgeStage == "OPPONENT"
+                ? "AI가 반대편 주장을 준비하고 있어요"
+                : "변론을 비교하고 있어요"
+        }
+        return "한 줄을 읽고 있어요"
+    }
+
+    private var judgingDescription: String {
+        if snapshot.gameId == .balance {
+            return snapshot.balanceJudgeStage == "OPPONENT"
+                ? "잠시 뒤 30초 반박 시간이 시작돼요."
+                : "판정 뒤 A/B 결과와 개인 점수를 공개해요."
+        }
+        return snapshot.judgeMode == "GEMINI_PENDING"
+            ? "Gemini 판정 결과가 도착하면 자동으로 넘어갑니다."
+            : "테스트 판정 결과를 계산하면 자동으로 넘어갑니다."
     }
 }

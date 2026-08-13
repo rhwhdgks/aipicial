@@ -1,8 +1,10 @@
 import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { prototypeRoomHandle } from "../src/prototype/orchestrator";
+import { PROTOTYPE_BAL_CARDS } from "../src/prototype/cards";
+import { initializeRoomSchema } from "../src/room/schema";
 
 interface JoinPayload {
   roomCode: string;
@@ -117,6 +119,24 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('<button class="game-card" data-game="ACT"');
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
     expect(html).toContain("지옥의 밸런스게임");
+    expect(html).toContain("AI 반론전 결과");
+    expect(html).toContain("유효 선택자 전원의 AI 평균 점수");
+    expect(html).toContain("연습판은 누적 점수에 반영되지 않아요");
+    expect(html).toContain(
+      "completedBalancePractice=balancePractice&&s.roundOutcome==='BAL_AI_CHALLENGE'",
+    );
+    expect(html).toContain("balance-verdict-options");
+    expect(html).toContain("aiOpponent=!!s.prompt&&!!s.myChoice");
+    expect(html).toContain("var s=app.snapshot;if(!s)return false");
+    expect(html).toContain("document.visibilityState==='visible'&&s.state==='CAPTURING'");
+    expect(html).toContain("s.roundId===roundId&&s.meRoundEligible===true");
+    expect(html).toContain("진행 중 들어와 현재 라운드에는 참여하지 않아요");
+    expect(html).toContain("r.photoAvailable&&s.meRoundEligible===true");
+    expect(html).toContain("p.roundEligible===false");
+    expect(html).toContain("rows.every(function(p){return p.totalStars===0})");
+    expect(html).toContain("choiceMissing=r.choiceSubmitted===false");
+    expect(html).toContain("선택 미제출 · 0");
+    expect(html).not.toContain("AI 반론 돌파");
     expect(html).not.toContain("<strong>딸기당근수박참외메론</strong>");
     expect(html).not.toContain('data-game="RHY"');
     expect(html).not.toContain('id="rhythmReady"');
@@ -137,6 +157,54 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('<button class="game-card" data-game="SAL"');
     expect(html).not.toContain('<button class="game-card" data-game="LIAR"');
     expect(html).not.toContain('capture="user"');
+  });
+
+  it("keeps ACT capture and private photo reveal bounded in the browser", async () => {
+    const response = await exports.default.fetch("https://prototype.test/");
+    const html = await response.text();
+
+    expect(html).toContain("앱 서버의 비공개 저장소와 Google Gemini로 전송됩니다.");
+    expect(html).not.toContain("로컬 비공개 저장소");
+    expect(html).toContain("실제 소품을 사용하지 말고 얼굴·손·상반신 연기만으로 표현하세요.");
+    expect(html).not.toContain("위험한 소품은 넣지 마세요");
+
+    expect(html).toContain("function captureDeadlinePassed()");
+    expect(html).toContain("사진 제출 시간이 끝났어요");
+    expect(html).toContain("새 카메라·사진 선택·제출은 잠겼어요.");
+    expect(html).toContain("업로드 접수 결과를 확인 중이에요");
+    expect(html).toContain("app.photoUploadInFlight=true");
+    expect(html).toContain("app.photoUploadUncertain=uncertain");
+    expect(html).toContain("if(app.busy||app.photoUploadUncertain||!app.photoBlob)return");
+    expect(html).toContain("controller.abort('prototype-photo-upload-timeout')");
+    expect(html).toContain("},7000)");
+    expect(html).toContain("결과가 불확실한 사진은 다시 보내지 않습니다.");
+    expect(html.split("fetch('/dev/api/rooms/'+app.code+'/photo'")).toHaveLength(2);
+
+    expect(html).toContain("function observeHttpClock(snapshot,requestStartedAt,responseReceivedAt)");
+    expect(html).toContain("snapshot.snapshot.prototype===true?snapshot.snapshot:snapshot");
+    expect(html).toContain("snapshot.serverNowMs-(requestStartedAt+responseReceivedAt)/2");
+    expect(html).toContain("rtt<=app.bestClockRttMs");
+    expect(html).not.toContain(
+      "if(Number.isFinite(snapshot.serverNowMs))app.serverClockOffsetMs=snapshot.serverNowMs-Date.now()",
+    );
+
+    expect(html).toContain("PHOTO_EXPIRY_EARLY_MS=250");
+    expect(html).toContain("async function fetchVisiblePhoto(node,target,roundId,expiresAt,attempt)");
+    expect(html).toContain("attempt<1&&photoRevealRemaining(expiresAt)");
+    expect(html).toContain("사진을 다시 불러오는 중…");
+    expect(html).toContain("var blob;try{blob=await response.blob()}");
+    expect(html).toContain("if(!node.isConnected||document.visibilityState==='hidden'");
+    expect(html).toContain("사진 공개 시간이 끝났어요.");
+    expect(html).toContain("visibilitychange',function(){if(document.visibilityState==='hidden'){clearPhotoPreview();expireVisiblePhotos()");
+    expect(html).toContain("pagehide',function(){clearPhotoPreview();expireVisiblePhotos()}");
+
+    expect(html).toContain("actWinners=s.results.filter");
+    expect(html).toContain("actWinners.length>1?'JOINT BEST ACTING':'BEST ACTING'");
+    expect(html).toContain("winner=!missing&&!excluded&&r.competitionRank===1");
+    expect(html).toContain("(s.gameId==='ACT'&&actSolo)");
+    expect(html).toContain("사진을 표시하거나 평가할 수 없어 이번 판에서 제외했어요.");
+    expect(html).toContain("세부 판정 내용은 공개하지 않아요.");
+    expect(html).not.toContain("안전 처리에서 제외되어 사진과 점수를 공개하지 않아요.");
   });
 
   it("rejects removed games when the playtest game set is restricted", async () => {
@@ -332,10 +400,7 @@ describe("browser multiplayer prototype", () => {
     const voided = await room.getPrototypeSnapshot(guest.participantId);
     expect(voided?.state).toBe("RESULTS");
     expect(voided?.roundOutcome).toBe("RHY_VOID_DISCONNECT");
-    expect(
-      voided?.standings.find((row) => row.participantId === host.participantId)
-        ?.totalStars,
-    ).toBe(0);
+    expect(voided?.standings).toEqual([]);
   });
 
   it("ends a rhythm round as missing when the authoritative beat deadline expires", async () => {
@@ -563,6 +628,15 @@ describe("browser multiplayer prototype", () => {
     expect(new Set(servedByGame.get("SAL"))).toHaveProperty("size", 21);
     expect(new Set(servedByGame.get("ACT"))).toHaveProperty("size", 21);
     expect(new Set(servedByGame.get("BAL"))).toHaveProperty("size", 21);
+    const balanceById = new Map(PROTOTYPE_BAL_CARDS.map((card) => [card.id, card]));
+    const servedBalance = servedByGame.get("BAL")!;
+    for (let index = 1; index < servedBalance.length; index += 1) {
+      const previous = balanceById.get(servedBalance[index - 1]!)!;
+      const current = balanceById.get(servedBalance[index]!)!;
+      expect(
+        previous.primaryCategory === "ROMANCE" && current.primaryCategory === "ROMANCE",
+      ).toBe(false);
+    }
     await runInDurableObject(room, async (_instance, state) => {
       const counts = state.storage.sql
         .exec<{ game_id: string; count: number }>(
@@ -593,6 +667,7 @@ describe("browser multiplayer prototype", () => {
       optionA: expect.any(String),
       optionB: expect.any(String),
       requiredSubmissionCount: 3,
+      minimumValidAnswers: 3,
     });
     expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 10_000);
     expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 10_000);
@@ -629,6 +704,9 @@ describe("browser multiplayer prototype", () => {
     expect(judged.response.status).toBe(200);
     expect(judged.body.state).toBe("RESULTS");
     expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(judged.body.roundOutcome);
+    expect(judged.body.balanceAverageScoreA).toEqual(expect.any(Number));
+    expect(judged.body.balanceAverageScoreB).toEqual(expect.any(Number));
+    expect(judged.body.balanceIsPractice).toBe(false);
     expect(judged.body.results).toHaveLength(3);
     expect(judged.body.results[0]).toMatchObject({
       gameId: "BAL",
@@ -644,6 +722,30 @@ describe("browser multiplayer prototype", () => {
       .not.toHaveLength(0);
     expect(judged.body.results.filter((row: any) => row.side === "B" && row.isRepresentative))
       .not.toHaveLength(0);
+    const average = (side: "A" | "B") => {
+      const rows = judged.body.results.filter((row: any) => row.side === side);
+      return Math.round(
+        (rows.reduce((sum: number, row: any) => sum + row.total, 0) * 100) / rows.length,
+      ) / 100;
+    };
+    expect(judged.body.balanceAverageScoreA).toBe(average("A"));
+    expect(judged.body.balanceAverageScoreB).toBe(average("B"));
+    expect(judged.body.roundOutcome).toBe(
+      average("A") === average("B")
+        ? "BAL_TIE"
+        : average("A") > average("B") ? "BAL_A_WINS" : "BAL_B_WINS",
+    );
+    const winningSide = judged.body.roundOutcome === "BAL_A_WINS"
+      ? "A"
+      : judged.body.roundOutcome === "BAL_B_WINS" ? "B" : null;
+    for (const row of judged.body.results) {
+      const expectedStars = winningSide === null
+        ? row.isRepresentative ? 3 : 1
+        : row.side === winningSide
+          ? row.isRepresentative ? 5 : 2
+          : row.isRepresentative ? 3 : 1;
+      expect(row.stars).toBe(expectedStars);
+    }
   });
 
   it("judges a two-person balance trial with one argument per side", async () => {
@@ -655,12 +757,14 @@ describe("browser multiplayer prototype", () => {
       state: "CHOOSING",
       gameId: "BAL",
       requiredSubmissionCount: 2,
+      minimumValidAnswers: 2,
     });
     expect((await action(host, "choice", { side: "A" })).body.state).toBe("CHOOSING");
     const split = await action(second, "choice", { side: "B" });
     expect(split.body).toMatchObject({
       state: "ANSWERING",
       requiredSubmissionCount: 2,
+      minimumValidAnswers: 1,
     });
 
     expect((await action(host, "answer", { answer: "A는 매일 바로 쓸 수 있어서 좋다" }))
@@ -685,6 +789,428 @@ describe("browser multiplayer prototype", () => {
         isRepresentative: true,
       }),
     ]));
+  });
+
+  it("keeps a split balance trial valid when only one participant argues", async () => {
+    const host = await create("단독변론방장");
+    const missing = await join(host.roomCode, "단독변론미제출");
+
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    const answering = await action(missing, "choice", { side: "B" });
+    expect(answering.body).toMatchObject({
+      state: "ANSWERING",
+      minimumValidAnswers: 1,
+    });
+    await action(host, "answer", { answer: "A는 한 번의 불편으로 매일의 시간을 아낀다" });
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+    });
+    const judged = await action(host, "judge");
+
+    expect(judged.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "BAL_A_WINS",
+      balanceAverageScoreB: 0,
+    });
+    expect(judged.body.balanceAverageScoreA).toBeGreaterThan(0);
+    expect(judged.body.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        participantId: host.participantId,
+        side: "A",
+        submitted: true,
+        isRepresentative: true,
+        stars: 5,
+      }),
+      expect.objectContaining({
+        participantId: missing.participantId,
+        side: "B",
+        submitted: false,
+        total: 0,
+        stars: 0,
+      }),
+    ]));
+  });
+
+  it("awards the documented representative points when side averages tie", async () => {
+    const host = await create("동률방장");
+    const second = await join(host.roomCode, "동률상대");
+
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    await action(second, "choice", { side: "B" });
+    const sameArgument = "매일의 작은 이득도 일 년의 큰 이득도 결국 확실성이 중요하다";
+    await action(host, "answer", { answer: sameArgument });
+    await action(second, "answer", { answer: sameArgument });
+    const judged = await action(host, "judge");
+
+    expect(judged.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "BAL_TIE",
+    });
+    expect(judged.body.balanceAverageScoreA).toBe(judged.body.balanceAverageScoreB);
+    expect(judged.body.results).toHaveLength(2);
+    expect(judged.body.results.every(
+      (row: any) => row.submitted && row.isRepresentative && row.stars === 3,
+    )).toBe(true);
+  });
+
+  it("runs a unanimous AI-opponent round with one rebuttal and one omission", async () => {
+    const host = await create("2인반론방장");
+    const second = await join(host.roomCode, "2인반론상대");
+
+    expect((await action(host, "start", { gameId: "BAL" })).body.minimumValidAnswers).toBe(2);
+    await action(host, "choice", { side: "B" });
+    const answering = await action(second, "choice", { side: "B" });
+    expect(answering.body).toMatchObject({
+      state: "ANSWERING",
+      prompt: expect.any(String),
+      minimumValidAnswers: 1,
+      balanceIsPractice: false,
+    });
+    await action(host, "answer", { answer: "반대편은 실제 생활의 불편을 너무 작게 본다" });
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+    });
+    const judged = await action(host, "judge");
+    expect(judged.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "BAL_AI_CHALLENGE",
+      balanceAverageScoreA: null,
+      balanceAverageScoreB: null,
+      balanceIsPractice: false,
+    });
+    expect(judged.body.results).toHaveLength(2);
+    expect(judged.body.results.every((row: any) => row.side === "B")).toBe(true);
+    expect(judged.body.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        participantId: host.participantId,
+        submitted: true,
+        isRepresentative: true,
+        stars: 5,
+      }),
+      expect.objectContaining({
+        participantId: second.participantId,
+        submitted: false,
+        total: 0,
+        stars: 0,
+      }),
+    ]));
+  });
+
+  it("uses three timely same-side choices from a four-person roster", async () => {
+    const host = await create("부분선택방장");
+    const second = await join(host.roomCode, "부분선택둘");
+    const third = await join(host.roomCode, "부분선택셋");
+    const fourth = await join(host.roomCode, "부분선택미제출");
+
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    await action(second, "choice", { side: "A" });
+    await action(third, "choice", { side: "A" });
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+    });
+
+    const answering = await action(host, "judge");
+    expect(answering.body).toMatchObject({
+      state: "ANSWERING",
+      roundOutcome: null,
+      requiredSubmissionCount: 3,
+      minimumValidAnswers: 1,
+      prompt: expect.any(String),
+    });
+    await action(host, "answer", { answer: "A의 손해는 매일 줄일 수 있어 더 현실적이다" });
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+    });
+    const judged = await action(host, "judge");
+    expect(judged.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "BAL_AI_CHALLENGE",
+    });
+    expect(judged.body.results).toHaveLength(4);
+    expect(judged.body.results.filter((row: any) => row.submitted === false)).toHaveLength(3);
+    expect(judged.body.results).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        participantId: fourth.participantId,
+        side: null,
+        choiceSubmitted: false,
+        submitted: false,
+        total: 0,
+        isRepresentative: false,
+        stars: 0,
+        feedback: "선택 미제출로 이번 판은 0점이에요.",
+      }),
+    ]));
+  });
+
+  it("runs the normal BAL opponent judge path when the choice timer alarm fires", async () => {
+    const host = await create("알람반론방장");
+    const second = await join(host.roomCode, "알람반론둘");
+    const third = await join(host.roomCode, "알람반론셋");
+    await join(host.roomCode, "알람반론대기");
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    await action(second, "choice", { side: "A" });
+    await action(third, "choice", { side: "A" });
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        expiredAtMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    const snapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(snapshot.body).toMatchObject({
+      state: "ANSWERING",
+      prompt: expect.any(String),
+      judgeMode: "DETERMINISTIC_MOCK",
+    });
+  });
+
+  it("marks mid-round BAL joiners ineligible and rejects their choice", async () => {
+    const host = await create("중간입장밸런스방장");
+    expect((await action(host, "start", { gameId: "BAL" })).body.meRoundEligible).toBe(true);
+    const late = await join(host.roomCode, "중간입장밸런스관전자");
+    expect(late.snapshot).toMatchObject({
+      state: "CHOOSING",
+      gameId: "BAL",
+      meRoundEligible: false,
+    });
+    expect((await action(late, "choice", { side: "A" })).body)
+      .toEqual({ error: "INVALID_STATE" });
+  });
+
+  it("uses an active roster member as BAL system authority when host is null", async () => {
+    const host = await create("무호스트재판");
+    const second = await join(host.roomCode, "무호스트둘");
+    const third = await join(host.roomCode, "무호스트셋");
+    await join(host.roomCode, "무호스트대기");
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "B" });
+    await action(second, "choice", { side: "B" });
+    await action(third, "choice", { side: "B" });
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET host_participant_id = NULL, deadline_ms = ? WHERE singleton_id = 1",
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        expiredAtMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    expect((await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    })).body).toMatchObject({
+      state: "ANSWERING",
+      prompt: expect.any(String),
+      judgeMode: "DETERMINISTIC_MOCK",
+    });
+  });
+
+  it("uses BAL system authority for the normal verdict path when the answering host is null", async () => {
+    const host = await create("무호스트최종판정");
+    const second = await join(host.roomCode, "무호스트최종둘");
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    await action(second, "choice", { side: "B" });
+    await action(host, "answer", { answer: "매일 바로 체감하는 쪽이 더 설득력 있다" });
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET host_participant_id = NULL, deadline_ms = ? WHERE singleton_id = 1",
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        expiredAtMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    expect((await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    })).body).toMatchObject({
+      state: "RESULTS",
+      judgeMode: "DETERMINISTIC_MOCK",
+      roundOutcome: expect.stringMatching(/^BAL_(A_WINS|B_WINS|TIE)$/u),
+    });
+  });
+
+  it("recovers a crashed BAL OPPONENT stage with a stage-fenced fallback", async () => {
+    const host = await create("반론생성복구");
+    await action(host, "start", { gameId: "BAL" });
+    expect((await action(host, "choice", { side: "A" })).body.state).toBe("ANSWERING");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'JUDGING', prompt_text = NULL, deadline_ms = ?,
+                judge_mode = 'GEMINI_PENDING', judge_model = 'gemini-3.5-flash-lite'
+          WHERE singleton_id = 1`,
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events
+            SET event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE', ordinal = 1,
+                due_at_ms = ?, payload_json = '{"stage":"OPPONENT"}'
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
+        expiredAtMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    const recovered = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(recovered.body).toMatchObject({
+      state: "ANSWERING",
+      prompt: expect.any(String),
+      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
+      balanceJudgeStage: null,
+    });
+    await runInDurableObject(room, async (_instance, state) => {
+      expect(state.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM due_events
+            WHERE event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE'`,
+        )
+        .toArray()[0]?.count).toBe(0);
+      expect(state.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM due_events
+            WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
+        )
+        .toArray()[0]?.count).toBe(1);
+    });
+  });
+
+  it("recovers a crashed BAL VERDICT stage with deterministic scored results", async () => {
+    const host = await create("최종판정복구");
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    await action(host, "answer", { answer: "매일 바로 체감하는 이득이 더 확실하다" });
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'JUDGING', deadline_ms = ?, judge_mode = 'GEMINI_PENDING',
+                judge_model = 'gemini-3.5-flash-lite'
+          WHERE singleton_id = 1`,
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events
+            SET event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE', ordinal = 2,
+                due_at_ms = ?, payload_json = '{"stage":"VERDICT"}'
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
+        expiredAtMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    const recovered = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(recovered.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "BAL_AI_CHALLENGE",
+      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
+      results: [expect.objectContaining({
+        participantId: host.participantId,
+        stars: 0,
+        submitted: true,
+      })],
+    });
+    expect((await action(host, "judge")).body).toEqual({ error: "INVALID_STATE" });
+  });
+
+  it("keeps overdue ACT and BAL round events intact when admission beats the alarm", async () => {
+    for (const gameId of ["ACT", "BAL"] as const) {
+      const host = await create(`입장경합${gameId}`);
+      await action(host, "start", { gameId });
+      const room = prototypeRoomHandle(env as Env, host.roomCode);
+      await runInDurableObject(room, async (_instance, state) => {
+        const expiredAtMs = Date.now() - 1;
+        state.storage.sql.exec(
+          "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+          expiredAtMs,
+        );
+        state.storage.sql.exec(
+          "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+          expiredAtMs,
+        );
+      });
+
+      await join(host.roomCode, `마감후입장${gameId}`);
+      let alarmAlreadyCompletedRound = false;
+      await runInDurableObject(room, async (_instance, state) => {
+        const currentState = state.storage.sql
+          .exec<{ state: string }>("SELECT state FROM prototype_game WHERE singleton_id = 1")
+          .toArray()[0]?.state;
+        const remainingWakeUps = state.storage.sql
+          .exec<{ count: number }>(
+            `SELECT COUNT(*) AS count FROM due_events
+              WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
+          )
+          .toArray()[0]?.count ?? 0;
+        if (currentState === "RESULTS") {
+          // Miniflare can run the already-overdue alarm between the multi-step
+          // admission calls. A completed terminal transition proves the event
+          // was processed rather than silently consumed by admission.
+          alarmAlreadyCompletedRound = true;
+          expect(remainingWakeUps).toBe(0);
+        } else {
+          expect(currentState).toBe(gameId === "ACT" ? "CAPTURING" : "CHOOSING");
+          expect(remainingWakeUps).toBe(1);
+          await state.storage.setAlarm(Date.now() + 1_000);
+        }
+      });
+      if (!alarmAlreadyCompletedRound) {
+        await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+      }
+      const afterAlarm = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+        headers: { Authorization: `Bearer ${host.token}` },
+      });
+      expect(afterAlarm.body.state).toBe("RESULTS");
+      expect(afterAlarm.body.roundOutcome).toBe(
+        gameId === "ACT" ? "VOID_MIN_PHOTOS" : "VOID_MIN_CHOICES",
+      );
+    }
   });
 
   it("uploads, judges, privately reveals, and deletes an ACT photo round", async () => {
@@ -771,6 +1297,523 @@ describe("browser multiplayer prototype", () => {
       { headers: { Authorization: `Bearer ${host.token}` } },
     );
     expect(afterDelete.status).toBe(404);
+  });
+
+  it("allows at most two ACT upload claims for one participant and round", async () => {
+    const host = await create("재시도방장");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+
+    const first = await room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: Date.now(),
+    });
+    expect(first.status).toBe("OK");
+    if (first.status !== "OK") throw new Error("first ACT photo claim failed");
+    await room.abortPrototypePhotoUpload(first.uploadId);
+
+    const second = await room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: Date.now(),
+    });
+    expect(second.status).toBe("OK");
+    if (second.status !== "OK") throw new Error("second ACT photo claim failed");
+    expect(second.uploadId).not.toBe(first.uploadId);
+    await room.abortPrototypePhotoUpload(second.uploadId);
+
+    await expect(room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: Date.now(),
+    })).resolves.toEqual({ status: "PHOTO_ATTEMPTS_EXHAUSTED" });
+
+    await runInDurableObject(room, async (_instance, state) => {
+      const schemaVersion = state.storage.sql
+        .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
+        .toArray()[0]?.schema_version;
+      const actResultColumns = state.storage.sql
+        .exec<{ name: string }>("PRAGMA table_info(prototype_act_results)")
+        .toArray()
+        .map((column) => column.name);
+      expect(schemaVersion).toBe(11);
+      expect(actResultColumns).toEqual(expect.arrayContaining(["submitted", "result_reason"]));
+    });
+  });
+
+  it("rebuilds a v8 ACT result table with the composite result invariant", async () => {
+    const host = await create("스키마이관");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec("DROP TABLE prototype_act_results");
+      state.storage.sql.exec(
+        `CREATE TABLE prototype_act_results (
+          round_id TEXT NOT NULL,
+          participant_id TEXT NOT NULL,
+          topic_clear INTEGER NOT NULL,
+          expression INTEGER NOT NULL,
+          creative_fun INTEGER NOT NULL,
+          total INTEGER NOT NULL,
+          competition_rank INTEGER,
+          stars INTEGER NOT NULL,
+          feedback TEXT NOT NULL,
+          excluded INTEGER NOT NULL CHECK (excluded IN (0, 1)),
+          PRIMARY KEY (round_id, participant_id)
+        ) STRICT`,
+      );
+      state.storage.sql.exec(
+        `INSERT INTO prototype_act_results(
+          round_id, participant_id, topic_clear, expression, creative_fun,
+          total, competition_rank, stars, feedback, excluded
+        ) VALUES ('legacy-round', 'legacy-missing', 0, 0, 0, 0, NULL, 0, 'legacy', 0)`,
+      );
+      state.storage.sql.exec("UPDATE schema_meta SET schema_version = 8");
+
+      initializeRoomSchema(state.storage.sql);
+
+      expect(state.storage.sql
+        .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
+        .toArray()[0]?.schema_version).toBe(11);
+      expect(state.storage.sql
+        .exec<{ submitted: number; result_reason: string }>(
+          `SELECT submitted, result_reason FROM prototype_act_results
+            WHERE participant_id = 'legacy-missing'`,
+        )
+        .toArray()[0]).toEqual({ submitted: 0, result_reason: "MISSING" });
+      expect(() => state.storage.sql.exec(
+        `INSERT INTO prototype_act_results(
+          round_id, participant_id, topic_clear, expression, creative_fun,
+          total, competition_rank, stars, feedback, submitted, result_reason, excluded
+        ) VALUES ('bad-round', 'bad-row', 1, 1, 1, 3, 1, 0, 'bad', 0, 'SCORED', 0)`,
+      )).toThrow();
+    });
+  });
+
+  it("keeps a per-attempt tombstone after leave and deletes a PUT resurrected after hard-end cleanup", async () => {
+    const host = await create("업로드중퇴장");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const claim = await room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: Date.now(),
+    });
+    if (claim.status !== "OK") throw new Error(`unexpected claim status: ${claim.status}`);
+
+    expect((await action(host, "leave")).body).toEqual({ left: true });
+    await runInDurableObject(room, async (_instance, state) => {
+      const tombstone = state.storage.sql
+        .exec<{ object_key: string; hard_end_ms: number; retain_until_ms: number }>(
+          "SELECT object_key, hard_end_ms, retain_until_ms FROM prototype_photo_tombstones WHERE upload_id = ?",
+          claim.uploadId,
+        )
+        .toArray()[0];
+      expect(tombstone).toMatchObject({ object_key: claim.objectKey });
+      expect(tombstone!.retain_until_ms).toBeGreaterThan(tombstone!.hard_end_ms);
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_photo_tombstones SET next_delete_at_ms = ? WHERE upload_id = ?",
+        expiredAtMs,
+        claim.uploadId,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
+        expiredAtMs,
+        claim.uploadId,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    // Simulate the upload handler dying after a PUT that lands after the first
+    // hard-end deletion. No finalize/abort callback is made.
+    await env.PROTOTYPE_PHOTOS.put(claim.objectKey, tinyJpeg, {
+      httpMetadata: { contentType: "image/jpeg", cacheControl: "no-store" },
+    });
+    await expect(env.PROTOTYPE_PHOTOS.head(claim.objectKey)).resolves.not.toBeNull();
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_photo_tombstones SET next_delete_at_ms = ? WHERE upload_id = ?",
+        expiredAtMs,
+        claim.uploadId,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
+        expiredAtMs,
+        claim.uploadId,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    await expect(env.PROTOTYPE_PHOTOS.head(claim.objectKey)).resolves.toBeNull();
+    await runInDurableObject(room, async (_instance, state) => {
+      const photo = state.storage.sql
+        .exec<{ state: string; deleted_at_ms: number | null }>(
+          "SELECT state, deleted_at_ms FROM prototype_photos WHERE upload_id = ?",
+          claim.uploadId,
+        )
+        .toArray()[0];
+      expect(photo?.state).toBe("DELETED");
+      expect(photo?.deleted_at_ms).toEqual(expect.any(Number));
+      expect(state.storage.sql
+        .exec<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM prototype_photo_tombstones WHERE upload_id = ?",
+          claim.uploadId,
+        )
+        .toArray()[0]?.count).toBe(1);
+    });
+  });
+
+  it("deletes a late PUT after capture grace expires even when no upload callback survives", async () => {
+    const host = await create("업로드콜백중단");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const claim = await room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: Date.now(),
+    });
+    if (claim.status !== "OK") throw new Error(`unexpected claim status: ${claim.status}`);
+
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 6_000;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        "UPDATE prototype_photos SET created_at_ms = ? WHERE upload_id = ?",
+        expiredAtMs,
+        claim.uploadId,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
+        Date.now() - 1,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    expect((await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    })).body).toMatchObject({ state: "RESULTS", roundOutcome: "VOID_MIN_PHOTOS" });
+
+    await env.PROTOTYPE_PHOTOS.put(claim.objectKey, tinyJpeg, {
+      httpMetadata: { contentType: "image/jpeg", cacheControl: "no-store" },
+    });
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_photo_tombstones SET next_delete_at_ms = ? WHERE upload_id = ?",
+        expiredAtMs,
+        claim.uploadId,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
+        expiredAtMs,
+        claim.uploadId,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    await expect(env.PROTOTYPE_PHOTOS.head(claim.objectKey)).resolves.toBeNull();
+  });
+
+  it("rejects ACT upload finalization exactly at the claim hard-end", async () => {
+    const host = await create("업로드경계");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const claimedAtMs = Date.now();
+    const claim = await room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: claimedAtMs,
+    });
+    if (claim.status !== "OK") throw new Error(`unexpected claim status: ${claim.status}`);
+    await env.PROTOTYPE_PHOTOS.put(claim.objectKey, tinyJpeg);
+
+    const finalized = await room.finalizePrototypePhotoUpload({
+      participantId: host.participantId,
+      uploadId: claim.uploadId,
+      serverNowMs: claimedAtMs + 5_000,
+    });
+    expect(finalized.status).toBe("DEADLINE_EXPIRED");
+    await runInDurableObject(room, async (_instance, state) => {
+      const row = state.storage.sql
+        .exec<{ state: string }>(
+          "SELECT state FROM prototype_photos WHERE upload_id = ?",
+          claim.uploadId,
+        )
+        .toArray()[0];
+      expect(row?.state).not.toBe("STORED");
+    });
+  });
+
+  it("persists an ACT leaver as missing even when their photo has a stored timestamp", async () => {
+    const host = await create("제출상태방장");
+    const second = await join(host.roomCode, "제출상태둘째");
+    const third = await join(host.roomCode, "제출상태셋째");
+    const leaver = await join(host.roomCode, "제출상태퇴장");
+    const players = [host, second, third, leaver];
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    for (const participant of players) {
+      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+        .toBe(200);
+      expect((await uploadPhoto(participant)).response.status).toBe(200);
+    }
+    expect((await action(leaver, "leave")).body).toEqual({ left: true });
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+    });
+    const judged = await action(host, "judge");
+    expect(judged.body).toMatchObject({ state: "RESULTS", roundOutcome: "SCORED" });
+    const missing = judged.body.results.find(
+      (row: any) => row.participantId === leaver.participantId,
+    );
+    expect(missing).toMatchObject({ submitted: false, excluded: false, stars: 0 });
+
+    await runInDurableObject(room, async (_instance, state) => {
+      const persisted = state.storage.sql
+        .exec<{ submitted: number; result_reason: string; stored_at_ms: number | null }>(
+          `SELECT r.submitted, r.result_reason, p.stored_at_ms
+             FROM prototype_act_results r
+             LEFT JOIN prototype_photos p
+               ON p.round_id = r.round_id AND p.participant_id = r.participant_id
+            WHERE r.participant_id = ?`,
+          leaver.participantId,
+        )
+        .toArray()[0];
+      expect(persisted).toMatchObject({
+        submitted: 0,
+        result_reason: "MISSING",
+        stored_at_ms: expect.any(Number),
+      });
+    });
+  });
+
+  it("voids and deletes ACT photos when the capture deadline has no host", async () => {
+    const host = await create("호스트없는연기");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await uploadPhoto(host)).response.status).toBe(200);
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let objectKey = "";
+    await runInDurableObject(room, async (_instance, state) => {
+      objectKey = state.storage.sql
+        .exec<{ object_key: string }>("SELECT object_key FROM prototype_photos LIMIT 1")
+        .toArray()[0]!.object_key;
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET host_participant_id = NULL, deadline_ms = ? WHERE singleton_id = 1",
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        "UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'",
+        expiredAtMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    const snapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(snapshot.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "VOID_PHOTO_AI_FAILURE",
+      photoRevealDeadlineMs: null,
+    });
+    await expect(env.PROTOTYPE_PHOTOS.head(objectKey)).resolves.toBeNull();
+  });
+
+  it("fails closed at the ACT judge hard deadline and rejects later judging", async () => {
+    const host = await create("판정기한방장");
+    const second = await join(host.roomCode, "판정기한둘째");
+    const third = await join(host.roomCode, "판정기한셋째");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    for (const participant of [host, second, third]) {
+      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+        .toBe(200);
+      expect((await uploadPhoto(participant)).response.status).toBe(200);
+    }
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let objectKeys: string[] = [];
+    await runInDurableObject(room, async (_instance, state) => {
+      objectKeys = state.storage.sql
+        .exec<{ object_key: string }>("SELECT object_key FROM prototype_photos")
+        .toArray()
+        .map((row) => row.object_key);
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'JUDGING', deadline_ms = ?, judge_mode = 'GEMINI_PENDING'
+          WHERE singleton_id = 1`,
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events
+            SET event_kind = 'PROTOTYPE_ACT_JUDGE_DEADLINE', due_at_ms = ?, ordinal = 1,
+                payload_json = '{"phase":"ACT_JUDGING"}'
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
+        expiredAtMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    const timedOut = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(timedOut.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "VOID_PHOTO_AI_FAILURE",
+      photoRevealDeadlineMs: null,
+      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
+    });
+    expect((await action(host, "judge")).body).toEqual({ error: "INVALID_STATE" });
+    const afterLateJudge = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(afterLateJudge.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "VOID_PHOTO_AI_FAILURE",
+    });
+    for (const objectKey of objectKeys) {
+      await expect(env.PROTOTYPE_PHOTOS.head(objectKey)).resolves.toBeNull();
+    }
+  });
+
+  it("does not transmit or score cached ACT photo bytes after their owner leaves during R2 reads", async () => {
+    const host = await create("판정중퇴장방장");
+    const leaver = await join(host.roomCode, "판정중퇴장참가자");
+    const third = await join(host.roomCode, "판정중퇴장셋째");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    for (const participant of [host, leaver, third]) {
+      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+        .toBe(200);
+      expect((await uploadPhoto(participant)).response.status).toBe(200);
+    }
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const judgingStatus = await runInDurableObject(room, async (instance) => {
+      let releaseReads!: () => void;
+      const readsMayReturn = new Promise<void>((resolve) => {
+        releaseReads = resolve;
+      });
+      let allReadsCachedResolve!: () => void;
+      const allReadsCached = new Promise<void>((resolve) => {
+        allReadsCachedResolve = resolve;
+      });
+      let cachedReadCount = 0;
+      const getSpy = vi.spyOn(env.PROTOTYPE_PHOTOS, "get");
+      getSpy.mockImplementation((async () => {
+        cachedReadCount += 1;
+        if (cachedReadCount === 3) allReadsCachedResolve();
+        await readsMayReturn;
+        return {
+          arrayBuffer: async () => tinyJpeg.slice().buffer,
+        } as R2ObjectBody;
+      }) as typeof env.PROTOTYPE_PHOTOS.get);
+      try {
+        const judging = instance.judgePrototypeRound({
+          participantId: host.participantId,
+          serverNowMs: Date.now(),
+        });
+        await allReadsCached;
+        expect(await instance.leavePrototypeRoom({ participantId: leaver.participantId }))
+          .toEqual({ status: "LEFT" });
+        releaseReads();
+        return (await judging).status;
+      } finally {
+        releaseReads();
+        getSpy.mockRestore();
+      }
+    });
+    expect(judgingStatus).toBe("OK");
+
+    const snapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    expect(snapshot.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "VOID_PHOTO_AI_FAILURE",
+      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
+      results: [],
+    });
+    await runInDurableObject(room, async (_instance, state) => {
+      expect(state.storage.sql
+        .exec<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM prototype_act_results",
+        )
+        .toArray()[0]?.count).toBe(0);
+      expect(state.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM prototype_photos
+            WHERE round_id = 'prototype-round-1' AND state != 'DELETED'`,
+        )
+        .toArray()[0]?.count).toBe(0);
+    });
+  });
+
+  it("keeps mid-round ACT joiners out of claims and private result photos", async () => {
+    const host = await create("중간입장연기방장");
+    const second = await join(host.roomCode, "중간입장연기둘");
+    const third = await join(host.roomCode, "중간입장연기셋");
+    expect((await action(host, "start", { gameId: "ACT" })).body.meRoundEligible).toBe(true);
+    const late = await join(host.roomCode, "중간입장연기관전자");
+    expect(late.snapshot).toMatchObject({
+      state: "CAPTURING",
+      gameId: "ACT",
+      meRoundEligible: false,
+    });
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    expect(await room.claimPrototypePhotoUpload({
+      participantId: late.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: Date.now(),
+    })).toEqual({ status: "INVALID_STATE" });
+
+    for (const participant of [host, second, third]) {
+      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+        .toBe(200);
+      expect((await uploadPhoto(participant)).response.status).toBe(200);
+    }
+    expect((await action(host, "judge")).body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: "SCORED",
+    });
+
+    const lateSnapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${late.token}` },
+    });
+    expect(lateSnapshot.body.meRoundEligible).toBe(false);
+    expect(lateSnapshot.body.results.every((row: any) => row.photoAvailable === false)).toBe(true);
+    const latePhoto = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
+      { headers: { Authorization: `Bearer ${late.token}` } },
+    );
+    expect(latePhoto.status).toBe(404);
+    const rosterPhoto = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
+      { headers: { Authorization: `Bearer ${host.token}` } },
+    );
+    expect(rosterPhoto.status).toBe(200);
   });
 
   it("voids and deletes an ACT round with fewer than three photos", async () => {
@@ -1085,6 +2128,9 @@ describe("browser multiplayer prototype", () => {
       gameId: "BAL",
       roundOutcome: "BAL_AI_CHALLENGE",
       prompt: challenged.body.prompt,
+      balanceAverageScoreA: null,
+      balanceAverageScoreB: null,
+      balanceIsPractice: false,
     });
     expect(finished.body.results).toHaveLength(3);
     expect(finished.body.results.filter((row: any) => row.isRepresentative))
@@ -1100,7 +2146,7 @@ describe("browser multiplayer prototype", () => {
     expect(switched.body).toMatchObject({ state: "ANSWERING", gameId: "SAL" });
   });
 
-  it("voids a balance trial when too few arguments arrive by the deadline", async () => {
+  it("voids a balance trial only when no argument arrives by the deadline", async () => {
     const host = await create("누락방장");
     const second = await join(host.roomCode, "누락둘");
     const third = await join(host.roomCode, "누락셋");
@@ -1108,9 +2154,6 @@ describe("browser multiplayer prototype", () => {
     await action(host, "choice", { side: "A" });
     await action(second, "choice", { side: "A" });
     expect((await action(third, "choice", { side: "B" })).body.state).toBe("ANSWERING");
-    await action(host, "answer", { answer: "연락 수단이 남는 것이 가장 중요하다" });
-    await action(third, "answer", { answer: "모든 기능을 쓸 수 있어야 스마트폰이다" });
-
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     await runInDurableObject(room, async (_instance, state) => {
       state.storage.sql.exec(
@@ -1127,8 +2170,53 @@ describe("browser multiplayer prototype", () => {
       state: "RESULTS",
       gameId: "BAL",
       roundOutcome: "VOID_MIN_ARGUMENTS",
-      results: [],
     });
+    expect(snapshot.body.results).toHaveLength(3);
+    expect(snapshot.body.results.every(
+      (row: any) => row.choiceSubmitted === true && row.submitted === false && row.stars === 0,
+    )).toBe(true);
+  });
+
+  it("counts a chosen-side argument omission as zero in the visible team average", async () => {
+    const host = await create("평균방장");
+    const second = await join(host.roomCode, "평균둘");
+    const missing = await join(host.roomCode, "평균미제출");
+    const fourth = await join(host.roomCode, "평균넷");
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    await action(second, "choice", { side: "A" });
+    await action(missing, "choice", { side: "A" });
+    expect((await action(fourth, "choice", { side: "B" })).body.state).toBe("ANSWERING");
+    await action(host, "answer", { answer: "A는 매일 반복되는 이점이 크다" });
+    await action(second, "answer", { answer: "A는 실패했을 때의 손해가 더 작다" });
+    await action(fourth, "answer", { answer: "B는 한 번의 선택으로 더 큰 결과를 만든다" });
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        Date.now() - 1,
+      );
+    });
+    const judged = await action(host, "judge");
+    expect(judged.body.state).toBe("RESULTS");
+    const missingResult = judged.body.results.find(
+      (row: any) => row.participantId === missing.participantId,
+    );
+    expect(missingResult).toMatchObject({
+      side: "A",
+      submitted: false,
+      total: 0,
+      stars: 0,
+      isRepresentative: false,
+    });
+    const sideA = judged.body.results.filter((row: any) => row.side === "A");
+    expect(sideA).toHaveLength(3);
+    expect(judged.body.balanceAverageScoreA).toBe(
+      Math.round(
+        (sideA.reduce((sum: number, row: any) => sum + row.total, 0) * 100) / 3,
+      ) / 100,
+    );
   });
 
   it("keeps game start authority on the host", async () => {
@@ -1174,8 +2262,10 @@ describe("browser multiplayer prototype", () => {
         participantId: actHost.participantId,
         competitionRank: 1,
         photoAvailable: true,
+        stars: 0,
       }),
     ]);
+    expect(actResult.body.standings).toEqual([]);
 
     const balanceHost = await create("혼자재판");
     expect((await action(balanceHost, "start", { gameId: "BAL" })).body).toMatchObject({
@@ -1196,14 +2286,16 @@ describe("browser multiplayer prototype", () => {
       state: "RESULTS",
       gameId: "BAL",
       roundOutcome: "BAL_AI_CHALLENGE",
+      balanceIsPractice: true,
     });
     expect(soloBalanceJudged.body.results).toEqual([
       expect.objectContaining({
         participantId: balanceHost.participantId,
         isRepresentative: true,
-        stars: 5,
+        stars: 0,
       }),
     ]);
+    expect(soloBalanceJudged.body.standings).toEqual([]);
   });
 
   it("runs a solo job liar round by skipping the vote", async () => {

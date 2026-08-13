@@ -61,6 +61,8 @@ struct Participant: Codable, Identifiable, Equatable, Sendable {
     let connected: Bool
     let totalStars: Int
     let submitted: Bool
+    // Optional while an older playtest Worker drains. New snapshots always emit this.
+    let roundEligible: Bool?
     let ready: Bool
 
     var id: String { participantId }
@@ -104,6 +106,8 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
     let displayName: String
     let answer: String?
     let argument: String?
+    let choiceSubmitted: Bool?
+    let submitted: Bool?
     let side: BalanceSide?
     let total: Int?
     let persuasive: Int?
@@ -134,10 +138,17 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     let gameId: GameID?
     let roundNumber: Int
     let roundId: String?
+    // Optional only while an older playtest Worker drains. New snapshots always emit it.
+    let meRoundEligible: Bool?
     let prompt: String?
     let optionA: String?
     let optionB: String?
     let myChoice: BalanceSide?
+    let balanceAverageScoreA: Double?
+    let balanceAverageScoreB: Double?
+    // Optional while older playtest Workers drain; the server always emits this in new snapshots.
+    let balanceIsPractice: Bool?
+    let balanceJudgeStage: String?
     let myPhotoConsentAccepted: Bool
     let photoRevealDeadlineMs: Int64?
     let requiredSubmissionCount: Int

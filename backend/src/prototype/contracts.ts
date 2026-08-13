@@ -30,6 +30,8 @@ export interface PrototypeParticipantView {
   readonly connected: boolean;
   readonly totalStars: number;
   readonly submitted: boolean;
+  /** True in LOBBY; otherwise true only for members of the current round roster. */
+  readonly roundEligible: boolean;
   readonly ready: boolean;
 }
 
@@ -90,8 +92,12 @@ export interface PrototypeBalanceResultView {
   readonly gameId: "BAL";
   readonly participantId: string;
   readonly displayName: string;
-  readonly side: PrototypeBalanceSide;
+  readonly side: PrototypeBalanceSide | null;
+  /** Whether the participant submitted an A/B choice for this round. */
+  readonly choiceSubmitted: boolean;
   readonly argument: string;
+  /** Whether the participant submitted an argument after choosing. */
+  readonly submitted: boolean;
   readonly persuasive: number;
   readonly hardToRebut: number;
   readonly novelAngle: number;
@@ -113,6 +119,7 @@ export interface PrototypeActResultView {
   readonly competitionRank: number | null;
   readonly stars: number;
   readonly feedback: string;
+  readonly submitted: boolean;
   readonly photoAvailable: boolean;
   readonly excluded: boolean;
 }
@@ -162,6 +169,8 @@ export interface PrototypeSnapshot {
   readonly serverSeq: number;
   readonly serverNowMs: number;
   readonly meParticipantId: string;
+  /** True in LOBBY; otherwise true only when this participant is in the current round roster. */
+  readonly meRoundEligible: boolean;
   readonly state: PrototypeGameState;
   readonly gameId: PrototypeGameId | null;
   readonly roundNumber: number;
@@ -176,13 +185,19 @@ export interface PrototypeSnapshot {
   readonly liarGuess: string | null;
   readonly liarRolesRevealed: boolean;
   readonly myChoice: PrototypeBalanceSide | null;
+  /** Mean across all valid choosers on each side; an omitted argument contributes 0. */
+  readonly balanceAverageScoreA: number | null;
+  readonly balanceAverageScoreB: number | null;
+  /** Solo BAL rounds are flow practice and never change cumulative scores. */
+  readonly balanceIsPractice: boolean;
+  readonly balanceJudgeStage: "OPPONENT" | "VERDICT" | null;
   readonly myPhotoConsentAccepted: boolean;
   readonly photoRevealDeadlineMs: number | null;
   readonly requiredSubmissionCount: number;
   readonly roundOutcome: PrototypeRoundOutcome | null;
   readonly deadlineMs: number | null;
   readonly minimumPlayers: number;
-  readonly minimumValidAnswers: 1;
+  readonly minimumValidAnswers: number;
   readonly participants: readonly PrototypeParticipantView[];
   readonly standings: readonly PrototypeStandingView[];
   readonly results: readonly PrototypeResultView[];
@@ -203,6 +218,8 @@ export type PrototypeActionResult =
         | "INVALID_VOTE"
         | "PHOTO_CONSENT_REQUIRED"
         | "INVALID_PHOTO"
+        | "PHOTO_RETRY_PENDING"
+        | "PHOTO_ATTEMPTS_EXHAUSTED"
         | "INVALID_ANSWER"
         | "ALREADY_SUBMITTED"
         | "DEADLINE_EXPIRED"

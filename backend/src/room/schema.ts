@@ -167,10 +167,19 @@ const SCHEMA_STATEMENTS = [
     object_key TEXT NOT NULL UNIQUE,
     byte_size INTEGER NOT NULL CHECK (byte_size > 0 AND byte_size <= 512000),
     state TEXT NOT NULL CHECK (state IN ('CLAIMED', 'STORED', 'DELETE_PENDING', 'DELETED')),
+    attempt_count INTEGER NOT NULL DEFAULT 1 CHECK (attempt_count BETWEEN 1 AND 2),
     created_at_ms INTEGER NOT NULL,
     stored_at_ms INTEGER,
     deleted_at_ms INTEGER,
     PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_photo_tombstones (
+    upload_id TEXT PRIMARY KEY,
+    object_key TEXT NOT NULL UNIQUE,
+    attempt_count INTEGER NOT NULL CHECK (attempt_count BETWEEN 1 AND 2),
+    hard_end_ms INTEGER NOT NULL,
+    retain_until_ms INTEGER NOT NULL CHECK (retain_until_ms >= hard_end_ms),
+    next_delete_at_ms INTEGER NOT NULL
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_act_results (
     round_id TEXT NOT NULL,
@@ -182,7 +191,14 @@ const SCHEMA_STATEMENTS = [
     competition_rank INTEGER,
     stars INTEGER NOT NULL,
     feedback TEXT NOT NULL,
+    submitted INTEGER NOT NULL CHECK (submitted IN (0, 1)),
+    result_reason TEXT NOT NULL CHECK (result_reason IN ('SCORED', 'SAFETY_EXCLUDED', 'MISSING')),
     excluded INTEGER NOT NULL CHECK (excluded IN (0, 1)),
+    CHECK (
+      (result_reason = 'SCORED' AND submitted = 1 AND excluded = 0) OR
+      (result_reason = 'SAFETY_EXCLUDED' AND submitted = 1 AND excluded = 1) OR
+      (result_reason = 'MISSING' AND submitted = 0 AND excluded = 0)
+    ),
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_liar_roles (
@@ -322,13 +338,59 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     );
   }
 
+  const prototypePhotoColumns = new Set(
+    sql
+      .exec<{ name: string }>("PRAGMA table_info(prototype_photos)")
+      .toArray()
+      .map((column) => column.name),
+  );
+  if (!prototypePhotoColumns.has("attempt_count")) {
+    sql.exec(
+      "ALTER TABLE prototype_photos ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 1 CHECK (attempt_count BETWEEN 1 AND 2)",
+    );
+  }
+
+  const prototypeActResultColumns = new Set(
+    sql
+      .exec<{ name: string }>("PRAGMA table_info(prototype_act_results)")
+      .toArray()
+      .map((column) => column.name),
+  );
+  if (!prototypeActResultColumns.has("submitted")) {
+    sql.exec(
+      "ALTER TABLE prototype_act_results ADD COLUMN submitted INTEGER NOT NULL DEFAULT 1 CHECK (submitted IN (0, 1))",
+    );
+    sql.exec(
+      `UPDATE prototype_act_results
+          SET submitted = CASE WHEN EXISTS (
+            SELECT 1 FROM prototype_photos p
+             WHERE p.round_id = prototype_act_results.round_id
+               AND p.participant_id = prototype_act_results.participant_id
+               AND p.stored_at_ms IS NOT NULL
+          ) THEN 1 ELSE 0 END`,
+    );
+  }
+  if (!prototypeActResultColumns.has("result_reason")) {
+    sql.exec(
+      "ALTER TABLE prototype_act_results ADD COLUMN result_reason TEXT NOT NULL DEFAULT 'SCORED' CHECK (result_reason IN ('SCORED', 'SAFETY_EXCLUDED', 'MISSING'))",
+    );
+    sql.exec(
+      `UPDATE prototype_act_results
+          SET result_reason = CASE
+            WHEN submitted = 0 THEN 'MISSING'
+            WHEN excluded = 1 THEN 'SAFETY_EXCLUDED'
+            ELSE 'SCORED'
+          END`,
+    );
+  }
+
   const rows = sql
     .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
     .toArray();
   let schemaVersion = rows[0]?.schema_version;
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (7)");
-    schemaVersion = 7;
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (11)");
+    schemaVersion = 11;
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
@@ -378,7 +440,59 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 7");
     schemaVersion = 7;
   }
-  if (schemaVersion !== 7) {
+  if (schemaVersion === 7) {
+    sql.exec("UPDATE schema_meta SET schema_version = 8");
+    schemaVersion = 8;
+  }
+  if (schemaVersion === 8) {
+    sql.exec("UPDATE schema_meta SET schema_version = 9");
+    schemaVersion = 9;
+  }
+  if (schemaVersion === 9) {
+    // ALTER TABLE cannot add a composite CHECK in SQLite. Rebuild the table so
+    // upgraded rooms enforce the same reason/submission/exclusion invariant as
+    // newly created rooms.
+    sql.exec(
+      `CREATE TABLE prototype_act_results_v10 (
+        round_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        topic_clear INTEGER NOT NULL,
+        expression INTEGER NOT NULL,
+        creative_fun INTEGER NOT NULL,
+        total INTEGER NOT NULL,
+        competition_rank INTEGER,
+        stars INTEGER NOT NULL,
+        feedback TEXT NOT NULL,
+        submitted INTEGER NOT NULL CHECK (submitted IN (0, 1)),
+        result_reason TEXT NOT NULL CHECK (result_reason IN ('SCORED', 'SAFETY_EXCLUDED', 'MISSING')),
+        excluded INTEGER NOT NULL CHECK (excluded IN (0, 1)),
+        CHECK (
+          (result_reason = 'SCORED' AND submitted = 1 AND excluded = 0) OR
+          (result_reason = 'SAFETY_EXCLUDED' AND submitted = 1 AND excluded = 1) OR
+          (result_reason = 'MISSING' AND submitted = 0 AND excluded = 0)
+        ),
+        PRIMARY KEY (round_id, participant_id)
+      ) STRICT`,
+    );
+    sql.exec(
+      `INSERT INTO prototype_act_results_v10(
+        round_id, participant_id, topic_clear, expression, creative_fun,
+        total, competition_rank, stars, feedback, submitted, result_reason, excluded
+      )
+      SELECT round_id, participant_id, topic_clear, expression, creative_fun,
+             total, competition_rank, stars, feedback, submitted, result_reason, excluded
+        FROM prototype_act_results`,
+    );
+    sql.exec("DROP TABLE prototype_act_results");
+    sql.exec("ALTER TABLE prototype_act_results_v10 RENAME TO prototype_act_results");
+    sql.exec("UPDATE schema_meta SET schema_version = 10");
+    schemaVersion = 10;
+  }
+  if (schemaVersion === 10) {
+    sql.exec("UPDATE schema_meta SET schema_version = 11");
+    schemaVersion = 11;
+  }
+  if (schemaVersion !== 11) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

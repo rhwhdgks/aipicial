@@ -7,6 +7,7 @@ import {
   PROTOTYPE_LIAR_CARDS,
   PROTOTYPE_RECENT_CARD_LIMIT,
   PROTOTYPE_SAL_CARDS,
+  selectPrototypeBalanceCard,
   selectPrototypeCard,
 } from "../prototype/cards";
 import {
@@ -19,9 +20,7 @@ import {
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
   type PrototypeActJudgeScore,
-  type PrototypeBalanceJudgeResult,
   type PrototypeBalancePersonalScore,
-  type PrototypeBalanceTeamScore,
   type PrototypeJudgeScore,
 } from "../prototype/gemini-judge";
 import type {
@@ -93,7 +92,10 @@ interface RoomRow extends Record<string, SqlStorageValue> {
 }
 
 const PROTOTYPE_ROUND_DEADLINE_PRIORITY = 50;
+const PROTOTYPE_ACT_JUDGE_DEADLINE_PRIORITY = 50;
+const PROTOTYPE_BAL_JUDGE_DEADLINE_PRIORITY = 50;
 const PROTOTYPE_PHOTO_EXPIRE_PRIORITY = 51;
+const PROTOTYPE_PHOTO_TOMBSTONE_DELETE_PRIORITY = 51;
 const PROTOTYPE_HOST_TRANSFER_PRIORITY = 49;
 const PROTOTYPE_HOST_RECONNECT_GRACE_MS = 30_000;
 const PROTOTYPE_MIN_VALID_ANSWERS = 1;
@@ -103,12 +105,17 @@ const PROTOTYPE_ANSWER_DURATION_MS = 30_000;
 const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 45_000;
 const PROTOTYPE_ACT_REVEAL_DURATION_MS = 15_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 3;
+const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
+const PROTOTYPE_BAL_OPPONENT_JUDGE_TIMEOUT_MS = 12_000;
+const PROTOTYPE_BAL_VERDICT_JUDGE_TIMEOUT_MS = 15_000;
 const PROTOTYPE_LIAR_DISCUSSION_DURATION_MS = 30_000;
 const PROTOTYPE_LIAR_VOTE_DURATION_MS = 10_000;
 const PROTOTYPE_LIAR_RUNOFF_DURATION_MS = 5_000;
 const PROTOTYPE_LIAR_GUESS_DURATION_MS = 10_000;
 const PROTOTYPE_PHOTO_MAX_BYTES = 512_000;
 const PROTOTYPE_PHOTO_UPLOAD_GRACE_MS = 5_000;
+const PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS = 5_000;
+const PROTOTYPE_PHOTO_TOMBSTONE_RETENTION_MS = 30_000;
 const PROTOTYPE_RHYTHM_DEADLINE_PRIORITY = 48;
 const PROTOTYPE_RHYTHM_RECONNECT_PRIORITY = 47;
 const PROTOTYPE_RHYTHM_RECONNECT_GRACE_MS = 10_000;
@@ -219,26 +226,6 @@ function prototypeBalanceScore(argument: string): PrototypeBalancePersonalScore 
     total,
     feedback: weighted[0]!.feedback,
   };
-}
-
-function prototypeBalanceTeamScore(
-  argumentsForSide: readonly string[],
-  salt: string,
-): PrototypeBalanceTeamScore {
-  const aggregate = argumentsForSide.reduce(
-    (total, argument) => total + prototypeHash(`${salt}:${argument}`),
-    0,
-  ) >>> 0;
-  return {
-    persuasive: 20 + (aggregate % 21),
-    hardToRebut: 15 + ((aggregate >>> 5) % 16),
-    novelAngle: 8 + ((aggregate >>> 10) % 13),
-    concisePoint: 6 + ((aggregate >>> 15) % 5),
-  };
-}
-
-function prototypeTeamTotal(score: PrototypeBalanceTeamScore): number {
-  return score.persuasive + score.hardToRebut + score.novelAngle + score.concisePoint;
 }
 
 interface PrototypeRhythmRow extends Record<string, SqlStorageValue> {
@@ -1096,6 +1083,27 @@ export class RoomDurableObject extends DurableObject<Env> {
 
       const game = this.prototypeGame();
       if (game.state === "FINAL_RESULTS") return { status: "INVALID_STATE" };
+      const activePhotoClaims = this.ctx.storage.sql
+        .exec<{
+          upload_id: string;
+          object_key: string;
+          attempt_count: number;
+          created_at_ms: number;
+        }>(
+          `SELECT upload_id, object_key, attempt_count, created_at_ms FROM prototype_photos
+            WHERE participant_id = ? AND state = 'CLAIMED'`,
+          input.participantId,
+        )
+        .toArray();
+      for (const photo of activePhotoClaims) {
+        this.schedulePrototypePhotoTombstoneDelete({
+          uploadId: photo.upload_id,
+          objectKey: photo.object_key,
+          attemptCount: photo.attempt_count,
+          createdAtMs: photo.created_at_ms,
+          serverNowMs,
+        });
+      }
       this.ctx.storage.sql.exec(
         `UPDATE prototype_photos SET state = 'DELETE_PENDING'
           WHERE participant_id = ? AND state IN ('CLAIMED', 'STORED')`,
@@ -1212,9 +1220,10 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       const roundNumber = game.round_number + 1;
       const roundId = `prototype-round-${roundNumber}`;
-      const recentCardIds = gameId === "RHY"
-        ? new Set<string>()
-        : this.prototypeRecentCardIds(gameId);
+      const recentCardHistory = gameId === "RHY"
+        ? []
+        : this.prototypeRecentCardHistory(gameId);
+      const recentCardIds = new Set(recentCardHistory);
       const salCard = gameId === "SAL"
         ? selectPrototypeCard(PROTOTYPE_SAL_CARDS, recentCardIds)
         : null;
@@ -1225,7 +1234,11 @@ export class RoomDurableObject extends DurableObject<Env> {
         ? selectPrototypeCard(PROTOTYPE_LIAR_CARDS, recentCardIds)
         : null;
       const balanceCard = gameId === "BAL"
-        ? selectPrototypeCard(PROTOTYPE_BAL_CARDS, recentCardIds)
+        ? selectPrototypeBalanceCard(
+            PROTOTYPE_BAL_CARDS,
+            recentCardIds,
+            recentCardHistory[0] ?? null,
+          )
         : null;
       const selectedCardId = salCard?.id ?? actCard?.id ?? liarCard?.id ?? balanceCard?.id;
       if (gameId !== "RHY" && selectedCardId === undefined) {
@@ -1627,7 +1640,10 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
-    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
     return result;
   }
 
@@ -1640,19 +1656,12 @@ export class RoomDurableObject extends DurableObject<Env> {
     | { status: Exclude<PrototypeActionResult["status"], "OK" | "LEFT"> }
   > {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
-    return this.ctx.storage.transactionSync(() => {
+    const result = this.ctx.storage.transactionSync(() => {
       if (!Number.isInteger(input.byteSize) || input.byteSize < 4 || input.byteSize > PROTOTYPE_PHOTO_MAX_BYTES) {
         return { status: "INVALID_PHOTO" as const };
       }
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" as const };
-      const consent = this.ctx.storage.sql
-        .exec<{ photo_consent_valid: number }>(
-          "SELECT photo_consent_valid FROM participants WHERE participant_id = ?",
-          input.participantId,
-        )
-        .toArray()[0]?.photo_consent_valid ?? 0;
-      if (consent !== 1) return { status: "PHOTO_CONSENT_REQUIRED" as const };
       const game = this.prototypeGame();
       if (
         game.state !== "CAPTURING" ||
@@ -1673,33 +1682,73 @@ export class RoomDurableObject extends DurableObject<Env> {
         )
         .toArray()[0];
       if (rostered === undefined) return { status: "INVALID_STATE" as const };
+      const consent = this.ctx.storage.sql
+        .exec<{ photo_consent_valid: number }>(
+          "SELECT photo_consent_valid FROM participants WHERE participant_id = ?",
+          input.participantId,
+        )
+        .toArray()[0]?.photo_consent_valid ?? 0;
+      if (consent !== 1) return { status: "PHOTO_CONSENT_REQUIRED" as const };
       const existing = this.ctx.storage.sql
-        .exec<{ state: string }>(
-          `SELECT state FROM prototype_photos
+        .exec<{ state: string; attempt_count: number }>(
+          `SELECT state, attempt_count FROM prototype_photos
             WHERE round_id = ? AND participant_id = ?`,
           game.round_id,
           input.participantId,
         )
         .toArray()[0];
-      if (existing !== undefined) return { status: "ALREADY_SUBMITTED" as const };
+      if (existing?.state === "CLAIMED" || existing?.state === "STORED") {
+        return { status: "ALREADY_SUBMITTED" as const };
+      }
+      if (existing?.state === "DELETE_PENDING") {
+        return { status: "PHOTO_RETRY_PENDING" as const };
+      }
+      if (existing?.state === "DELETED" && existing.attempt_count >= 2) {
+        return { status: "PHOTO_ATTEMPTS_EXHAUSTED" as const };
+      }
       const room = this.readRoom();
       if (room === null) return { status: "INVALID_STATE" as const };
       const uploadId = crypto.randomUUID();
       const objectKey = `prototype/${room.room_id}/${game.round_id}/${input.participantId}/${uploadId}.jpg`;
-      this.ctx.storage.sql.exec(
-        `INSERT INTO prototype_photos(
-          round_id, participant_id, upload_id, object_key, byte_size,
-          state, created_at_ms
-        ) VALUES (?, ?, ?, ?, ?, 'CLAIMED', ?)`,
-        game.round_id,
-        input.participantId,
+      if (existing?.state === "DELETED") {
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_photos
+              SET upload_id = ?, object_key = ?, byte_size = ?, state = 'CLAIMED',
+                  attempt_count = attempt_count + 1, created_at_ms = ?,
+                  stored_at_ms = NULL, deleted_at_ms = NULL
+            WHERE round_id = ? AND participant_id = ? AND state = 'DELETED'`,
+          uploadId,
+          objectKey,
+          input.byteSize,
+          input.serverNowMs,
+          game.round_id,
+          input.participantId,
+        );
+      } else {
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_photos(
+            round_id, participant_id, upload_id, object_key, byte_size,
+            state, attempt_count, created_at_ms
+          ) VALUES (?, ?, ?, ?, ?, 'CLAIMED', 1, ?)`,
+          game.round_id,
+          input.participantId,
+          uploadId,
+          objectKey,
+          input.byteSize,
+          input.serverNowMs,
+        );
+      }
+      this.schedulePrototypePhotoTombstoneDelete({
         uploadId,
         objectKey,
-        input.byteSize,
-        input.serverNowMs,
-      );
+        attemptCount: existing?.state === "DELETED" ? existing.attempt_count + 1 : 1,
+        createdAtMs: input.serverNowMs,
+        serverNowMs: input.serverNowMs,
+      });
       return { status: "OK" as const, uploadId, objectKey };
     });
+    if (result.status === "OK") await this.rescheduleAlarm();
+    return result;
   }
 
   async finalizePrototypePhotoUpload(input: {
@@ -1715,8 +1764,13 @@ export class RoomDurableObject extends DurableObject<Env> {
         return { status: "INVALID_STATE" };
       }
       const photo = this.ctx.storage.sql
-        .exec<{ state: string; created_at_ms: number }>(
-          `SELECT state, created_at_ms FROM prototype_photos
+        .exec<{
+          state: string;
+          object_key: string;
+          attempt_count: number;
+          created_at_ms: number;
+        }>(
+          `SELECT state, object_key, attempt_count, created_at_ms FROM prototype_photos
             WHERE round_id = ? AND participant_id = ? AND upload_id = ?`,
           game.round_id,
           input.participantId,
@@ -1728,9 +1782,16 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       if (
         game.state !== "CAPTURING" ||
-        input.serverNowMs > (game.deadline_ms ?? 0) + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS ||
-        input.serverNowMs > photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS
+        input.serverNowMs >= (game.deadline_ms ?? 0) + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS ||
+        input.serverNowMs >= photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS
       ) {
+        this.schedulePrototypePhotoTombstoneDelete({
+          uploadId: input.uploadId,
+          objectKey: photo.object_key,
+          attemptCount: photo.attempt_count,
+          createdAtMs: photo.created_at_ms,
+          serverNowMs: input.serverNowMs,
+        });
         this.ctx.storage.sql.exec(
           "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE upload_id = ?",
           input.uploadId,
@@ -1744,10 +1805,25 @@ export class RoomDurableObject extends DurableObject<Env> {
         input.serverNowMs,
         input.uploadId,
       );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM prototype_photo_tombstones WHERE upload_id = ?",
+        input.uploadId,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
+        input.uploadId,
+      );
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
-    if (result.status === "OK") await this.broadcastPrototypeSnapshot();
+    if (result.status === "OK") {
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    } else if (result.status === "DEADLINE_EXPIRED") {
+      await this.deletePendingPrototypePhotos();
+      await this.rescheduleAlarm();
+    }
     return result;
   }
 
@@ -1796,11 +1872,76 @@ export class RoomDurableObject extends DurableObject<Env> {
     return true;
   }
 
+  private schedulePrototypePhotoTombstoneDelete(input: {
+    uploadId: string;
+    objectKey: string;
+    attemptCount: number;
+    createdAtMs: number;
+    serverNowMs: number;
+  }): void {
+    const hardEndMs = input.createdAtMs + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS;
+    const retainUntilMs = hardEndMs + PROTOTYPE_PHOTO_TOMBSTONE_RETENTION_MS;
+    const nextDeleteAtMs = Math.max(input.serverNowMs, hardEndMs);
+    this.ctx.storage.sql.exec(
+      `INSERT INTO prototype_photo_tombstones(
+        upload_id, object_key, attempt_count, hard_end_ms,
+        retain_until_ms, next_delete_at_ms
+      ) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(upload_id) DO UPDATE SET
+        object_key = excluded.object_key,
+        attempt_count = excluded.attempt_count,
+        hard_end_ms = excluded.hard_end_ms,
+        retain_until_ms = excluded.retain_until_ms,
+        next_delete_at_ms = MIN(prototype_photo_tombstones.next_delete_at_ms,
+                                excluded.next_delete_at_ms)`,
+      input.uploadId,
+      input.objectKey,
+      input.attemptCount,
+      hardEndMs,
+      retainUntilMs,
+      nextDeleteAtMs,
+    );
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
+      input.uploadId,
+    );
+    const room = this.readRoom();
+    this.insertDueEvent({
+      eventKind: "PROTOTYPE_PHOTO_TOMBSTONE_DELETE",
+      scopeType: "PROTOTYPE_PHOTO_UPLOAD",
+      scopeId: input.uploadId,
+      generation: input.attemptCount,
+      creationServerSeq: room?.server_seq ?? 0,
+      ordinal: 0,
+      dueAtMs: nextDeleteAtMs,
+      canonicalPriority: PROTOTYPE_PHOTO_TOMBSTONE_DELETE_PRIORITY,
+      payload: { uploadId: input.uploadId, phase: "UPLOAD_HARD_END_DELETE" },
+    });
+  }
+
   async abortPrototypePhotoUpload(uploadId: string): Promise<void> {
     this.ctx.storage.transactionSync(() => {
+      const photo = this.ctx.storage.sql
+        .exec<{ object_key: string; attempt_count: number; created_at_ms: number }>(
+          `SELECT object_key, attempt_count, created_at_ms FROM prototype_photos
+            WHERE upload_id = ?`,
+          uploadId,
+        )
+        .toArray()[0];
+      if (photo !== undefined) {
+        this.schedulePrototypePhotoTombstoneDelete({
+          uploadId,
+          objectKey: photo.object_key,
+          attemptCount: photo.attempt_count,
+          createdAtMs: photo.created_at_ms,
+          serverNowMs: Date.now(),
+        });
+      }
       this.ctx.storage.sql.exec(
-        `UPDATE prototype_photos SET state = 'DELETE_PENDING'
-          WHERE upload_id = ? AND state IN ('CLAIMED', 'STORED')`,
+        `UPDATE prototype_photos
+            SET state = 'DELETE_PENDING', deleted_at_ms = NULL
+          WHERE upload_id = ? AND state IN ('CLAIMED', 'STORED', 'DELETE_PENDING', 'DELETED')`,
         uploadId,
       );
     });
@@ -1827,6 +1968,15 @@ export class RoomDurableObject extends DurableObject<Env> {
       game.photo_reveal_deadline_ms !== null &&
       input.serverNowMs < game.photo_reveal_deadline_ms
     ) {
+      const requesterRostered = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM prototype_round_roster
+            WHERE round_id = ? AND participant_id = ?`,
+          game.round_id,
+          input.requesterParticipantId,
+        )
+        .toArray()[0]?.count ?? 0;
+      if (requesterRostered !== 1) return { status: "NOT_FOUND" };
       photo = this.ctx.storage.sql
         .exec<{ object_key: string }>(
           `SELECT p.object_key FROM prototype_photos p
@@ -1929,7 +2079,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM prototype_final_standings");
       let previousTotal: number | null = null;
       let previousRank = 0;
-      const hasAwardedScore = scores.some((score) => (score.total_stars ?? 0) > 0);
+      const hasAwardedScore = scores.some((score) => (score.total_stars ?? 0) !== 0);
       for (let index = 0; hasAwardedScore && index < scores.length; index += 1) {
         const score = scores[index]!;
         const totalStars = score.total_stars ?? 0;
@@ -2032,9 +2182,328 @@ export class RoomDurableObject extends DurableObject<Env> {
     return result;
   }
 
+  private enterPrototypeBalanceAnsweringWithinTransaction(input: {
+    roundId: string;
+    roundNumber: number;
+    serverNowMs: number;
+    prompt: string | null;
+    judgeMode: "DETERMINISTIC_MOCK" | "DETERMINISTIC_MOCK_FALLBACK";
+  }): void {
+    const deadlineMs = input.serverNowMs + PROTOTYPE_ANSWER_DURATION_MS;
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind IN ('PROTOTYPE_ROUND_DEADLINE',
+                             'PROTOTYPE_BAL_JUDGE_DEADLINE')
+          AND scope_id = ?`,
+      input.roundId,
+    );
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_game
+          SET state = 'ANSWERING', prompt_text = ?, started_at_ms = ?, deadline_ms = ?,
+              judge_mode = ?, judge_model = NULL
+        WHERE singleton_id = 1 AND round_id = ?`,
+      input.prompt,
+      input.serverNowMs,
+      deadlineMs,
+      input.judgeMode,
+      input.roundId,
+    );
+    const room = this.readRoom();
+    this.insertDueEvent({
+      eventKind: "PROTOTYPE_ROUND_DEADLINE",
+      scopeType: "PROTOTYPE_ROUND",
+      scopeId: input.roundId,
+      generation: input.roundNumber,
+      creationServerSeq: room?.server_seq ?? 0,
+      ordinal: 1,
+      dueAtMs: deadlineMs,
+      canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+      payload: {
+        roundId: input.roundId,
+        phase: "ANSWERING",
+        mode: input.prompt === null ? "SPLIT" : "AI_OPPONENT_FALLBACK",
+      },
+    });
+  }
+
+  private recoverPrototypeBalanceOpponentWithinTransaction(input: {
+    roundId: string;
+    roundNumber: number;
+    serverNowMs: number;
+  }): void {
+    const game = this.prototypeGame();
+    const sides = this.ctx.storage.sql
+      .exec<{ side: PrototypeBalanceSide }>(
+        `SELECT DISTINCT side FROM prototype_balance_choices
+          WHERE round_id = ? ORDER BY side`,
+        input.roundId,
+      )
+      .toArray();
+    if (sides.length !== 1) {
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                round_outcome = 'VOID_MIN_CHOICES',
+                judge_mode = 'DETERMINISTIC_MOCK_FALLBACK', judge_model = NULL
+          WHERE singleton_id = 1 AND round_id = ?`,
+        input.serverNowMs,
+        input.roundId,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind IN ('PROTOTYPE_ROUND_DEADLINE',
+                               'PROTOTYPE_BAL_JUDGE_DEADLINE')
+            AND scope_id = ?`,
+        input.roundId,
+      );
+      return;
+    }
+    const unanimousSide = sides[0]!.side;
+    const opponentOption = unanimousSide === "A" ? game.option_b ?? "" : game.option_a ?? "";
+    this.enterPrototypeBalanceAnsweringWithinTransaction({
+      roundId: input.roundId,
+      roundNumber: input.roundNumber,
+      serverNowMs: input.serverNowMs,
+      prompt: prototypeBalanceOpponentArgument(opponentOption),
+      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
+    });
+  }
+
+  private finishPrototypeBalanceFallbackVerdictWithinTransaction(input: {
+    roundId: string;
+    serverNowMs: number;
+  }): void {
+    type StoredChoice = {
+      participant_id: string;
+      side: PrototypeBalanceSide;
+      seat_ordinal: number;
+    };
+    type StoredArgument = StoredChoice & { answer_text: string };
+    const game = this.prototypeGame();
+    const choices = this.ctx.storage.sql
+      .exec<StoredChoice>(
+        `SELECT c.participant_id, c.side, r.seat_ordinal
+           FROM prototype_balance_choices c
+           JOIN prototype_round_roster r
+             ON r.round_id = c.round_id AND r.participant_id = c.participant_id
+          WHERE c.round_id = ? ORDER BY r.seat_ordinal`,
+        input.roundId,
+      )
+      .toArray();
+    const argumentsForRound = this.ctx.storage.sql
+      .exec<StoredArgument>(
+        `SELECT a.participant_id, a.answer_text, c.side, r.seat_ordinal
+           FROM prototype_answers a
+           JOIN prototype_balance_choices c
+             ON c.round_id = a.round_id AND c.participant_id = a.participant_id
+           JOIN prototype_round_roster r
+             ON r.round_id = a.round_id AND r.participant_id = a.participant_id
+          WHERE a.round_id = ? ORDER BY r.seat_ordinal`,
+        input.roundId,
+      )
+      .toArray();
+    this.ctx.storage.sql.exec(
+      "DELETE FROM prototype_balance_results WHERE round_id = ?",
+      input.roundId,
+    );
+    if (argumentsForRound.length < PROTOTYPE_MIN_VALID_ANSWERS) {
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                round_outcome = 'VOID_MIN_ARGUMENTS',
+                judge_mode = 'DETERMINISTIC_MOCK_FALLBACK', judge_model = NULL
+          WHERE singleton_id = 1 AND round_id = ?`,
+        input.serverNowMs,
+        input.roundId,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind IN ('PROTOTYPE_ROUND_DEADLINE',
+                               'PROTOTYPE_BAL_JUDGE_DEADLINE')
+            AND scope_id = ?`,
+        input.roundId,
+      );
+      return;
+    }
+
+    const choiceSides = [...new Set(choices.map((choice) => choice.side))];
+    const unanimousSide = choiceSides.length === 1 ? choiceSides[0]! : null;
+    const scored = argumentsForRound.map((argument) => {
+      const score = prototypeBalanceScore(
+        unanimousSide === null
+          ? argument.answer_text
+          : `${game.prompt_text ?? ""}\n${argument.answer_text}`,
+      );
+      return { ...argument, ...score, participant_id: argument.participant_id };
+    });
+    const aiChallengeMax = Math.max(...scored.map((row) => row.total));
+    const sideMax = (side: PrototypeBalanceSide) => Math.max(
+      ...scored.filter((row) => row.side === side).map((row) => row.total),
+    );
+    const maxA = unanimousSide === null ? sideMax("A") : null;
+    const maxB = unanimousSide === null ? sideMax("B") : null;
+    const sideAverageHundredths = (side: PrototypeBalanceSide): number => {
+      const sum = scored
+        .filter((row) => row.side === side)
+        .reduce((total, row) => total + row.total, 0);
+      const count = choices.filter((choice) => choice.side === side).length;
+      return Math.round((sum * 100) / count);
+    };
+    const averageA = unanimousSide === null ? sideAverageHundredths("A") : null;
+    const averageB = unanimousSide === null ? sideAverageHundredths("B") : null;
+    const outcome: PrototypeRoundOutcome = unanimousSide !== null
+      ? "BAL_AI_CHALLENGE"
+      : averageA === averageB
+        ? "BAL_TIE"
+        : averageA! > averageB! ? "BAL_A_WINS" : "BAL_B_WINS";
+    const winningSide: PrototypeBalanceSide | null = outcome === "BAL_A_WINS"
+      ? "A"
+      : outcome === "BAL_B_WINS" ? "B" : null;
+    const soloPractice = choices.length === 1;
+    for (const entry of scored) {
+      const isRepresentative = unanimousSide !== null
+        ? entry.total === aiChallengeMax
+        : entry.total === (entry.side === "A" ? maxA : maxB);
+      const stars = soloPractice
+        ? 0
+        : unanimousSide !== null
+          ? isRepresentative ? 5 : 1
+          : winningSide === null
+            ? isRepresentative ? 3 : 1
+            : entry.side === winningSide
+              ? isRepresentative ? 5 : 2
+              : isRepresentative ? 3 : 1;
+      this.ctx.storage.sql.exec(
+        `INSERT INTO prototype_balance_results(
+          round_id, participant_id, side, persuasive, hard_to_rebut,
+          novel_angle, concise_point, total, is_representative, stars, feedback
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        input.roundId,
+        entry.participant_id,
+        entry.side,
+        entry.persuasive,
+        entry.hardToRebut,
+        entry.novelAngle,
+        entry.concisePoint,
+        entry.total,
+        isRepresentative ? 1 : 0,
+        stars,
+        entry.feedback,
+      );
+      if (!soloPractice) {
+        this.ctx.storage.sql.exec(
+          `INSERT INTO prototype_scores(participant_id, total_stars)
+           VALUES (?, ?)
+           ON CONFLICT(participant_id) DO UPDATE
+             SET total_stars = total_stars + excluded.total_stars`,
+          entry.participant_id,
+          stars,
+        );
+      }
+    }
+    const submittedIds = new Set(scored.map((entry) => entry.participant_id));
+    for (const missing of choices) {
+      if (submittedIds.has(missing.participant_id)) continue;
+      this.ctx.storage.sql.exec(
+        `INSERT INTO prototype_balance_results(
+          round_id, participant_id, side, persuasive, hard_to_rebut,
+          novel_angle, concise_point, total, is_representative, stars, feedback
+        ) VALUES (?, ?, ?, 0, 0, 0, 0, 0, 0, 0, ?)`,
+        input.roundId,
+        missing.participant_id,
+        missing.side,
+        "변론 미제출로 이번 판은 0점이에요.",
+      );
+    }
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_game
+          SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+              round_outcome = ?, judge_mode = 'DETERMINISTIC_MOCK_FALLBACK',
+              judge_model = NULL
+        WHERE singleton_id = 1 AND round_id = ?`,
+      input.serverNowMs,
+      outcome,
+      input.roundId,
+    );
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind IN ('PROTOTYPE_ROUND_DEADLINE',
+                             'PROTOTYPE_BAL_JUDGE_DEADLINE')
+          AND scope_id = ?`,
+      input.roundId,
+    );
+  }
+
+  private advancePrototypeBalanceDeadlineWithinTransaction(input: {
+    roundId: string;
+    roundNumber: number;
+    serverNowMs: number;
+  }): boolean {
+    const game = this.prototypeGame();
+    if (
+      game.game_id !== "BAL" ||
+      game.round_id !== input.roundId ||
+      game.round_number !== input.roundNumber ||
+      (game.state !== "CHOOSING" && game.state !== "ANSWERING") ||
+      game.deadline_ms === null ||
+      input.serverNowMs < game.deadline_ms
+    ) {
+      return false;
+    }
+    if (game.state === "ANSWERING") {
+      this.finishPrototypeBalanceFallbackVerdictWithinTransaction({
+        roundId: input.roundId,
+        serverNowMs: input.serverNowMs,
+      });
+      return true;
+    }
+
+    const choices = this.ctx.storage.sql
+      .exec<{ side: PrototypeBalanceSide }>(
+        `SELECT c.side FROM prototype_balance_choices c
+          JOIN prototype_round_roster r
+            ON r.round_id = c.round_id AND r.participant_id = c.participant_id
+         WHERE c.round_id = ? ORDER BY r.seat_ordinal`,
+        input.roundId,
+      )
+      .toArray();
+    const minimumValidChoices = Math.min(
+      PROTOTYPE_BAL_MIN_VALID_CHOICES,
+      this.prototypeRosterCount(input.roundId),
+    );
+    if (choices.length < minimumValidChoices) {
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                round_outcome = 'VOID_MIN_CHOICES',
+                judge_mode = 'DETERMINISTIC_MOCK_FALLBACK', judge_model = NULL
+          WHERE singleton_id = 1 AND round_id = ?`,
+        input.serverNowMs,
+        input.roundId,
+      );
+      return true;
+    }
+    const sides = [...new Set(choices.map((choice) => choice.side))];
+    const unanimousSide = sides.length === 1 ? sides[0]! : null;
+    const opponentOption = unanimousSide === "A"
+      ? game.option_b ?? ""
+      : unanimousSide === "B" ? game.option_a ?? "" : null;
+    this.enterPrototypeBalanceAnsweringWithinTransaction({
+      roundId: input.roundId,
+      roundNumber: input.roundNumber,
+      serverNowMs: input.serverNowMs,
+      prompt: opponentOption === null ? null : prototypeBalanceOpponentArgument(opponentOption),
+      judgeMode: opponentOption === null
+        ? "DETERMINISTIC_MOCK"
+        : "DETERMINISTIC_MOCK_FALLBACK",
+    });
+    return true;
+  }
+
   private async advancePrototypeBalanceChoices(
     participantId: string,
     serverNowMs: number,
+    systemAuthority = false,
   ): Promise<PrototypeActionResult> {
     type PreparedUnanimousOpponent = {
       readonly roundId: string;
@@ -2042,12 +2511,15 @@ export class RoomDurableObject extends DurableObject<Env> {
       readonly unanimousSide: PrototypeBalanceSide;
       readonly chosenOption: string;
       readonly opponentOption: string;
+      readonly judgeDeadlineMs: number;
       readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
     };
     const prepared = this.ctx.storage.transactionSync(
       (): { readonly terminal: PrototypeActionResult } | PreparedUnanimousOpponent => {
         const actor = this.prototypeActor(participantId);
-        if (actor === null) return { terminal: { status: "NOT_VISIBLE" } };
+        if (actor === null && !systemAuthority) {
+          return { terminal: { status: "NOT_VISIBLE" } };
+        }
         const game = this.prototypeGame();
         if (game.state !== "CHOOSING" || game.game_id !== "BAL" || game.round_id === null) {
           return { terminal: { status: "INVALID_STATE" } };
@@ -2124,14 +2596,28 @@ export class RoomDurableObject extends DurableObject<Env> {
         const chosenOption = unanimousSide === "A" ? game.option_a ?? "" : game.option_b ?? "";
         const opponentOption = unanimousSide === "A" ? game.option_b ?? "" : game.option_a ?? "";
         const requestedMode = this.prototypeRequestedJudgeMode();
+        const judgeDeadlineMs = serverNowMs + PROTOTYPE_BAL_OPPONENT_JUDGE_TIMEOUT_MS;
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game
-              SET state = 'JUDGING', deadline_ms = NULL,
+              SET state = 'JUDGING', deadline_ms = ?,
                   judge_mode = ?, judge_model = ?
             WHERE singleton_id = 1`,
+          judgeDeadlineMs,
           requestedMode,
           requestedMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
         );
+        const room = this.readRoom();
+        this.insertDueEvent({
+          eventKind: "PROTOTYPE_BAL_JUDGE_DEADLINE",
+          scopeType: "PROTOTYPE_ROUND",
+          scopeId: game.round_id,
+          generation: game.round_number,
+          creationServerSeq: room?.server_seq ?? 0,
+          ordinal: 1,
+          dueAtMs: judgeDeadlineMs,
+          canonicalPriority: PROTOTYPE_BAL_JUDGE_DEADLINE_PRIORITY,
+          payload: { roundId: game.round_id, stage: "OPPONENT" },
+        });
         this.bumpPrototypeVersion();
         return {
           roundId: game.round_id,
@@ -2139,6 +2625,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           unanimousSide,
           chosenOption,
           opponentOption,
+          judgeDeadlineMs,
           requestedMode,
         };
       },
@@ -2151,7 +2638,53 @@ export class RoomDurableObject extends DurableObject<Env> {
       return prepared.terminal;
     }
 
+    await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
+    const transmissionNowMs = Date.now();
+    const opponentLeaseActive = this.ctx.storage.transactionSync(() => {
+      const game = this.prototypeGame();
+      return game.state === "JUDGING" &&
+        game.game_id === "BAL" &&
+        game.round_id === prepared.roundId &&
+        game.round_number === prepared.roundNumber &&
+        game.deadline_ms === prepared.judgeDeadlineMs &&
+        transmissionNowMs < prepared.judgeDeadlineMs &&
+        (this.ctx.storage.sql
+          .exec<{ count: number }>(
+            `SELECT COUNT(*) AS count FROM due_events
+              WHERE event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE'
+                AND scope_id = ? AND generation = ? AND ordinal = 1
+                AND due_at_ms = ?`,
+            prepared.roundId,
+            prepared.roundNumber,
+            prepared.judgeDeadlineMs,
+          )
+          .toArray()[0]?.count ?? 0) === 1;
+    });
+    if (!opponentLeaseActive) {
+      const recovered = this.ctx.storage.transactionSync(() => {
+        const game = this.prototypeGame();
+        if (
+          game.state !== "JUDGING" || game.game_id !== "BAL" ||
+          game.round_id !== prepared.roundId || game.round_number !== prepared.roundNumber ||
+          game.deadline_ms !== prepared.judgeDeadlineMs ||
+          transmissionNowMs < prepared.judgeDeadlineMs
+        ) return false;
+        this.recoverPrototypeBalanceOpponentWithinTransaction({
+          roundId: prepared.roundId,
+          roundNumber: prepared.roundNumber,
+          serverNowMs: transmissionNowMs,
+        });
+        this.bumpPrototypeVersion();
+        return true;
+      });
+      if (recovered) {
+        await this.rescheduleAlarm();
+        await this.broadcastPrototypeSnapshot();
+        return { status: "OK", snapshot: this.prototypeSnapshot(participantId)! };
+      }
+      return { status: "INVALID_STATE" };
+    }
     let opponentArgument = prototypeBalanceOpponentArgument(prepared.opponentOption);
     let finalJudgeMode:
       | "DETERMINISTIC_MOCK"
@@ -2181,9 +2714,28 @@ export class RoomDurableObject extends DurableObject<Env> {
     const deadlineMs = answeringAtMs + PROTOTYPE_ANSWER_DURATION_MS;
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const game = this.prototypeGame();
-      if (game.state !== "JUDGING" || game.round_id !== prepared.roundId) {
+      const completionNowMs = Date.now();
+      if (
+        game.state !== "JUDGING" || game.game_id !== "BAL" ||
+        game.round_id !== prepared.roundId || game.round_number !== prepared.roundNumber ||
+        game.deadline_ms !== prepared.judgeDeadlineMs
+      ) {
         return { status: "INVALID_STATE" };
       }
+      if (completionNowMs >= prepared.judgeDeadlineMs) {
+        this.recoverPrototypeBalanceOpponentWithinTransaction({
+          roundId: prepared.roundId,
+          roundNumber: prepared.roundNumber,
+          serverNowMs: completionNowMs,
+        });
+        this.bumpPrototypeVersion();
+        return { status: "OK", snapshot: this.prototypeSnapshot(participantId)! };
+      }
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE' AND scope_id = ?`,
+        prepared.roundId,
+      );
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
             SET state = 'ANSWERING', prompt_text = ?, started_at_ms = ?, deadline_ms = ?,
@@ -2304,6 +2856,7 @@ export class RoomDurableObject extends DurableObject<Env> {
   async judgePrototypeRound(input: {
     participantId: string;
     serverNowMs: number;
+    systemAuthority?: boolean;
   }): Promise<PrototypeActionResult> {
     if (this.env.ENVIRONMENT_MODE !== "development") {
       return { status: "INVALID_STATE" };
@@ -2317,14 +2870,21 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     if (currentGame.game_id === "BAL") {
       const actor = this.prototypeActor(input.participantId);
-      if (actor === null) return { status: "NOT_VISIBLE" };
-      if (currentGame.host_participant_id !== input.participantId) {
+      if (actor === null && input.systemAuthority !== true) return { status: "NOT_VISIBLE" };
+      if (
+        input.systemAuthority !== true &&
+        currentGame.host_participant_id !== input.participantId
+      ) {
         return { status: "NOT_HOST" };
       }
       if (currentGame.state === "CHOOSING") {
-        return this.advancePrototypeBalanceChoices(input.participantId, input.serverNowMs);
+        return this.advancePrototypeBalanceChoices(
+          input.participantId,
+          input.serverNowMs,
+          input.systemAuthority === true,
+        );
       }
-      return this.judgePrototypeBalanceRound(input);
+      return this.judgePrototypeBalanceRound(input, input.systemAuthority === true);
     }
     type PreparedJudge = {
       readonly roundId: string;
@@ -2502,6 +3062,151 @@ export class RoomDurableObject extends DurableObject<Env> {
     return result;
   }
 
+  private expirePrototypeActJudgeWithinTransaction(input: {
+    roundId: string;
+    roundNumber: number;
+    deadlineMs: number;
+    serverNowMs: number;
+  }): boolean {
+    const game = this.prototypeGame();
+    if (
+      game.state !== "JUDGING" ||
+      game.game_id !== "ACT" ||
+      game.round_id !== input.roundId ||
+      game.round_number !== input.roundNumber ||
+      game.deadline_ms !== input.deadlineMs ||
+      input.serverNowMs < input.deadlineMs
+    ) {
+      return false;
+    }
+    return this.failPrototypeActJudgeWithinTransaction(input);
+  }
+
+  private failPrototypeActJudgeWithinTransaction(input: {
+    roundId: string;
+    roundNumber: number;
+    deadlineMs: number;
+    serverNowMs: number;
+  }): boolean {
+    const game = this.prototypeGame();
+    if (
+      game.state !== "JUDGING" ||
+      game.game_id !== "ACT" ||
+      game.round_id !== input.roundId ||
+      game.round_number !== input.roundNumber ||
+      game.deadline_ms !== input.deadlineMs
+    ) {
+      return false;
+    }
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_game
+          SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+              round_outcome = 'VOID_PHOTO_AI_FAILURE',
+              judge_mode = 'DETERMINISTIC_MOCK_FALLBACK', judge_model = NULL,
+              photo_reveal_deadline_ms = NULL
+        WHERE singleton_id = 1 AND state = 'JUDGING' AND round_id = ?`,
+      input.serverNowMs,
+      input.roundId,
+    );
+    this.ctx.storage.sql.exec(
+      "DELETE FROM prototype_act_results WHERE round_id = ?",
+      input.roundId,
+    );
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+        WHERE round_id = ? AND state IN ('CLAIMED', 'STORED')`,
+      input.roundId,
+    );
+    this.ctx.storage.sql.exec(
+      `DELETE FROM due_events
+        WHERE event_kind = 'PROTOTYPE_ACT_JUDGE_DEADLINE' AND scope_id = ?`,
+      input.roundId,
+    );
+    return true;
+  }
+
+  private prototypeActPhotoLeaseIsEligible(
+    roundId: string,
+    photos: ReadonlyArray<{
+      readonly participant_id: string;
+      readonly object_key: string;
+      readonly upload_id: string;
+    }>,
+  ): boolean {
+    const current = this.ctx.storage.sql
+      .exec<{
+        participant_id: string;
+        object_key: string;
+        upload_id: string;
+      }>(
+        `SELECT p.participant_id, p.object_key, p.upload_id
+           FROM prototype_photos p
+           JOIN prototype_round_roster r
+             ON r.round_id = p.round_id AND r.participant_id = p.participant_id
+           JOIN participants member ON member.participant_id = p.participant_id
+          WHERE p.round_id = ? AND p.state = 'STORED'
+            AND member.visibility_state = 'VISIBLE'
+            AND member.membership = 'ACTIVE'
+          ORDER BY r.seat_ordinal`,
+        roundId,
+      )
+      .toArray();
+    if (current.length !== photos.length) return false;
+    const expectedByParticipant = new Map(
+      photos.map((photo) => [photo.participant_id, photo] as const),
+    );
+    return current.every((photo) => {
+      const expected = expectedByParticipant.get(photo.participant_id);
+      return expected !== undefined &&
+        expected.upload_id === photo.upload_id &&
+        expected.object_key === photo.object_key;
+    });
+  }
+
+  private gatePrototypeActTransmissionWithinTransaction(input: {
+    roundId: string;
+    roundNumber: number;
+    judgeDeadlineMs: number;
+    serverNowMs: number;
+    photos: ReadonlyArray<{
+      readonly participant_id: string;
+      readonly object_key: string;
+      readonly upload_id: string;
+    }>;
+  }): "ACTIVE" | "INVALID" | "EXPIRED" | "PHOTO_LEASE_CHANGED" {
+    const game = this.prototypeGame();
+    if (
+      game.state !== "JUDGING" ||
+      game.game_id !== "ACT" ||
+      game.round_id !== input.roundId ||
+      game.round_number !== input.roundNumber ||
+      game.deadline_ms !== input.judgeDeadlineMs
+    ) {
+      return "INVALID";
+    }
+    if (input.serverNowMs >= input.judgeDeadlineMs) {
+      this.expirePrototypeActJudgeWithinTransaction({
+        roundId: input.roundId,
+        roundNumber: input.roundNumber,
+        deadlineMs: input.judgeDeadlineMs,
+        serverNowMs: input.serverNowMs,
+      });
+      this.bumpPrototypeVersion();
+      return "EXPIRED";
+    }
+    if (!this.prototypeActPhotoLeaseIsEligible(input.roundId, input.photos)) {
+      this.failPrototypeActJudgeWithinTransaction({
+        roundId: input.roundId,
+        roundNumber: input.roundNumber,
+        deadlineMs: input.judgeDeadlineMs,
+        serverNowMs: input.serverNowMs,
+      });
+      this.bumpPrototypeVersion();
+      return "PHOTO_LEASE_CHANGED";
+    }
+    return "ACTIVE";
+  }
+
   private async judgePrototypeActRound(input: {
     participantId: string;
     serverNowMs: number;
@@ -2511,6 +3216,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       readonly roundNumber: number;
       readonly rosterCount: number;
       readonly prompt: string;
+      readonly judgeDeadlineMs: number;
       readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
       readonly photos: ReadonlyArray<{
         readonly participant_id: string;
@@ -2554,7 +3260,10 @@ export class RoomDurableObject extends DurableObject<Env> {
                FROM prototype_photos p
                JOIN prototype_round_roster r
                  ON r.round_id = p.round_id AND r.participant_id = p.participant_id
+               JOIN participants member ON member.participant_id = p.participant_id
               WHERE p.round_id = ? AND p.state = 'STORED'
+                AND member.visibility_state = 'VISIBLE'
+                AND member.membership = 'ACTIVE'
               ORDER BY r.seat_ordinal`,
             game.round_id,
           )
@@ -2592,19 +3301,40 @@ export class RoomDurableObject extends DurableObject<Env> {
           };
         }
         const requestedMode = this.prototypeRequestedJudgeMode();
+        const judgeDeadlineMs = input.serverNowMs + PROTOTYPE_ACT_JUDGE_TIMEOUT_MS;
         this.ctx.storage.sql.exec(
-          `UPDATE prototype_game SET state = 'JUDGING', judge_mode = ?, judge_model = ?
+          `UPDATE prototype_game
+              SET state = 'JUDGING', deadline_ms = ?, judge_mode = ?, judge_model = ?
             WHERE singleton_id = 1 AND state = 'CAPTURING' AND round_id = ?`,
+          judgeDeadlineMs,
           requestedMode,
           requestedMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
           game.round_id,
         );
+        this.ctx.storage.sql.exec(
+          `DELETE FROM due_events
+            WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+          game.round_id,
+        );
+        const room = this.readRoom();
+        this.insertDueEvent({
+          eventKind: "PROTOTYPE_ACT_JUDGE_DEADLINE",
+          scopeType: "PROTOTYPE_ROUND",
+          scopeId: game.round_id,
+          generation: game.round_number,
+          creationServerSeq: room?.server_seq ?? 0,
+          ordinal: 1,
+          dueAtMs: judgeDeadlineMs,
+          canonicalPriority: PROTOTYPE_ACT_JUDGE_DEADLINE_PRIORITY,
+          payload: { roundId: game.round_id, phase: "ACT_JUDGING" },
+        });
         this.bumpPrototypeVersion();
         return {
           roundId: game.round_id,
           roundNumber: game.round_number,
           rosterCount,
           prompt: game.prompt_text ?? "",
+          judgeDeadlineMs,
           requestedMode,
           photos,
         };
@@ -2621,6 +3351,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       return prepared.terminal;
     }
 
+    // Arm the durable judge deadline before any provider I/O. If this request
+    // is interrupted while awaiting Gemini, the alarm owns terminal cleanup.
+    await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
     const photoBytes = new Map<string, Uint8Array>();
     let providerFailed = false;
@@ -2636,6 +3369,32 @@ export class RoomDurableObject extends DurableObject<Env> {
       }));
     } catch {
       providerFailed = true;
+    }
+
+    // R2 reads can consume a meaningful portion of the judge budget. Recheck
+    // the exact judge lease only after every photo is local, immediately before
+    // any private bytes could be transmitted to Gemini.
+    const transmissionGateNowMs = Date.now();
+    const transmissionGate = this.ctx.storage.transactionSync(() =>
+      this.gatePrototypeActTransmissionWithinTransaction({
+        roundId: prepared.roundId,
+        roundNumber: prepared.roundNumber,
+        judgeDeadlineMs: prepared.judgeDeadlineMs,
+        serverNowMs: transmissionGateNowMs,
+        photos: prepared.photos,
+      })
+    );
+    if (transmissionGate !== "ACTIVE") {
+      if (transmissionGate !== "INVALID") {
+        await this.deletePendingPrototypePhotos();
+        await this.rescheduleAlarm();
+        await this.broadcastPrototypeSnapshot();
+        return {
+          status: "OK",
+          snapshot: this.prototypeSnapshot(input.participantId)!,
+        };
+      }
+      return { status: "INVALID_STATE" };
     }
 
     const scores: PrototypeActJudgeScore[] = [];
@@ -2707,10 +3466,38 @@ export class RoomDurableObject extends DurableObject<Env> {
       .sort((left, right) => right.total - left.total || left.seatOrdinal - right.seatOrdinal);
     const minimumValidPhotos = Math.min(PROTOTYPE_ACT_MIN_VALID_PHOTOS, prepared.rosterCount);
     const shouldVoid = providerFailed || safeScores.length < minimumValidPhotos;
+    const soloPractice = prepared.rosterCount === 1;
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const game = this.prototypeGame();
-      if (game.state !== "JUDGING" || game.round_id !== prepared.roundId) {
+      if (
+        game.state !== "JUDGING" ||
+        game.game_id !== "ACT" ||
+        game.round_id !== prepared.roundId ||
+        game.round_number !== prepared.roundNumber ||
+        game.deadline_ms !== prepared.judgeDeadlineMs
+      ) {
         return { status: "INVALID_STATE" };
+      }
+      const commitNowMs = Date.now();
+      if (commitNowMs >= prepared.judgeDeadlineMs) {
+        this.expirePrototypeActJudgeWithinTransaction({
+          roundId: prepared.roundId,
+          roundNumber: prepared.roundNumber,
+          deadlineMs: prepared.judgeDeadlineMs,
+          serverNowMs: commitNowMs,
+        });
+        this.bumpPrototypeVersion();
+        return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+      }
+      if (!this.prototypeActPhotoLeaseIsEligible(prepared.roundId, prepared.photos)) {
+        this.failPrototypeActJudgeWithinTransaction({
+          roundId: prepared.roundId,
+          roundNumber: prepared.roundNumber,
+          deadlineMs: prepared.judgeDeadlineMs,
+          serverNowMs: commitNowMs,
+        });
+        this.bumpPrototypeVersion();
+        return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
       }
       if (shouldVoid) {
         this.ctx.storage.sql.exec(
@@ -2735,12 +3522,16 @@ export class RoomDurableObject extends DurableObject<Env> {
         for (let index = 0; index < safeScores.length; index += 1) {
           const score = safeScores[index]!;
           const competitionRank = score.total === previousTotal ? previousRank : index + 1;
-          const stars = competitionRank === 1 ? 5 : competitionRank === 2 ? 3 : competitionRank === 3 ? 2 : 1;
+          const stars = soloPractice
+            ? 0
+            : competitionRank === 1
+              ? 5
+              : competitionRank === 2 ? 3 : competitionRank === 3 ? 2 : 1;
           this.ctx.storage.sql.exec(
             `INSERT INTO prototype_act_results(
               round_id, participant_id, topic_clear, expression, creative_fun,
-              total, competition_rank, stars, feedback, excluded
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+              total, competition_rank, stars, feedback, submitted, result_reason, excluded
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'SCORED', 0)`,
             prepared.roundId,
             score.participantId,
             score.topicClear,
@@ -2751,14 +3542,16 @@ export class RoomDurableObject extends DurableObject<Env> {
             stars,
             score.feedback,
           );
-          this.ctx.storage.sql.exec(
-            `INSERT INTO prototype_scores(participant_id, total_stars)
-             VALUES (?, ?)
-             ON CONFLICT(participant_id) DO UPDATE
-               SET total_stars = total_stars + excluded.total_stars`,
-            score.participantId,
-            stars,
-          );
+          if (!soloPractice) {
+            this.ctx.storage.sql.exec(
+              `INSERT INTO prototype_scores(participant_id, total_stars)
+               VALUES (?, ?)
+               ON CONFLICT(participant_id) DO UPDATE
+                 SET total_stars = total_stars + excluded.total_stars`,
+              score.participantId,
+              stars,
+            );
+          }
           previousTotal = score.total;
           previousRank = competitionRank;
         }
@@ -2766,11 +3559,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           this.ctx.storage.sql.exec(
             `INSERT INTO prototype_act_results(
               round_id, participant_id, topic_clear, expression, creative_fun,
-              total, competition_rank, stars, feedback, excluded
-            ) VALUES (?, ?, 0, 0, 0, 0, NULL, 0, ?, 1)`,
+              total, competition_rank, stars, feedback, submitted, result_reason, excluded
+            ) VALUES (?, ?, 0, 0, 0, 0, NULL, 0, ?, 1, 'SAFETY_EXCLUDED', 1)`,
             prepared.roundId,
             participantId,
-            "사진 안전 기준을 통과하지 못해 이번 판 점수에서 제외됐어요.",
+            "사진 판정에서 제외되어 공개하지 않아요.",
           );
           this.ctx.storage.sql.exec(
             `UPDATE prototype_photos SET state = 'DELETE_PENDING'
@@ -2779,6 +3572,33 @@ export class RoomDurableObject extends DurableObject<Env> {
             participantId,
           );
         }
+        const submittedParticipantIds = new Set(
+          prepared.photos.map((photo) => photo.participant_id),
+        );
+        const missingParticipants = this.ctx.storage.sql
+          .exec<{ participant_id: string }>(
+            `SELECT participant_id FROM prototype_round_roster
+              WHERE round_id = ? ORDER BY seat_ordinal`,
+            prepared.roundId,
+          )
+          .toArray()
+          .filter((participant) => !submittedParticipantIds.has(participant.participant_id));
+        for (const participant of missingParticipants) {
+          this.ctx.storage.sql.exec(
+            `INSERT INTO prototype_act_results(
+              round_id, participant_id, topic_clear, expression, creative_fun,
+              total, competition_rank, stars, feedback, submitted, result_reason, excluded
+            ) VALUES (?, ?, 0, 0, 0, 0, NULL, 0, ?, 0, 'MISSING', 0)`,
+            prepared.roundId,
+            participant.participant_id,
+            "사진 미제출로 이번 판은 0점이에요.",
+          );
+        }
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+            WHERE round_id = ? AND state = 'CLAIMED'`,
+          prepared.roundId,
+        );
         const revealDeadlineMs = Date.now() + PROTOTYPE_ACT_REVEAL_DURATION_MS;
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game
@@ -2806,7 +3626,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       this.ctx.storage.sql.exec(
         `DELETE FROM due_events
-          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+          WHERE event_kind IN ('PROTOTYPE_ROUND_DEADLINE',
+                               'PROTOTYPE_ACT_JUDGE_DEADLINE')
+            AND scope_id = ?`,
         prepared.roundId,
       );
       this.bumpPrototypeVersion();
@@ -3682,42 +4504,53 @@ export class RoomDurableObject extends DurableObject<Env> {
   private async judgePrototypeBalanceRound(input: {
     participantId: string;
     serverNowMs: number;
-  }): Promise<PrototypeActionResult> {
+  }, systemAuthority = false): Promise<PrototypeActionResult> {
     type BalanceArgument = {
       readonly participant_id: string;
       readonly answer_text: string;
       readonly side: PrototypeBalanceSide;
       readonly seat_ordinal: number;
     };
+    type BalanceChoice = {
+      readonly participant_id: string;
+      readonly side: PrototypeBalanceSide;
+      readonly seat_ordinal: number;
+    };
     type PreparedBalanceJudge = {
       readonly roundId: string;
+      readonly roundNumber: number;
+      readonly judgeDeadlineMs: number;
       readonly optionA: string;
       readonly optionB: string;
       readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
+      readonly choices: readonly BalanceChoice[];
       readonly arguments: readonly BalanceArgument[];
       readonly unanimousSide: PrototypeBalanceSide | null;
       readonly opponentArgument: string | null;
-      readonly sampleA: readonly string[];
-      readonly sampleB: readonly string[];
     };
     const prepared = this.ctx.storage.transactionSync(
       (): PrototypeActionResult | PreparedBalanceJudge => {
         const actor = this.prototypeActor(input.participantId);
-        if (actor === null) return { status: "NOT_VISIBLE" };
+        if (actor === null && !systemAuthority) return { status: "NOT_VISIBLE" };
         const game = this.prototypeGame();
-        if (game.host_participant_id !== input.participantId) return { status: "NOT_HOST" };
+        if (!systemAuthority && game.host_participant_id !== input.participantId) {
+          return { status: "NOT_HOST" };
+        }
         if (game.state !== "ANSWERING" || game.game_id !== "BAL" || game.round_id === null) {
           return { status: "INVALID_STATE" };
         }
-        const choiceCount = this.prototypeBalanceChoiceCount(game.round_id);
-        const choiceSides = this.ctx.storage.sql
-          .exec<{ side: PrototypeBalanceSide }>(
-            `SELECT DISTINCT side FROM prototype_balance_choices
-              WHERE round_id = ? ORDER BY side`,
+        const choicesForRound = this.ctx.storage.sql
+          .exec<BalanceChoice>(
+            `SELECT c.participant_id, c.side, r.seat_ordinal
+               FROM prototype_balance_choices c
+               JOIN prototype_round_roster r
+                 ON r.round_id = c.round_id AND r.participant_id = c.participant_id
+              WHERE c.round_id = ? ORDER BY r.seat_ordinal`,
             game.round_id,
           )
-          .toArray()
-          .map((row) => row.side);
+          .toArray();
+        const choiceCount = choicesForRound.length;
+        const choiceSides = [...new Set(choicesForRound.map((choice) => choice.side))];
         const unanimousSide = choiceSides.length === 1 ? choiceSides[0]! : null;
         const opponentArgument = unanimousSide === null ? null : game.prompt_text;
         const argumentsForRound = this.ctx.storage.sql
@@ -3735,12 +4568,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (argumentsForRound.length < choiceCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
           return { status: "WAITING_FOR_ANSWERS" };
         }
-        const sideA = argumentsForRound.filter((argument) => argument.side === "A");
-        const sideB = argumentsForRound.filter((argument) => argument.side === "B");
-        const minimumValidArguments = Math.min(3, choiceCount);
         if (
-          argumentsForRound.length < minimumValidArguments ||
-          (unanimousSide === null && (sideA.length === 0 || sideB.length === 0)) ||
+          argumentsForRound.length < PROTOTYPE_MIN_VALID_ANSWERS ||
           (unanimousSide !== null && opponentArgument === null)
         ) {
           this.ctx.storage.sql.exec(
@@ -3759,36 +4588,46 @@ export class RoomDurableObject extends DurableObject<Env> {
           this.bumpPrototypeVersion();
           return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
         }
-        const sampleSize = Math.min(2, sideA.length, sideB.length);
-        const sample = (rows: readonly BalanceArgument[], side: PrototypeBalanceSide) =>
-          [...rows]
-            .sort((left, right) => {
-              const leftHash = prototypeHash(`${game.round_id}:${side}:${left.participant_id}`);
-              const rightHash = prototypeHash(`${game.round_id}:${side}:${right.participant_id}`);
-              return leftHash - rightHash || left.seat_ordinal - right.seat_ordinal;
-            })
-            .slice(0, sampleSize)
-            .map((row) => row.answer_text);
         const requestedMode = this.prototypeRequestedJudgeMode();
+        const judgeDeadlineMs = input.serverNowMs + PROTOTYPE_BAL_VERDICT_JUDGE_TIMEOUT_MS;
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game
-              SET state = 'JUDGING', judge_mode = ?, judge_model = ?
+              SET state = 'JUDGING', deadline_ms = ?, judge_mode = ?, judge_model = ?
             WHERE singleton_id = 1 AND state = 'ANSWERING' AND round_id = ?`,
+          judgeDeadlineMs,
           requestedMode,
           requestedMode === "GEMINI_PENDING" ? PROTOTYPE_GEMINI_MODEL : null,
           game.round_id,
         );
+        this.ctx.storage.sql.exec(
+          `DELETE FROM due_events
+            WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+          game.round_id,
+        );
+        const room = this.readRoom();
+        this.insertDueEvent({
+          eventKind: "PROTOTYPE_BAL_JUDGE_DEADLINE",
+          scopeType: "PROTOTYPE_ROUND",
+          scopeId: game.round_id,
+          generation: game.round_number,
+          creationServerSeq: room?.server_seq ?? 0,
+          ordinal: 2,
+          dueAtMs: judgeDeadlineMs,
+          canonicalPriority: PROTOTYPE_BAL_JUDGE_DEADLINE_PRIORITY,
+          payload: { roundId: game.round_id, stage: "VERDICT" },
+        });
         this.bumpPrototypeVersion();
         return {
           roundId: game.round_id,
+          roundNumber: game.round_number,
+          judgeDeadlineMs,
           optionA: game.option_a ?? "",
           optionB: game.option_b ?? "",
           requestedMode,
+          choices: choicesForRound,
           arguments: argumentsForRound,
           unanimousSide,
           opponentArgument,
-          sampleA: unanimousSide === null ? sample(sideA, "A") : [],
-          sampleB: unanimousSide === null ? sample(sideB, "B") : [],
         };
       },
     );
@@ -3800,7 +4639,52 @@ export class RoomDurableObject extends DurableObject<Env> {
       return prepared;
     }
 
+    await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
+    const transmissionNowMs = Date.now();
+    const verdictLeaseActive = this.ctx.storage.transactionSync(() => {
+      const game = this.prototypeGame();
+      return game.state === "JUDGING" &&
+        game.game_id === "BAL" &&
+        game.round_id === prepared.roundId &&
+        game.round_number === prepared.roundNumber &&
+        game.deadline_ms === prepared.judgeDeadlineMs &&
+        transmissionNowMs < prepared.judgeDeadlineMs &&
+        (this.ctx.storage.sql
+          .exec<{ count: number }>(
+            `SELECT COUNT(*) AS count FROM due_events
+              WHERE event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE'
+                AND scope_id = ? AND generation = ? AND ordinal = 2
+                AND due_at_ms = ?`,
+            prepared.roundId,
+            prepared.roundNumber,
+            prepared.judgeDeadlineMs,
+          )
+          .toArray()[0]?.count ?? 0) === 1;
+    });
+    if (!verdictLeaseActive) {
+      const recovered = this.ctx.storage.transactionSync(() => {
+        const game = this.prototypeGame();
+        if (
+          game.state !== "JUDGING" || game.game_id !== "BAL" ||
+          game.round_id !== prepared.roundId || game.round_number !== prepared.roundNumber ||
+          game.deadline_ms !== prepared.judgeDeadlineMs ||
+          transmissionNowMs < prepared.judgeDeadlineMs
+        ) return false;
+        this.finishPrototypeBalanceFallbackVerdictWithinTransaction({
+          roundId: prepared.roundId,
+          serverNowMs: transmissionNowMs,
+        });
+        this.bumpPrototypeVersion();
+        return true;
+      });
+      if (recovered) {
+        await this.rescheduleAlarm();
+        await this.broadcastPrototypeSnapshot();
+        return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+      }
+      return { status: "INVALID_STATE" };
+    }
     const mockPersonalScores = (): readonly PrototypeBalancePersonalScore[] =>
       prepared.arguments.map((argument) => ({
         ...prototypeBalanceScore(
@@ -3810,24 +4694,11 @@ export class RoomDurableObject extends DurableObject<Env> {
         ),
         participantId: argument.participant_id,
       }));
-    const mockJudge = (): PrototypeBalanceJudgeResult => ({
-      personalScores: mockPersonalScores(),
-      teamScoresAB: {
-        sideA: prototypeBalanceTeamScore(prepared.sampleA, "AB:A"),
-        sideB: prototypeBalanceTeamScore(prepared.sampleB, "AB:B"),
-      },
-      teamScoresBA: {
-        sideA: prototypeBalanceTeamScore(prepared.sampleA, "BA:A"),
-        sideB: prototypeBalanceTeamScore(prepared.sampleB, "BA:B"),
-      },
-    });
     let finalJudgeMode:
       | "DETERMINISTIC_MOCK"
       | "GEMINI_3_5_FLASH_LITE"
       | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
     let personalScores: readonly PrototypeBalancePersonalScore[];
-    let judgedTeams: Pick<PrototypeBalanceJudgeResult, "teamScoresAB" | "teamScoresBA"> | null =
-      null;
     if (
       prepared.requestedMode === "GEMINI_PENDING" &&
       this.env.GEMINI_API_KEY !== undefined &&
@@ -3855,31 +4726,16 @@ export class RoomDurableObject extends DurableObject<Env> {
             optionA: prepared.optionA,
             optionB: prepared.optionB,
             candidates,
-            sampleA: prepared.sampleA,
-            sampleB: prepared.sampleB,
           });
           personalScores = judged.personalScores;
-          judgedTeams = judged;
         }
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
       } catch {
-        if (prepared.unanimousSide !== null) {
-          personalScores = mockPersonalScores();
-        } else {
-          const judged = mockJudge();
-          personalScores = judged.personalScores;
-          judgedTeams = judged;
-        }
+        personalScores = mockPersonalScores();
         finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
       }
     } else {
-      if (prepared.unanimousSide !== null) {
-        personalScores = mockPersonalScores();
-      } else {
-        const judged = mockJudge();
-        personalScores = judged.personalScores;
-        judgedTeams = judged;
-      }
+      personalScores = mockPersonalScores();
       finalJudgeMode = prepared.requestedMode === "GEMINI_PENDING"
         ? "DETERMINISTIC_MOCK_FALLBACK"
         : "DETERMINISTIC_MOCK";
@@ -3903,19 +4759,19 @@ export class RoomDurableObject extends DurableObject<Env> {
     );
     const maxA = prepared.unanimousSide === null ? sideMax("A") : null;
     const maxB = prepared.unanimousSide === null ? sideMax("B") : null;
-    const totalA = judgedTeams === null
-      ? null
-      : prototypeTeamTotal(judgedTeams.teamScoresAB.sideA)
-        + prototypeTeamTotal(judgedTeams.teamScoresBA.sideA);
-    const totalB = judgedTeams === null
-      ? null
-      : prototypeTeamTotal(judgedTeams.teamScoresAB.sideB)
-        + prototypeTeamTotal(judgedTeams.teamScoresBA.sideB);
+    const sideAverageHundredths = (side: PrototypeBalanceSide): number => {
+      const sideRows = scored.filter((row) => row.side === side);
+      const sum = sideRows.reduce((total, row) => total + row.total, 0);
+      const choiceCount = prepared.choices.filter((choice) => choice.side === side).length;
+      return Math.round((sum * 100) / choiceCount);
+    };
+    const averageA = prepared.unanimousSide === null ? sideAverageHundredths("A") : null;
+    const averageB = prepared.unanimousSide === null ? sideAverageHundredths("B") : null;
     const outcome: PrototypeRoundOutcome = prepared.unanimousSide !== null
       ? "BAL_AI_CHALLENGE"
-      : totalA === totalB
+      : averageA === averageB
         ? "BAL_TIE"
-        : totalA! > totalB!
+        : averageA! > averageB!
           ? "BAL_A_WINS"
           : "BAL_B_WINS";
     const winningSide: PrototypeBalanceSide | null = outcome === "BAL_A_WINS"
@@ -3923,16 +4779,33 @@ export class RoomDurableObject extends DurableObject<Env> {
       : outcome === "BAL_B_WINS"
         ? "B"
         : null;
+    const soloPractice = prepared.choices.length === 1;
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const current = this.prototypeGame();
-      if (current.state !== "JUDGING" || current.round_id !== prepared.roundId) {
+      if (
+        current.state !== "JUDGING" || current.game_id !== "BAL" ||
+        current.round_id !== prepared.roundId ||
+        current.round_number !== prepared.roundNumber ||
+        current.deadline_ms !== prepared.judgeDeadlineMs
+      ) {
         return { status: "INVALID_STATE" };
+      }
+      const commitNowMs = Date.now();
+      if (commitNowMs >= prepared.judgeDeadlineMs) {
+        this.finishPrototypeBalanceFallbackVerdictWithinTransaction({
+          roundId: prepared.roundId,
+          serverNowMs: commitNowMs,
+        });
+        this.bumpPrototypeVersion();
+        return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
       }
       for (const entry of scored) {
         const isRepresentative = prepared.unanimousSide !== null
           ? entry.total === aiChallengeMax
           : entry.total === (entry.side === "A" ? maxA : maxB);
-        const stars = prepared.unanimousSide !== null
+        const stars = soloPractice
+          ? 0
+          : prepared.unanimousSide !== null
           ? isRepresentative ? 5 : 1
           : winningSide === null
             ? isRepresentative ? 3 : 1
@@ -3956,13 +4829,29 @@ export class RoomDurableObject extends DurableObject<Env> {
           stars,
           entry.feedback,
         );
+        if (!soloPractice) {
+          this.ctx.storage.sql.exec(
+            `INSERT INTO prototype_scores(participant_id, total_stars)
+             VALUES (?, ?)
+             ON CONFLICT(participant_id) DO UPDATE
+               SET total_stars = total_stars + excluded.total_stars`,
+            entry.participant_id,
+            stars,
+          );
+        }
+      }
+      const submittedParticipantIds = new Set(scored.map((entry) => entry.participant_id));
+      for (const missing of prepared.choices) {
+        if (submittedParticipantIds.has(missing.participant_id)) continue;
         this.ctx.storage.sql.exec(
-          `INSERT INTO prototype_scores(participant_id, total_stars)
-           VALUES (?, ?)
-           ON CONFLICT(participant_id) DO UPDATE
-             SET total_stars = total_stars + excluded.total_stars`,
-          entry.participant_id,
-          stars,
+          `INSERT INTO prototype_balance_results(
+            round_id, participant_id, side, persuasive, hard_to_rebut,
+            novel_angle, concise_point, total, is_representative, stars, feedback
+          ) VALUES (?, ?, ?, 0, 0, 0, 0, 0, 0, 0, ?)`,
+          prepared.roundId,
+          missing.participant_id,
+          missing.side,
+          "변론 미제출로 이번 판은 0점이에요.",
         );
       }
       this.ctx.storage.sql.exec(
@@ -3977,7 +4866,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       );
       this.ctx.storage.sql.exec(
         `DELETE FROM due_events
-          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+          WHERE event_kind IN ('PROTOTYPE_ROUND_DEADLINE',
+                               'PROTOTYPE_BAL_JUDGE_DEADLINE')
+            AND scope_id = ?`,
         prepared.roundId,
       );
       this.bumpPrototypeVersion();
@@ -4071,7 +4962,7 @@ export class RoomDurableObject extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const serverNowMs = Date.now();
     this.ctx.storage.transactionSync(() => {
-      this.advanceOverdueWithinTransaction(serverNowMs);
+      this.advanceOverdueWithinTransaction(serverNowMs, true);
     });
     await this.deletePendingPrototypePhotos();
 
@@ -4083,10 +4974,25 @@ export class RoomDurableObject extends DurableObject<Env> {
       game.deadline_ms !== null &&
       game.deadline_ms <= serverNowMs
     ) {
-      if (game.host_participant_id !== null) {
+      const systemBalanceAuthority =
+        game.game_id === "BAL" && game.host_participant_id === null && game.round_id !== null
+          ? this.ctx.storage.sql
+              .exec<{ participant_id: string }>(
+                `SELECT p.participant_id FROM participants p
+                  JOIN prototype_round_roster r ON r.participant_id = p.participant_id
+                 WHERE r.round_id = ? AND p.visibility_state = 'VISIBLE'
+                   AND p.membership = 'ACTIVE'
+                 ORDER BY r.seat_ordinal LIMIT 1`,
+                game.round_id,
+              )
+              .toArray()[0]?.participant_id ?? null
+          : null;
+      const authorityParticipantId = game.host_participant_id ?? systemBalanceAuthority;
+      if (authorityParticipantId !== null) {
         await this.judgePrototypeRound({
-          participantId: game.host_participant_id,
+          participantId: authorityParticipantId,
           serverNowMs,
+          systemAuthority: game.host_participant_id === null && systemBalanceAuthority !== null,
         });
       }
     }
@@ -4297,20 +5203,18 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray()[0]?.count ?? 0;
   }
 
-  private prototypeRecentCardIds(gameId: PrototypeGameId): Set<string> {
-    return new Set(
-      this.ctx.storage.sql
-        .exec<{ card_id: string }>(
-          `SELECT card_id FROM prototype_recent_cards
-            WHERE game_id = ?
-            ORDER BY served_round_number DESC, card_id ASC
-            LIMIT ?`,
-          gameId,
-          PROTOTYPE_RECENT_CARD_LIMIT,
-        )
-        .toArray()
-        .map((row) => row.card_id),
-    );
+  private prototypeRecentCardHistory(gameId: PrototypeGameId): string[] {
+    return this.ctx.storage.sql
+      .exec<{ card_id: string }>(
+        `SELECT card_id FROM prototype_recent_cards
+          WHERE game_id = ?
+          ORDER BY served_round_number DESC, card_id ASC
+          LIMIT ?`,
+        gameId,
+        PROTOTYPE_RECENT_CARD_LIMIT,
+      )
+      .toArray()
+      .map((row) => row.card_id);
   }
 
   private recordPrototypeCard(
@@ -4659,6 +5563,18 @@ export class RoomDurableObject extends DurableObject<Env> {
     const room = this.readRoom();
     if (room === null || this.prototypeActor(participantId) === null) return null;
     const game = this.prototypeGame();
+    const currentRoundRosterIds = game.state === "LOBBY" || game.round_id === null
+      ? null
+      : new Set(this.ctx.storage.sql
+          .exec<{ participant_id: string }>(
+            `SELECT participant_id FROM prototype_round_roster
+              WHERE round_id = ? ORDER BY seat_ordinal`,
+            game.round_id,
+          )
+          .toArray()
+          .map((row) => row.participant_id));
+    const meRoundEligible = currentRoundRosterIds === null ||
+      currentRoundRosterIds.has(participantId);
     const participants = this.ctx.storage.sql
       .exec<{
         participant_id: string;
@@ -4697,6 +5613,9 @@ export class RoomDurableObject extends DurableObject<Env> {
         game.round_id,
       )
       .toArray();
+    const hasCumulativeScore = participants.some(
+      (participant) => (participant.total_stars ?? 0) !== 0,
+    );
     const standings: PrototypeStandingView[] = game.state === "FINAL_RESULTS"
       ? this.ctx.storage.sql
           .exec<{
@@ -4721,7 +5640,9 @@ export class RoomDurableObject extends DurableObject<Env> {
             competitionRank: row.competition_rank,
             left: row.left === 1,
           }))
-      : (() => {
+      : !hasCumulativeScore
+        ? []
+        : (() => {
           const sorted = [...participants].sort(
             (left, right) =>
               (right.total_stars ?? 0) - (left.total_stars ?? 0) ||
@@ -4799,6 +5720,8 @@ export class RoomDurableObject extends DurableObject<Env> {
           competition_rank: number | null;
           stars: number;
           feedback: string;
+          submitted: number;
+          result_reason: "SCORED" | "SAFETY_EXCLUDED" | "MISSING";
           excluded: number;
           photo_state: string | null;
           seat_ordinal: number;
@@ -4806,7 +5729,8 @@ export class RoomDurableObject extends DurableObject<Env> {
           `SELECT r.participant_id,
                   COALESCE(sa.prototype_display_name, '참가자') AS display_name,
                   r.topic_clear, r.expression, r.creative_fun, r.total,
-                  r.competition_rank, r.stars, r.feedback, r.excluded,
+                  r.competition_rank, r.stars, r.feedback, r.submitted,
+                  r.result_reason, r.excluded,
                   p.state AS photo_state, rr.seat_ordinal
              FROM prototype_act_results r
              JOIN prototype_round_roster rr
@@ -4815,7 +5739,8 @@ export class RoomDurableObject extends DurableObject<Env> {
              LEFT JOIN prototype_photos p
                ON p.round_id = r.round_id AND p.participant_id = r.participant_id
             WHERE r.round_id = ?
-            ORDER BY r.excluded ASC, r.competition_rank ASC, rr.seat_ordinal ASC`,
+            ORDER BY CASE WHEN r.submitted = 0 THEN 1 ELSE 0 END ASC,
+                     r.excluded ASC, r.competition_rank ASC, rr.seat_ordinal ASC`,
           game.round_id,
         )
         .toArray()
@@ -4830,9 +5755,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           competitionRank: row.competition_rank,
           stars: row.stars,
           feedback: row.feedback,
-          excluded: row.excluded === 1,
+          submitted: row.result_reason !== "MISSING",
+          excluded: row.result_reason === "SAFETY_EXCLUDED",
           photoAvailable:
-            row.excluded === 0 &&
+            meRoundEligible &&
+            row.result_reason === "SCORED" &&
             row.photo_state === "STORED" &&
             game.photo_reveal_deadline_ms !== null &&
             Date.now() < game.photo_reveal_deadline_ms,
@@ -4898,31 +5825,33 @@ export class RoomDurableObject extends DurableObject<Env> {
         .exec<{
           participant_id: string;
           display_name: string;
-          side: PrototypeBalanceSide;
-          answer_text: string;
-          persuasive: number;
-          hard_to_rebut: number;
-          novel_angle: number;
-          concise_point: number;
-          total: number;
-          is_representative: number;
-          stars: number;
-          feedback: string;
+          side: PrototypeBalanceSide | null;
+          answer_text: string | null;
+          persuasive: number | null;
+          hard_to_rebut: number | null;
+          novel_angle: number | null;
+          concise_point: number | null;
+          total: number | null;
+          is_representative: number | null;
+          stars: number | null;
+          feedback: string | null;
           seat_ordinal: number;
         }>(
-          `SELECT r.participant_id,
+          `SELECT rr.participant_id,
                   COALESCE(sa.prototype_display_name, '참가자') AS display_name,
-                  r.side, a.answer_text, r.persuasive, r.hard_to_rebut,
+                  c.side, a.answer_text, r.persuasive, r.hard_to_rebut,
                   r.novel_angle, r.concise_point, r.total,
                   r.is_representative, r.stars, r.feedback, rr.seat_ordinal
-             FROM prototype_balance_results r
-             JOIN prototype_answers a
-               ON a.round_id = r.round_id AND a.participant_id = r.participant_id
-             JOIN prototype_round_roster rr
-               ON rr.round_id = r.round_id AND rr.participant_id = r.participant_id
-             JOIN session_admissions sa ON sa.participant_id = r.participant_id
-            WHERE r.round_id = ?
-            ORDER BY r.side, r.is_representative DESC, r.total DESC, rr.seat_ordinal`,
+             FROM prototype_round_roster rr
+             JOIN session_admissions sa ON sa.participant_id = rr.participant_id
+             LEFT JOIN prototype_balance_choices c
+               ON c.round_id = rr.round_id AND c.participant_id = rr.participant_id
+             LEFT JOIN prototype_balance_results r
+               ON r.round_id = rr.round_id AND r.participant_id = rr.participant_id
+             LEFT JOIN prototype_answers a
+               ON a.round_id = rr.round_id AND a.participant_id = rr.participant_id
+            WHERE rr.round_id = ?
+            ORDER BY c.side, r.is_representative DESC, r.total DESC, rr.seat_ordinal`,
           game.round_id,
         )
         .toArray()
@@ -4931,17 +5860,59 @@ export class RoomDurableObject extends DurableObject<Env> {
           participantId: row.participant_id,
           displayName: row.display_name,
           side: row.side,
-          argument: row.answer_text,
-          persuasive: row.persuasive,
-          hardToRebut: row.hard_to_rebut,
-          novelAngle: row.novel_angle,
-          concisePoint: row.concise_point,
-          total: row.total,
+          choiceSubmitted: row.side !== null,
+          argument: row.answer_text ?? "",
+          submitted: row.answer_text !== null,
+          persuasive: row.persuasive ?? 0,
+          hardToRebut: row.hard_to_rebut ?? 0,
+          novelAngle: row.novel_angle ?? 0,
+          concisePoint: row.concise_point ?? 0,
+          total: row.total ?? 0,
           isRepresentative: row.is_representative === 1,
-          stars: row.stars,
-          feedback: row.feedback,
+          stars: row.stars ?? 0,
+          feedback: row.side === null
+            ? "선택 미제출로 이번 판은 0점이에요."
+            : row.feedback ?? "변론 미제출로 이번 판은 0점이에요.",
         }));
+      const winningSide = game.round_outcome === "BAL_A_WINS"
+        ? "A"
+        : game.round_outcome === "BAL_B_WINS" ? "B" : null;
+      results.sort((left, right) => {
+        if (left.gameId !== "BAL" || right.gameId !== "BAL") return 0;
+        const winningDifference = Number(right.side === winningSide) -
+          Number(left.side === winningSide);
+        if (winningSide !== null && winningDifference !== 0) return winningDifference;
+        const representativeDifference = Number(right.isRepresentative) -
+          Number(left.isRepresentative);
+        if (representativeDifference !== 0) return representativeDifference;
+        return right.total - left.total;
+      });
     }
+    const balanceRosterCount = game.game_id === "BAL" && game.round_id !== null
+      ? this.prototypeRosterCount(game.round_id)
+      : 0;
+    const balanceChoiceCount = game.game_id === "BAL" && game.round_id !== null
+      ? this.prototypeBalanceChoiceCount(game.round_id)
+      : 0;
+    const balanceAverageRows = game.state === "RESULTS" && game.game_id === "BAL" &&
+        game.round_id !== null &&
+        (game.round_outcome === "BAL_A_WINS" || game.round_outcome === "BAL_B_WINS" ||
+          game.round_outcome === "BAL_TIE")
+      ? this.ctx.storage.sql
+          .exec<{ side: PrototypeBalanceSide; total_sum: number; result_count: number }>(
+            `SELECT side, SUM(total) AS total_sum, COUNT(*) AS result_count
+               FROM prototype_balance_results
+              WHERE round_id = ? GROUP BY side ORDER BY side`,
+            game.round_id,
+          )
+          .toArray()
+      : [];
+    const balanceAverage = (side: PrototypeBalanceSide): number | null => {
+      const row = balanceAverageRows.find((candidate) => candidate.side === side);
+      return row === undefined || row.result_count < 1
+        ? null
+        : Math.round((row.total_sum * 100) / row.result_count) / 100;
+    };
     const myChoice = game.game_id === "BAL" && game.round_id !== null
       ? this.ctx.storage.sql
           .exec<{ side: PrototypeBalanceSide }>(
@@ -5024,7 +5995,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const requiredSubmissionCount = game.round_id === null
       ? 0
       : game.state === "CHOOSING"
-        ? this.prototypeRosterCount(game.round_id)
+        ? balanceRosterCount
         : game.state === "VOTING"
           ? this.prototypeRosterCount(game.round_id)
           : game.state === "RUNOFF"
@@ -5037,8 +6008,15 @@ export class RoomDurableObject extends DurableObject<Env> {
             : game.state === "GUESSING"
               ? 1
         : game.game_id === "BAL"
-          ? this.prototypeBalanceChoiceCount(game.round_id)
+          ? balanceChoiceCount
           : this.prototypeRosterCount(game.round_id);
+    const minimumValidAnswers = game.game_id !== "BAL"
+      ? PROTOTYPE_MIN_VALID_ANSWERS
+      : game.state === "CHOOSING"
+        ? Math.min(PROTOTYPE_BAL_MIN_VALID_CHOICES, balanceRosterCount)
+        : game.state === "ANSWERING" || game.state === "JUDGING" || game.state === "RESULTS"
+          ? PROTOTYPE_MIN_VALID_ANSWERS
+          : PROTOTYPE_MIN_VALID_ANSWERS;
     const rhythmRow = game.game_id === "RHY" ? this.prototypeRhythmGame() : null;
     const rhythm: PrototypeRhythmView | null = rhythmRow === null
       ? null
@@ -5088,6 +6066,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       serverSeq: room.server_seq,
       serverNowMs: Date.now(),
       meParticipantId: participantId,
+      meRoundEligible,
       state: game.state as PrototypeSnapshot["state"],
       gameId: game.game_id,
       roundNumber: game.round_number,
@@ -5111,6 +6090,12 @@ export class RoomDurableObject extends DurableObject<Env> {
           : null,
       liarRolesRevealed,
       myChoice,
+      balanceAverageScoreA: balanceAverage("A"),
+      balanceAverageScoreB: balanceAverage("B"),
+      balanceIsPractice: game.game_id === "BAL" && balanceRosterCount === 1,
+      balanceJudgeStage: game.game_id === "BAL" && game.state === "JUDGING"
+        ? participants.some((row) => row.answer_submitted === 1) ? "VERDICT" : "OPPONENT"
+        : null,
       requiredSubmissionCount,
       roundOutcome: game.round_outcome,
       deadlineMs: game.deadline_ms,
@@ -5118,7 +6103,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         participants.find((row) => row.participant_id === participantId)?.photo_consent_valid === 1,
       photoRevealDeadlineMs: game.photo_reveal_deadline_ms,
       minimumPlayers: 1,
-      minimumValidAnswers: PROTOTYPE_MIN_VALID_ANSWERS,
+      minimumValidAnswers,
       participants: participants.map((row) => ({
         participantId: row.participant_id,
         displayName: row.display_name ?? `참가자 ${row.seat_ordinal}`,
@@ -5127,6 +6112,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         left: row.membership === "LEFT",
         connected: row.presence === "CONNECTED",
         totalStars: row.total_stars ?? 0,
+        roundEligible: currentRoundRosterIds === null ||
+          currentRoundRosterIds.has(row.participant_id),
         submitted: game.state === "CHOOSING"
           ? row.choice_submitted === 1
           : game.state === "VOTING" || game.state === "RUNOFF"
@@ -5200,6 +6187,116 @@ export class RoomDurableObject extends DurableObject<Env> {
         // The row remains DELETE_PENDING; rescheduleAlarm retries without exposing it.
       }
     }
+
+    const tombstones = this.ctx.storage.sql
+      .exec<{
+        upload_id: string;
+        object_key: string;
+        attempt_count: number;
+        hard_end_ms: number;
+        retain_until_ms: number;
+      }>(
+        `SELECT upload_id, object_key, attempt_count, hard_end_ms, retain_until_ms
+           FROM prototype_photo_tombstones
+          WHERE next_delete_at_ms <= ?
+          ORDER BY next_delete_at_ms, upload_id LIMIT 100`,
+        Date.now(),
+      )
+      .toArray();
+    for (const tombstone of tombstones) {
+      try {
+        await this.env.PROTOTYPE_PHOTOS.delete(tombstone.object_key);
+        const deletedAtMs = Date.now();
+        this.ctx.storage.sql.exec(
+          `DELETE FROM due_events
+            WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
+          tombstone.upload_id,
+        );
+        if (deletedAtMs >= tombstone.retain_until_ms) {
+          this.ctx.storage.sql.exec(
+            "DELETE FROM prototype_photo_tombstones WHERE upload_id = ?",
+            tombstone.upload_id,
+          );
+        } else {
+          const nextDeleteAtMs = Math.min(
+            tombstone.retain_until_ms,
+            Math.max(
+              tombstone.hard_end_ms + PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS,
+              deletedAtMs + PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS,
+            ),
+          );
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_photo_tombstones SET next_delete_at_ms = ?
+              WHERE upload_id = ?`,
+            nextDeleteAtMs,
+            tombstone.upload_id,
+          );
+          const room = this.readRoom();
+          this.insertDueEvent({
+            eventKind: "PROTOTYPE_PHOTO_TOMBSTONE_DELETE",
+            scopeType: "PROTOTYPE_PHOTO_UPLOAD",
+            scopeId: tombstone.upload_id,
+            generation: tombstone.attempt_count,
+            creationServerSeq: room?.server_seq ?? 0,
+            ordinal: 1,
+            dueAtMs: nextDeleteAtMs,
+            canonicalPriority: PROTOTYPE_PHOTO_TOMBSTONE_DELETE_PRIORITY,
+            payload: {
+              uploadId: tombstone.upload_id,
+              phase: "POST_HARD_END_DELETE_VERIFY",
+            },
+          });
+        }
+      } catch {
+        // Never leave an already-past tombstone in the alarm scheduler. During
+        // an R2 outage that would hot-loop alarms; retain it until a confirmed
+        // delete succeeds and retry with bounded backoff instead.
+        this.backoffPrototypePhotoTombstoneDelete({
+          uploadId: tombstone.upload_id,
+          objectKey: tombstone.object_key,
+          attemptCount: tombstone.attempt_count,
+          retryBaseMs: Date.now(),
+        });
+      }
+    }
+  }
+
+  private backoffPrototypePhotoTombstoneDelete(input: {
+    uploadId: string;
+    objectKey: string;
+    attemptCount: number;
+    retryBaseMs: number;
+  }): void {
+    const nextDeleteAtMs = input.retryBaseMs + PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS;
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_photo_tombstones SET next_delete_at_ms = ?
+          WHERE upload_id = ? AND object_key = ?`,
+        nextDeleteAtMs,
+        input.uploadId,
+        input.objectKey,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
+        input.uploadId,
+      );
+      const room = this.readRoom();
+      this.insertDueEvent({
+        eventKind: "PROTOTYPE_PHOTO_TOMBSTONE_DELETE",
+        scopeType: "PROTOTYPE_PHOTO_UPLOAD",
+        scopeId: input.uploadId,
+        generation: input.attemptCount,
+        creationServerSeq: room?.server_seq ?? 0,
+        ordinal: 1,
+        dueAtMs: nextDeleteAtMs,
+        canonicalPriority: PROTOTYPE_PHOTO_TOMBSTONE_DELETE_PRIORITY,
+        payload: {
+          uploadId: input.uploadId,
+          phase: "R2_DELETE_RETRY_BACKOFF",
+        },
+      });
+    });
   }
 
   private insertDueEvent(input: {
@@ -5239,7 +6336,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     );
   }
 
-  private advanceOverdueWithinTransaction(serverNowMs: number): void {
+  private advanceOverdueWithinTransaction(
+    serverNowMs: number,
+    processPrototypeRoundDeadline = false,
+  ): void {
     const dueEvents = this.ctx.storage.sql
       .exec<DueEventRow>(
         `SELECT stable_due_event_id, event_kind, scope_id, generation,
@@ -5252,6 +6352,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray();
 
     for (const event of dueEvents) {
+      let consumeEvent = true;
       if (
         event.event_kind === "ROOM_MAX_AGE" &&
         event.canonical_priority === ROOM_MAX_AGE_PRIORITY
@@ -5315,12 +6416,133 @@ export class RoomDurableObject extends DurableObject<Env> {
           );
         }
       } else if (
+        event.event_kind === "PROTOTYPE_BAL_JUDGE_DEADLINE" &&
+        event.canonical_priority === PROTOTYPE_BAL_JUDGE_DEADLINE_PRIORITY
+      ) {
+        const game = this.prototypeGame();
+        if (
+          game.game_id === "BAL" && game.state === "JUDGING" &&
+          game.round_id === event.scope_id && game.round_number === event.generation &&
+          game.deadline_ms === event.due_at_ms
+        ) {
+          if (event.ordinal === 1) {
+            this.recoverPrototypeBalanceOpponentWithinTransaction({
+              roundId: event.scope_id,
+              roundNumber: event.generation,
+              serverNowMs,
+            });
+          } else if (event.ordinal === 2) {
+            this.finishPrototypeBalanceFallbackVerdictWithinTransaction({
+              roundId: event.scope_id,
+              serverNowMs,
+            });
+          } else {
+            throw new Error("UNKNOWN_BAL_JUDGE_STAGE");
+          }
+        }
+      } else if (
+        event.event_kind === "PROTOTYPE_ACT_JUDGE_DEADLINE" &&
+        event.canonical_priority === PROTOTYPE_ACT_JUDGE_DEADLINE_PRIORITY
+      ) {
+        this.expirePrototypeActJudgeWithinTransaction({
+          roundId: event.scope_id,
+          roundNumber: event.generation,
+          deadlineMs: event.due_at_ms,
+          serverNowMs,
+        });
+      } else if (
         event.event_kind === "PROTOTYPE_ROUND_DEADLINE" &&
         event.canonical_priority === PROTOTYPE_ROUND_DEADLINE_PRIORITY
       ) {
-        // The durable due-event is the wake-up authority. The alarm handler
-        // performs scoring after this transaction so WebSocket broadcast and
-        // alarm rescheduling stay outside the SQLite transaction.
+        const game = this.prototypeGame();
+        if (
+          game.game_id === "BAL" &&
+          (game.state === "CHOOSING" || game.state === "ANSWERING") &&
+          game.round_id === event.scope_id && game.round_number === event.generation
+        ) {
+          const systemAuthorityParticipant = this.ctx.storage.sql
+            .exec<{ participant_id: string }>(
+              `SELECT p.participant_id FROM participants p
+                JOIN prototype_round_roster r ON r.participant_id = p.participant_id
+               WHERE r.round_id = ? AND p.visibility_state = 'VISIBLE'
+                 AND p.membership = 'ACTIVE'
+               ORDER BY r.seat_ordinal LIMIT 1`,
+              event.scope_id,
+            )
+            .toArray()[0]?.participant_id;
+          if (
+            processPrototypeRoundDeadline &&
+            game.host_participant_id === null &&
+            systemAuthorityParticipant === undefined
+          ) {
+            // With nobody left to receive a result, deterministic terminal
+            // cleanup is the only meaningful host-independent action.
+            this.advancePrototypeBalanceDeadlineWithinTransaction({
+              roundId: event.scope_id,
+              roundNumber: event.generation,
+              serverNowMs,
+            });
+          } else {
+            // Admission/reconnect must never consume the wake-up. alarm() uses
+            // the host or an active roster member as internal authority and
+            // starts the normal Gemini-backed judge stage.
+            consumeEvent = false;
+          }
+        } else if (
+          processPrototypeRoundDeadline &&
+          game.game_id === "ACT" &&
+          game.state === "CAPTURING" &&
+          game.round_id === event.scope_id &&
+          game.round_number === event.generation &&
+          game.host_participant_id === null
+        ) {
+          const deferred = this.deferPrototypePhotoDeadlineForActiveClaims({
+            roundId: event.scope_id,
+            roundNumber: event.generation,
+            deadlineMs: game.deadline_ms ?? event.due_at_ms,
+            serverNowMs,
+          });
+          if (!deferred) {
+            this.ctx.storage.sql.exec(
+              `UPDATE prototype_game
+                  SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                      round_outcome = 'VOID_PHOTO_AI_FAILURE',
+                      photo_reveal_deadline_ms = NULL,
+                      judge_mode = 'DETERMINISTIC_MOCK_FALLBACK', judge_model = NULL
+                WHERE singleton_id = 1 AND state = 'CAPTURING' AND round_id = ?`,
+              serverNowMs,
+              event.scope_id,
+            );
+            this.ctx.storage.sql.exec(
+              `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+                WHERE round_id = ? AND state IN ('CLAIMED', 'STORED')`,
+              event.scope_id,
+            );
+          }
+        } else if (
+          game.game_id === "ACT" && game.state === "CAPTURING" &&
+          game.round_id === event.scope_id && game.round_number === event.generation
+        ) {
+          // ACT scoring performs R2/provider I/O outside SQLite. Preserve the
+          // wake-up event when admission/reconnect observes it first; alarm()
+          // will consume it only through the judge transition or safe void.
+          consumeEvent = false;
+        }
+        // Otherwise the durable due-event is the wake-up authority. The alarm
+        // handler performs scoring after this transaction so provider I/O,
+        // WebSocket broadcast, and alarm rescheduling stay outside SQLite.
+      } else if (
+        event.event_kind === "PROTOTYPE_PHOTO_TOMBSTONE_DELETE" &&
+        event.canonical_priority === PROTOTYPE_PHOTO_TOMBSTONE_DELETE_PRIORITY
+      ) {
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_photos
+              SET state = 'DELETE_PENDING', deleted_at_ms = NULL
+            WHERE upload_id = ? AND attempt_count = ?
+              AND state IN ('CLAIMED', 'DELETE_PENDING', 'DELETED')`,
+          event.scope_id,
+          event.generation,
+        );
       } else if (
         event.event_kind === "PROTOTYPE_PHOTO_EXPIRE" &&
         event.canonical_priority === PROTOTYPE_PHOTO_EXPIRE_PRIORITY
@@ -5376,16 +6598,18 @@ export class RoomDurableObject extends DurableObject<Env> {
         throw new Error("UNKNOWN_OR_MISPRIORITIZED_DUE_EVENT");
       }
 
-      this.ctx.storage.sql.exec(
-        "DELETE FROM due_events WHERE stable_due_event_id = ?",
-        event.stable_due_event_id,
-      );
-      this.ctx.storage.sql.exec(
-        `UPDATE room_state
-            SET room_version = room_version + 1,
-                server_seq = server_seq + 1
-          WHERE singleton_id = 1`,
-      );
+      if (consumeEvent) {
+        this.ctx.storage.sql.exec(
+          "DELETE FROM due_events WHERE stable_due_event_id = ?",
+          event.stable_due_event_id,
+        );
+        this.ctx.storage.sql.exec(
+          `UPDATE room_state
+              SET room_version = room_version + 1,
+                  server_seq = server_seq + 1
+            WHERE singleton_id = 1`,
+        );
+      }
     }
   }
 
@@ -5410,17 +6634,28 @@ export class RoomDurableObject extends DurableObject<Env> {
       )
       .toArray()[0]?.count ?? 0;
     const retryDeleteAt = pendingPhotoDelete > 0 ? Date.now() + 5_000 : null;
+    const tombstoneDeleteAt = this.ctx.storage.sql
+      .exec<{ next_delete_at_ms: number }>(
+        `SELECT next_delete_at_ms FROM prototype_photo_tombstones
+          ORDER BY next_delete_at_ms, upload_id LIMIT 1`,
+      )
+      .toArray()[0]?.next_delete_at_ms ?? null;
     const scheduledAt =
       nextDueEvent === undefined
         ? prototypeDeadline
         : prototypeDeadline === null
           ? nextDueEvent.due_at_ms
           : Math.min(nextDueEvent.due_at_ms, prototypeDeadline);
-    const nextAt = scheduledAt === null
+    const ordinaryNextAt = scheduledAt === null
       ? retryDeleteAt
       : retryDeleteAt === null
         ? scheduledAt
         : Math.min(scheduledAt, retryDeleteAt);
+    const nextAt = ordinaryNextAt === null
+      ? tombstoneDeleteAt
+      : tombstoneDeleteAt === null
+        ? ordinaryNextAt
+        : Math.min(ordinaryNextAt, tombstoneDeleteAt);
     if (nextAt === null) {
       await this.ctx.storage.deleteAlarm();
       return;

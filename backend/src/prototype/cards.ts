@@ -14,9 +14,16 @@ export interface PrototypeCard {
 export interface PrototypeBalanceCard {
   readonly id: string;
   readonly version: number;
+  readonly primaryCategory: PrototypeBalanceCardCategory;
   readonly optionA: string;
   readonly optionB: string;
 }
+
+export type PrototypeBalanceCardCategory =
+  | "ROMANCE"
+  | "PRIVACY"
+  | "MONEY_WORK"
+  | "ABSURD_TRAVEL";
 
 export interface PrototypeLiarCard {
   readonly id: string;
@@ -73,4 +80,35 @@ export function selectPrototypeCard<T extends { readonly id: string }>(
   const freshCards = cards.filter((card) => !recentCardIds.has(card.id));
   const pool = freshCards.length > 0 ? freshCards : cards;
   return pool[uniformRandomIndex(pool.length, randomUint32)]!;
+}
+
+/**
+ * Keeps the playtest deck from feeling like an uninterrupted romance deck.
+ * Exact-card recent history remains the first constraint; when possible, a
+ * romance card follows a non-romance card and vice versa.
+ */
+export function selectPrototypeBalanceCard(
+  cards: readonly PrototypeBalanceCard[],
+  recentCardIds: ReadonlySet<string>,
+  previousCardId: string | null,
+  randomUint32: () => number = secureRandomUint32,
+): PrototypeBalanceCard {
+  const previous = previousCardId === null
+    ? undefined
+    : cards.find((card) => card.id === previousCardId);
+  if (previous === undefined) {
+    return selectPrototypeCard(cards, recentCardIds, randomUint32);
+  }
+
+  const wantsRomance = previous.primaryCategory !== "ROMANCE";
+  const freshCards = cards.filter((card) => !recentCardIds.has(card.id));
+  const basePool = freshCards.length > 0 ? freshCards : cards;
+  const cadencePool = basePool.filter(
+    (card) => (card.primaryCategory === "ROMANCE") === wantsRomance,
+  );
+  return selectPrototypeCard(
+    cadencePool.length > 0 ? cadencePool : basePool,
+    new Set<string>(),
+    randomUint32,
+  );
 }

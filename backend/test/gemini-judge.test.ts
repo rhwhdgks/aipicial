@@ -110,21 +110,7 @@ describe("prototype Gemini judge adapter", () => {
     ).rejects.toMatchObject({ message: "GEMINI_RATE_LIMITED" });
   });
 
-  it("accepts exact balance personal and equal-sample team scores", async () => {
-    const team = (offset: number) => ({
-      sideA: {
-        persuasive: 30 + offset,
-        hardToRebut: 22,
-        novelAngle: 15,
-        concisePoint: 8,
-      },
-      sideB: {
-        persuasive: 28,
-        hardToRebut: 24,
-        novelAngle: 14,
-        concisePoint: 9,
-      },
-    });
+  it("accepts exact personal scores without exposing team population to a second scorer", async () => {
     let requestBody = "";
     const fetcher: typeof fetch = async (_input, init) => {
       requestBody = String(init?.body);
@@ -158,8 +144,6 @@ describe("prototype Gemini judge adapter", () => {
                 feedback: "충전 부담을 정확히 짚었어요.",
               },
             ],
-            teamScoresAB: team(1),
-            teamScoresBA: team(0),
           }) }] },
         }],
       });
@@ -174,17 +158,16 @@ describe("prototype Gemini judge adapter", () => {
         { participantId: "p2", selectedOption: "A", argument: "충전 걱정이 없다" },
         { participantId: "p3", selectedOption: "B", argument: "모든 기능이 더 유용하다" },
       ],
-      sampleA: ["비상 연락이 보장된다"],
-      sampleB: ["모든 기능이 더 유용하다"],
       fetcher,
     });
     expect(result.personalScores.map((score) => score.participantId)).toEqual(["p1", "p2", "p3"]);
-    expect(result.teamScoresAB.sideA.persuasive).toBe(31);
-    expect(requestBody).toContain("teamViewAB");
-    expect(requestBody).toContain("teamViewBA");
+    expect(requestBody).toContain("personalCandidates");
+    expect(requestBody).not.toContain("teamViewAB");
+    expect(requestBody).not.toContain("teamViewBA");
+    expect(requestBody).not.toContain("teamScoresAB");
   });
 
-  it("accepts a two-person balance judgment with one candidate per side", async () => {
+  it("accepts a normal balance judgment with one submitted candidate", async () => {
     let requestBody = "";
     const fetcher: typeof fetch = async (_input, init) => {
       requestBody = String(init?.body);
@@ -194,14 +177,6 @@ describe("prototype Gemini judge adapter", () => {
           content: { parts: [{ text: JSON.stringify({
             personalScores: [
               {
-                participantId: "p2",
-                persuasive: 30,
-                hardToRebut: 21,
-                novelAngle: 14,
-                concisePoint: 8,
-                feedback: "장기 효용을 간결하게 설명했어요.",
-              },
-              {
                 participantId: "p1",
                 persuasive: 32,
                 hardToRebut: 23,
@@ -210,14 +185,6 @@ describe("prototype Gemini judge adapter", () => {
                 feedback: "당장 얻는 효용을 분명하게 설명했어요.",
               },
             ],
-            teamScoresAB: {
-              sideA: { persuasive: 32, hardToRebut: 23, novelAngle: 13, concisePoint: 9 },
-              sideB: { persuasive: 30, hardToRebut: 21, novelAngle: 14, concisePoint: 8 },
-            },
-            teamScoresBA: {
-              sideA: { persuasive: 31, hardToRebut: 23, novelAngle: 13, concisePoint: 9 },
-              sideB: { persuasive: 30, hardToRebut: 22, novelAngle: 14, concisePoint: 8 },
-            },
           }) }] },
         }],
       });
@@ -230,17 +197,13 @@ describe("prototype Gemini judge adapter", () => {
       optionB: "1년에 한 번 큰 혜택 받기",
       candidates: [
         { participantId: "p1", selectedOption: "A", argument: "매일 바로 쓸 수 있다" },
-        { participantId: "p2", selectedOption: "B", argument: "기다리면 이득이 더 크다" },
       ],
-      sampleA: ["매일 바로 쓸 수 있다"],
-      sampleB: ["기다리면 이득이 더 크다"],
       fetcher,
     });
 
-    expect(result.personalScores.map((score) => score.participantId)).toEqual(["p1", "p2"]);
-    expect(result.teamScoresAB.sideA.persuasive).toBe(32);
-    expect(requestBody).toContain('"minItems":2');
-    expect(requestBody).toContain('"maxItems":2');
+    expect(result.personalScores.map((score) => score.participantId)).toEqual(["p1"]);
+    expect(requestBody).toContain('"minItems":1');
+    expect(requestBody).toContain('"maxItems":1');
   });
 
   it("generates an opposing balance argument and judges unanimous rebuttals", async () => {
@@ -275,7 +238,6 @@ describe("prototype Gemini judge adapter", () => {
       opposingArgument: opponent,
       candidates: [
         { participantId: "p1", selectedOption: "매일 작은 혜택 받기", argument: "매일 누적되는 확실한 이득이 더 크다" },
-        { participantId: "p2", selectedOption: "매일 작은 혜택 받기", argument: "큰 혜택은 기다리는 동안 아무 가치도 주지 못한다" },
       ],
       fetcher: async (_input, init) => {
         rebuttalRequest = String(init?.body);
@@ -284,14 +246,6 @@ describe("prototype Gemini judge adapter", () => {
             finishReason: "STOP",
             content: { parts: [{ text: JSON.stringify({
               personalScores: [
-                {
-                  participantId: "p2",
-                  persuasive: 34,
-                  hardToRebut: 25,
-                  novelAngle: 15,
-                  concisePoint: 9,
-                  feedback: "기다림의 기회비용을 정확히 찔렀어요.",
-                },
                 {
                   participantId: "p1",
                   persuasive: 31,
@@ -306,10 +260,11 @@ describe("prototype Gemini judge adapter", () => {
         });
       },
     });
-    expect(scores.map((score) => score.participantId)).toEqual(["p1", "p2"]);
-    expect(scores[1]).toMatchObject({ persuasive: 34, concisePoint: 9 });
+    expect(scores.map((score) => score.participantId)).toEqual(["p1"]);
+    expect(scores[0]).toMatchObject({ persuasive: 31, concisePoint: 8 });
     expect(rebuttalRequest).toContain("opposingArgument");
-    expect(rebuttalRequest).toContain('"minItems":2');
+    expect(rebuttalRequest).toContain('"minItems":1');
+    expect(rebuttalRequest).toContain('"maxItems":1');
   });
 
   it("sends one ACT JPEG and accepts an exact safety-scored response", async () => {
@@ -324,7 +279,7 @@ describe("prototype Gemini judge adapter", () => {
             topicClear: 49,
             expression: 31,
             creativeFun: 8,
-            feedback: "당황한 표정과 손동작이 순간을 선명하게 살렸어요.",
+            evidenceTag: "TOPIC_CLEAR",
             safetyFlag: "ALLOW",
           }) }] },
         }],
@@ -341,12 +296,20 @@ describe("prototype Gemini judge adapter", () => {
     expect(result).toMatchObject({
       participantId: "actor-1",
       topicClear: 49,
+      feedback: "주제가 바로 읽히는 표현이었어요.",
       safetyFlag: "ALLOW",
     });
     expect(requestBody).toContain('"inlineData"');
     expect(requestBody).toContain('"image/jpeg"');
     expect(requestBody).toContain('"responseJsonSchema"');
     expect(requestBody).not.toContain("attractiveness score");
+    const schema = (JSON.parse(requestBody) as any).generationConfig.responseJsonSchema;
+    expect(schema.properties.evidenceTag.enum).toEqual([
+      "TOPIC_CLEAR",
+      "EXPRESSION",
+      "CREATIVE_FUN",
+    ]);
+    expect(schema.properties.feedback).toBeUndefined();
   });
 
   it("rejects malformed ACT scores and provider safety blocks", async () => {
@@ -365,7 +328,7 @@ describe("prototype Gemini judge adapter", () => {
             topicClear: 56,
             expression: 20,
             creativeFun: 5,
-            feedback: "범위를 벗어남",
+            evidenceTag: "EXPRESSION",
             safetyFlag: "ALLOW",
           }) }] },
         }],
@@ -393,9 +356,9 @@ describe("prototype Gemini judge adapter", () => {
     })).rejects.toMatchObject({ message: "GEMINI_SAFETY_BLOCK" });
   });
 
-  it("retries one malformed ACT response before failing the round", async () => {
+  it("never retransmits an ACT photo after a malformed response", async () => {
     let attempts = 0;
-    const result = await judgeActPhotoWithGemini({
+    await expect(judgeActPhotoWithGemini({
       apiKey: "test-only-api-key-value",
       model: PROTOTYPE_GEMINI_MODEL,
       participantId: "actor-1",
@@ -406,20 +369,28 @@ describe("prototype Gemini judge adapter", () => {
         return Response.json({
           candidates: [{
             finishReason: "STOP",
-            content: { parts: [{ text: attempts === 1 ? "not-json" : JSON.stringify({
-              participantId: "actor-1",
-              topicClear: 42,
-              expression: 28,
-              creativeFun: 7,
-              feedback: "표정과 동작이 주제를 또렷하게 보여줘요.",
-              safetyFlag: "ALLOW",
-            }) }] },
+            content: { parts: [{ text: "not-json" }] },
           }],
         });
       },
-    });
-    expect(attempts).toBe(2);
-    expect(result).toMatchObject({ participantId: "actor-1", topicClear: 42 });
+    })).rejects.toMatchObject({ message: "GEMINI_ACT_INVALID_JSON" });
+    expect(attempts).toBe(1);
+  });
+
+  it("never retransmits an ACT photo after an uncertain network failure", async () => {
+    let attempts = 0;
+    await expect(judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "주제",
+      jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      fetcher: async () => {
+        attempts += 1;
+        throw new Error("connection outcome unknown");
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_NETWORK_OR_TIMEOUT" });
+    expect(attempts).toBe(1);
   });
 
   it("does not retry a rejected ACT image request and preserves safe provider diagnostics", async () => {

@@ -20,7 +20,13 @@ struct BalanceGameView: View {
                     )
                 }
 
-                if snapshot.state == .choosing {
+                if snapshot.meRoundEligible != true {
+                    ContentUnavailableView(
+                        "이번 판은 관전해요",
+                        systemImage: "eye",
+                        description: Text("진행 중 들어와 현재 라운드에는 참여하지 않아요. 다음 판부터 선택할 수 있어요.")
+                    )
+                } else if snapshot.state == .choosing {
                     choosingContent
                 } else {
                     answeringContent
@@ -32,7 +38,7 @@ struct BalanceGameView: View {
                     label: snapshot.state == .choosing ? "선택" : "답변"
                 )
 
-                if snapshot.me?.isHost == true {
+                if snapshot.meRoundEligible == true, snapshot.me?.isHost == true {
                     let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
                     let complete = submitted >= snapshot.requiredSubmissionCount
                     VStack(alignment: .leading, spacing: 8) {
@@ -45,7 +51,11 @@ struct BalanceGameView: View {
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        Button(snapshot.state == .choosing ? "다음 단계로" : "AI피셜 결과 공개") {
+                        Button(
+                            snapshot.state == .choosing
+                                ? "다음 단계로"
+                                : (snapshot.balanceIsPractice == true ? "연습 결과 보기" : "AI피셜 결과 공개")
+                        ) {
                             Task { await store.judge() }
                         }
                         .buttonStyle(.borderedProminent)
@@ -63,7 +73,11 @@ struct BalanceGameView: View {
         Text("둘 중 하나를 골라라")
             .font(.largeTitle.bold())
 
-        Text("선택은 아직 비공개예요. 모두 고른 뒤에도 진영 인원은 공개되지 않아요.")
+        Text(
+            snapshot.balanceIsPractice == true
+                ? "혼자 연습에서는 선택을 잠그면 AI가 반대 선택을 맡아요."
+                : "선택은 변론이 끝날 때까지 비공개예요. 유효 선택이 모두 같은 쪽이면 AI가 반대편을 맡습니다."
+        )
             .foregroundStyle(.secondary)
 
         choiceButton(side: .a, text: snapshot.optionA ?? "A")
@@ -72,7 +86,11 @@ struct BalanceGameView: View {
         if let choice = snapshot.myChoice {
             Label("\(choice.rawValue) 선택을 잠갔어요", systemImage: "lock.fill")
                 .foregroundStyle(.green)
-            Text("다른 참가자의 선택은 답변 단계가 시작될 때까지 알 수 없어요.")
+            Text(
+                snapshot.balanceIsPractice == true
+                    ? "AI가 반대 선택의 주장을 준비해요."
+                    : "A/B 인원은 결과에서 공개해요."
+            )
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -88,7 +106,14 @@ struct BalanceGameView: View {
 
             if let opponent = snapshot.prompt {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("AI 상대편 주장").font(.caption.bold()).foregroundStyle(.pink)
+                    Text(snapshot.balanceIsPractice == true ? "혼자 연습 · AI 상대" : "의견 일치 · AI 상대")
+                        .font(.caption.bold())
+                        .foregroundStyle(.pink)
+                    if let opposingChoice {
+                        Text("AI는 \(opposingChoice.side.rawValue) · \(opposingChoice.text)을 맡았어요")
+                            .font(.headline)
+                    }
+                    Text("AI 주장").font(.caption.bold()).foregroundStyle(.secondary)
                     Text("“\(opponent)”")
                 }
                 .padding(16)
@@ -103,7 +128,7 @@ struct BalanceGameView: View {
                     .foregroundStyle(.secondary)
             } else {
                 TextField(
-                    snapshot.prompt == nil ? "내 선택을 지킬 한 문장" : "AI 주장을 꺾을 한 문장",
+                    snapshot.prompt == nil ? "내 선택을 지킬 한 문장" : "AI 주장에 맞설 한 문장",
                     text: $answer,
                     axis: .vertical
                 )
@@ -154,5 +179,18 @@ struct BalanceGameView: View {
         .buttonStyle(.borderedProminent)
         .tint(side == .a ? .pink : .purple)
         .disabled(store.isBusy || snapshot.myChoice != nil)
+    }
+
+    private var opposingChoice: (side: BalanceSide, text: String)? {
+        switch snapshot.myChoice {
+        case .a:
+            guard let optionB = snapshot.optionB else { return nil }
+            return (.b, optionB)
+        case .b:
+            guard let optionA = snapshot.optionA else { return nil }
+            return (.a, optionA)
+        case nil:
+            return nil
+        }
     }
 }

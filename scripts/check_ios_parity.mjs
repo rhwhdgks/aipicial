@@ -1,11 +1,15 @@
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const [configText, models, lobby, browser] = await Promise.all([
+const [configText, models, lobby, browser, apiClient, sessionStore, actingView, resultsView] = await Promise.all([
   readFile(new URL("backend/wrangler.playtest.jsonc", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Core/Models/PrototypeModels.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Room/LobbyView.swift", root), "utf8"),
   readFile(new URL("backend/src/prototype/web-page.ts", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Core/Networking/APIClient.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Core/Session/SessionStore.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Features/Games/ActingGameView.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Features/Room/ResultsView.swift", root), "utf8"),
 ]);
 
 const config = JSON.parse(configText);
@@ -46,6 +50,28 @@ for (const [swiftCase, gameId] of idByCase) {
   if (!enabled && hasNativeButton) {
     throw new Error(`REMOVED_GAME_IOS_BUTTON_PRESENT:${gameId}`);
   }
+}
+
+const photoParityChecks = [
+  [browser.includes("PHOTO_EXPIRY_EARLY_MS=250"), "BROWSER_PHOTO_EXPIRY_MARGIN_MISSING"],
+  [browser.includes("},7000)"), "BROWSER_UPLOAD_TIMEOUT_DRIFT"],
+  [apiClient.includes("request.timeoutInterval = 7"), "IOS_UPLOAD_TIMEOUT_DRIFT"],
+  [sessionStore.includes("isPhotoUploadUncertain"), "IOS_UNCERTAIN_UPLOAD_FENCE_MISSING"],
+  [sessionStore.includes("photoUploadUncertainRoundId"), "IOS_UNCERTAIN_UPLOAD_ROUND_FENCE_MISSING"],
+  [sessionStore.includes("let uploadRoundId = snapshot?.roundId"), "IOS_UNCERTAIN_UPLOAD_START_ROUND_MISSING"],
+  [sessionStore.includes('code != "REQUEST_FAILED"'), "IOS_GENERIC_UPLOAD_FAILURE_FENCE_MISSING"],
+  [models.includes("let meRoundEligible: Bool?"), "IOS_ROUND_ELIGIBILITY_MODEL_MISSING"],
+  [models.includes("let roundEligible: Bool?"), "IOS_PARTICIPANT_ELIGIBILITY_MODEL_MISSING"],
+  [models.includes("let choiceSubmitted: Bool?"), "IOS_BAL_CHOICE_MISSING_MODEL_MISSING"],
+  [actingView.includes("snapshot.meRoundEligible == true"), "IOS_ACT_ROUND_ELIGIBILITY_GATE_MISSING"],
+  [resultsView.includes("JOINT BEST ACTING"), "IOS_ACT_JOINT_WINNER_UI_MISSING"],
+  [sessionStore.includes("bestClockRoundTripMs"), "IOS_BEST_RTT_CLOCK_MISSING"],
+  [actingView.includes("deadlineSafetyMarginMs: Int64 = 250"), "IOS_CAPTURE_MARGIN_DRIFT"],
+  [resultsView.includes("expirySafetyMarginMs: Int64 = 250"), "IOS_RESULT_EXPIRY_MARGIN_DRIFT"],
+  [resultsView.includes("@Environment(\\.scenePhase)"), "IOS_RESULT_BACKGROUND_PURGE_MISSING"],
+];
+for (const [passed, error] of photoParityChecks) {
+  if (!passed) throw new Error(error);
 }
 
 console.log(`IOS_BROWSER_GAME_PARITY=PASS ACTIVE=${deployed.join(",")}`);

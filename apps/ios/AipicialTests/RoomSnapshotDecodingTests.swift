@@ -47,5 +47,9 @@ final class RoomSnapshotDecodingTests: XCTestCase {
         XCTAssertEqual(snapshot.roomCode, "ABC123")
         XCTAssertEqual(snapshot.state, .lobby)
         XCTAssertTrue(snapshot.me?.isHost == true)
+        XCTAssertNil(snapshot.balanceAverageScoreA)
+        XCTAssertNil(snapshot.balanceAverageScoreB)
+        XCTAssertNil(snapshot.balanceIsPractice)
+        XCTAssertNil(snapshot.balanceJudgeStage)
     }
 }

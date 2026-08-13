@@ -29,6 +29,8 @@ enum APIClientError: LocalizedError, Equatable {
         case "NOT_YOUR_TURN": "지금은 다른 사람 차례예요."
         case "PHOTO_CONSENT_REQUIRED": "사진 처리 동의가 먼저 필요해요."
         case "INVALID_PHOTO": "사진을 처리하지 못했어요. 다시 촬영해주세요."
+        case "PHOTO_RETRY_PENDING": "이전 사진을 안전하게 지우는 중이에요. 잠시 뒤 다시 촬영해주세요."
+        case "PHOTO_ATTEMPTS_EXHAUSTED": "이번 판의 사진 제출 기회를 모두 사용했어요."
         case "PHOTO_NOT_AVAILABLE": "사진 공개 시간이 끝났어요."
         case "DEADLINE_EXPIRED": "아쉽지만 입력 시간이 끝났어요."
         case "ALREADY_SUBMITTED": "이미 선택 또는 답변을 제출했어요."
@@ -110,7 +112,10 @@ final class APIClient {
         request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
         request.setValue(String(jpeg.count), forHTTPHeaderField: "Content-Length")
         request.setValue(String(jpeg.count), forHTTPHeaderField: "X-Photo-Bytes")
+        request.timeoutInterval = 7
         request.httpBody = jpeg
+        // Photo submission is intentionally attempted once. An uncertain timeout must not
+        // automatically send the same room photo a second time.
         return try await response(for: request)
     }
 
