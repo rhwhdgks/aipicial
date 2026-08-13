@@ -1,0 +1,9 @@
+{
+  "date": "2026-08-13",
+  "framework": "Cloudflare Worker embedded vanilla HTML/CSS/JavaScript",
+  "font_stack": "ui-rounded / Apple SD Gothic Neo / Pretendard / system-ui",
+  "palette": "dark multi-accent hex tokens in backend/src/prototype/web-page.ts",
+  "motion": "custom CSS keyframes; no motion library",
+  "spacing": "raw pixel values; no prior named scale",
+  "scope": "browser source of truth first, native iOS parity after approval"
+}

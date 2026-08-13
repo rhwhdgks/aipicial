@@ -1,0 +1,153 @@
+# Design — AI피셜
+
+AI피셜의 브라우저와 iOS 화면이 공유하는 디자인 시스템이다. 기능 화면은 장식보다 현재 행동, 남은 시간, 판정 결과를 먼저 보여준다.
+
+## Genre
+
+Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 스포츠 앱을 흉내 내는 그래픽은 쓰지 않는다.
+
+## Macrostructure family
+
+- Marketing/entry: Workbench — 설명보다 실제 방 만들기와 입장을 먼저 보여준다.
+- App/game: Workbench — 한 화면에 하나의 과제, 큰 프롬프트, 고정된 진행 정보.
+- Content/help: Long Document — 짧은 문단과 직선 구분선.
+
+## Theme
+
+- Paper: warm charcoal, `oklch(14% 0.014 32)`
+- Ink: warm off-white, `oklch(96% 0.008 80)`
+- Accent: signal red, `oklch(55% 0.220 29)`, viewport의 약 3% 이하
+- Accent text: 작은 글자에는 대비를 확보한 `oklch(64% 0.200 29)`만 사용한다. 버튼·선·큰 제목의 signal red와 역할을 분리한다.
+- Operational states: 연결·완료는 `oklch(76% 0.105 162)`, 주의·점수는 `oklch(82% 0.115 86)`로 제한한다.
+- Depth: 밝기 차이와 hairline만 사용. 광원, 글래스, 컬러 그림자는 사용하지 않는다.
+
+## Typography
+
+- Display: Noto Sans CJK KR/Apple SD Gothic Neo, weight 800–900, roman.
+- Body: native Korean UI stack, weight 400–700.
+- Outlier: SF Mono compatible stack, 방 코드·타이머·점수에만 사용.
+- 외부 폰트 요청을 만들지 않는다. 브라우저/iOS 글자 폭 일치와 개인정보 최소화를 위한 의도적인 선택이다.
+
+## Spacing
+
+4px 기반의 명명된 배율만 사용한다. 관련된 정보는 촘촘하게, 화면 단계 사이는 크게 띄운다.
+
+## Motion
+
+- 빠른 상태 변화: `--ease-out`, 100–160ms.
+- 화면 교체: opacity와 4px 이하 이동, 300ms.
+- 무한 반복은 판정 로더처럼 실제 진행 중인 상태에만 허용한다.
+- reduced-motion에서는 공간 이동을 제거한다.
+
+## Microinteractions stance
+
+- 성공은 화면 변화로 조용히 알린다.
+- 오류 토스트만 사용한다.
+- 버튼은 hover에서 색만 바뀌고 active에서 1px 눌린다.
+- 모든 클릭 대상은 최소 44px, focus ring은 즉시 표시한다.
+
+## CTA voice
+
+- Primary: signal red 단색, 짧은 동사형 문구.
+- Secondary: paper-2 단색과 hairline.
+- 버튼 문구는 한 줄을 유지한다.
+
+## Per-page allowances
+
+- App 화면은 enrichment를 사용하지 않는다. 프롬프트, 사진, 점수 자체가 시각 자료다.
+- 라운드 진행 중에는 워드마크와 초대 버튼을 접고, 방 코드·연결 상태·나가기만 48px 경기 바에 남긴다.
+- A/B, 성공/실패는 글자와 형태를 함께 사용하고 색만으로 구분하지 않는다.
+- 결과 화면은 서버가 확정한 `#1`과 공동 1위만 크게 쓴다. 연습판에는 승자 표시 대신 `연습`을 쓴다.
+- 상태·판정·결과 레이블은 ACT/BAL과 AI 같은 제품 코드를 제외하고 한국어를 기본으로 한다.
+
+## What pages MUST share
+
+- 텍스트 기반 `AI피셜` 워드마크.
+- signal red의 역할과 사용량.
+- 8px 이하의 표면 반경과 그림자 없는 계층.
+- 방 코드·타이머·점수의 tabular numerals.
+- 입장→선택→제출→판정→결과의 위계.
+
+## Exports
+
+### tokens.css
+
+저장소 루트의 `tokens.css`가 기준이다. Worker 단일 HTML은 동일한 이름과 값을 인라인으로 투영한다.
+
+### Tailwind v4
+
+```css
+@theme {
+  --color-paper: oklch(14% 0.014 32);
+  --color-paper-2: oklch(18% 0.016 32);
+  --color-paper-3: oklch(22% 0.018 32);
+  --color-rule: oklch(31% 0.018 32);
+  --color-rule-2: oklch(43% 0.018 32);
+  --color-muted: oklch(72% 0.012 45);
+  --color-ink: oklch(96% 0.008 80);
+  --color-accent: oklch(55% 0.220 29);
+  --color-accent-text: oklch(64% 0.200 29);
+  --color-accent-strong: oklch(49% 0.220 29);
+  --color-positive: oklch(76% 0.105 162);
+  --color-warning: oklch(82% 0.115 86);
+  --font-display: "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  --spacing-xs: 0.5rem;
+  --spacing-sm: 0.75rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2.5rem;
+  --radius-card: 0.5rem;
+  --radius-input: 0.375rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+```
+
+### DTCG
+
+```json
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "color": {
+    "paper": { "$value": "oklch(14% 0.014 32)", "$type": "color" },
+    "ink": { "$value": "oklch(96% 0.008 80)", "$type": "color" },
+    "accent": { "$value": "oklch(55% 0.220 29)", "$type": "color" },
+    "accentText": { "$value": "oklch(64% 0.200 29)", "$type": "color" },
+    "accentStrong": { "$value": "oklch(49% 0.220 29)", "$type": "color" },
+    "positive": { "$value": "oklch(76% 0.105 162)", "$type": "color" },
+    "warning": { "$value": "oklch(82% 0.115 86)", "$type": "color" },
+    "focus": { "$value": "oklch(90% 0.120 95)", "$type": "color" }
+  },
+  "space": {
+    "sm": { "$value": "0.75rem", "$type": "dimension" },
+    "md": { "$value": "1rem", "$type": "dimension" },
+    "lg": { "$value": "1.5rem", "$type": "dimension" }
+  },
+  "duration": {
+    "micro": { "$value": "100ms", "$type": "duration" },
+    "short": { "$value": "160ms", "$type": "duration" },
+    "long": { "$value": "300ms", "$type": "duration" }
+  }
+}
+```
+
+### shadcn/ui
+
+```css
+:root {
+  --background: 14% 0.014 32;
+  --foreground: 96% 0.008 80;
+  --card: 18% 0.016 32;
+  --card-foreground: 96% 0.008 80;
+  --primary: 55% 0.220 29;
+  --primary-foreground: 97% 0.008 80;
+  --secondary: 22% 0.018 32;
+  --secondary-foreground: 88% 0.009 70;
+  --muted: 31% 0.018 32;
+  --muted-foreground: 72% 0.012 45;
+  --border: 31% 0.018 32;
+  --input: 43% 0.018 32;
+  --ring: 90% 0.120 95;
+  --radius: 0.5rem;
+}
+```

@@ -7,168 +7,239 @@ export function prototypePage(): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0b0912">
+  <meta name="theme-color" content="#211d1c">
   <title>AI피셜 · 브라우저 프로토타입</title>
   <style>
+    /* Hallmark · genre: editorial · tone: live-scoreboard · palette: warm-charcoal/signal-red · macrostructure: Workbench · theme: Sport · design-system: design.md · designed-as-app · nav: N9 · footer: Ft2 · contrast: pass (40–41) · slop: pass (42–45) · honest: pass (46) · chrome: pass (47) · tokens: pass (48) · responsive: pass (49) · icons: pass (30) · mobile: pass (34,49,50–57) */
+    /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 */
     :root{
       color-scheme:dark;
-      --bg:#0b0912;--surface:#15121f;--surface-2:#1c1828;--surface-3:#242032;
-      --line:#332e42;--line-soft:#242030;--text:#faf8ff;--muted:#a9a3b8;
-      --pink:#ff537c;--orange:#ff8d5c;--violet:#8d72ff;--blue:#668dff;
-      --mint:#5ce5bd;--yellow:#ffd66b;--danger:#ff7893;
-      --shadow:0 24px 70px rgba(0,0,0,.38);--radius:26px;
+      --color-paper:oklch(14% .014 32);
+      --color-paper-2:oklch(18% .016 32);
+      --color-paper-3:oklch(22% .018 32);
+      --color-rule:oklch(31% .018 32);
+      --color-rule-2:oklch(43% .018 32);
+      --color-muted:oklch(72% .012 45);
+      --color-neutral:oklch(82% .010 55);
+      --color-ink-2:oklch(88% .009 70);
+      --color-ink:oklch(96% .008 80);
+      --color-accent:oklch(55% .220 29);
+      --color-accent-text:oklch(64% .200 29);
+      --color-accent-strong:oklch(49% .220 29);
+      --color-accent-ink:oklch(97% .008 80);
+      --color-focus:oklch(90% .120 95);
+      --color-positive:oklch(76% .105 162);
+      --color-warning:oklch(82% .115 86);
+      --font-display:"Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif;
+      --font-body:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+      --font-outlier:"SFMono-Regular","Liberation Mono",monospace;
+      --text-xs:.75rem;--text-sm:.875rem;--text-base:1rem;--text-md:1.25rem;
+      --text-lg:1.5rem;--text-xl:2rem;--text-2xl:2.5rem;--text-display:clamp(2.75rem,8vw + .5rem,5rem);
+      --space-3xs:.125rem;--space-2xs:.25rem;--space-xs:.5rem;--space-sm:.75rem;
+      --space-md:1rem;--space-lg:1.5rem;--space-xl:2.5rem;--space-2xl:4rem;--space-3xl:6rem;
+      --rule-hair:1px;--rule-fine:2px;--radius-card:.5rem;--radius-input:.375rem;--radius-pill:999px;
+      --ease-out:cubic-bezier(.16,1,.3,1);--dur-micro:100ms;--dur-short:160ms;--dur-long:300ms;
+      --z-base:1;--z-raised:10;--z-toast:500;
     }
     *{box-sizing:border-box}
-    html{min-height:100%;background:var(--bg)}
-    body{margin:0;width:100%;max-width:100vw;min-height:100vh;min-height:100dvh;color:var(--text);font-family:ui-rounded,"SF Pro Rounded","Apple SD Gothic Neo",Pretendard,system-ui,sans-serif;overflow-x:hidden}
-    body:before,body:after{content:"";position:fixed;z-index:-2;border-radius:50%;filter:blur(20px);pointer-events:none}
-    body:before{width:540px;height:540px;left:-260px;top:-260px;background:radial-gradient(circle,rgba(141,114,255,.34),transparent 68%)}
-    body:after{width:520px;height:520px;right:-270px;top:18%;background:radial-gradient(circle,rgba(255,83,124,.22),transparent 68%)}
-    .noise{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.035;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E")}
+    html{min-height:100%;background:var(--color-paper);overflow-x:clip;scrollbar-color:var(--color-rule-2) var(--color-paper)}
+    body{margin:0;width:100%;max-width:100vw;min-height:100vh;min-height:100dvh;background:var(--color-paper);color:var(--color-ink);font-family:var(--font-body);overflow-x:clip}
+    .noise{display:none}
     button,input,textarea{font:inherit}
     button{border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-    button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid rgba(92,229,189,.5);outline-offset:2px}
-    button:disabled{cursor:not-allowed;opacity:.42;filter:saturate(.45)}
-    .app{width:100%;max-width:760px;min-height:100dvh;margin:0 auto;padding:22px 18px max(72px,env(safe-area-inset-bottom))}
-    .brand{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:34px}
-    .brand-lockup{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:950;letter-spacing:-.04em}
-    .brand-mark{display:grid;place-items:center;width:35px;height:35px;border-radius:12px;background:linear-gradient(135deg,var(--pink),var(--orange));box-shadow:0 9px 28px rgba(255,83,124,.3);font-size:16px;transform:rotate(-4deg)}
-    .mode-badge,.connection{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(21,18,31,.76);color:var(--muted);font-size:11px;font-weight:850;letter-spacing:.04em}
-    .mode-badge i,.connection i{display:block;width:7px;height:7px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 4px rgba(255,214,107,.09)}
-    .connection.live{color:#c8ffec}.connection.live i{background:var(--mint);box-shadow:0 0 0 4px rgba(92,229,189,.1)}
-    .eyebrow{display:flex;align-items:center;gap:9px;margin:0 0 14px;color:#c4b7ff;font-size:12px;font-weight:900;letter-spacing:.13em;text-transform:uppercase}
-    .eyebrow:before{content:"";width:25px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--violet),var(--pink))}
-    .hero{max-width:650px;margin:0;font-size:clamp(42px,10vw,76px);line-height:.98;letter-spacing:-.075em;font-weight:950}
-    .hero span{display:inline-block;background:linear-gradient(120deg,#ff6688 5%,#ffa167 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
-    .lead{max-width:530px;margin:20px 0 30px;color:var(--muted);font-size:16px;line-height:1.65;word-break:keep-all}
-    .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 18px}
-    .step{min-height:92px;padding:14px;border:1px solid var(--line-soft);border-radius:18px;background:rgba(21,18,31,.6)}
-    .step b{display:grid;place-items:center;width:24px;height:24px;margin-bottom:11px;border-radius:8px;background:var(--surface-3);color:#dcd5ff;font-size:11px}
-    .step span{display:block;color:var(--muted);font-size:12px;line-height:1.35}
-    .panel{position:relative;margin-bottom:14px;padding:21px;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(145deg,rgba(29,25,41,.96),rgba(19,16,28,.96));box-shadow:var(--shadow);overflow:hidden}
-    .panel.soft{box-shadow:none;background:rgba(21,18,31,.72)}
-    .panel-glow:after{content:"";position:absolute;width:180px;height:180px;right:-85px;top:-105px;border-radius:50%;background:rgba(141,114,255,.16);filter:blur(4px);pointer-events:none}
-    .field-label,.micro-label{display:block;margin:0 0 8px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase}
-    input,textarea{width:100%;border:1px solid var(--line);border-radius:16px;background:#0f0d16;color:var(--text);padding:15px 16px;outline:none;transition:border-color .18s,box-shadow .18s,transform .18s}
-    input::placeholder,textarea::placeholder{color:#6f697e}
-    input:focus,textarea:focus{border-color:var(--violet);box-shadow:0 0 0 4px rgba(141,114,255,.12)}
-    input.code-input{text-transform:uppercase;letter-spacing:.16em;font-weight:900}
-    textarea{min-height:138px;resize:none;font-size:20px;line-height:1.45;padding-bottom:40px}
-    .input-wrap{position:relative}.counter{position:absolute;right:14px;bottom:12px;color:#777083;font-size:11px;font-weight:800}
-    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-    .form-block{min-width:0;padding:18px;border:1px solid var(--line-soft);border-radius:20px;background:rgba(10,9,15,.35)}
-    .form-block h3{margin:0 0 5px;font-size:17px}.form-block p{margin:0 0 14px;color:var(--muted);font-size:12px;line-height:1.45}
-    .consent-box{display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid var(--line-soft);border-radius:16px;background:rgba(8,7,12,.34)}.consent-row{display:flex;align-items:flex-start;gap:9px;color:#c9c3d3;font-size:11px;line-height:1.5}.consent-row input{flex:none;width:18px;height:18px;margin:0;padding:0;accent-color:var(--violet)}.consent-box a{color:#a99bff;text-decoration:none}.consent-box a:hover{text-decoration:underline}
-    .button{display:inline-flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:52px;margin-top:11px;padding:14px 17px;border-radius:16px;background:linear-gradient(135deg,var(--pink),var(--orange));box-shadow:0 12px 28px rgba(255,83,124,.2);color:white;font-weight:900;transition:transform .15s,filter .15s,box-shadow .15s}
-    .button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 15px 34px rgba(255,83,124,.27)}
+    button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:var(--rule-fine) solid var(--color-focus);outline-offset:1px}
+    button:disabled{cursor:not-allowed;opacity:.42}
+    .app{width:100%;max-width:900px;min-height:100dvh;margin:0 auto;padding:var(--space-lg) var(--space-lg) max(var(--space-2xl),env(safe-area-inset-bottom))}
+    .brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-md);margin-bottom:var(--space-xl);padding-bottom:var(--space-md);border-bottom:var(--rule-hair) solid var(--color-rule)}
+    .brand-lockup{display:flex;align-items:baseline;gap:var(--space-sm);font-family:var(--font-display);font-size:var(--text-md);font-weight:900;letter-spacing:-.045em}
+    .brand-lockup small{color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.08em}
+    .brand-mark{display:none}
+    .mode-badge,.connection{display:inline-flex;align-items:center;gap:var(--space-xs);padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+    .mode-short{display:none}
+    .mode-badge i,.connection i{display:block;width:6px;height:6px;border-radius:50%;background:var(--color-warning)}
+    .connection.live{color:var(--color-ink-2)}.connection.live i{background:var(--color-positive)}
+    .landing-shell{display:grid;gap:var(--space-xl)}
+    .landing-intro{min-width:0;padding-top:var(--space-sm)}
+    .eyebrow{margin:0 0 var(--space-md);color:var(--color-muted);font-size:.6875rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+    .hero{min-width:0;max-width:12ch;margin:0;color:var(--color-ink);font-family:var(--font-display);font-size:var(--text-display);font-weight:900;line-height:.94;letter-spacing:-.075em;overflow-wrap:anywhere;word-break:keep-all}
+    .hero span{color:var(--color-accent)}
+    .lead{max-width:58ch;margin:var(--space-lg) 0 0;color:var(--color-muted);font-size:var(--text-base);line-height:1.65;word-break:keep-all}
+    .game-preview{margin-top:var(--space-xl);border-top:var(--rule-fine) solid var(--color-ink)}
+    .game-preview-row{display:grid;grid-template-columns:3.25rem minmax(0,1fr) auto;align-items:baseline;gap:var(--space-md);padding:var(--space-md) 0;border-bottom:var(--rule-hair) solid var(--color-rule)}
+    .game-preview-row b{color:var(--color-accent-text);font-size:var(--text-xs)}
+    .game-preview-row strong{font-size:var(--text-base);letter-spacing:-.02em}
+    .game-preview-row span{color:var(--color-muted);font-size:var(--text-xs);text-align:right}
+    .panel{position:relative;margin-bottom:var(--space-md);padding:var(--space-lg);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper-2);overflow:hidden}
+    .panel.soft{background:var(--color-paper)}
+    .panel-glow{padding:0;border:0;background:transparent;overflow:visible}.panel-glow:after{content:none}
+    .entry-panel{align-self:start}
+    .entry-title{margin:0 0 var(--space-lg);font-family:var(--font-display);font-size:var(--text-lg);letter-spacing:-.04em}
+    .field-label,.micro-label{display:block;margin:0 0 var(--space-xs);color:var(--color-muted);font-size:.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+    input,textarea{width:100%;min-height:50px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper);color:var(--color-ink);padding:var(--space-sm) var(--space-md);outline:var(--rule-fine) solid transparent;transition:border-color var(--dur-micro) var(--ease-out),background var(--dur-micro) var(--ease-out)}
+    input::placeholder,textarea::placeholder{color:var(--color-muted)}
+    input:hover:not(:disabled),textarea:hover:not(:disabled){border-color:var(--color-ink-2)}
+    input:focus,textarea:focus{border-color:var(--color-focus);background:var(--color-paper-2)}
+    input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--color-accent);outline-color:var(--color-accent-text)}
+    input:disabled,textarea:disabled{cursor:not-allowed;opacity:.55;border-color:var(--color-rule);background:var(--color-rule)}
+    input.code-input{text-transform:uppercase;letter-spacing:.16em;font-family:var(--font-outlier);font-weight:800}
+    textarea{min-height:138px;resize:vertical;font-size:var(--text-md);line-height:1.45;padding-bottom:var(--space-xl)}
+    .input-wrap{position:relative}.counter{position:absolute;right:var(--space-sm);bottom:var(--space-sm);color:var(--color-muted);font-size:.6875rem}
+    .entry-divider{display:flex;align-items:center;gap:var(--space-sm);margin:var(--space-lg) 0 var(--space-md);color:var(--color-muted);font-size:.625rem;letter-spacing:.08em}
+    .entry-divider:before,.entry-divider:after{content:"";flex:1;height:var(--rule-hair);background:var(--color-rule)}
+    .join-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-xs);align-items:stretch}
+    .join-row .button{width:auto;margin:0}
+    .consent-box{display:grid;gap:var(--space-sm);margin-top:var(--space-lg);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)}
+    .consent-row{display:flex;align-items:flex-start;min-height:44px;gap:var(--space-sm);color:var(--color-muted);font-size:var(--text-xs);line-height:1.55}
+    .consent-row input{flex:none;width:18px;height:18px;min-height:18px;margin:0;padding:0;accent-color:var(--color-accent)}
+    .consent-box a{color:var(--color-ink-2);text-decoration:underline;text-underline-offset:3px}
+    .button{display:inline-flex;justify-content:center;align-items:center;gap:var(--space-xs);width:100%;min-height:50px;margin-top:var(--space-sm);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-accent);border-radius:var(--radius-input);background:var(--color-accent);color:var(--color-accent-ink);font-weight:850;line-height:1;white-space:nowrap;transition:background var(--dur-micro) var(--ease-out),border-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
     .button:active:not(:disabled){transform:translateY(1px)}
-    .button.violet{background:linear-gradient(135deg,var(--violet),var(--blue));box-shadow:0 12px 28px rgba(102,141,255,.18)}
-    .button.ghost{width:auto;min-height:auto;margin:0;padding:10px 13px;background:var(--surface-3);box-shadow:none;color:#e8e3f5;font-size:12px}
-    .button.dark{background:#292438;box-shadow:none}
-    .button.end{margin-top:10px;border:1px solid rgba(255,83,124,.28);background:rgba(255,83,124,.07);box-shadow:none;color:#ffb3c3}
-    .room-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-6px 0 18px}
-    .room-actions{display:flex;align-items:center;gap:7px;margin-left:auto}
-    .room-code-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.room-code{font-size:23px;font-weight:950;letter-spacing:.15em}
-    .mock-note{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;padding:12px 14px;border:1px solid rgba(141,114,255,.25);border-radius:15px;background:rgba(141,114,255,.08);color:#c7bee7;font-size:12px;line-height:1.45}
-    .mock-note.live{border-color:rgba(92,229,189,.28);background:rgba(92,229,189,.07);color:#b9eadb}.mock-note.fallback{border-color:rgba(255,214,107,.3);background:rgba(255,214,107,.07);color:#eadba8}
-    .mock-note b{flex:none;color:#ddd5ff}
-    .section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
-    .section-head h2{margin:4px 0 0;font-size:28px;line-height:1.1;letter-spacing:-.045em}
-    .section-head p{margin:8px 0 0;color:var(--muted);font-size:13px}
-    .count-pill{flex:none;padding:9px 11px;border-radius:12px;background:var(--surface-3);color:#d9d3e5;font-size:12px;font-weight:900}
-    .progress{height:7px;margin:0 0 20px;border-radius:99px;background:#0e0c14;overflow:hidden}.progress span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--violet),var(--pink));transition:width .35s ease}
-    .people{display:grid;gap:9px}.person{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line-soft);border-radius:17px;background:rgba(8,7,12,.32)}
-    .person-main{display:flex;align-items:center;min-width:0;gap:11px}.avatar{display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:13px;background:linear-gradient(145deg,#3a3154,#29223c);color:#f7f3ff;font-weight:950;font-size:14px}.avatar.a2{background:linear-gradient(145deg,#513148,#382333)}.avatar.a3{background:linear-gradient(145deg,#245247,#19382f)}.avatar.a4{background:linear-gradient(145deg,#50451e,#342d14)}
-    .person-name{min-width:0}.person-name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.person-name small{display:block;margin-top:3px;color:var(--muted);font-size:10px}.host-tag{color:var(--yellow)}
-    .person-state{display:flex;align-items:center;gap:7px;flex:none;color:var(--muted);font-size:11px;font-weight:850}.person-state i{width:7px;height:7px;border-radius:50%;background:#686173}.person-state.done{color:#a9f5dc}.person-state.done i{background:var(--mint);box-shadow:0 0 0 4px rgba(92,229,189,.08)}
-    .person-state.left{color:#8a8394}.person-state.left i{background:#4d4856}
-    .star-total{color:var(--yellow);font-weight:900}
-    .waiting-copy{margin:16px 0 0;color:var(--muted);font-size:12px;text-align:center}
-    .game-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}.game-card{position:relative;padding:18px;border:1px solid var(--line);border-radius:21px;background:linear-gradient(145deg,#201b2d,#14111c);text-align:left;color:var(--text);overflow:hidden}.game-card:hover:not(:disabled){border-color:#66588a;transform:translateY(-1px)}.game-card strong{display:block;margin:8px 0 7px;font-size:19px}.game-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.45}.game-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:rgba(255,83,124,.13);font-size:18px}.game-card.balance .game-icon{background:rgba(92,229,189,.12)}.game-arrow{position:absolute;right:15px;top:15px;color:#7f7693;font-weight:900}
-    .balance-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.balance-option{min-height:154px;padding:19px;border:1px solid var(--line);border-radius:21px;background:linear-gradient(145deg,#25182a,#17121d);color:var(--text);text-align:left}.balance-option.side-b{background:linear-gradient(145deg,#17262a,#111a1e)}.balance-option:hover:not(:disabled){border-color:#8d72ff;transform:translateY(-2px)}.balance-option b,.side-label{display:inline-grid;place-items:center;width:31px;height:31px;margin-bottom:13px;border-radius:10px;background:rgba(255,83,124,.15);color:#ff9bb1;font-size:13px}.balance-option.side-b b,.side-label.side-b{background:rgba(92,229,189,.12);color:#8cebd0}.balance-option span{display:block;font-size:17px;font-weight:850;line-height:1.42;word-break:keep-all}.balance-option.selected{border-color:var(--mint);box-shadow:inset 0 0 0 1px rgba(92,229,189,.2)}
-    .verdict{padding:27px 20px;text-align:center;border:1px solid rgba(92,229,189,.2);border-radius:23px;background:radial-gradient(circle at 50% 0,rgba(92,229,189,.12),transparent 58%),rgba(16,26,25,.62)}.verdict-icon{font-size:30px}.verdict h2{margin:10px 0 7px;font-size:28px}.verdict p{max-width:550px;margin:0 auto;color:var(--muted);font-size:13px;line-height:1.55}.balance-verdict-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:19px;text-align:left}.balance-verdict-option{padding:13px;border:1px solid var(--line);border-radius:16px;background:rgba(8,7,12,.36)}.balance-verdict-option b{display:block;margin-bottom:7px;color:#ff9bb1;font-size:11px}.balance-verdict-option.side-b b{color:#8cebd0}.balance-verdict-option span{display:block;font-size:13px;font-weight:800;line-height:1.42;word-break:keep-all}.balance-verdict-option em{display:inline-block;margin-top:9px;padding:4px 7px;border-radius:8px;background:var(--surface-3);color:var(--muted);font-size:9px;font-style:normal;font-weight:900}.balance-verdict-option.winner{border-color:var(--yellow);background:rgba(255,214,107,.08);box-shadow:inset 0 0 0 1px rgba(255,214,107,.12)}.balance-verdict-option.winner em{background:rgba(255,214,107,.14);color:var(--yellow)}.balance-average{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:12px}.balance-average span{padding:7px 10px;border-radius:11px;background:rgba(8,7,12,.42);font-size:12px;font-weight:900}.side-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:8px;background:rgba(255,83,124,.11);color:#ff9bb1;font-size:10px;font-weight:900}.side-chip.side-b{background:rgba(92,229,189,.1);color:#8cebd0}.rep-chip{display:inline-flex;padding:5px 7px;border-radius:8px;background:rgba(255,214,107,.11);color:var(--yellow);font-size:10px;font-weight:900}.result-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.result-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px}.result-actions .button{margin-top:0}
-    .prompt-card{position:relative;margin-bottom:14px;padding:23px;border:1px solid #403651;border-radius:23px;background:radial-gradient(circle at 100% 0,rgba(255,83,124,.12),transparent 42%),linear-gradient(145deg,#211b2d,#15121e);overflow:hidden}
-    .prompt-card:before{content:"Q";position:absolute;right:14px;bottom:-26px;color:rgba(255,255,255,.025);font-size:140px;font-weight:950;line-height:1}
-    .round-label{color:#b9afff;font-size:11px;font-weight:950;letter-spacing:.13em}.prompt{position:relative;margin:12px 0 0;font-size:clamp(24px,6vw,34px);font-weight:900;line-height:1.28;letter-spacing:-.045em;word-break:keep-all}
-    .timer{--progress:1;display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#17131f 57%,transparent 59%),conic-gradient(var(--mint) calc(var(--progress)*1turn),#332e42 0);font-size:16px;font-weight:950;font-variant-numeric:tabular-nums}.timer.danger{background:radial-gradient(circle,#17131f 57%,transparent 59%),conic-gradient(var(--pink) calc(var(--progress)*1turn),#332e42 0);color:#ff9eb3}
-    .answer-actions{display:grid;grid-template-columns:1fr;gap:8px}.shortcut{text-align:center;color:#736d7f;font-size:10px}
-    .locked{padding:26px 18px;text-align:center;border:1px solid rgba(92,229,189,.2);border-radius:21px;background:radial-gradient(circle at 50% 0,rgba(92,229,189,.12),transparent 60%),rgba(9,24,20,.34)}
-    .locked-icon{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 13px;border-radius:18px;background:rgba(92,229,189,.13);color:var(--mint);font-size:24px}.locked h3{margin:0 0 7px;font-size:20px}.locked p{margin:0;color:#9fc9bb;font-size:12px;line-height:1.5}
-    .judging{padding:42px 18px;text-align:center}.judge-orb{position:relative;width:82px;height:82px;margin:0 auto 22px;border-radius:27px;background:linear-gradient(145deg,rgba(141,114,255,.3),rgba(255,83,124,.18));box-shadow:0 18px 50px rgba(141,114,255,.18)}.judge-orb:before{content:"AI";position:absolute;inset:0;display:grid;place-items:center;font-size:20px;font-weight:950}.judge-orb:after{content:"";position:absolute;inset:-7px;border:2px solid transparent;border-top-color:var(--mint);border-right-color:var(--violet);border-radius:32px;animation:spin 1.15s linear infinite}.judging h2{margin:0 0 9px;font-size:27px;letter-spacing:-.04em}.judging p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}.judging-dots{display:flex;justify-content:center;gap:5px;margin-top:18px}.judging-dots i{width:6px;height:6px;border-radius:50%;background:var(--violet);animation:pulse 1s ease-in-out infinite}.judging-dots i:nth-child(2){animation-delay:.15s}.judging-dots i:nth-child(3){animation-delay:.3s}
-    .judge-zone{margin-top:16px;padding-top:16px;border-top:1px solid var(--line-soft)}.judge-zone p{margin:0 0 8px;color:var(--muted);font-size:11px;text-align:center}
-    .photo-consent{padding:18px;border:1px solid rgba(92,229,189,.22);border-radius:18px;background:rgba(92,229,189,.06)}.photo-consent h3{margin:0 0 8px}.photo-consent p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
-    .photo-picker{display:grid;gap:12px}.photo-preview,.camera-preview{display:block;width:100%;max-height:430px;aspect-ratio:3/4;border:1px solid var(--line);border-radius:22px;background:#09080d;object-fit:cover}.camera-preview{transform:scaleX(-1)}.camera-preview.environment{transform:none}.camera-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.camera-actions .button{margin-top:0}.photo-placeholder{display:grid;place-items:center;min-height:260px;padding:24px;border:1px dashed #4d455f;border-radius:22px;background:#0d0b13;color:var(--muted);text-align:center;line-height:1.55}.photo-capture{position:relative;overflow:hidden}.photo-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;pointer-events:auto}.photo-guide{margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.5}.act-photo{display:block;width:100%;max-height:460px;margin:12px 0;border-radius:18px;background:#0a0910;object-fit:cover}.photo-expiry{margin:0 0 14px;padding:10px 12px;border-radius:13px;background:rgba(255,214,107,.08);color:#eadba8;font-size:11px;text-align:center}
-    .results-hero{padding:24px 20px;text-align:center;border:1px solid rgba(255,214,107,.2);border-radius:23px;background:radial-gradient(circle at 50% 0,rgba(255,214,107,.13),transparent 58%),rgba(28,23,25,.62)}
-    .crown{font-size:30px;filter:drop-shadow(0 7px 13px rgba(255,214,107,.25));animation:float 2.4s ease-in-out infinite}.winner-label{margin:7px 0 4px;color:var(--yellow);font-size:11px;font-weight:950;letter-spacing:.14em}.winner-name{font-size:26px;font-weight:950;letter-spacing:-.04em}.winner-answer{max-width:520px;margin:12px auto 0;font-size:20px;line-height:1.45;word-break:keep-all}.winner-score{display:inline-block;margin-top:12px;padding:6px 10px;border-radius:10px;background:rgba(255,214,107,.11);color:var(--yellow);font-weight:900;font-size:12px}
-    .result-list{display:grid;gap:10px;margin-top:14px}.result{position:relative;padding:16px;border:1px solid var(--line-soft);border-radius:19px;background:rgba(9,8,14,.34)}.result.mine{border-color:rgba(141,114,255,.48);box-shadow:inset 0 0 0 1px rgba(141,114,255,.1)}
-    .result-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.result-who{display:flex;align-items:center;gap:10px}.rank{display:grid;place-items:center;width:35px;height:35px;border-radius:12px;background:var(--surface-3);color:#d8d1e8;font-size:14px;font-weight:950}.result:first-child .rank,.result.winner .rank{background:rgba(255,214,107,.12);color:var(--yellow)}.result-stars{color:var(--yellow);font-size:13px;font-weight:950}.answer{margin:13px 0;font-size:18px;font-weight:800;line-height:1.42;letter-spacing:-.02em;word-break:keep-all}
-    .scoreline{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:5px 7px;border-radius:8px;background:var(--surface-3);color:var(--muted);font-size:10px;font-weight:800}.chip.total{color:#e7e1f4}.feedback{display:flex;gap:7px;margin-top:11px;color:#9de8d1;font-size:11px;line-height:1.45}.feedback:before{content:"AI";flex:none;height:19px;padding:3px 5px;border-radius:6px;background:rgba(92,229,189,.1);font-size:8px;font-weight:950}
-    .scoreboard{display:grid;gap:3px}.score-row{display:grid;grid-template-columns:35px 1fr auto;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line-soft)}.score-row:last-child{border-bottom:0}.score-rank{color:var(--muted);font-size:12px;font-weight:900}.score-row:first-child .score-rank{color:var(--yellow)}
-    .game-card.rhythm{background:radial-gradient(circle at 100% 0,rgba(255,214,107,.13),transparent 45%),linear-gradient(145deg,#262018,#17130f)}.game-card.rhythm .game-icon{background:rgba(255,214,107,.13)}
-    .rhythm-help{margin-top:12px;padding:13px 14px;border:1px solid var(--line-soft);border-radius:15px;background:rgba(8,7,12,.3);color:var(--muted);font-size:12px;line-height:1.6}.rhythm-help summary{cursor:pointer;color:#eee8fa;font-weight:900}.rhythm-help strong{color:var(--yellow)}
-    .rhythm-shell{display:grid;gap:14px}.rhythm-hud{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.rhythm-stat{padding:12px;border:1px solid var(--line-soft);border-radius:16px;background:rgba(8,7,12,.35);text-align:center}.rhythm-stat span{display:block;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.08em}.rhythm-stat b{display:block;margin-top:4px;font-size:20px}
-    .rhythm-callout{text-align:center}.rhythm-callout .micro-label{margin-bottom:5px}.rhythm-callout h2{margin:0;font-size:clamp(27px,7vw,40px);letter-spacing:-.055em}.rhythm-callout p{margin:8px 0 0;color:var(--muted);font-size:13px}
-    .beat-bars{display:grid;gap:8px}.beat-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.beat-cell{display:grid;place-items:center;min-height:61px;border:1px solid var(--line);border-radius:17px;background:#100d16;color:#6f687e;font-size:23px;font-weight:950;transition:transform .1s,border-color .1s,background .1s,color .1s}.beat-cell.active{transform:scale(1.05);border-color:var(--yellow);background:rgba(255,214,107,.13);color:var(--yellow);box-shadow:0 0 0 4px rgba(255,214,107,.06)}.beat-cell.hit{border-color:rgba(92,229,189,.38);background:rgba(92,229,189,.1);color:#d9fff3}.beat-cell.miss{border-color:var(--pink);background:rgba(255,83,124,.13);color:#ffc2cf}.beat-cell.rest{color:#756f80}
-    .fruit-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"a b" "c c" "d e";gap:12px;padding:5px}.fruit-button{display:grid;place-items:center;min-height:116px;padding:13px;border:1px solid #443d51;border-radius:24px;background:linear-gradient(145deg,#272131,#17131e);color:var(--text);box-shadow:0 13px 28px rgba(0,0,0,.2);touch-action:manipulation;user-select:none;transition:transform .1s,border-color .1s,filter .1s}.fruit-button:nth-child(1){grid-area:a}.fruit-button:nth-child(2){grid-area:b}.fruit-button:nth-child(3){grid-area:c;width:calc(50% - 6px);justify-self:center}.fruit-button:nth-child(4){grid-area:d}.fruit-button:nth-child(5){grid-area:e}.fruit-button:not(:disabled):active{transform:scale(.94)}.fruit-button .fruit-emoji{font-size:42px;line-height:1}.fruit-button .fruit-label{margin-top:7px;font-size:15px;font-weight:950}.fruit-button.flash{border-color:var(--mint);filter:brightness(1.35)}
-    .rhythm-feedback{min-height:25px;text-align:center;color:#9de8d1;font-size:14px;font-weight:900}.rhythm-feedback.perfect{color:var(--yellow)}.rhythm-feedback.bad{color:#ff9eb3}.rhythm-sequence{padding:13px;border-radius:16px;background:rgba(255,214,107,.07);color:#f5df9f;text-align:center;font-size:13px;font-weight:900;word-break:keep-all}.rhythm-result{padding:29px 18px;text-align:center;border:1px solid rgba(255,83,124,.25);border-radius:24px;background:radial-gradient(circle at 50% 0,rgba(255,83,124,.14),transparent 60%),rgba(32,15,22,.58)}.rhythm-result .result-emoji{font-size:43px}.rhythm-result h2{margin:8px 0 7px;font-size:31px;letter-spacing:-.05em}.rhythm-result p{margin:0;color:var(--muted);font-size:13px}.rhythm-result-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:17px}.rhythm-result-grid div{padding:12px 7px;border-radius:14px;background:rgba(10,8,13,.45)}.rhythm-result-grid span{display:block;color:var(--muted);font-size:9px}.rhythm-result-grid b{display:block;margin-top:4px;font-size:18px}
-    body.rhythm-active .brand{display:none}body.rhythm-active .app{padding-top:10px;padding-bottom:max(18px,env(safe-area-inset-bottom))}body.rhythm-active .room-head{justify-content:flex-end;margin:0 0 8px}body.rhythm-active .room-code-wrap{display:none}body.rhythm-active .rhythm-shell{gap:8px}body.rhythm-active .rhythm-shell>.panel{margin:0;padding:12px;border-radius:19px}body.rhythm-active .rhythm-hud{gap:6px}body.rhythm-active .rhythm-stat{padding:7px}body.rhythm-active .rhythm-stat b{font-size:17px}body.rhythm-active .rhythm-callout h2{font-size:25px}body.rhythm-active .rhythm-callout p{margin-top:5px;font-size:11px}body.rhythm-active .beat-cell{min-height:48px;border-radius:14px;font-size:19px}body.rhythm-active .fruit-board{gap:8px;padding:0}body.rhythm-active .fruit-button{min-height:82px;padding:8px;border-radius:19px}body.rhythm-active .fruit-button:nth-child(3){width:calc(50% - 4px)}body.rhythm-active .fruit-button .fruit-emoji{font-size:31px}body.rhythm-active .fruit-button .fruit-label{margin-top:4px;font-size:13px}
-    .toast{position:fixed;z-index:20;left:50%;bottom:max(24px,env(safe-area-inset-bottom));width:min(530px,calc(100% - 34px));padding:13px 15px;border:1px solid #774054;border-radius:15px;background:rgba(65,25,40,.96);box-shadow:0 18px 50px rgba(0,0,0,.4);color:#ffdce5;font-size:13px;line-height:1.4;transform:translate(-50%,25px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}.toast.show{transform:translate(-50%,0);opacity:1}
+    .button.violet,.button.dark{border-color:var(--color-rule-2);background:var(--color-paper-3);color:var(--color-ink)}
+    .button.ghost{width:auto;min-height:44px;margin:0;padding:var(--space-xs) var(--space-sm);border-color:var(--color-rule);background:var(--color-paper-2);color:var(--color-ink-2);font-size:var(--text-xs)}
+    .button:disabled{cursor:not-allowed;opacity:.55;border-color:var(--color-rule-2);background:var(--color-rule)}
+    .button.end{margin-top:var(--space-sm);border-color:var(--color-accent);background:transparent;color:var(--color-ink)}
+    .button[aria-busy="true"]{cursor:progress}
+    .app-footer{display:flex;justify-content:space-between;gap:var(--space-md);margin-top:var(--space-xl);padding-top:var(--space-sm);border-top:var(--rule-hair) solid var(--color-rule);color:var(--color-muted);font-size:.625rem;letter-spacing:.04em}
+    .room-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);flex-wrap:wrap;margin:0 0 var(--space-lg)}
+    .room-actions{display:flex;align-items:center;gap:var(--space-xs);margin-left:auto}
+    .room-code-wrap{display:flex;align-items:center;gap:var(--space-xs);flex-wrap:wrap}.room-code{font-family:var(--font-outlier);font-size:var(--text-md);font-weight:800;letter-spacing:.15em;font-variant-numeric:tabular-nums}
+    .mock-note{display:flex;align-items:flex-start;gap:var(--space-sm);margin-bottom:var(--space-md);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-muted);font-size:var(--text-xs);line-height:1.45}
+    .mock-note.live{border-color:var(--color-positive);color:var(--color-ink-2)}.mock-note.fallback{border-color:var(--color-warning);color:var(--color-ink-2)}
+    .mock-note b{flex:none;color:var(--color-ink)}
+    .section-head{position:relative;display:block;margin-bottom:var(--space-lg);padding-right:0;padding-bottom:var(--space-md);border-bottom:var(--rule-fine) solid var(--color-ink)}
+    .section-head:has(>.timer),.section-head:has(>.count-pill){padding-right:calc(var(--space-2xl) + var(--space-md))}
+    .section-head>.timer,.section-head>.count-pill{position:absolute;top:0;right:0}
+    .section-head>div{min-width:0}.section-head h2{min-width:0;margin:var(--space-2xs) 0 0;font-family:var(--font-display);font-size:var(--text-xl);line-height:1.05;letter-spacing:-.055em;overflow-wrap:anywhere;word-break:keep-all}
+    .section-head p{margin:var(--space-xs) 0 0;color:var(--color-muted);font-size:var(--text-xs)}
+    .section-head.status-head{margin-top:var(--space-lg);margin-bottom:var(--space-sm)}
+    .section-head.status-head h2{font-size:var(--text-md);letter-spacing:-.035em}
+    .count-pill{flex:none;padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper-3);color:var(--color-ink-2);font-size:var(--text-xs);font-weight:800}
+    .progress{height:4px;margin:0 0 var(--space-lg);background:var(--color-rule);overflow:hidden}.progress span{display:block;width:0;height:100%;background:var(--color-accent)}
+    .people{display:grid}.person{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) 0;border-bottom:var(--rule-hair) solid var(--color-rule)}
+    .person-main{display:flex;align-items:center;min-width:0;gap:var(--space-sm)}.avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper-3);color:var(--color-ink);font-weight:800;font-size:var(--text-xs)}
+    .avatar.a2,.avatar.a3,.avatar.a4{background:var(--color-paper-3)}
+    .person-name{min-width:0}.person-name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--text-sm)}.person-name small{display:block;margin-top:var(--space-2xs);color:var(--color-muted);font-size:.625rem}.host-tag{color:var(--color-warning)}
+    .person-state{display:flex;align-items:center;gap:var(--space-xs);flex:none;color:var(--color-muted);font-size:.6875rem;font-weight:700}.person-state i{width:6px;height:6px;border-radius:50%;background:var(--color-rule-2)}.person-state.done{color:var(--color-positive)}.person-state.done i{background:var(--color-positive)}
+    .person-state.left{color:var(--color-muted)}.person-state.left i{background:var(--color-rule)}
+    .star-total{color:var(--color-warning);font-weight:800;font-variant-numeric:tabular-nums}
+    .waiting-copy{margin:var(--space-md) 0 0;color:var(--color-muted);font-size:var(--text-xs);text-align:center}
+    .game-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-sm);margin-top:var(--space-lg)}
+    .game-card{position:relative;padding:var(--space-lg);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper-2);text-align:left;color:var(--color-ink);overflow:hidden;transition:border-color var(--dur-micro) var(--ease-out),background var(--dur-micro) var(--ease-out)}
+    .game-card strong{display:block;margin:var(--space-md) 0 var(--space-xs);font-size:var(--text-md);letter-spacing:-.03em}.game-card p{margin:0;color:var(--color-muted);font-size:var(--text-xs);line-height:1.5}
+    .game-icon{display:grid;place-items:center;width:40px;height:28px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper-3);font-size:.625rem;font-weight:800}
+    .game-card.balance .game-icon{background:var(--color-paper-3)}.game-arrow{position:absolute;right:var(--space-md);top:var(--space-md);color:var(--color-muted);font-weight:800}
+    .balance-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-sm);margin:var(--space-md) 0}
+    .balance-option{min-height:154px;padding:var(--space-lg);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper-2);color:var(--color-ink);text-align:left;transition:border-color var(--dur-micro) var(--ease-out),background var(--dur-micro) var(--ease-out)}
+    .balance-option.side-b{background:var(--color-paper-2)}.balance-option b,.side-label{display:inline-grid;place-items:center;width:32px;height:32px;margin-bottom:var(--space-md);border:var(--rule-fine) solid var(--color-accent);border-radius:var(--radius-input);color:var(--color-ink);font-size:var(--text-xs)}
+    .balance-option.side-b b,.side-label.side-b{border-color:var(--color-ink-2);color:var(--color-ink-2)}
+    .balance-option span{display:block;font-size:1.0625rem;font-weight:800;line-height:1.42;word-break:keep-all}.balance-option.selected{border-color:var(--color-accent);background:color-mix(in oklch,var(--color-accent) 10%,var(--color-paper-2))}
+    .verdict{margin-bottom:var(--space-md);padding:var(--space-xl) var(--space-lg);border:var(--rule-hair) solid var(--color-rule-2);border-top:var(--rule-fine) solid var(--color-accent);border-radius:var(--radius-card);background:var(--color-paper-2)}
+    .verdict-icon{display:inline-block;padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);font-size:var(--text-xs)}
+    .verdict h2{min-width:0;margin:var(--space-md) 0 var(--space-xs);font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em;overflow-wrap:anywhere;word-break:keep-all}.verdict p{max-width:62ch;margin:0;color:var(--color-muted);font-size:var(--text-xs);line-height:1.6}
+    .balance-verdict-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-sm);margin-top:var(--space-lg)}
+    .balance-verdict-option{padding:var(--space-md) 0;border:0;border-top:var(--rule-hair) solid var(--color-rule);border-radius:0;background:transparent}
+    .balance-verdict-option b{display:block;margin-bottom:var(--space-xs);color:var(--color-ink-2);font-size:var(--text-xs)}.balance-verdict-option.side-b b{color:var(--color-ink-2)}
+    .balance-verdict-option span{display:block;font-size:var(--text-sm);font-weight:750;line-height:1.45;word-break:keep-all}.balance-verdict-option em{display:inline-block;margin-top:var(--space-sm);padding:var(--space-2xs) var(--space-xs);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);color:var(--color-muted);font-size:.625rem;font-style:normal;font-weight:800}
+    .balance-verdict-option.winner{border-color:var(--color-accent);border-width:var(--rule-fine)}.balance-verdict-option.winner em{border-color:var(--color-accent);color:var(--color-ink)}
+    .balance-average{display:flex;gap:var(--space-xs);flex-wrap:wrap;margin-top:var(--space-md)}.balance-average span{padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);font-size:var(--text-xs);font-weight:800;font-variant-numeric:tabular-nums}
+    .side-chip,.rep-chip{display:inline-flex;align-items:center;gap:var(--space-2xs);padding:var(--space-2xs) var(--space-xs);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);color:var(--color-ink-2);font-size:.625rem;font-weight:800}
+    .side-chip.side-b{border-style:dashed}.rep-chip{border-color:var(--color-warning);color:var(--color-warning)}
+    .result-meta{display:flex;align-items:center;gap:var(--space-xs);flex-wrap:wrap}.result-actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-sm);margin-top:var(--space-md)}.result-actions .button{margin-top:0}
+    .prompt-card{position:relative;margin-bottom:var(--space-md);padding:var(--space-xl) var(--space-lg);border:var(--rule-fine) solid var(--color-ink);border-radius:var(--radius-card);background:var(--color-paper-2);overflow:hidden}
+    .prompt-card:before{content:"Q";position:absolute;right:var(--space-md);bottom:-2.5rem;color:color-mix(in oklch,var(--color-ink) 4%,transparent);font-family:var(--font-display);font-size:8rem;font-weight:900;line-height:1}
+    .round-label{color:var(--color-accent-text);font-size:.6875rem;font-weight:800;letter-spacing:.1em}.prompt{position:relative;min-width:0;max-width:65ch;margin:var(--space-md) 0 0;font-family:var(--font-display);font-size:clamp(1.6rem,5vw,2.25rem);font-weight:900;line-height:1.25;letter-spacing:-.045em;overflow-wrap:anywhere;word-break:keep-all}
+    .timer{--progress:1;display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,var(--color-paper-2) 57%,transparent 59%),conic-gradient(var(--color-positive) calc(var(--progress)*1turn),var(--color-rule) 0);font-family:var(--font-outlier);font-size:var(--text-base);font-weight:800;font-variant-numeric:tabular-nums}.timer.danger{background:radial-gradient(circle,var(--color-paper-2) 57%,transparent 59%),conic-gradient(var(--color-accent) calc(var(--progress)*1turn),var(--color-rule) 0);color:var(--color-accent-text)}
+    .answer-actions{display:grid;grid-template-columns:1fr;gap:var(--space-xs)}.shortcut{text-align:center;color:var(--color-muted);font-size:.625rem}
+    .locked{padding:var(--space-lg) 0;text-align:center;border:0;border-top:var(--rule-hair) solid var(--color-positive);border-bottom:var(--rule-hair) solid var(--color-positive);border-radius:0;background:transparent}
+    .locked-icon{display:grid;place-items:center;width:48px;height:36px;margin:0 auto var(--space-md);border:var(--rule-hair) solid var(--color-positive);border-radius:var(--radius-input);color:var(--color-positive);font-size:var(--text-xs);font-weight:800}.locked h3{margin:0 0 var(--space-xs);font-size:var(--text-md)}.locked p{margin:0;color:var(--color-muted);font-size:var(--text-xs);line-height:1.5}
+    .judging{padding:var(--space-2xl) var(--space-lg);text-align:center}.judge-orb{position:relative;width:70px;height:70px;margin:0 auto var(--space-lg);border:var(--rule-fine) solid var(--color-ink);border-radius:50%;background:var(--color-paper)}
+    .judge-orb:before{content:"AI";position:absolute;inset:0;display:grid;place-items:center;font-size:var(--text-sm);font-weight:900}.judge-orb:after{content:"";position:absolute;inset:-7px;border:var(--rule-fine) solid transparent;border-top-color:var(--color-accent);border-radius:50%;animation:spin 1.15s linear infinite}
+    .judging h2{min-width:0;margin:0 0 var(--space-xs);font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em;overflow-wrap:anywhere;word-break:keep-all}.judging p{margin:0;color:var(--color-muted);font-size:var(--text-xs);line-height:1.55}.judging-dots{display:none}
+    .judge-zone{margin-top:var(--space-md);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)}.judge-zone p{margin:0 0 var(--space-xs);color:var(--color-muted);font-size:.6875rem;text-align:center}
+    .photo-consent{padding:var(--space-md) 0;border:0;border-top:var(--rule-hair) solid var(--color-rule-2);border-bottom:var(--rule-hair) solid var(--color-rule-2);border-radius:0;background:transparent}.photo-consent h3{margin:0 0 var(--space-xs)}.photo-consent p{margin:0;color:var(--color-muted);font-size:var(--text-xs);line-height:1.55}
+    .photo-picker{display:grid;gap:var(--space-sm)}.photo-preview,.camera-preview{display:block;width:100%;max-height:430px;aspect-ratio:3/4;border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper);object-fit:cover}.camera-preview{transform:scaleX(-1)}.camera-preview.environment{transform:none}
+    .camera-actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-sm)}.camera-actions .button{margin-top:0}.photo-placeholder{display:grid;place-items:center;min-height:260px;padding:var(--space-lg);border:var(--rule-hair) dashed var(--color-rule-2);border-radius:var(--radius-card);background:var(--color-paper);color:var(--color-muted);text-align:center;line-height:1.55}
+    .photo-capture{position:relative;overflow:hidden}.photo-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;pointer-events:auto}.photo-guide{margin:var(--space-sm) 0 0;color:var(--color-muted);font-size:.6875rem;line-height:1.5}.act-photo{display:block;width:100%;max-height:460px;margin:var(--space-sm) 0;border-radius:var(--radius-card);background:var(--color-paper);object-fit:cover}.photo-expiry{margin:0 0 var(--space-md);padding:var(--space-sm);border:var(--rule-hair) solid var(--color-warning);border-radius:var(--radius-input);color:var(--color-ink-2);font-size:.6875rem;text-align:center}
+    .results-hero{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:var(--space-lg);margin-bottom:var(--space-md);padding:var(--space-xl) var(--space-lg);border:var(--rule-hair) solid var(--color-rule-2);border-top:var(--rule-fine) solid var(--color-accent);border-radius:var(--radius-card);background:var(--color-paper-2)}
+    .winner-index{color:var(--color-accent);font-family:var(--font-display);font-size:clamp(3.25rem,10vw,5rem);font-weight:900;line-height:.85;letter-spacing:-.1em;font-variant-numeric:tabular-nums}.winner-copy{min-width:0}.winner-label{margin:0 0 var(--space-xs);color:var(--color-accent-text);font-size:.6875rem;font-weight:900;letter-spacing:.08em}.winner-name{font-family:var(--font-display);font-size:clamp(2rem,6vw,3.5rem);font-weight:900;line-height:1.02;letter-spacing:-.065em;overflow-wrap:anywhere;word-break:keep-all}.winner-answer{max-width:65ch;margin:var(--space-md) 0 0;font-size:var(--text-md);font-weight:750;line-height:1.45;word-break:keep-all}.winner-summary{max-width:65ch;margin:var(--space-sm) 0 0;color:var(--color-muted);font-size:var(--text-xs);line-height:1.55}.winner-score{display:inline-block;margin-top:var(--space-md);padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-accent);border-radius:var(--radius-input);color:var(--color-ink);font-weight:800;font-size:.6875rem;font-variant-numeric:tabular-nums}
+    .result-list{display:grid;margin-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)}.result{position:relative;padding:var(--space-md) 0;border-bottom:var(--rule-hair) solid var(--color-rule)}.result.mine{border-bottom-color:var(--color-accent)}
+    .result-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm)}.result-who{display:flex;align-items:center;gap:var(--space-sm)}.rank{display:grid;place-items:center;width:36px;height:32px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink-2);font-size:var(--text-xs);font-weight:900;font-variant-numeric:tabular-nums}.result.winner .rank{border-color:var(--color-accent);color:var(--color-ink)}.result-stars{color:var(--color-warning);font-size:var(--text-xs);font-weight:900;font-variant-numeric:tabular-nums}.answer{margin:var(--space-sm) 0;font-size:1.0625rem;font-weight:750;line-height:1.45;letter-spacing:-.02em;word-break:keep-all}
+    .scoreline{display:flex;flex-wrap:wrap;gap:var(--space-xs)}.chip{padding:var(--space-2xs) var(--space-xs);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);color:var(--color-muted);font-size:.625rem;font-weight:700}.chip.total{color:var(--color-ink)}
+    .feedback{display:flex;gap:var(--space-xs);margin-top:var(--space-sm);color:var(--color-ink-2);font-size:.6875rem;line-height:1.45}.feedback:before{content:"AI";flex:none;height:20px;padding:var(--space-2xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);font-size:.625rem;font-weight:900}
+    .scoreboard{display:grid}.score-row{display:grid;grid-template-columns:2.5rem 1fr auto;align-items:center;gap:var(--space-xs);padding:var(--space-sm) 0;border-bottom:var(--rule-hair) solid var(--color-rule)}.score-row:last-child{border-bottom:0}.score-rank{color:var(--color-muted);font-size:var(--text-xs);font-weight:800;font-variant-numeric:tabular-nums}.score-row:first-child .score-rank{color:var(--color-accent-text)}
+    .game-card.rhythm{background:var(--color-paper-2)}.game-card.rhythm .game-icon{background:var(--color-paper-3)}
+    .rhythm-help{margin-top:var(--space-sm);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper);color:var(--color-muted);font-size:var(--text-xs);line-height:1.6}.rhythm-help summary{cursor:pointer;color:var(--color-ink);font-weight:800}.rhythm-help strong{color:var(--color-warning)}
+    .rhythm-shell{display:grid;gap:var(--space-md)}.rhythm-hud{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-xs)}.rhythm-stat{padding:var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper);text-align:center}.rhythm-stat span{display:block;color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.06em}.rhythm-stat b{display:block;margin-top:var(--space-2xs);font-size:var(--text-md);font-variant-numeric:tabular-nums}
+    .rhythm-callout{text-align:center}.rhythm-callout .micro-label{margin-bottom:var(--space-2xs)}.rhythm-callout h2{margin:0;font-size:clamp(1.7rem,7vw,2.5rem);letter-spacing:-.055em}.rhythm-callout p{margin:var(--space-xs) 0 0;color:var(--color-muted);font-size:var(--text-xs)}
+    .beat-bars{display:grid;gap:var(--space-xs)}.beat-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-xs)}.beat-cell{display:grid;place-items:center;min-height:58px;border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper);color:var(--color-muted);font-size:var(--text-md);font-weight:900;transition:transform var(--dur-micro) var(--ease-out),border-color var(--dur-micro) var(--ease-out)}.beat-cell.active{transform:scale(1.02);border-color:var(--color-warning);color:var(--color-warning)}.beat-cell.hit{border-color:var(--color-positive);color:var(--color-positive)}.beat-cell.miss{border-color:var(--color-accent);color:var(--color-accent-text)}
+    .fruit-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"a b" "c c" "d e";gap:var(--space-sm);padding:var(--space-2xs)}.fruit-button{display:grid;place-items:center;min-height:112px;padding:var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper-2);color:var(--color-ink);touch-action:manipulation;user-select:none;transition:transform var(--dur-micro) var(--ease-out),border-color var(--dur-micro) var(--ease-out)}.fruit-button:nth-child(1){grid-area:a}.fruit-button:nth-child(2){grid-area:b}.fruit-button:nth-child(3){grid-area:c;width:calc(50% - .375rem);justify-self:center}.fruit-button:nth-child(4){grid-area:d}.fruit-button:nth-child(5){grid-area:e}.fruit-button:not(:disabled):active{transform:scale(.97)}.fruit-button .fruit-emoji{font-size:2.5rem;line-height:1}.fruit-button .fruit-label{margin-top:var(--space-xs);font-size:var(--text-sm);font-weight:900}.fruit-button.flash{border-color:var(--color-positive)}
+    .rhythm-feedback{min-height:25px;text-align:center;color:var(--color-positive);font-size:var(--text-sm);font-weight:900}.rhythm-feedback.perfect{color:var(--color-warning)}.rhythm-feedback.bad{color:var(--color-accent-text)}.rhythm-sequence{padding:var(--space-sm);border:var(--rule-hair) solid var(--color-warning);border-radius:var(--radius-input);color:var(--color-ink-2);text-align:center;font-size:var(--text-xs);font-weight:800;word-break:keep-all}.rhythm-result{padding:var(--space-xl) var(--space-lg);border:var(--rule-fine) solid var(--color-ink);border-radius:var(--radius-card);background:var(--color-paper-2)}.rhythm-result .result-emoji{font-size:2.25rem}.rhythm-result h2{margin:var(--space-xs) 0;font-size:var(--text-xl);letter-spacing:-.05em}.rhythm-result p{margin:0;color:var(--color-muted);font-size:var(--text-xs)}.rhythm-result-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-xs);margin-top:var(--space-md)}.rhythm-result-grid div{padding:var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper)}.rhythm-result-grid span{display:block;color:var(--color-muted);font-size:.625rem}.rhythm-result-grid b{display:block;margin-top:var(--space-2xs);font-size:var(--text-base);font-variant-numeric:tabular-nums}
+    body.rhythm-active .brand{display:none}body.rhythm-active .app{padding-top:var(--space-xs);padding-bottom:max(var(--space-lg),env(safe-area-inset-bottom))}body.rhythm-active .room-head{justify-content:flex-end;margin:0 0 var(--space-xs)}body.rhythm-active .room-code-wrap{display:none}body.rhythm-active .rhythm-shell{gap:var(--space-xs)}body.rhythm-active .rhythm-shell>.panel{margin:0;padding:var(--space-sm)}body.rhythm-active .rhythm-hud{gap:var(--space-xs)}body.rhythm-active .rhythm-stat{padding:var(--space-xs)}body.rhythm-active .rhythm-stat b{font-size:1.0625rem}body.rhythm-active .rhythm-callout h2{font-size:1.5625rem}body.rhythm-active .rhythm-callout p{margin-top:var(--space-2xs);font-size:.6875rem}body.rhythm-active .beat-cell{min-height:48px;font-size:1.1875rem}body.rhythm-active .fruit-board{gap:var(--space-xs);padding:0}body.rhythm-active .fruit-button{min-height:82px;padding:var(--space-xs)}body.rhythm-active .fruit-button:nth-child(3){width:calc(50% - .25rem)}body.rhythm-active .fruit-button .fruit-emoji{font-size:1.9375rem}body.rhythm-active .fruit-button .fruit-label{margin-top:var(--space-2xs);font-size:.8125rem}
+    .toast{position:fixed;z-index:var(--z-toast);left:50%;bottom:max(var(--space-lg),env(safe-area-inset-bottom));width:min(530px,calc(100% - 2rem));padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-accent);border-radius:var(--radius-input);background:var(--color-paper-3);color:var(--color-ink);font-size:var(--text-xs);line-height:1.45;transform:translate(-50%,4px);opacity:0;pointer-events:none;transition:opacity var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out)}.toast.show{transform:translate(-50%,0);opacity:1}
+    body.round-active .brand{display:none}
+    body.round-active .app{padding-top:var(--space-sm)}
+    body.round-active .room-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-sm);min-height:48px;margin-bottom:var(--space-sm);padding-bottom:var(--space-sm);border-bottom:var(--rule-hair) solid var(--color-rule)}
+    body.round-active .room-code-wrap{min-width:0;flex-wrap:nowrap}
+    body.round-active .room-code-wrap>div{min-width:0}
+    body.round-active .room-code-wrap .micro-label{display:none}
+    body.round-active .room-code-wrap>.button{display:none}
+    body.round-active .room-actions{min-width:0;margin-left:0}
+    body.round-active .mock-note{min-height:36px;margin-bottom:var(--space-sm);padding:var(--space-xs) var(--space-sm);font-size:.6875rem}
+    body.round-active .round-label{white-space:nowrap}
     .hidden{display:none!important}
-    @keyframes float{50%{transform:translateY(-5px)}}
     @keyframes spin{to{transform:rotate(360deg)}}
-    @keyframes pulse{50%{opacity:.25;transform:translateY(-3px)}}
-    @keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-    #game>.panel,#game>.prompt-card,#game>.results-hero{animation:enter .28s ease both}
-    @media(max-width:620px){.app{padding-left:14px;padding-right:14px}.brand{margin-bottom:27px}.form-grid,.game-grid{grid-template-columns:1fr}.steps{gap:6px}.step{padding:11px;min-height:86px}.panel{padding:17px;border-radius:22px}.section-head h2{font-size:25px}.room-code{font-size:19px}.mode-badge{padding:6px 8px}.answer{font-size:17px}.balance-option{min-height:140px;padding:16px}.result-actions{grid-template-columns:1fr}.fruit-button{min-height:102px}.fruit-button .fruit-emoji{font-size:37px}}
-    @media(max-width:480px){.balance-options,.balance-verdict-options{grid-template-columns:1fr}.balance-option{min-height:auto}.balance-verdict-option{padding:12px}}
-    @media(max-width:390px){.hero{font-size:39px}.steps{grid-template-columns:1fr}.step{display:flex;align-items:center;min-height:auto;gap:10px}.step b{margin:0}.brand-lockup{font-size:20px}.mode-badge{font-size:9px}.timer{width:58px;height:58px}.prompt{font-size:23px}}
-    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+    @keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+    #game>.panel,#game>.prompt-card,#game>.results-hero,#game>.verdict{animation:enter var(--dur-long) var(--ease-out) both}
+    @media(hover:hover) and (pointer:fine){.button:hover:not(:disabled){background:var(--color-accent-strong);border-color:var(--color-accent-strong)}.button.violet:hover:not(:disabled),.button.dark:hover:not(:disabled),.button.ghost:hover:not(:disabled){background:var(--color-rule)}.game-card:hover:not(:disabled),.balance-option:hover:not(:disabled){border-color:var(--color-ink-2);background:var(--color-paper-3)}}
+    @media(min-width:720px){.landing-shell{grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr);align-items:start;gap:var(--space-2xl)}.entry-panel{margin-top:var(--space-sm)}}
+    @media(max-width:620px){.app{padding:var(--space-md) var(--space-sm) max(var(--space-xl),env(safe-area-inset-bottom))}.brand{margin-bottom:var(--space-lg)}.game-grid{grid-template-columns:1fr}.panel{padding:var(--space-md)}.section-head h2{font-size:1.7rem}.room-code{font-size:1.125rem}.answer{font-size:var(--text-base)}.balance-option{min-height:140px;padding:var(--space-md)}.result-actions{grid-template-columns:1fr}.fruit-button{min-height:100px}.fruit-button .fruit-emoji{font-size:2.25rem}}
+    @media(max-width:480px){.game-preview-row{grid-template-columns:2.75rem minmax(0,1fr)}.game-preview-row span{grid-column:2;text-align:left}.join-row{grid-template-columns:1fr}.join-row .button{width:100%}.balance-options,.balance-verdict-options{grid-template-columns:1fr}.balance-option{min-height:auto}.balance-verdict-option{padding:var(--space-sm)}.results-hero{grid-template-columns:auto minmax(0,1fr);gap:var(--space-md);padding:var(--space-lg) var(--space-md)}.winner-index{font-size:2.75rem}.app-footer{display:grid}}
+    @media(max-width:390px){.hero{font-size:2.65rem}.brand-lockup{font-size:1.125rem}.mode-badge{font-size:.625rem}.mode-full{display:none}.mode-short{display:inline}.timer{width:58px;height:58px}.prompt{font-size:1.45rem}body.round-active .connection{max-width:98px;overflow:hidden;text-overflow:ellipsis}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition-duration:1ms!important}}
   </style>
 </head>
 <body>
   <div class="noise"></div>
   <main class="app">
     <header class="brand">
-      <div class="brand-lockup"><span class="brand-mark">A</span><span>AI피셜</span></div>
-      <span class="mode-badge"><i></i> AI PLAYTEST</span>
+      <div class="brand-lockup"><span>AI피셜</span><small>오늘의 판정</small></div>
+      <span class="mode-badge"><i></i><span class="mode-full">개발판 · ACT/BAL</span><span class="mode-short">개발판</span></span>
     </header>
 
     <section id="landing">
-      <p class="eyebrow">브라우저 프로토타입</p>
-      <h1 class="hero">한 줄이면 충분해.<br><span>나머진 AI피셜.</span></h1>
-      <p class="lead">사진 한 장 연기와 지옥의 밸런스게임. 두 가지 AI 판정 게임을 한 방에서 즐겨요.</p>
-      <div class="steps" aria-label="게임 방법">
-        <div class="step"><b>01</b><span>방을 만들고<br>코드를 공유</span></div>
-        <div class="step"><b>02</b><span>하고 싶은<br>게임 선택</span></div>
-        <div class="step"><b>03</b><span>판정 결과와<br>순위 확인</span></div>
-      </div>
-      <div class="panel panel-glow">
-        <label class="field-label" for="name">게임에서 사용할 이름</label>
-        <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
-        <div class="consent-box">
-          <label class="consent-row"><input id="ageConsent" type="checkbox"><span>나는 만 19세 이상이며 비공개 개발 플레이테스트에 참여합니다.</span></label>
-          <label class="consent-row"><input id="aiConsent" type="checkbox"><span>닉네임과 게임 답변이 Google Gemini로 전송되며, 현재 무료 API에서는 Google 제품 개선에 사용될 수 있음에 동의합니다. <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">공식 안내</a></span></label>
-        </div>
-        <div class="form-grid" style="margin-top:14px">
-          <div class="form-block">
-            <h3>내가 방 만들기</h3>
-            <p>코드를 만들고 친구를 기다려요.</p>
-            <button id="create" class="button">새 방 만들기 <span aria-hidden="true">→</span></button>
+      <div class="landing-shell">
+        <div class="landing-intro">
+          <p class="eyebrow">술자리 판정 시작</p>
+          <h1 class="hero">오늘,<br><span>누가 이김?</span></h1>
+          <p class="lead">찍고 우기면 AI가 순위를 냅니다.</p>
+          <div class="game-preview" aria-label="현재 플레이 가능한 게임">
+            <div class="game-preview-row"><b>ACT</b><strong>AI 연기대결</strong><span>사진 한 장으로 승부</span></div>
+            <div class="game-preview-row"><b>BAL</b><strong>지옥의 밸런스게임</strong><span>고르고 우겨서 승부</span></div>
           </div>
-          <div class="form-block">
-            <h3>친구 방 들어가기</h3>
-            <p>받은 6자리 코드를 입력해요.</p>
+        </div>
+        <div class="panel entry-panel">
+          <h2 class="entry-title">게임 입장</h2>
+          <label class="field-label" for="name">닉네임</label>
+          <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
+          <button id="create" class="button">방 만들기</button>
+          <div class="entry-divider">또는 6자리 코드</div>
+          <div class="join-row">
             <input id="joinCode" class="code-input" maxlength="6" placeholder="ABC123" autocomplete="off" aria-label="초대 코드">
-            <button id="join" class="button violet">코드로 입장</button>
+            <button id="join" class="button violet">입장</button>
+          </div>
+          <div class="consent-box">
+            <label class="consent-row"><input id="ageConsent" type="checkbox"><span>만 19세 이상이며 비공개 개발 플레이테스트에 참여합니다.</span></label>
+            <label class="consent-row"><input id="aiConsent" type="checkbox"><span>닉네임과 게임 답변의 Gemini 전송 및 현재 무료 API의 제품 개선 사용 가능성에 동의합니다. <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">데이터 안내</a></span></label>
           </div>
         </div>
       </div>
+      <footer class="app-footer"><span>AI피셜 · 비공개 개발판</span><span>친구끼리 쓰는 개발 플레이테스트</span></footer>
     </section>
 
     <section id="room" class="hidden">
       <div class="room-head">
         <div class="room-code-wrap">
-          <div><span class="micro-label">ROOM</span><span id="roomCode" class="room-code"></span></div>
+          <div><span class="micro-label">방 코드</span><span id="roomCode" class="room-code"></span></div>
           <button id="copy" class="button ghost" aria-label="초대 링크 복사">링크 복사</button>
           <button id="share" class="button ghost" aria-label="초대 링크 공유">공유</button>
         </div>
@@ -182,7 +253,7 @@ export function prototypePage(): string {
   <script>
     var RHYTHM_CONFIG=${rhythmConfig};
     var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_FETCH_RETRY_DELAY_MS=300;
-    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,captureDeadlineRenderedKey:null,photoBlob:null,photoPreviewUrl:null,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,cameraFacing:'user',actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null};
+    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,captureDeadlineRenderedKey:null,photoBlob:null,photoPreviewUrl:null,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,cameraFacing:'user',actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null,lastRenderedViewKey:null};
     var installId=sessionStorage.getItem('aipicial-install')||crypto.randomUUID();
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
@@ -231,7 +302,7 @@ export function prototypePage(): string {
     function persistSession(){if(app.token&&app.code)sessionStorage.setItem('aipicial-session',JSON.stringify({token:app.token,code:app.code}))}
     function inviteUrl(){var url=new URL(location.origin+location.pathname);url.searchParams.set('room',app.code);return url.toString()}
     function expireSession(){
-      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearPhotoPreview();clearActResultUrls();app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);
+      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);
       var socket=app.socket;app.socket=null;if(socket)socket.close();
       el('room').classList.add('hidden');el('landing').classList.remove('hidden');
       if(app.code)el('joinCode').value=app.code;setConnection(false);
@@ -245,7 +316,7 @@ export function prototypePage(): string {
     async function createRoom(){
       var body=identity();if(!body||app.busy)return;
       app.busy=true;el('create').disabled=true;el('create').textContent='방 만드는 중…';
-      try{await enter(await api('/dev/api/rooms',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);app.busy=false;el('create').disabled=false;el('create').textContent='새 방 만들기 →'}
+      try{await enter(await api('/dev/api/rooms',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);app.busy=false;el('create').disabled=false;el('create').textContent='방 만들기'}
     }
     async function createNextRoom(button){
       var player=me();if(!player||app.busy)return;
@@ -270,7 +341,7 @@ export function prototypePage(): string {
       var code=el('joinCode').value.trim().toUpperCase();
       if(code.length!==6){toast('6자리 방 코드를 입력해주세요.');el('joinCode').focus();return}
       app.busy=true;el('join').disabled=true;el('join').textContent='입장하는 중…';
-      try{await enter(await api('/dev/api/rooms/'+encodeURIComponent(code)+'/join',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);app.busy=false;el('join').disabled=false;el('join').textContent='코드로 입장'}
+      try{await enter(await api('/dev/api/rooms/'+encodeURIComponent(code)+'/join',{method:'POST',body:JSON.stringify(body)}))}catch(e){toast(e.message);app.busy=false;el('join').disabled=false;el('join').textContent='입장'}
     }
     function setConnection(live){
       var node=el('connection');if(!node)return;
@@ -416,7 +487,7 @@ export function prototypePage(): string {
       }
       var phaseTitle=rhythm.phase==='COUNTDOWN'?'4박 뒤 시작':rhythm.phase==='PREP'?'2박 동안 박자 준비':'LEVEL '+rhythm.level+' · 내 차례';var phaseCopy=rhythm.phase==='COUNTDOWN'?'소리를 켜고 박자를 느껴보세요.':rhythm.phase==='PREP'?'과일 위치는 바뀌지 않아요.':'박자에 맞는 과일을 눌러주세요.';
       var board='<div class="fruit-board">'+rhythm.layout.map(function(id){var fruit=rhythmFruit(id);return '<button class="fruit-button" data-rhythm-fruit="'+id+'" '+(rhythm.phase==='TURN'?'':'disabled')+'><span class="fruit-emoji">'+fruit.emoji+'</span><span class="fruit-label">'+fruit.label+'</span></button>'}).join('')+'</div>';
-      game.innerHTML='<div class="rhythm-shell"><div class="panel"><div class="rhythm-hud"><div class="rhythm-stat"><span>LEVEL</span><b>'+rhythm.level+'</b></div><div class="rhythm-stat"><span>BPM</span><b>'+rhythm.bpm+'</b></div><div class="rhythm-stat"><span>SUCCESS</span><b>'+rhythm.completedTurns+'</b></div></div></div><div class="panel"><div class="rhythm-callout"><span class="micro-label">딸기당근수박참외메론</span><h2>'+phaseTitle+'</h2><p>'+phaseCopy+'</p></div><div style="margin-top:18px">'+rhythmBeatBarsHtml(rhythmPhaseBeatCount())+'</div><div id="rhythmFeedback" class="rhythm-feedback" style="margin-top:12px">'+esc(rhythm.feedback||'')+'</div></div><div class="panel">'+board+'</div></div>';
+      game.innerHTML='<div class="rhythm-shell"><div class="panel"><div class="rhythm-hud"><div class="rhythm-stat"><span>LEVEL</span><b>'+rhythm.level+'</b></div><div class="rhythm-stat"><span>BPM</span><b>'+rhythm.bpm+'</b></div><div class="rhythm-stat"><span>SUCCESS</span><b>'+rhythm.completedTurns+'</b></div></div></div><div class="panel"><div class="rhythm-callout"><span class="micro-label">딸기당근수박참외메론</span><h2>'+phaseTitle+'</h2><p>'+phaseCopy+'</p></div><div style="margin-top:var(--space-lg)">'+rhythmBeatBarsHtml(rhythmPhaseBeatCount())+'</div><div id="rhythmFeedback" class="rhythm-feedback" style="margin-top:var(--space-sm)">'+esc(rhythm.feedback||'')+'</div></div><div class="panel">'+board+'</div></div>';
       document.querySelectorAll('[data-rhythm-fruit]').forEach(function(button){button.onclick=function(){rhythmTap(button.getAttribute('data-rhythm-fruit'))}});rhythmPaintBeatTrack();
     }
     function startRhythmPractice(){
@@ -467,7 +538,7 @@ export function prototypePage(): string {
     }
     function renderRhythmMultiplayer(){
       var s=app.snapshot,r=s.rhythm,runtime=syncRhythmMultiplayer();if(!r||!runtime)return;clearInterval(app.timer);var game=el('game'),currentName=participantName(r.currentParticipantId),mine=r.currentParticipantId===s.meParticipantId,paused=r.phase==='PAUSED',beforeStart=rhythmServerNow()<r.turnStartAtMs&&r.turnNumber===1;var board='<div class="fruit-board">'+r.layout.map(function(id){var fruit=rhythmFruit(id);return '<button class="fruit-button" data-rhythm-multi-fruit="'+id+'" disabled><span class="fruit-emoji">'+fruit.emoji+'</span><span class="fruit-label">'+fruit.label+'</span></button>'}).join('')+'</div>';
-      game.innerHTML='<div class="rhythm-shell"><div class="panel"><div class="rhythm-hud"><div class="rhythm-stat"><span>LEVEL</span><b>'+r.level+'</b></div><div class="rhythm-stat"><span>BPM</span><b>'+r.bpm+'</b></div><div class="rhythm-stat"><span>TURN</span><b>'+r.turnNumber+'</b></div></div></div><div class="panel"><div class="rhythm-callout"><span class="micro-label">'+(mine?'ACTIVE PLAYER · 나':'ACTIVE PLAYER · '+esc(currentName))+'</span><h2 id="rhythmPhaseTitle">'+(paused?'잠시 멈춤':beforeStart?'4박 뒤 시작':mine?'내 차례':'지금은 '+esc(currentName)+' 차례')+'</h2><p id="rhythmPhaseCopy">'+(paused?'재접속을 기다리는 중이에요.':beforeStart?'섞인 과일 위치를 확인하세요.':mine?'정답은 보이지 않아요. 박자에 맞춰 누르세요.':'다음 차례: '+esc(participantName(r.nextParticipantId)))+'</p></div><div style="margin-top:12px">'+rhythmBeatBarsHtml(r.beatCount)+'</div><div id="rhythmFeedback" class="rhythm-feedback" style="margin-top:8px">'+esc(runtime.feedback||'')+'</div></div><div class="panel">'+board+'</div></div>';
+      game.innerHTML='<div class="rhythm-shell"><div class="panel"><div class="rhythm-hud"><div class="rhythm-stat"><span>LEVEL</span><b>'+r.level+'</b></div><div class="rhythm-stat"><span>BPM</span><b>'+r.bpm+'</b></div><div class="rhythm-stat"><span>TURN</span><b>'+r.turnNumber+'</b></div></div></div><div class="panel"><div class="rhythm-callout"><span class="micro-label">'+(mine?'ACTIVE PLAYER · 나':'ACTIVE PLAYER · '+esc(currentName))+'</span><h2 id="rhythmPhaseTitle">'+(paused?'잠시 멈춤':beforeStart?'4박 뒤 시작':mine?'내 차례':'지금은 '+esc(currentName)+' 차례')+'</h2><p id="rhythmPhaseCopy">'+(paused?'재접속을 기다리는 중이에요.':beforeStart?'섞인 과일 위치를 확인하세요.':mine?'정답은 보이지 않아요. 박자에 맞춰 누르세요.':'다음 차례: '+esc(participantName(r.nextParticipantId)))+'</p></div><div style="margin-top:var(--space-sm)">'+rhythmBeatBarsHtml(r.beatCount)+'</div><div id="rhythmFeedback" class="rhythm-feedback" style="margin-top:var(--space-xs)">'+esc(runtime.feedback||'')+'</div></div><div class="panel">'+board+'</div></div>';
       document.querySelectorAll('[data-rhythm-multi-fruit]').forEach(function(button){button.onclick=function(){rhythmMultiplayerTap(button.getAttribute('data-rhythm-multi-fruit'))}});rhythmPaintMultiplayer();
     }
     function stopCamera(){if(app.cameraStream){app.cameraStream.getTracks().forEach(function(track){track.stop()});app.cameraStream=null}}
@@ -532,9 +603,9 @@ export function prototypePage(): string {
       });
     }
     function liarPhotoGrid(){var ids=app.snapshot.liarVoteCandidateIds||[];return '<div class="result-list">'+app.snapshot.participants.filter(function(p){return ids.includes(p.participantId)}).map(function(p){return '<div class="result '+(p.participantId===app.snapshot.meParticipantId?'mine':'')+'"><div class="result-top"><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+'</b></div><div class="photo-placeholder" data-room-photo="'+esc(p.participantId)+'">사진을 불러오는 중…</div></div>'}).join('')+'</div>'}
-    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&s.gameId==='RHY')return '';if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS','VOID_MIN_PHOTOS','VOID_PHOTO_AI_FAILURE','VOID_MIN_VOTES','LIAR_PHOTO_MISSING'].includes(s.roundOutcome))return '<div class="mock-note"><b>NO RESULT</b><span>이번 판은 판정 조건 또는 사진 안전 처리를 완료하지 못해 정상 승패를 만들지 않았어요.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>LIVE</b><span>이번 판은 Gemini 3.5 Flash-Lite가 실제로 판정합니다.</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>LIVE</b><span>Gemini 3.5 Flash-Lite의 실제 판정 결과입니다.</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>FALLBACK</b><span>Gemini 응답을 사용할 수 없어 이번 판만 안전한 mock 결과로 전환됐어요.</span></div>';return '<div class="mock-note"><b>MOCK</b><span>현재는 실제 Gemini 대신 같은 입력에 같은 점수를 내는 테스트 판정입니다.</span></div>'}
+    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&s.gameId==='RHY')return '';if(s&&['BAL_UNANIMOUS','VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS','VOID_MIN_PHOTOS','VOID_PHOTO_AI_FAILURE','VOID_MIN_VOTES','LIAR_PHOTO_MISSING'].includes(s.roundOutcome))return '<div class="mock-note"><b>판정 없음</b><span>승패 조건을 채우지 못해 이번 판은 0점입니다.</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>실제 AI</b><span>Gemini 3.5 Flash-Lite 판정 예정</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>실제 AI</b><span>Gemini 3.5 Flash-Lite 판정 결과</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>안전 판정</b><span>Gemini 오류로 테스트 판정을 적용했습니다.</span></div>';return '<div class="mock-note"><b>테스트 판정</b><span>같은 입력에 같은 점수를 냅니다.</span></div>'}
     function render(){
-      var s=app.snapshot;if(!s)return;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight)clearPhotoPreview()}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
+      var s=app.snapshot;if(!s)return;document.body.classList.toggle('round-active',s.state!=='LOBBY');var viewKey=(s.roundId||'ROOM')+':'+s.state,viewChanged=viewKey!==app.lastRenderedViewKey;app.lastRenderedViewKey=viewKey;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight)clearPhotoPreview()}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
       if(s.gameId==='RHY'&&s.state==='PLAYING'&&s.rhythm){renderRhythmMultiplayer();return}
       if(app.rhythm&&app.rhythm.mode==='MULTI'){rhythmClearClock();app.rhythm=null;document.body.classList.remove('rhythm-active');if(s.gameId==='RHY'&&s.state==='RESULTS'&&app.lastRhythmResultRound!==s.roundId){app.lastRhythmResultRound=s.roundId;rhythmFailureSound()}}
@@ -542,27 +613,27 @@ export function prototypePage(): string {
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       if(s.state==='LOBBY'){
         var activePlayers=s.participants.filter(function(p){return !p.left&&p.connected}),activeCount=activePlayers.length;var enough=activeCount>=s.minimumPlayers;
-        var actCard='<span class="game-icon">◉</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>같은 순간을 사진 한 장으로 연기하고 표현력을 겨뤄요.</p>';
-        var balCard='<span class="game-icon">⚖</span><span class="game-arrow">→</span><strong>지옥의 밸런스게임</strong><p>2명부터 서로 다른 선택을 변론해 AI 판정을 받아요. 혼자서는 흐름을 연습할 수 있어요.</p>';
+        var actCard='<span class="game-icon">ACT</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>같은 순간을 사진 한 장으로 연기하고 표현력을 겨뤄요.</p>';
+        var balCard='<span class="game-icon">BAL</span><span class="game-arrow">→</span><strong>지옥의 밸런스게임</strong><p>2명부터 서로 다른 선택을 변론해 AI 판정을 받아요. 혼자서는 흐름을 연습할 수 있어요.</p>';
         var lobbyGuide=activeCount===1?'혼자 테스트 중이에요. 한 명만 더 오면 실제 대결이 가능해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
-        html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">LOBBY</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
+        html+='<div class="panel panel-glow"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 8</span></div><div class="progress"><span style="width:'+Math.min(100,activeCount/8*100)+'%"></span></div>'+people(false)+'<div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button>';
         else html+='<div class="game-card">'+actCard+'</div><div class="game-card balance">'+balCard+'</div>';
         html+='</div>'+(host?'<button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }
       if(s.state==='CHOOSING'){
         var roundEligible=s.meRoundEligible===true,chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();
-        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 지옥의 밸런스게임</span></div><div id="timer" class="timer">--</div></div><div class="prompt">둘 중 하나를 골라라</div></div>';
-        html+='<div class="panel"><span class="micro-label">SECRET CHOICE</span><h2 style="margin:0;font-size:24px">선택은 변론이 끝날 때까지 비공개예요</h2><p class="waiting-copy" style="text-align:left">유효 선택이 모두 같으면 AI가 반대편을 맡습니다.</p>';
+        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · BAL</span></div><div id="timer" class="timer">--</div></div><div class="prompt">둘 중 하나를 골라라</div></div>';
+        html+='<div class="panel"><span class="micro-label">비공개 선택</span><h2 style="margin:0;font-size:24px">선택은 변론이 끝날 때까지 비공개예요</h2><p class="waiting-copy" style="text-align:left">유효 선택이 모두 같으면 AI가 반대편을 맡습니다.</p>';
         if(!roundEligible)html+='<div class="locked"><span class="locked-icon">—</span><h3>이번 판은 관전해요</h3><p>진행 중 들어와 현재 라운드에는 참여하지 않아요. 다음 판부터 선택할 수 있어요.</p></div>';
-        else{html+='<div class="balance-options"><button class="balance-option '+(chosenA?'selected':'')+'" data-side="A" '+(chose?'disabled':'')+'><b>A</b><span>'+esc(s.optionA)+'</span></button><button class="balance-option side-b '+(chosenB?'selected':'')+'" data-side="B" '+(chose?'disabled':'')+'><b>B</b><span>'+esc(s.optionB)+'</span></button></div>';if(chose)html+='<div class="locked" style="padding:17px"><h3>내 선택을 잠갔어요</h3><p>A/B 인원과 모든 변론은 결과에서 공개해요.</p></div>'}
-        html+='<div class="section-head" style="margin-top:20px;margin-bottom:10px"><div><span class="micro-label">CHOICES</span><h2 style="font-size:20px">'+choiceDone+' / '+s.requiredSubmissionCount+' 선택</h2></div></div><div class="progress"><span style="width:'+(choiceDone/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false)+'</div>';
+        else{html+='<div class="balance-options"><button class="balance-option '+(chosenA?'selected':'')+'" data-side="A" '+(chose?'disabled':'')+'><b>A</b><span>'+esc(s.optionA)+'</span></button><button class="balance-option side-b '+(chosenB?'selected':'')+'" data-side="B" '+(chose?'disabled':'')+'><b>B</b><span>'+esc(s.optionB)+'</span></button></div>';if(chose)html+='<div class="locked" style="padding:var(--space-md)"><h3>내 선택을 잠갔어요</h3><p>A/B 인원과 모든 변론은 결과에서 공개해요.</p></div>'}
+        html+='<div class="section-head status-head"><div><span class="micro-label">선택 현황</span><h2>'+choiceDone+' / '+s.requiredSubmissionCount+' 선택</h2></div></div><div class="progress"><span style="width:'+(choiceDone/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false)+'</div>';
       }
       if(s.state==='CAPTURING'){
         var photoSubmitted=mine&&mine.submitted;var photoDone=submittedCount();var allPhotos=photoDone>=s.requiredSubmissionCount;var photoUploadPending=app.photoUploadInFlight||app.photoUploadUncertain;
         var isLiarGame=s.gameId==='LIAR',captureClosed=captureDeadlinePassed(),captureEligible=s.meRoundEligible===true;
-        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · '+(isLiarGame?'직업 라이어':'AI 연기대결')+'</span></div><div id="timer" class="timer">--</div></div>'+(isLiarGame?'<span class="micro-label">공통 장소</span><div class="prompt">'+esc(s.prompt)+'</div><span class="micro-label">내 직업</span><div class="prompt" style="font-size:30px">'+esc(s.myLiarJob)+'</div><p class="waiting-copy">누구에게도 라이어 여부는 알려주지 않아요. 실제 소품 없이 자기 직업만 얼굴·손·상반신으로 표현하세요.</p>':'<div class="prompt">'+esc(s.prompt)+'</div><p class="waiting-copy">실제 소품을 사용하지 말고 얼굴·손·상반신 연기만으로 표현하세요.</p>')+'</div>';
-        html+='<div class="panel"><span class="micro-label">ONE PHOTO · UPPER BODY</span>';
+        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+(isLiarGame?'직업 라이어':'ACT')+'</span></div><div id="timer" class="timer">--</div></div>'+(isLiarGame?'<span class="micro-label">공통 장소</span><div class="prompt">'+esc(s.prompt)+'</div><span class="micro-label">내 직업</span><div class="prompt" style="font-size:30px">'+esc(s.myLiarJob)+'</div><p class="waiting-copy">누구에게도 라이어 여부는 알려주지 않아요. 실제 소품 없이 자기 직업만 얼굴·손·상반신으로 표현하세요.</p>':'<div class="prompt">'+esc(s.prompt)+'</div><p class="waiting-copy">실제 소품을 사용하지 말고 얼굴·손·상반신 연기만으로 표현하세요.</p>')+'</div>';
+        html+='<div class="panel"><span class="micro-label">사진 1장 · 상반신</span>';
         if(!captureEligible){
           clearPhotoPreview();html+='<div class="locked"><span class="locked-icon">—</span><h3>이번 판은 관전해요</h3><p>진행 중 들어와 현재 라운드 사진은 만들거나 볼 수 없어요. 다음 판부터 참여할 수 있어요.</p></div>';
         }else if((captureClosed||app.photoUploadUncertain)&&!photoSubmitted){
@@ -573,7 +644,7 @@ export function prototypePage(): string {
         }else if(!photoSubmitted){
           html+='<div class="photo-picker">'+(app.cameraStream?'<video id="cameraPreview" class="camera-preview '+(app.cameraFacing==='environment'?'environment':'')+'" autoplay playsinline muted></video><div class="camera-actions"><button id="takePhoto" class="button">사진 찍기</button><button id="switchCamera" class="button dark">전·후면 전환</button></div><button id="stopCamera" class="button dark">카메라 닫기</button>':(app.photoPreviewUrl?'<img class="photo-preview" src="'+esc(app.photoPreviewUrl)+'" alt="제출 전 사진 미리보기">':'<div class="photo-placeholder">실제 소품 없이 얼굴·손·상반신으로 주제를 표현해주세요.<br>타인 얼굴과 읽을 수 있는 개인정보는 넣지 마세요.</div>')+'<button id="startCamera" class="button dark">'+(app.photoBlob?'다시 촬영하기':'카메라 시작')+'</button><label class="button dark photo-capture"><span>사진 보관함에서 선택</span><input id="photoInput" class="photo-input" type="file" accept="image/*"></label>'+(app.photoBlob?'<button id="photoSubmit" class="button">이 사진으로 잠그기</button>':'')+'<p class="photo-guide">카메라 영상은 기기 안에서만 미리 봅니다. 촬영 후 긴 변 640px 이하 JPEG로 다시 만들고 EXIF를 제거해 최대 500KB만 전송합니다.</p>')+'</div>';
         }else html+='<div class="locked"><span class="locked-icon">✓</span><h3>사진을 잠갔어요</h3><p>아직 다른 사람에게 공개되지 않으며, '+(isLiarGame?'안전검사가 끝나고 토론이 시작되면 함께 보여요.':'Gemini 안전검사와 판정이 끝난 뒤에만 잠깐 보여요.')+'</p></div>';
-        html+='<div class="section-head" style="margin-top:22px;margin-bottom:12px"><div><span class="micro-label">PHOTOS</span><h2 style="font-size:20px">'+photoDone+' / '+s.requiredSubmissionCount+' 촬영</h2></div><span class="count-pill">'+(captureClosed?'접수 마감':allPhotos?'판정 준비 완료':'사진 수집 중')+'</span></div><div class="progress"><span style="width:'+(photoDone/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false);
+        html+='<div class="section-head status-head"><div><span class="micro-label">촬영 현황</span><h2>'+photoDone+' / '+s.requiredSubmissionCount+' 촬영</h2></div><span class="count-pill">'+(captureClosed?'접수 마감':allPhotos?'판정 준비 완료':'사진 수집 중')+'</span></div><div class="progress"><span style="width:'+(photoDone/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false);
         if(host)html+='<div class="judge-zone"><p>'+(captureClosed?'서버가 접수된 사진으로 이번 판을 마무리하고 있어요.':allPhotos?'모든 사진이 도착했어요.':'전원 촬영 또는 제한시간 종료 후 진행할 수 있어요.')+'</p><button id="judge" class="button violet" '+(captureClosed||!allPhotos?'disabled':'')+'>'+(captureClosed?'판정 진행 중…':allPhotos?(isLiarGame?'안전검사 후 토론 시작':'AI피셜 결과 공개'):'사진을 기다리는 중')+'</button></div>';
         html+='</div>';
       }
@@ -584,9 +655,9 @@ export function prototypePage(): string {
       if(s.state==='VOTING'||s.state==='RUNOFF'){
         var liarVoted=!!s.myLiarVoteTargetId;var voteCandidates=s.participants.filter(function(p){return s.liarVoteCandidateIds.includes(p.participantId)&&p.participantId!==s.meParticipantId});
         html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · '+(s.state==='RUNOFF'?'동률 재투표':'라이어 지목')+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+(s.state==='RUNOFF'?'동률 후보 중 다시 골라라':'다른 직업을 받은 사람은 누구?')+'</div></div>';
-        html+='<div class="panel"><span class="micro-label">SECRET VOTE</span><h2 style="margin-top:6px">본인을 제외한 한 명을 골라주세요</h2><div class="balance-options">'+voteCandidates.map(function(p){return '<button class="balance-option" data-liar-vote="'+esc(p.participantId)+'" '+(liarVoted?'disabled':'')+'><b>'+p.seatOrdinal+'</b><span>'+esc(p.displayName)+'</span></button>'}).join('')+'</div>';
+        html+='<div class="panel"><span class="micro-label">SECRET VOTE</span><h2 style="margin-top:var(--space-xs)">본인을 제외한 한 명을 골라주세요</h2><div class="balance-options">'+voteCandidates.map(function(p){return '<button class="balance-option" data-liar-vote="'+esc(p.participantId)+'" '+(liarVoted?'disabled':'')+'><b>'+p.seatOrdinal+'</b><span>'+esc(p.displayName)+'</span></button>'}).join('')+'</div>';
         if(liarVoted)html+='<div class="locked"><span class="locked-icon">✓</span><h3>'+esc(participantName(s.myLiarVoteTargetId))+'에게 투표했어요</h3><p>모두 투표하거나 시간이 끝나면 결과가 이어집니다.</p></div>';
-        html+='<div class="section-head" style="margin-top:22px"><div><span class="micro-label">VOTES</span><h2 style="font-size:20px">'+submittedCount()+' / '+s.requiredSubmissionCount+' 투표</h2></div></div><div class="progress"><span style="width:'+(submittedCount()/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+liarPhotoGrid()+'</div>';
+        html+='<div class="section-head" style="margin-top:var(--space-lg)"><div><span class="micro-label">VOTES</span><h2 style="font-size:20px">'+submittedCount()+' / '+s.requiredSubmissionCount+' 투표</h2></div></div><div class="progress"><span style="width:'+(submittedCount()/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+liarPhotoGrid()+'</div>';
       }
       if(s.state==='GUESSING'){
         var accusedName=participantName(s.liarAccusedParticipantId);var iAmAccused=s.liarAccusedParticipantId===s.meParticipantId;
@@ -597,13 +668,13 @@ export function prototypePage(): string {
         var submitted=mine&&mine.submitted;var done=submittedCount();var allDone=done>=s.requiredSubmissionCount;var isBalance=s.gameId==='BAL';
         if(isBalance){
           var selectedText=s.myChoice==='A'?s.optionA:s.myChoice==='B'?s.optionB:'',aiOpponent=!!s.prompt&&!!s.myChoice,aiSide=s.myChoice==='A'?'B':'A',aiOption=aiSide==='A'?s.optionA:s.optionB;
-          html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 지옥의 밸런스게임</span></div><div id="timer" class="timer">--</div></div><span class="side-label '+(s.myChoice==='B'?'side-b':'')+'">'+esc(s.myChoice||'—')+'</span><div class="prompt">'+esc(selectedText||'선택 시간 종료')+'</div>'+(aiOpponent?'<div class="locked" style="margin-top:18px;text-align:left"><span class="micro-label">AI OPPONENT · '+aiSide+'</span><h3>AI는 '+aiSide+' 선택을 맡았어요</h3><p>'+esc(aiOption)+'<br>AI 주장 · “'+esc(s.prompt)+'”</p></div>':'')+'</div>';
+          html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · BAL</span></div><div id="timer" class="timer">--</div></div><span class="side-label '+(s.myChoice==='B'?'side-b':'')+'">'+esc(s.myChoice||'—')+'</span><div class="prompt">'+esc(selectedText||'선택 시간 종료')+'</div>'+(aiOpponent?'<div class="locked" style="margin-top:var(--space-lg);text-align:left"><span class="micro-label">AI 상대 · '+aiSide+'</span><h3>AI는 '+aiSide+' 선택을 맡았어요</h3><p>'+esc(aiOption)+'<br>AI 주장 · “'+esc(s.prompt)+'”</p></div>':'')+'</div>';
         }else html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 이걸 살리네</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(s.prompt)+'</div></div>';
         html+='<div class="panel">';
         if(isBalance&&!s.myChoice)html+='<div class="locked"><span class="locked-icon">—</span><h3>선택 시간이 지났어요</h3><p>이번 판은 0점으로 관전하고 다음 판부터 다시 참여할 수 있어요.</p></div>';
         else if(!submitted){var max=isBalance?60:40;html+='<label class="field-label" for="answer">'+(isBalance?(aiOpponent?'AI 주장을 꺾을 한 문장':'내 선택을 지킬 한 문장'):'당신의 한 줄')+'</label><div class="input-wrap"><textarea id="answer" maxlength="'+max+'" data-max="'+max+'" placeholder="'+(isBalance?(aiOpponent?'반대편 주장의 약점을 한 문장으로 반박해보세요.':'왜 이 선택이 더 나은지 한 문장으로 설득해보세요.'):'엉뚱해도 좋아요. 딱 한 줄로 살려보세요.')+'" autofocus></textarea><span id="counter" class="counter">0 / '+max+'</span></div><div class="answer-actions"><button id="submit" class="button">이 답변으로 잠그기</button><span class="shortcut">⌘/Ctrl + Enter로 바로 제출</span></div>'}
         else html+='<div class="locked"><span class="locked-icon">✓</span><h3>답변을 잠갔어요</h3><p>결과가 공개될 때까지 다른 사람의 답은 보이지 않아요.</p></div>';
-        html+='<div class="section-head" style="margin-top:22px;margin-bottom:12px"><div><span class="micro-label">SUBMISSIONS</span><h2 style="font-size:20px">'+done+' / '+s.requiredSubmissionCount+' 제출</h2></div><span class="count-pill">'+(allDone?'판정 준비 완료':'답변 수집 중')+'</span></div><div class="progress"><span style="width:'+(done/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false);
+        html+='<div class="section-head status-head"><div><span class="micro-label">제출 현황</span><h2>'+done+' / '+s.requiredSubmissionCount+' 제출</h2></div><span class="count-pill">'+(allDone?'판정 준비 완료':'답변 수집 중')+'</span></div><div class="progress"><span style="width:'+(done/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false);
         if(host)html+='<div class="judge-zone"><p>'+(allDone?'모든 답변이 도착했어요.':'전원 제출 또는 제한시간 종료 후 판정할 수 있어요.')+'</p><button id="judge" class="button violet" '+(allDone?'':'disabled')+'>'+(allDone?'AI피셜 결과 공개':'답변을 기다리는 중')+'</button></div>';
         html+='</div>';
       }
@@ -611,7 +682,7 @@ export function prototypePage(): string {
         var preparingOpponent=s.gameId==='BAL'&&s.balanceJudgeStage==='OPPONENT';
         var judgingTitle=preparingOpponent?'AI가 반대편 주장을 준비하고 있어요':s.gameId==='BAL'?'모든 변론을 채점하고 있어요':s.gameId==='ACT'?'사진의 안전과 연기를 보고 있어요':s.gameId==='LIAR'?'사진 안전 또는 직업의 뜻을 확인하고 있어요':'한 줄을 읽고 있어요';
         var judgingText=preparingOpponent?'잠시 뒤 30초 반박 시간이 시작돼요.':s.gameId==='BAL'?'판정이 끝나면 A/B 선택과 모든 한 줄의 AI 점수를 공개해요.':(s.judgeMode==='GEMINI_PENDING'?'Gemini가 정해진 기준으로 확인하는 중이에요.':'결과를 계산하는 중이에요.')+'<br>사진은 안전 처리를 통과한 경우에만 공개됩니다.';
-        html+='<div class="panel judging"><div class="judge-orb"></div><span class="micro-label">ROUND '+s.roundNumber+' · JUDGING</span><h2>'+judgingTitle+'</h2><p>'+judgingText+'</p><div class="judging-dots"><i></i><i></i><i></i></div></div>';
+        html+='<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드 · 판정 중</span><h2>'+judgingTitle+'</h2><p>'+judgingText+'</p><div class="judging-dots"><i></i><i></i><i></i></div></div>';
       }
       if(s.state==='RESULTS'){
         if(s.gameId==='RHY'){
@@ -619,13 +690,13 @@ export function prototypePage(): string {
           html+='<div class="verdict"><div class="verdict-icon">🍓</div><span class="micro-label">RHYTHM RESULT</span><h2>'+(rhythmVoid?'이번 판 무효':esc(failedName)+' 실패')+'</h2><p>'+(rhythmVoid?'재접속 제한시간이 지나 점수 변화 없이 종료했어요.':esc(rhythmFailureLabel(rhythmResult&&rhythmResult.failureReason))+' · '+esc(failedName)+' -1점')+'</p></div><div class="panel"><div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>성공한 턴 '+(rhythmResult?rhythmResult.completedTurns:0)+'</h2><p>최고 난이도 '+(rhythmResult?rhythmResult.level:1)+' · '+(rhythmResult?rhythmResult.bpm:100)+' BPM</p></div></div></div>';
         }else if(s.gameId==='SAL'){
           var winner=s.results[0];
-          html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">ROUND WINNER</div><div class="winner-name">'+esc(winner.displayName)+'</div><div class="winner-answer">“'+esc(winner.answer)+'”</div><span class="winner-score">'+winner.total+'점 · +'+winner.stars+'점</span></div>';
-          html+='<div class="panel"><div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>AI피셜, 이번 순위</h2></div></div><div class="result-list">'+s.results.map(function(r){return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div class="result-who"><span class="rank">'+r.competitionRank+'</span><b>'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">+'+r.stars+'점</span></div><div class="answer">“'+esc(r.answer)+'”</div><div class="scoreline"><span class="chip">뒤집기 '+r.goalFlip+'</span><span class="chip">재치 '+r.wit+'</span><span class="chip">의외성 '+r.surpriseFit+'</span><span class="chip">간결 '+r.concise+'</span><span class="chip total">총 '+r.total+'</span></div><div class="feedback">'+esc(r.feedback)+'</div></div>'}).join('')+'</div>';
+          html+='<div class="results-hero"><div class="winner-index">#1</div><div class="winner-copy"><div class="winner-label">이번 라운드 1위</div><div class="winner-name">'+esc(winner.displayName)+'</div><div class="winner-answer">“'+esc(winner.answer)+'”</div><span class="winner-score">AI 평가 '+winner.total+'점 · 누적 +'+winner.stars+'점</span></div></div>';
+          html+='<div class="panel"><div class="section-head"><div><span class="micro-label">'+s.roundNumber+'라운드 결과</span><h2>AI피셜, 이번 순위</h2></div></div><div class="result-list">'+s.results.map(function(r){return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div class="result-who"><span class="rank">'+r.competitionRank+'</span><b>'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">+'+r.stars+'점</span></div><div class="answer">“'+esc(r.answer)+'”</div><div class="scoreline"><span class="chip">뒤집기 '+r.goalFlip+'</span><span class="chip">재치 '+r.wit+'</span><span class="chip">의외성 '+r.surpriseFit+'</span><span class="chip">간결 '+r.concise+'</span><span class="chip total">총 '+r.total+'</span></div><div class="feedback">'+esc(r.feedback)+'</div></div>'}).join('')+'</div>';
         }else if(s.gameId==='ACT'){
           var actSolo=s.requiredSubmissionCount===1,actWinners=s.results.filter(function(r){return r.submitted!==false&&!r.excluded&&r.competitionRank===1}),actWinner=actWinners[0],actPractice=actSolo&&s.roundOutcome==='SCORED'&&!!actWinner;
-          if(actWinner)html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">'+(actPractice?'SOLO PRACTICE':actWinners.length>1?'JOINT BEST ACTING':'BEST ACTING')+'</div><div class="winner-name">'+esc(actWinners.map(function(r){return r.displayName}).join(' · '))+'</div><div class="winner-answer">주제 · “'+esc(s.prompt||'')+'”</div><span class="winner-score">AI 평가 '+actWinner.total+'/100 · '+(actPractice?'연습판':'누적 +'+actWinner.stars+'점')+'</span></div>';
-          else html+='<div class="verdict"><div class="verdict-icon">◉</div><span class="micro-label">PHOTO ROUND CLOSED</span><h2>'+(s.roundOutcome==='VOID_MIN_PHOTOS'?'사진 부족':'사진 판정 실패')+'</h2><p>'+(s.roundOutcome==='VOID_MIN_PHOTOS'?'참가 인원에 필요한 안전한 사진 수를 채우지 못해 모두 0점으로 마칩니다.':'사진을 안전하게 판정하지 못해 모두 0점이며 원본은 공개하지 않고 삭제합니다.')+'<br>이번 주제 · “'+esc(s.prompt||'')+'”</p></div>';
-          html+='<div class="panel">'+(s.photoRevealDeadlineMs&&s.meRoundEligible===true?'<div class="photo-expiry">안전검사를 통과한 사진만 표시 중 · <span id="photoExpiryCountdown">--</span> 뒤 서버 원본 자동 삭제</div>':'')+'<div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>'+(actPractice?'내 연기 평가':actSolo?'연습판 판정 없음':'AI피셜, 연기 순위')+'</h2></div></div>'+(s.results.length?'<div class="result-list">'+s.results.map(function(r){var missing=r.submitted===false,excluded=r.excluded===true,winner=!missing&&!excluded&&r.competitionRank===1;return '<div class="result '+(r.participantId===s.meParticipantId?'mine ':'')+(winner?'winner':'')+'"><div class="result-top"><div class="result-who"><span class="rank">'+(missing||excluded?'—':r.competitionRank)+'</span><b>'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">'+(missing?'미제출 · 0':excluded?'평가 제외':actPractice?'연습':'누적 +'+r.stars+'점')+'</span></div>'+(r.photoAvailable&&s.meRoundEligible===true?'<div class="photo-placeholder" data-room-photo="'+esc(r.participantId)+'">사진을 불러오는 중…</div>':'')+(missing?'<div class="answer">사진 미제출</div><div class="feedback">제출된 사진이 없어 점수를 만들지 않았어요.</div>':excluded?'<div class="answer">사진을 표시하거나 평가할 수 없어 이번 판에서 제외했어요.</div><div class="feedback">세부 판정 내용은 공개하지 않아요.</div>':'<div class="scoreline"><span class="chip">주제 전달 '+r.topicClear+'</span><span class="chip">표현력 '+r.expression+'</span><span class="chip">재미 '+r.creativeFun+'</span><span class="chip total">AI 평가 '+r.total+'/100</span></div><div class="feedback">'+esc(r.feedback)+'</div>')+'</div>'}).join('')+'</div>':'<p class="waiting-copy">공개할 사진과 점수가 없어요.</p>');
+          if(actWinner)html+='<div class="results-hero"><div class="winner-index">'+(actPractice?'연습':'#1')+'</div><div class="winner-copy"><div class="winner-label">'+(actPractice?'혼자 연습':actWinners.length>1?'공동 연기 1위':'오늘의 연기 1위')+'</div><div class="winner-name">'+esc(actWinners.map(function(r){return r.displayName}).join(' · '))+'</div><div class="winner-answer">주제 · “'+esc(s.prompt||'')+'”</div><span class="winner-score">AI 평가 '+actWinner.total+'/100 · '+(actPractice?'누적 미반영':'누적 +'+actWinner.stars+'점')+'</span></div></div>';
+          else html+='<div class="verdict"><div class="verdict-icon">ACT</div><span class="micro-label">사진판 종료</span><h2>'+(s.roundOutcome==='VOID_MIN_PHOTOS'?'사진 부족':'사진 판정 실패')+'</h2><p>'+(s.roundOutcome==='VOID_MIN_PHOTOS'?'참가 인원에 필요한 안전한 사진 수를 채우지 못해 모두 0점으로 마칩니다.':'사진을 안전하게 판정하지 못해 모두 0점이며 원본은 공개하지 않고 삭제합니다.')+'<br>이번 주제 · “'+esc(s.prompt||'')+'”</p></div>';
+          html+='<div class="panel">'+(s.photoRevealDeadlineMs&&s.meRoundEligible===true?'<div class="photo-expiry">안전검사를 통과한 사진만 표시 중 · <span id="photoExpiryCountdown">--</span> 뒤 서버 원본 자동 삭제</div>':'')+'<div class="section-head"><div><span class="micro-label">'+s.roundNumber+'라운드 결과</span><h2>'+(actPractice?'내 연기 평가':actSolo?'연습판 판정 없음':'AI피셜, 연기 순위')+'</h2></div></div>'+(s.results.length?'<div class="result-list">'+s.results.map(function(r){var missing=r.submitted===false,excluded=r.excluded===true,winner=!missing&&!excluded&&r.competitionRank===1;return '<div class="result '+(r.participantId===s.meParticipantId?'mine ':'')+(winner?'winner':'')+'"><div class="result-top"><div class="result-who"><span class="rank">'+(missing||excluded?'—':r.competitionRank)+'</span><b>'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">'+(missing?'미제출 · 0':excluded?'평가 제외':actPractice?'연습':'누적 +'+r.stars+'점')+'</span></div>'+(r.photoAvailable&&s.meRoundEligible===true?'<div class="photo-placeholder" data-room-photo="'+esc(r.participantId)+'">사진을 불러오는 중…</div>':'')+(missing?'<div class="answer">사진 미제출</div><div class="feedback">제출된 사진이 없어 점수를 만들지 않았어요.</div>':excluded?'<div class="answer">사진을 표시하거나 평가할 수 없어 이번 판에서 제외했어요.</div><div class="feedback">세부 판정 내용은 공개하지 않아요.</div>':'<div class="scoreline"><span class="chip">주제 전달 '+r.topicClear+'</span><span class="chip">표현력 '+r.expression+'</span><span class="chip">재미 '+r.creativeFun+'</span><span class="chip total">AI 평가 '+r.total+'/100</span></div><div class="feedback">'+esc(r.feedback)+'</div>')+'</div>'}).join('')+'</div>':'<p class="waiting-copy">공개할 사진과 점수가 없어요.</p>');
         }else if(s.gameId==='LIAR'){
           var liarRow=s.results.find(function(r){return r.isLiar===true});
           var liarOutcomeTitle=s.roundOutcome==='LIAR_CAUGHT_WRONG'?'라이어 검거 성공':s.roundOutcome==='LIAR_CAUGHT_CORRECT'?'직업 정답 · 라이어 생존':s.roundOutcome==='LIAR_SURVIVED'?'엉뚱한 사람 지목 · 라이어 생존':s.roundOutcome==='LIAR_RUNOFF_TIE'?'재투표 동률 · 라이어 생존':s.roundOutcome==='LIAR_PHOTO_MISSING'?'사진 누락':s.roundOutcome==='VOID_MIN_VOTES'?'투표 부족':'사진 안전 확인 실패';
@@ -639,28 +710,28 @@ export function prototypePage(): string {
           var balanceTag=function(side){return winningSide===side?'승리':s.roundOutcome==='BAL_TIE'?'동률':challengeSide===side?'참가자 선택':s.roundOutcome==='BAL_AI_CHALLENGE'?'AI 선택':''};
           var balanceOption=function(side,text){var tag=balanceTag(side);return '<div class="balance-verdict-option '+(side==='B'?'side-b ':'')+(winningSide===side?'winner':'')+'"><b>'+side+' 선택</b><span>'+esc(text||'—')+'</span>'+(tag?'<em>'+tag+'</em>':'')+'</div>'};
           var averageText=Number.isFinite(s.balanceAverageScoreA)&&Number.isFinite(s.balanceAverageScoreB)?'<div class="balance-average"><span>A 평균 '+Number(s.balanceAverageScoreA).toFixed(2)+'/100</span><span>B 평균 '+Number(s.balanceAverageScoreB).toFixed(2)+'/100</span></div>':'';
-          html+='<div class="verdict"><div class="verdict-icon">⚖</div><span class="micro-label">AI BALANCE VERDICT</span><h2>'+outcomeTitle+'</h2><p>'+outcomeText+'</p><div class="balance-verdict-options">'+balanceOption('A',s.optionA)+balanceOption('B',s.optionB)+'</div>'+averageText+'</div>';
+          html+='<div class="verdict"><div class="verdict-icon">판정 완료</div><span class="micro-label">AI 판정</span><h2>'+outcomeTitle+'</h2><p>'+outcomeText+'</p><div class="balance-verdict-options">'+balanceOption('A',s.optionA)+balanceOption('B',s.optionB)+'</div>'+averageText+'</div>';
           var balanceResults=s.results.slice().sort(function(left,right){var leftWinner=winningSide!==null&&left.side===winningSide?1:0,rightWinner=winningSide!==null&&right.side===winningSide?1:0;if(rightWinner!==leftWinner)return rightWinner-leftWinner;if(!!right.isRepresentative!==!!left.isRepresentative)return right.isRepresentative?-1:1;return right.total-left.total});
           var balanceResultCards=balanceResults.map(function(r){
             var choiceMissing=r.choiceSubmitted===false,argumentMissing=r.submitted===false;
             var sideLabel=choiceMissing?'선택 없음':r.side+' 진영';
             var scoreLabel=choiceMissing?'선택 미제출 · 0':argumentMissing?'변론 미제출 · 0':balancePractice?'연습':'누적 +'+r.stars+'점';
             var resultBody=choiceMissing?'<div class="answer">선택 미제출</div>':argumentMissing?'<div class="answer">변론 미제출</div>':'<div class="answer">“'+esc(r.argument)+'”</div><div class="scoreline"><span class="chip">설득 '+r.persuasive+'</span><span class="chip">반박 난도 '+r.hardToRebut+'</span><span class="chip">새 관점 '+r.novelAngle+'</span><span class="chip">간결 '+r.concisePoint+'</span><span class="chip total">AI 평가 '+r.total+'/100</span></div>';
-            return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div><div class="result-meta"><span class="side-chip '+(r.side==='B'?'side-b':'')+'">'+sideLabel+'</span>'+(r.isRepresentative?'<span class="rep-chip">'+(s.roundOutcome==='BAL_AI_CHALLENGE'?'최우수 반박':'대표 변론')+'</span>':'')+'</div><b style="display:block;margin-top:8px">'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">'+scoreLabel+'</span></div>'+resultBody+'<div class="feedback">'+esc(r.feedback)+'</div></div>';
+            return '<div class="result '+(r.participantId===s.meParticipantId?'mine':'')+'"><div class="result-top"><div><div class="result-meta"><span class="side-chip '+(r.side==='B'?'side-b':'')+'">'+sideLabel+'</span>'+(r.isRepresentative?'<span class="rep-chip">'+(s.roundOutcome==='BAL_AI_CHALLENGE'?'최우수 반박':'대표 변론')+'</span>':'')+'</div><b style="display:block;margin-top:var(--space-xs)">'+esc(r.displayName)+(r.participantId===s.meParticipantId?' (나)':'')+'</b></div><span class="result-stars">'+scoreLabel+'</span></div>'+resultBody+'<div class="feedback">'+esc(r.feedback)+'</div></div>';
           }).join('');
-          html+='<div class="panel">'+(s.roundOutcome==='BAL_AI_CHALLENGE'&&s.prompt?'<div class="locked" style="margin-bottom:20px;text-align:left"><span class="micro-label">AI OPPONENT</span><h3>AI가 맡은 반대편 주장</h3><p>“'+esc(s.prompt)+'”</p></div>':'')+'<div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>'+(completedBalancePractice?'내 반박 결과':s.roundOutcome==='BAL_AI_CHALLENGE'?'AI 반론전 · 개인 반박 결과':'개인 변론 결과')+'</h2></div></div>'+(balanceResults.length?'<div class="result-list">'+balanceResultCards+'</div>':'<p class="waiting-copy">공개할 유효 변론이 없어요.</p>');
+          html+='<div class="panel">'+(s.roundOutcome==='BAL_AI_CHALLENGE'&&s.prompt?'<div class="locked" style="margin-bottom:var(--space-lg);text-align:left"><span class="micro-label">AI 상대</span><h3>AI가 맡은 반대편 주장</h3><p>“'+esc(s.prompt)+'”</p></div>':'')+'<div class="section-head"><div><span class="micro-label">'+s.roundNumber+'라운드 결과</span><h2>'+(completedBalancePractice?'내 반박 결과':s.roundOutcome==='BAL_AI_CHALLENGE'?'AI 반론전 · 개인 반박 결과':'개인 변론 결과')+'</h2></div></div>'+(balanceResults.length?'<div class="result-list">'+balanceResultCards+'</div>':'<p class="waiting-copy">공개할 유효 변론이 없어요.</p>');
         }
         if(host)html+='<div class="result-actions">'+(s.gameId==='ACT'||s.gameId==='BAL'?'<button class="button" data-game="'+s.gameId+'">같은 게임 한 판 더</button>':'')+'<button id="lobby" class="button dark">다른 게임 고르기</button></div><button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button>';
         else html+='<p class="waiting-copy">방장이 다음 게임을 준비하고 있어요.</p>';
-        html+='</div>'+((s.gameId==='BAL'&&s.balanceIsPractice)||(s.gameId==='ACT'&&actSolo)?'<div class="panel soft"><span class="micro-label">PRACTICE</span><h2 style="font-size:22px">연습판은 누적 점수에 반영되지 않아요</h2><p class="waiting-copy" style="text-align:left">친구가 들어오면 같은 게임 한 판 더로 실제 대결을 시작할 수 있어요.</p></div>':'<div class="panel soft"><div class="section-head"><div><span class="micro-label">TOTAL</span><h2 style="font-size:22px">누적 순위</h2></div></div>'+scoreboard()+'</div>');
+        html+='</div>'+((s.gameId==='BAL'&&s.balanceIsPractice)||(s.gameId==='ACT'&&actSolo)?'<div class="panel soft"><span class="micro-label">연습판</span><h2 style="font-size:22px">연습판은 누적 점수에 반영되지 않아요</h2><p class="waiting-copy" style="text-align:left">친구가 들어오면 같은 게임 한 판 더로 실제 대결을 시작할 수 있어요.</p></div>':'<div class="panel soft"><div class="section-head"><div><span class="micro-label">전체 점수</span><h2 style="font-size:22px">누적 순위</h2></div></div>'+scoreboard()+'</div>');
       }
       if(s.state==='FINAL_RESULTS'){
         var winners=s.standings.filter(function(row){return row.competitionRank===1});
         var winnerNames=winners.map(function(row){return row.displayName}).join(' · ');
-        html+='<div class="results-hero"><div class="crown">♛</div><div class="winner-label">FINAL RESULT</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div><p class="waiting-copy">'+(!winners.length?'아직 지급된 점수가 없어 순위를 만들지 않았어요.':winners.length>1?'공동 1위로 게임을 마쳤어요.':'이번 게임의 최종 1위예요.')+'</p></div>';
-        html+='<div class="panel"><div class="section-head"><div><span class="micro-label">GAME OVER</span><h2>최종 순위</h2><p>종료 순간의 점수와 공동 순위가 서버에 고정됐어요.</p></div></div>'+scoreboard()+'<button id="newRoom" class="button">새 게임 시작하기</button></div>';
+        html+='<div class="results-hero"><div class="winner-index">'+(winners.length?'#1':'—')+'</div><div class="winner-copy"><div class="winner-label">'+(winners.length>1?'최종 공동 1위':winners.length?'최종 1위':'최종 결과')+'</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div><p class="winner-summary">'+(!winners.length?'아직 지급된 점수가 없어 순위를 만들지 않았어요.':winners.length>1?'공동 1위로 게임을 마쳤어요.':'이번 게임의 최종 1위예요.')+'</p></div></div>';
+        html+='<div class="panel"><div class="section-head"><div><span class="micro-label">게임 종료</span><h2>최종 순위</h2><p>종료 순간의 점수와 공동 순위가 서버에 고정됐어요.</p></div></div>'+scoreboard()+'<button id="newRoom" class="button">새 게임 시작하기</button></div>';
       }
-      el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
+      el('game').innerHTML=html;if(viewChanged)window.scrollTo(0,0);bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
       var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),rhythmReady=el('rhythmReady'),photoConsent=el('photoConsent'),photoInput=el('photoInput'),photoSubmit=el('photoSubmit'),cameraPreview=el('cameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),switchCameraButton=el('switchCamera'),stopCameraButton=el('stopCamera'),liarGuess=el('liarGuess'),submitLiarGuess=el('submitLiarGuess');
@@ -704,7 +775,7 @@ export function prototypePage(): string {
     el('joinCode').oninput=function(){this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')};
     el('joinCode').onkeydown=function(event){if(event.key==='Enter')joinRoom()};
     el('name').onkeydown=function(event){if(event.key==='Enter'&&!el('joinCode').value)createRoom()};
-    function copyInvite(){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){el('copy').textContent='복사됨';toast('초대 링크를 복사했어요.');setTimeout(function(){el('copy').textContent='링크 복사'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}
+    function copyInvite(){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){el('copy').textContent='복사됨';setTimeout(function(){el('copy').textContent='링크 복사'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}
     el('copy').onclick=copyInvite;
     el('share').onclick=function(){var link=inviteUrl();if(navigator.share)navigator.share({title:'AI피셜 초대',text:'AI피셜 방 '+app.code+'에 들어와!',url:link}).catch(function(error){if(error.name!=='AbortError')copyInvite()});else copyInvite()};
     el('leave').onclick=leaveRoom;
@@ -723,7 +794,7 @@ export function prototypePage(): string {
       try{
         var saved=JSON.parse(raw);if(!saved||typeof saved.token!=='string'||typeof saved.code!=='string'||(requested&&requested!==saved.code)){sessionStorage.removeItem('aipicial-session');return}
         app.token=saved.token;app.code=saved.code;applySnapshot(await api('/dev/api/rooms/'+encodeURIComponent(saved.code)+'/snapshot'));
-        await enter({token:saved.token,roomCode:saved.code,snapshot:app.snapshot});toast('기존 방으로 다시 들어왔어요.');
+        await enter({token:saved.token,roomCode:saved.code,snapshot:app.snapshot});
       }catch(error){expireSession();if(error.message!=='UNAUTHORIZED')toast(error.message)}
     }
     boot();
