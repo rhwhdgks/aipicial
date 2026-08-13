@@ -10,7 +10,7 @@ import {
 } from "../src/prototype/cards";
 
 describe("prototype card registry", () => {
-  it("contains the frozen-PRD SAL/ACT decks and the curated Hell Balance deck", () => {
+  it("contains the frozen SAL deck and curated selfie ACT/Hell Balance decks", () => {
     expect(PROTOTYPE_SAL_CARDS).toHaveLength(100);
     expect(PROTOTYPE_ACT_CARDS).toHaveLength(40);
     expect(PROTOTYPE_BAL_CARDS).toHaveLength(30);
@@ -41,8 +41,27 @@ describe("prototype card registry", () => {
         return counts;
       }, {}),
     ).toEqual({ ROMANCE: 17, PRIVACY: 2, MONEY_WORK: 6, ABSURD_TRAVEL: 5 });
-    expect(PROTOTYPE_ACT_CARDS.every((card) => card.version === 1 || card.version === 2))
-      .toBe(true);
+    const selfieRewritePrompts = new Map<string, string>([
+      ["ACT-009", "닫히는 문을 두 손으로 필사적으로 붙잡은 순간"],
+      ["ACT-015", "앞을 보다가 어깨 너머로 급히 뒤를 돌아본 순간"],
+      ["ACT-017", "계산 직전 지갑이 없다는 걸 알고 두 손을 들어 보인 순간"],
+      ["ACT-018", "가격을 보고 뻗었던 손을 슬쩍 거두는 순간"],
+      ["ACT-019", "강풍에 눈을 찡그리고 한 손으로 얼굴을 가린 순간"],
+      ["ACT-023", "신나게 어깨춤을 추다 누군가와 눈이 마주친 순간"],
+      ["ACT-028", "얼굴 쪽으로 날아온 무언가를 두 손으로 막으려는 순간"],
+      ["ACT-037", "신나게 어깨춤을 추다 문 열린 소리에 얼어붙은 순간"],
+      ["ACT-039", "넘어진 직후 옷을 털며 아무렇지 않은 표정을 짓는 순간"],
+      ["ACT-040", "멀리 있는 친구를 발견해 두 팔을 크게 흔드는 순간"],
+    ] as const);
+    expect(selfieRewritePrompts.size).toBe(10);
+    for (const card of PROTOTYPE_ACT_CARDS) {
+      const prompt = selfieRewritePrompts.get(card.id);
+      if (prompt === undefined) continue;
+      expect(card.prompt).toBe(prompt);
+      expect(card.version).toBe(
+        ["ACT-039", "ACT-040"].includes(card.id) ? 2 : 3,
+      );
+    }
     const revisedBalanceCardIds = new Set(["HB-S04", "HB-S07", "HB-F01", "HB-C04"]);
     expect(
       PROTOTYPE_BAL_CARDS.every((card) =>

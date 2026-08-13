@@ -1283,7 +1283,7 @@ export class RoomDurableObject extends DurableObject<Env> {
                                'PROTOTYPE_RHYTHM_RECONNECT')`,
       );
       if (gameId !== "RHY") {
-        this.recordPrototypeCard(gameId, selectedCardId!, roundNumber);
+        this.recordPrototypeCard(gameId, selectedCardId!, roundNumber * 2);
       }
       for (const participant of roster) {
         this.ctx.storage.sql.exec(
@@ -1349,7 +1349,8 @@ export class RoomDurableObject extends DurableObject<Env> {
                 prompt_id = ?, prompt_text = ?, started_at_ms = ?,
                 deadline_ms = ?, judged_at_ms = NULL,
                 option_a = ?, option_b = ?, round_outcome = NULL,
-                judge_mode = ?, judge_model = ?, photo_reveal_deadline_ms = NULL
+                judge_mode = ?, judge_model = ?, photo_reveal_deadline_ms = NULL,
+                card_skip_used = 0, metrics_result_emitted = 0
           WHERE singleton_id = 1`,
         gameId === "RHY"
           ? "PLAYING"
@@ -1390,6 +1391,97 @@ export class RoomDurableObject extends DurableObject<Env> {
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
     if (result.status === "OK") {
+      this.writePrototypeMetric("ROUND_STARTED", result.snapshot);
+      await this.rescheduleAlarm();
+      await this.broadcastPrototypeSnapshot();
+    }
+    return result;
+  }
+
+  async skipPrototypeCard(input: {
+    participantId: string;
+    serverNowMs: number;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") {
+      return { status: "INVALID_STATE" };
+    }
+    const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
+      const actor = this.prototypeActor(input.participantId);
+      if (actor === null) return { status: "NOT_VISIBLE" };
+      const game = this.prototypeGame();
+      if (game.host_participant_id !== input.participantId) return { status: "NOT_HOST" };
+      if (
+        game.round_id === null || game.deadline_ms === null ||
+        input.serverNowMs >= game.deadline_ms || game.card_skip_used === 1 ||
+        !((game.game_id === "ACT" && game.state === "CAPTURING") ||
+          (game.game_id === "BAL" && game.state === "CHOOSING"))
+      ) {
+        return { status: "CARD_SKIP_UNAVAILABLE" };
+      }
+      const inputCount = game.game_id === "ACT"
+        ? this.ctx.storage.sql
+            .exec<{ count: number }>(
+              "SELECT COUNT(*) AS count FROM prototype_photos WHERE round_id = ?",
+              game.round_id,
+            )
+            .toArray()[0]?.count ?? 0
+        : this.prototypeBalanceChoiceCount(game.round_id);
+      if (inputCount !== 0) return { status: "CARD_SKIP_UNAVAILABLE" };
+
+      const recentHistory = this.prototypeRecentCardHistory(game.game_id);
+      const recentIds = new Set(recentHistory);
+      const actCard = game.game_id === "ACT"
+        ? selectPrototypeCard(PROTOTYPE_ACT_CARDS, recentIds)
+        : null;
+      const balanceCard = game.game_id === "BAL"
+        ? selectPrototypeBalanceCard(
+            PROTOTYPE_BAL_CARDS,
+            recentIds,
+            recentHistory[0] ?? null,
+          )
+        : null;
+      const selectedCardId = actCard?.id ?? balanceCard?.id;
+      if (selectedCardId === undefined) throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
+      const deadlineMs = input.serverNowMs + (
+        game.game_id === "BAL"
+          ? PROTOTYPE_BAL_CHOICE_DURATION_MS
+          : PROTOTYPE_ACT_CAPTURE_DURATION_MS
+      );
+      this.recordPrototypeCard(game.game_id, selectedCardId, game.round_number * 2 + 1);
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET prompt_id = ?, prompt_text = ?, option_a = ?, option_b = ?,
+                started_at_ms = ?, deadline_ms = ?, card_skip_used = 1
+          WHERE singleton_id = 1`,
+        selectedCardId,
+        actCard?.prompt ?? null,
+        balanceCard?.optionA ?? null,
+        balanceCard?.optionB ?? null,
+        input.serverNowMs,
+        deadlineMs,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+        game.round_id,
+      );
+      const room = this.readRoom();
+      this.insertDueEvent({
+        eventKind: "PROTOTYPE_ROUND_DEADLINE",
+        scopeType: "PROTOTYPE_ROUND",
+        scopeId: game.round_id,
+        generation: game.round_number,
+        creationServerSeq: room?.server_seq ?? 0,
+        ordinal: 0,
+        dueAtMs: deadlineMs,
+        canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+        payload: { roundId: game.round_id },
+      });
+      this.bumpPrototypeVersion();
+      return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
+    });
+    if (result.status === "OK") {
+      this.writePrototypeMetric("CARD_SKIPPED", result.snapshot);
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
     }
@@ -2613,7 +2705,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     const currentGame = this.prototypeGame();
     if (currentGame.game_id === "ACT") {
-      return this.judgePrototypeActRound(input);
+      return this.observePrototypeJudge(
+        this.judgePrototypeActRound(input),
+        input.serverNowMs,
+      );
     }
     if (currentGame.game_id === "LIAR") {
       return this.judgePrototypeLiarRound(input);
@@ -2634,7 +2729,10 @@ export class RoomDurableObject extends DurableObject<Env> {
           input.systemAuthority === true,
         );
       }
-      return this.judgePrototypeBalanceRound(input, input.systemAuthority === true);
+      return this.observePrototypeJudge(
+        this.judgePrototypeBalanceRound(input, input.systemAuthority === true),
+        input.serverNowMs,
+      );
     }
     type PreparedJudge = {
       readonly roundId: string;
@@ -5251,7 +5349,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     round_number: number;
     round_id: string | null;
     game_id: PrototypeGameId | null;
+    prompt_id: string | null;
     prompt_text: string | null;
+    started_at_ms: number | null;
+    judged_at_ms: number | null;
     option_a: string | null;
     option_b: string | null;
     round_outcome: PrototypeRoundOutcome | null;
@@ -5260,6 +5361,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     judge_model: string | null;
     host_participant_id: string | null;
     photo_reveal_deadline_ms: number | null;
+    card_skip_used: number;
+    metrics_result_emitted: number;
   } {
     const row = this.ctx.storage.sql
       .exec<{
@@ -5267,7 +5370,10 @@ export class RoomDurableObject extends DurableObject<Env> {
         round_number: number;
         round_id: string | null;
         game_id: PrototypeGameId | null;
+        prompt_id: string | null;
         prompt_text: string | null;
+        started_at_ms: number | null;
+        judged_at_ms: number | null;
         option_a: string | null;
         option_b: string | null;
         round_outcome: PrototypeRoundOutcome | null;
@@ -5276,11 +5382,14 @@ export class RoomDurableObject extends DurableObject<Env> {
         judge_model: string | null;
         host_participant_id: string | null;
         photo_reveal_deadline_ms: number | null;
+        card_skip_used: number;
+        metrics_result_emitted: number;
       }>(
-        `SELECT state, round_number, round_id, game_id, prompt_text,
+        `SELECT state, round_number, round_id, game_id, prompt_id, prompt_text,
+                started_at_ms, judged_at_ms,
                 option_a, option_b, round_outcome, deadline_ms,
                 judge_mode, judge_model, host_participant_id,
-                photo_reveal_deadline_ms
+                photo_reveal_deadline_ms, card_skip_used, metrics_result_emitted
            FROM prototype_game WHERE singleton_id = 1`,
       )
       .toArray()[0];
@@ -5304,6 +5413,19 @@ export class RoomDurableObject extends DurableObject<Env> {
           .map((row) => row.participant_id));
     const meRoundEligible = currentRoundRosterIds === null ||
       currentRoundRosterIds.has(participantId);
+    const canSkipCard = game.host_participant_id === participantId &&
+      game.card_skip_used === 0 && game.deadline_ms !== null &&
+      Date.now() < game.deadline_ms && (
+        game.game_id === "ACT" && game.state === "CAPTURING" &&
+          this.ctx.storage.sql
+            .exec<{ count: number }>(
+              "SELECT COUNT(*) AS count FROM prototype_photos WHERE round_id = ?",
+              game.round_id,
+            )
+            .toArray()[0]?.count === 0 ||
+        game.game_id === "BAL" && game.state === "CHOOSING" &&
+          this.prototypeBalanceChoiceCount(game.round_id ?? "") === 0
+      );
     const participants = this.ctx.storage.sql
       .exec<{
         participant_id: string;
@@ -5843,12 +5965,16 @@ export class RoomDurableObject extends DurableObject<Env> {
       balanceJudgeStage: game.game_id === "BAL" && game.state === "JUDGING"
         ? "VERDICT"
         : null,
+      canSkipCard,
       requiredSubmissionCount,
       roundOutcome: game.round_outcome,
       deadlineMs: game.deadline_ms,
       myPhotoConsentAccepted:
         participants.find((row) => row.participant_id === participantId)?.photo_consent_valid === 1,
       photoRevealDeadlineMs: game.photo_reveal_deadline_ms,
+      resultRevealAtMs: game.state === "RESULTS" && game.judged_at_ms !== null
+        ? game.judged_at_ms + 3_000
+        : null,
       minimumPlayers: 1,
       minimumValidAnswers,
       participants: participants.map((row) => ({
@@ -5895,8 +6021,105 @@ export class RoomDurableObject extends DurableObject<Env> {
       : "DETERMINISTIC_MOCK";
   }
 
+  private async observePrototypeJudge(
+    pending: Promise<PrototypeActionResult>,
+    startedAtMs: number,
+  ): Promise<PrototypeActionResult> {
+    const result = await pending;
+    if (result.status === "OK" && result.snapshot.state === "RESULTS") {
+      this.writePrototypeMetric(
+        "JUDGE_FINISHED",
+        result.snapshot,
+        Math.max(0, Date.now() - startedAtMs),
+      );
+    }
+    return result;
+  }
+
+  private writePrototypeMetric(
+    eventName: "ROUND_STARTED" | "CARD_SKIPPED" | "ROUND_COMPLETED" | "JUDGE_FINISHED",
+    snapshot?: PrototypeSnapshot,
+    durationMs = 0,
+  ): void {
+    const dataset = (this.env as Env & {
+      readonly PLAYTEST_METRICS?: AnalyticsEngineDataset;
+    }).PLAYTEST_METRICS;
+    if (dataset === undefined) return;
+    const game = this.prototypeGame();
+    const roundId = game.round_id;
+    const rosterCount = roundId === null ? 0 : this.prototypeRosterCount(roundId);
+    const results = snapshot?.results ?? [];
+    const scoredTotals = results
+      .filter((row) =>
+        (!("submitted" in row) || row.submitted !== false) &&
+        (!("excluded" in row) || row.excluded !== true) &&
+        (!("choiceSubmitted" in row) || row.choiceSubmitted !== false)
+      )
+      .map((row) => "total" in row ? row.total : null)
+      .filter((value): value is number => typeof value === "number");
+    const averageScore = scoredTotals.length === 0
+      ? 0
+      : scoredTotals.reduce((sum, value) => sum + value, 0) / scoredTotals.length;
+    const submittedCount = snapshot?.participants.filter(
+      (participant) => participant.roundEligible && participant.submitted,
+    ).length ?? 0;
+    try {
+      dataset.writeDataPoint({
+        // Ordered v1 contract. Never add room, participant, install, nickname, answer,
+        // photo, IP, or room-code identifiers to this operational dataset.
+        blobs: [
+          "v1",
+          eventName,
+          game.game_id ?? "NONE",
+          game.prompt_id ?? "NONE",
+          game.judge_mode,
+          game.round_outcome ?? "NONE",
+          game.card_skip_used === 1 ? "SKIPPED" : "ORIGINAL",
+        ],
+        doubles: [
+          1,
+          game.round_number,
+          rosterCount,
+          submittedCount,
+          durationMs,
+          averageScore,
+          game.judge_mode === "DETERMINISTIC_MOCK_FALLBACK" ? 1 : 0,
+        ],
+        indexes: [`v1:${eventName}:${game.game_id ?? "NONE"}`],
+      });
+    } catch {
+      // Metrics are observational. A binding or quota failure cannot change play.
+    }
+  }
+
+  private flushPrototypeResultMetric(): void {
+    if ((this.env as Env & { readonly PLAYTEST_METRICS?: AnalyticsEngineDataset })
+      .PLAYTEST_METRICS === undefined) return;
+    const shouldWrite = this.ctx.storage.transactionSync(() => {
+      const game = this.prototypeGame();
+      if (game.state !== "RESULTS" || game.metrics_result_emitted === 1) return false;
+      this.ctx.storage.sql.exec(
+        "UPDATE prototype_game SET metrics_result_emitted = 1 WHERE singleton_id = 1",
+      );
+      return true;
+    });
+    if (!shouldWrite) return;
+    const participantId = this.ctx.storage.sql
+      .exec<{ participant_id: string }>(
+        `SELECT participant_id FROM participants
+          WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+          ORDER BY seat_ordinal LIMIT 1`,
+      )
+      .toArray()[0]?.participant_id;
+    this.writePrototypeMetric(
+      "ROUND_COMPLETED",
+      participantId === undefined ? undefined : this.prototypeSnapshot(participantId) ?? undefined,
+    );
+  }
+
   private async broadcastPrototypeSnapshot(): Promise<void> {
     if (this.env.ENVIRONMENT_MODE !== "development") return;
+    this.flushPrototypeResultMetric();
     for (const socket of this.ctx.getWebSockets()) {
       try {
         const attachment = socket.deserializeAttachment() as

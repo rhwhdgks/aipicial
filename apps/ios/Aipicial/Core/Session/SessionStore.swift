@@ -110,6 +110,10 @@ final class SessionStore: ObservableObject {
         await mutate { try await apiClient.start(game: game, session: $0) }
     }
 
+    func skipCard() async {
+        await mutate { try await apiClient.skipCard(session: $0) }
+    }
+
     func choose(_ side: BalanceSide) async {
         await mutate { try await apiClient.choose(side, session: $0) }
     }

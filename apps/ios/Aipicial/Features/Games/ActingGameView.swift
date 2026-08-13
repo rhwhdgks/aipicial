@@ -35,6 +35,21 @@ struct ActingGameView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
 
+                if snapshot.canSkipCard == true {
+                    HStack {
+                        Text("아무도 사진을 보내기 전 · 이번 판 1회")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("다른 카드") {
+                            clearPhoto()
+                            Task { await store.skipCard() }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(store.isBusy)
+                    }
+                }
+
                 if snapshot.meRoundEligible != true {
                     ContentUnavailableView(
                         "이번 판은 관전해요",
@@ -98,6 +113,9 @@ struct ActingGameView: View {
                   !store.isPhotoUploadUncertain,
                   !isCaptureDeadlineExpired else { return }
             do { try await camera.start() } catch { localError = error.localizedDescription }
+        }
+        .onChange(of: snapshot.prompt) { _, _ in
+            clearPhoto()
         }
         .task(id: captureDeadlineTaskKey) {
             guard let deadlineMs = snapshot.deadlineMs else {

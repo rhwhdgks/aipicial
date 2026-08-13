@@ -192,8 +192,12 @@ export interface PrototypeSnapshot {
   /** Solo BAL rounds are flow practice and never change cumulative scores. */
   readonly balanceIsPractice: boolean;
   readonly balanceJudgeStage: "VERDICT" | null;
+  /** Host-only, one-use card replacement before any round input is accepted. */
+  readonly canSkipCard: boolean;
   readonly myPhotoConsentAccepted: boolean;
   readonly photoRevealDeadlineMs: number | null;
+  /** Shared 3-2-1 reveal boundary. Result payloads remain hidden in clients before this time. */
+  readonly resultRevealAtMs: number | null;
   readonly requiredSubmissionCount: number;
   readonly roundOutcome: PrototypeRoundOutcome | null;
   readonly deadlineMs: number | null;
@@ -215,6 +219,7 @@ export type PrototypeActionResult =
         | "INVALID_STATE"
         | "MIN_PLAYERS"
         | "INVALID_GAME"
+        | "CARD_SKIP_UNAVAILABLE"
         | "INVALID_CHOICE"
         | "INVALID_VOTE"
         | "PHOTO_CONSENT_REQUIRED"

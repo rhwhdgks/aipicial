@@ -21,6 +21,7 @@ enum APIClientError: LocalizedError, Equatable {
         case "INVALID_DISPLAY_NAME": "닉네임은 1~12자로 입력해주세요."
         case "MIN_PLAYERS": "이 게임을 시작할 인원이 부족해요."
         case "INVALID_GAME": "지원하지 않는 게임이에요."
+        case "CARD_SKIP_UNAVAILABLE": "아무도 입력하기 전 방장이 판당 한 번만 카드를 넘길 수 있어요."
         case "INVALID_CHOICE": "A 또는 B를 골라주세요."
         case "INVALID_ANSWER": "답변은 줄바꿈과 URL 없이 정해진 길이로 써주세요."
         case "UNAUTHORIZED": "세션이 만료됐어요. 이름을 입력해 다시 들어가주세요."
@@ -79,6 +80,10 @@ final class APIClient {
 
     func start(game: GameID, session: RoomSession) async throws -> RoomSnapshot {
         try await action("start", body: StartBody(gameId: game), session: session)
+    }
+
+    func skipCard(session: RoomSession) async throws -> RoomSnapshot {
+        try await action("skip-card", body: EmptyBody(), session: session)
     }
 
     func setRhythmReady(_ ready: Bool, session: RoomSession) async throws -> RoomSnapshot {

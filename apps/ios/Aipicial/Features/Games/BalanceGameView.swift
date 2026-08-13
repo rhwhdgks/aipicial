@@ -76,6 +76,20 @@ struct BalanceGameView: View {
         Text("선택은 변론이 끝날 때까지 비공개예요. 같은 쪽을 골라도 각자 의견을 AI 점수순으로 공개해요.")
             .foregroundStyle(.secondary)
 
+        if snapshot.canSkipCard == true {
+            HStack {
+                Text("아무도 고르기 전 · 이번 판 1회")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("다른 카드") {
+                    Task { await store.skipCard() }
+                }
+                .buttonStyle(.bordered)
+                .disabled(store.isBusy)
+            }
+        }
+
         choiceButton(side: .a, text: snapshot.optionA ?? "A")
         choiceButton(side: .b, text: snapshot.optionB ?? "B")
 

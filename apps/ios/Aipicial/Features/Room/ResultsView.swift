@@ -7,61 +7,70 @@ struct ResultsView: View {
     let snapshot: RoomSnapshot
     @State private var confirmsEndParty = false
     @State private var rhythmResultAudio: RhythmAudioEngine?
+    @State private var revealNowMs: Int64 = 0
+    @State private var lastRevealCue = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                resultHeader
+            if isResultRevealPending {
+                resultRevealView
+                    .padding(20)
+                    .frame(maxWidth: .infinity, minHeight: 520)
+            } else {
+                VStack(alignment: .leading, spacing: 18) {
+                    resultHeader
 
-                if snapshot.gameId != .rhythm, snapshot.state == .results {
-                    JudgeModeBadge(mode: snapshot.judgeMode, roundOutcome: snapshot.roundOutcome)
-                }
-
-                if snapshot.state == .results {
-                    roundResults
-                }
-
-                if isPracticeRound {
-                    Label("연습판은 누적 점수에 반영되지 않아요.", systemImage: "figure.play")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-                } else {
-                    Text(snapshot.state == .finalResults ? "최종 순위" : "누적 순위")
-                        .font(.title2.bold())
-                    standings
-                }
-
-                if snapshot.state == .finalResults {
-                    Button("새 게임 시작하기") {
-                        Task { await store.createNextRoom() }
+                    if snapshot.gameId != .rhythm, snapshot.state == .results {
+                        JudgeModeBadge(mode: snapshot.judgeMode, roundOutcome: snapshot.roundOutcome)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(store.isBusy)
-                } else if snapshot.me?.isHost == true {
-                    if let game = snapshot.gameId, GameID.activeCases.contains(game) {
-                        Button("같은 게임 한 판 더") {
-                            Task { await store.start(game) }
+
+                    if snapshot.state == .results {
+                        roundResults
+                    }
+
+                    if isPracticeRound {
+                        Label("연습판은 누적 점수에 반영되지 않아요.", systemImage: "figure.play")
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                    } else {
+                        Text(snapshot.state == .finalResults ? "최종 순위" : "누적 순위")
+                            .font(.title2.bold())
+                        standings
+                    }
+
+                    if snapshot.state == .finalResults {
+                        Button("새 게임 시작하기") {
+                            Task { await store.createNextRoom() }
                         }
                         .buttonStyle(.borderedProminent)
+                        .disabled(store.isBusy)
+                    } else if snapshot.me?.isHost == true {
+                        if let game = snapshot.gameId, GameID.activeCases.contains(game) {
+                            Button("같은 게임 한 판 더") {
+                                Task { await store.start(game) }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        Button("다른 게임 고르기") {
+                            Task { await store.returnToLobby() }
+                        }
+                        .buttonStyle(.bordered)
+                        Button("게임 끝내기") {
+                            confirmsEndParty = true
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
+                    } else if snapshot.state == .results {
+                        Text("방장이 다음 게임을 준비하고 있어요.")
+                            .foregroundStyle(.secondary)
                     }
-                    Button("다른 게임 고르기") {
-                        Task { await store.returnToLobby() }
-                    }
-                    .buttonStyle(.bordered)
-                    Button("게임 끝내기") {
-                        confirmsEndParty = true
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                } else if snapshot.state == .results {
-                    Text("방장이 다음 게임을 준비하고 있어요.")
-                        .foregroundStyle(.secondary)
                 }
+                .padding(20)
             }
-            .padding(20)
         }
         .confirmationDialog(
             "지금 게임을 끝내고 최종 순위를 확정할까요?",
@@ -82,10 +91,139 @@ struct ResultsView: View {
                 snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? .warning : .error
             )
         }
+        .task(id: resultRevealTaskKey) {
+            revealNowMs = store.serverNowMs()
+            lastRevealCue = ""
+            guard isRevealableRound else { return }
+            let audio = RhythmAudioEngine()
+            rhythmResultAudio = audio
+            while !Task.isCancelled && isResultRevealPending {
+                revealNowMs = store.serverNowMs()
+                let cue = resultRevealCue
+                if cue != lastRevealCue {
+                    lastRevealCue = cue
+                    if !reduceMotion {
+                        let finalCue = cue == "done"
+                        audio.scheduleBeat(
+                            atServerMs: store.serverNowMs(),
+                            serverClockOffsetMs: store.serverClockOffsetMs,
+                            accent: finalCue
+                        )
+                        if finalCue {
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        } else {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            revealNowMs = store.serverNowMs()
+            if lastRevealCue != "done", !reduceMotion {
+                lastRevealCue = "done"
+                audio.scheduleBeat(
+                    atServerMs: store.serverNowMs(),
+                    serverClockOffsetMs: store.serverClockOffsetMs,
+                    accent: true
+                )
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+        }
         .onDisappear {
             rhythmResultAudio?.stop()
             rhythmResultAudio = nil
         }
+    }
+
+    private struct RevealGroup {
+        let total: Int
+        let rows: [GameResult]
+    }
+
+    private var isRevealableRound: Bool {
+        guard snapshot.state == .results, snapshot.resultRevealAtMs != nil else { return false }
+        if snapshot.gameId == .acting { return snapshot.roundOutcome == "SCORED" }
+        if snapshot.gameId == .balance {
+            return ["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE", "BAL_UNANIMOUS"]
+                .contains(snapshot.roundOutcome ?? "")
+        }
+        return false
+    }
+
+    private var revealGroups: [RevealGroup] {
+        let rows = snapshot.results
+            .filter {
+                $0.total != nil && $0.submitted != false && $0.excluded != true &&
+                    $0.choiceSubmitted != false
+            }
+            .sorted { ($0.total ?? 0) < ($1.total ?? 0) }
+        var groups: [RevealGroup] = []
+        for row in rows {
+            let total = row.total ?? 0
+            if let last = groups.last, last.total == total {
+                groups[groups.count - 1] = RevealGroup(total: total, rows: last.rows + [row])
+            } else {
+                groups.append(RevealGroup(total: total, rows: [row]))
+            }
+        }
+        return groups
+    }
+
+    private var effectiveRevealNowMs: Int64 {
+        revealNowMs == 0 ? store.serverNowMs() : revealNowMs
+    }
+
+    private var resultRevealIndex: Int {
+        guard let revealAt = snapshot.resultRevealAtMs else { return Int.max }
+        return Int(max(0, effectiveRevealNowMs - revealAt) / 450)
+    }
+
+    private var isResultRevealPending: Bool {
+        guard isRevealableRound, let revealAt = snapshot.resultRevealAtMs else { return false }
+        if effectiveRevealNowMs < revealAt { return true }
+        return !reduceMotion && resultRevealIndex < revealGroups.count
+    }
+
+    private var resultRevealCue: String {
+        guard isRevealableRound, let revealAt = snapshot.resultRevealAtMs else { return "done" }
+        if effectiveRevealNowMs < revealAt {
+            return "count:\(max(1, Int(ceil(Double(revealAt - effectiveRevealNowMs) / 1_000))))"
+        }
+        return resultRevealIndex < revealGroups.count ? "rank:\(resultRevealIndex)" : "done"
+    }
+
+    private var resultRevealTaskKey: String {
+        "\(snapshot.roundId ?? "none"):\(snapshot.resultRevealAtMs ?? 0)"
+    }
+
+    @ViewBuilder
+    private var resultRevealView: some View {
+        VStack(spacing: 18) {
+            if let revealAt = snapshot.resultRevealAtMs, effectiveRevealNowMs < revealAt {
+                Text("AI피셜 결과 공개")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                Text("\(max(1, Int(ceil(Double(revealAt - effectiveRevealNowMs) / 1_000))))")
+                    .font(.system(size: 112, weight: .black, design: .rounded))
+                    .foregroundStyle(.pink)
+                    .contentTransition(.numericText())
+                Text("모두 같은 순간에 결과를 봅니다.")
+                    .foregroundStyle(.secondary)
+            } else if resultRevealIndex < revealGroups.count {
+                let group = revealGroups[resultRevealIndex]
+                Text("낮은 점수부터 공개")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                Text(group.rows.map(\.displayName).joined(separator: " · "))
+                    .font(.largeTitle.bold())
+                    .multilineTextAlignment(.center)
+                Text("AI 평가 \(group.total)/100")
+                    .font(.title2.bold())
+                    .foregroundStyle(.yellow)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .multilineTextAlignment(.center)
     }
 
     @ViewBuilder

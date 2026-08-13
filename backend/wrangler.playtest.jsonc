@@ -14,6 +14,12 @@
       "bucket_name": "aipicial-playtest-photos"
     }
   ],
+  "analytics_engine_datasets": [
+    {
+      "binding": "PLAYTEST_METRICS",
+      "dataset": "aipicial_playtest_round_metrics_v1"
+    }
+  ],
   "vars": {
     "ENVIRONMENT_MODE": "development",
     "PROTOTYPE_JUDGE_MODE": "gemini",

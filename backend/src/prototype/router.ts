@@ -159,7 +159,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|liar-vote|liar-guess|photo-consent|photo|rhythm-ready|rhythm-tap|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
+  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|skip-card|choice|answer|liar-vote|liar-guess|photo-consent|photo|rhythm-ready|rhythm-tap|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
   const photoMatch = /^\/dev\/api\/rooms\/([^/]+)\/photos\/([^/]+)$/u.exec(url.pathname);
   if (actionMatch === null && photoMatch === null) return json({ error: "NOT_FOUND" }, 404);
   const roomCode = normalizePrototypeCode((actionMatch ?? photoMatch)![1]!);
@@ -240,6 +240,11 @@ export async function handlePrototypeRequest(
         participantId: auth.participantId,
         serverNowMs: Date.now(),
         gameId,
+      });
+    } else if (action === "skip-card") {
+      result = await room.skipPrototypeCard({
+        participantId: auth.participantId,
+        serverNowMs: Date.now(),
       });
     } else if (action === "rhythm-ready") {
       const body = await bodyObject(request);

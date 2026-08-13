@@ -149,8 +149,12 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     // Optional while older playtest Workers drain; the server always emits this in new snapshots.
     let balanceIsPractice: Bool?
     let balanceJudgeStage: String?
+    // Optional while an older playtest Worker drains.
+    let canSkipCard: Bool?
     let myPhotoConsentAccepted: Bool
     let photoRevealDeadlineMs: Int64?
+    // Optional while an older playtest Worker drains.
+    let resultRevealAtMs: Int64?
     let requiredSubmissionCount: Int
     let roundOutcome: String?
     let deadlineMs: Int64?

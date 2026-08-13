@@ -63,7 +63,7 @@ async function join(
 
 async function action(
   participant: JoinPayload,
-  name: "start" | "choice" | "answer" | "liar-vote" | "liar-guess" | "photo-consent" | "rhythm-ready" | "rhythm-tap" | "judge" | "lobby" | "end" | "leave",
+  name: "start" | "skip-card" | "choice" | "answer" | "liar-vote" | "liar-guess" | "photo-consent" | "rhythm-ready" | "rhythm-tap" | "judge" | "lobby" | "end" | "leave",
   body: Record<string, unknown> = {},
 ) {
   return api(`/dev/api/rooms/${participant.roomCode}/${name}`, {
@@ -171,6 +171,12 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("rows.every(function(p){return p.totalStars===0})");
     expect(html).toContain("choiceMissing=r.choiceSubmitted===false");
     expect(html).toContain("선택 미제출 · 0");
+    expect(html).toContain("아무도 고르기 전 · 이번 판 1회");
+    expect(html).toContain("아무도 사진을 보내기 전 · 이번 판 1회");
+    expect(html).toContain("action('skip-card'");
+    expect(html).toContain("function resultRevealState(s)");
+    expect(html).toContain("낮은 점수부터 공개");
+    expect(html).toContain("resultRevealAtMs");
     expect(html).not.toContain("AI 반론 돌파");
     expect(html).not.toContain("<strong>딸기당근수박참외메론</strong>");
     expect(html).not.toContain('data-game="RHY"');
@@ -268,6 +274,60 @@ describe("browser multiplayer prototype", () => {
     }
     const act = await start("ACT");
     expect(act?.status).toBe(200);
+  });
+
+  it("lets only the host replace one untouched ACT or BAL card per round", async () => {
+    const balanceHost = await create("카드교체방장");
+    const balanceGuest = await join(balanceHost.roomCode, "카드교체손님");
+    const balanceStarted = await action(balanceHost, "start", { gameId: "BAL" });
+    expect(balanceStarted.body.canSkipCard).toBe(true);
+    expect((await action(balanceGuest, "skip-card")).body).toEqual({ error: "NOT_HOST" });
+    const originalBalance = [balanceStarted.body.optionA, balanceStarted.body.optionB];
+    const beforeSkipMs = Date.now();
+    const balanceSkipped = await action(balanceHost, "skip-card");
+    expect(balanceSkipped.body.canSkipCard).toBe(false);
+    expect([balanceSkipped.body.optionA, balanceSkipped.body.optionB]).not.toEqual(originalBalance);
+    expect(balanceSkipped.body.deadlineMs).toBeGreaterThanOrEqual(beforeSkipMs + 10_000);
+    expect((await action(balanceHost, "skip-card")).body).toEqual({
+      error: "CARD_SKIP_UNAVAILABLE",
+    });
+    const balanceRoom = prototypeRoomHandle(env as Env, balanceHost.roomCode);
+    await runInDurableObject(balanceRoom, async (_instance, state) => {
+      const cards = state.storage.sql
+        .exec<{ card_id: string; served_round_number: number }>(
+          `SELECT card_id, served_round_number FROM prototype_recent_cards
+            WHERE game_id = 'BAL' ORDER BY served_round_number`,
+        )
+        .toArray();
+      expect(cards).toHaveLength(2);
+      expect(cards.map((row) => row.served_round_number)).toEqual([2, 3]);
+    });
+
+    const actHost = await create("연기카드교체");
+    const actStarted = await action(actHost, "start", { gameId: "ACT" });
+    expect(actStarted.body.canSkipCard).toBe(true);
+    const actSkipped = await action(actHost, "skip-card");
+    expect(actSkipped.body.prompt).not.toBe(actStarted.body.prompt);
+    expect(actSkipped.body.canSkipCard).toBe(false);
+    expect((await action(actHost, "skip-card")).body).toEqual({
+      error: "CARD_SKIP_UNAVAILABLE",
+    });
+
+    const lockedBalanceHost = await create("선택후교체방장");
+    const lockedBalanceGuest = await join(lockedBalanceHost.roomCode, "선택후교체손님");
+    await action(lockedBalanceHost, "start", { gameId: "BAL" });
+    await action(lockedBalanceGuest, "choice", { side: "A" });
+    expect((await action(lockedBalanceHost, "skip-card")).body).toEqual({
+      error: "CARD_SKIP_UNAVAILABLE",
+    });
+
+    const lockedActHost = await create("사진후교체방장");
+    await action(lockedActHost, "start", { gameId: "ACT" });
+    await action(lockedActHost, "photo-consent", { accepted: true });
+    expect((await uploadPhoto(lockedActHost)).response.status).toBe(200);
+    expect((await action(lockedActHost, "skip-card")).body).toEqual({
+      error: "CARD_SKIP_UNAVAILABLE",
+    });
   });
 
   it("runs a server-authoritative multiplayer rhythm turn and deducts the first failure", async () => {
@@ -739,6 +799,7 @@ describe("browser multiplayer prototype", () => {
     expect(judged.response.status).toBe(200);
     expect(judged.body.state).toBe("RESULTS");
     expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(judged.body.roundOutcome);
+    expect(judged.body.resultRevealAtMs).toEqual(expect.any(Number));
     expect(judged.body.balanceAverageScoreA).toEqual(expect.any(Number));
     expect(judged.body.balanceAverageScoreB).toEqual(expect.any(Number));
     expect(judged.body.balanceIsPractice).toBe(false);
@@ -1301,6 +1362,8 @@ describe("browser multiplayer prototype", () => {
       judgeMode: "DETERMINISTIC_MOCK",
     });
     expect(judged.body.photoRevealDeadlineMs).toEqual(expect.any(Number));
+    expect(judged.body.resultRevealAtMs).toEqual(expect.any(Number));
+    expect(judged.body.photoRevealDeadlineMs - judged.body.resultRevealAtMs).toBe(12_000);
     expect(judged.body.results).toHaveLength(3);
     expect(judged.body.results[0]).toMatchObject({
       gameId: "ACT",
@@ -1384,7 +1447,7 @@ describe("browser multiplayer prototype", () => {
         .exec<{ name: string }>("PRAGMA table_info(prototype_act_results)")
         .toArray()
         .map((column) => column.name);
-      expect(schemaVersion).toBe(11);
+      expect(schemaVersion).toBe(12);
       expect(actResultColumns).toEqual(expect.arrayContaining(["submitted", "result_reason"]));
     });
   });
@@ -1421,7 +1484,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(11);
+        .toArray()[0]?.schema_version).toBe(12);
       expect(state.storage.sql
         .exec<{ submitted: number; result_reason: string }>(
           `SELECT submitted, result_reason FROM prototype_act_results

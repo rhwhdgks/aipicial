@@ -92,7 +92,9 @@ const SCHEMA_STATEMENTS = [
     judge_mode TEXT NOT NULL DEFAULT 'DETERMINISTIC_MOCK',
     judge_model TEXT,
     host_participant_id TEXT,
-    photo_reveal_deadline_ms INTEGER
+    photo_reveal_deadline_ms INTEGER,
+    card_skip_used INTEGER NOT NULL DEFAULT 0 CHECK (card_skip_used IN (0, 1)),
+    metrics_result_emitted INTEGER NOT NULL DEFAULT 0 CHECK (metrics_result_emitted IN (0, 1))
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_recent_cards (
     game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL')),
@@ -309,6 +311,16 @@ export function initializeRoomSchema(sql: SqlStorage): void {
   if (!prototypeColumns.has("photo_reveal_deadline_ms")) {
     sql.exec("ALTER TABLE prototype_game ADD COLUMN photo_reveal_deadline_ms INTEGER");
   }
+  if (!prototypeColumns.has("card_skip_used")) {
+    sql.exec(
+      "ALTER TABLE prototype_game ADD COLUMN card_skip_used INTEGER NOT NULL DEFAULT 0 CHECK (card_skip_used IN (0, 1))",
+    );
+  }
+  if (!prototypeColumns.has("metrics_result_emitted")) {
+    sql.exec(
+      "ALTER TABLE prototype_game ADD COLUMN metrics_result_emitted INTEGER NOT NULL DEFAULT 0 CHECK (metrics_result_emitted IN (0, 1))",
+    );
+  }
   const addedHostParticipantId = !prototypeColumns.has("host_participant_id");
   if (addedHostParticipantId) {
     sql.exec("ALTER TABLE prototype_game ADD COLUMN host_participant_id TEXT");
@@ -389,8 +401,8 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .toArray();
   let schemaVersion = rows[0]?.schema_version;
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (11)");
-    schemaVersion = 11;
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (12)");
+    schemaVersion = 12;
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
@@ -492,7 +504,11 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 11");
     schemaVersion = 11;
   }
-  if (schemaVersion !== 11) {
+  if (schemaVersion === 11) {
+    sql.exec("UPDATE schema_meta SET schema_version = 12");
+    schemaVersion = 12;
+  }
+  if (schemaVersion !== 12) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 
