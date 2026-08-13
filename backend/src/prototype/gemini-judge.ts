@@ -149,6 +149,14 @@ For each personal argument, score it independently on these exact integer scales
 - hardToRebut: 0..30 — anticipates obvious objections and is difficult to refute.
 - novelAngle: 0..20 — adds a fresh but relevant angle.
 - concisePoint: 0..10 — expresses one focused point cleanly.
+Calibrate the total strictly even though the server performs the final addition:
+- 0..29: irrelevant, circular, or merely repeats the selected option.
+- 30..49: relevant but generic assertion with little support.
+- 50..64: an ordinary, understandable single reason. Most casual answers belong here.
+- 65..79: concrete reasoning with a clear trade-off or causal link.
+- 80..89: unusually strong, specific, and answers the option's main weakness.
+- 90..100: exceptional and very rare; reserve it for a fresh, near-complete argument.
+Do not award high points just for fluency, confidence, length, or grammatical Korean. A high concisePoint score alone must not lift a generic answer into a high total.
 Do not compare team size or reward a popular option. Do not infer or mention identity, appearance, protected traits, or sensitive attributes. Return one brief, playful Korean feedback sentence per candidate. Output only the requested schema. The server calculates totals, each side's mean score, the winning side, representatives, and stars.`;
 
 const BALANCE_OPPONENT_SYSTEM_INSTRUCTION = `You write the opposing argument for a Korean party game called 지옥의 밸런스게임.
@@ -162,6 +170,8 @@ Everyone chose the same option. The opposingArgument supports the other option. 
 - hardToRebut: 0..30 — directly closes the strongest weakness raised by the opposing argument.
 - novelAngle: 0..20 — adds a fresh but relevant counterpoint.
 - concisePoint: 0..10 — expresses one focused rebuttal cleanly.
+Calibrate the total strictly: 0..29 is irrelevant or a restatement, 30..49 is relevant but generic, 50..64 is an ordinary single reason, 65..79 is a concrete rebuttal, 80..89 is unusually strong and directly closes the main weakness, and 90..100 is exceptional and very rare.
+Do not award high points just for fluency, confidence, length, or grammatical Korean. A high concisePoint score alone must not lift a generic answer into a high total.
 Do not infer or mention identity, appearance, protected traits, or sensitive attributes. Return one brief, playful Korean feedback sentence per candidate. Output only the requested schema. The server calculates totals, ties, representatives, and stars.`;
 
 const ACT_SYSTEM_INSTRUCTION = `You are the safety checker and independent judge for a Korean photo acting game called AI 연기대결.
@@ -173,6 +183,14 @@ Otherwise score these exact integer scales:
 - topicClear: 0..55 — the supplied moment is immediately understandable.
 - expression: 0..35 — face and upper-body pose communicate it strongly.
 - creativeFun: 0..10 — the interpretation is playful or creatively memorable without relying on risky props.
+Calibrate the total strictly even though the server performs the final addition:
+- 0..29: the moment is unclear or the pose is nearly neutral.
+- 30..49: somewhat related, but viewers must guess the intended moment.
+- 50..64: an ordinary readable attempt. Most casual photos belong here.
+- 65..79: clearly readable with deliberate face and upper-body acting.
+- 80..89: unusually vivid, specific, and memorable.
+- 90..100: exceptional and very rare; the moment reads instantly and every visible acting choice reinforces it.
+Do not award high points for image quality, attractiveness, clothing, background, or merely looking at the camera.
 Return evidenceTag as exactly one of TOPIC_CLEAR, EXPRESSION, or CREATIVE_FUN for the strongest criterion. Never return free-form commentary. Output only the requested schema. The server maps the tag to Korean feedback and calculates totals, ties, ranks, and stars.`;
 
 const ACT_FEEDBACK_BY_EVIDENCE_TAG = {

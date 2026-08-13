@@ -175,9 +175,9 @@ function prototypeScore(answer: string): {
 
 function prototypeActScore(seed: string, participantId: string): PrototypeActJudgeScore {
   const hash = prototypeHash(`${seed}:${participantId}`);
-  const topicClear = 30 + (hash % 26);
-  const expression = 18 + ((hash >>> 6) % 18);
-  const creativeFun = 4 + ((hash >>> 12) % 7);
+  const topicClear = 18 + (hash % 27);
+  const expression = 9 + ((hash >>> 6) % 20);
+  const creativeFun = 1 + ((hash >>> 12) % 7);
   const weighted = [
     { value: topicClear / 55, feedback: "주제의 순간이 한눈에 들어왔어요." },
     { value: expression / 35, feedback: "표정과 포즈가 장면을 또렷하게 살렸어요." },
@@ -197,11 +197,11 @@ function prototypeBalanceScore(argument: string): PrototypeBalancePersonalScore 
   readonly total: number;
 } {
   const hash = prototypeHash(argument);
-  const persuasive = 20 + (hash % 21);
-  const hardToRebut = 15 + ((hash >>> 5) % 16);
-  const novelAngle = 8 + ((hash >>> 10) % 13);
+  const persuasive = 14 + (hash % 21);
+  const hardToRebut = 8 + ((hash >>> 5) % 17);
+  const novelAngle = 2 + ((hash >>> 10) % 13);
   const length = [...argument].length;
-  const concisePoint = length <= 30 ? 10 : length <= 45 ? 8 : 6;
+  const concisePoint = length <= 30 ? 7 : length <= 45 ? 5 : 3;
   const total = persuasive + hardToRebut + novelAngle + concisePoint;
   const weighted = [
     { value: persuasive / 40, feedback: "설득력 있는 논리가 돋보였어요." },

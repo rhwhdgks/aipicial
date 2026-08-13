@@ -165,6 +165,8 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).not.toContain("teamViewAB");
     expect(requestBody).not.toContain("teamViewBA");
     expect(requestBody).not.toContain("teamScoresAB");
+    expect(requestBody).toContain("Most casual answers belong here");
+    expect(requestBody).toContain("90..100: exceptional and very rare");
   });
 
   it("accepts a normal balance judgment with one submitted candidate", async () => {
@@ -303,6 +305,8 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain('"image/jpeg"');
     expect(requestBody).toContain('"responseJsonSchema"');
     expect(requestBody).not.toContain("attractiveness score");
+    expect(requestBody).toContain("Most casual photos belong here");
+    expect(requestBody).toContain("90..100: exceptional and very rare");
     const schema = (JSON.parse(requestBody) as any).generationConfig.responseJsonSchema;
     expect(schema.properties.evidenceTag.enum).toEqual([
       "TOPIC_CLEAR",

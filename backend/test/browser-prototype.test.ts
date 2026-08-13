@@ -757,6 +757,7 @@ describe("browser multiplayer prototype", () => {
       .not.toHaveLength(0);
     expect(judged.body.results.filter((row: any) => row.side === "B" && row.isRepresentative))
       .not.toHaveLength(0);
+    expect(judged.body.results.every((row: any) => row.total <= 79)).toBe(true);
     const average = (side: "A" | "B") => {
       const rows = judged.body.results.filter((row: any) => row.side === side);
       return Math.round(
@@ -1310,6 +1311,7 @@ describe("browser multiplayer prototype", () => {
       photoAvailable: true,
       excluded: false,
     });
+    expect(judged.body.results.every((row: any) => row.total <= 79)).toBe(true);
 
     const photoResponse = await exports.default.fetch(
       `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
