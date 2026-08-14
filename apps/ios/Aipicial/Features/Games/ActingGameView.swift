@@ -82,28 +82,15 @@ struct ActingGameView: View {
                         label: "촬영"
                     )
 
-                    if snapshot.meRoundEligible == true, snapshot.me?.isHost == true {
-                        let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
-                        let complete = submitted >= snapshot.requiredSubmissionCount
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(
-                                complete
-                                    ? "모든 사진이 도착했어요."
-                                    : "전원 촬영 또는 제한시간 종료 후 자동으로 진행해요."
-                            )
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            Button(
-                                snapshot.requiredSubmissionCount == 1
-                                    ? "연습 결과 보기"
-                                    : "AI피셜 결과 공개"
-                            ) {
-                                Task { await store.judge() }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(store.isBusy || !complete)
-                        }
-                    }
+                    let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
+                    let complete = submitted >= snapshot.requiredSubmissionCount
+                    Text(
+                        complete
+                            ? "모든 사진이 도착해 자동 판정을 시작해요."
+                            : "전원 촬영 시 바로 판정하고, 미제출이 있으면 제한시간 종료 후 진행해요."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
             }
             .padding(20)

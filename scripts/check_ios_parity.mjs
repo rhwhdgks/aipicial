@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const [configText, models, lobby, browser, apiClient, sessionStore, actingView, resultsView, cameraController, infoPlist] = await Promise.all([
+const [configText, models, lobby, browser, apiClient, sessionStore, actingView, balanceView, resultsView, cameraController, infoPlist] = await Promise.all([
   readFile(new URL("backend/wrangler.playtest.jsonc", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Core/Models/PrototypeModels.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Room/LobbyView.swift", root), "utf8"),
@@ -9,6 +9,7 @@ const [configText, models, lobby, browser, apiClient, sessionStore, actingView, 
   readFile(new URL("apps/ios/Aipicial/Core/Networking/APIClient.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Core/Session/SessionStore.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Games/ActingGameView.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Features/Games/BalanceGameView.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Room/ResultsView.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Games/CameraController.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Resources/Info.plist", root), "utf8"),
@@ -80,6 +81,10 @@ const photoParityChecks = [
   [!infoPlist.includes("NSPhotoLibraryUsageDescription"), "IOS_PHOTO_LIBRARY_PERMISSION_PRESENT"],
   [browser.includes("facingMode:{exact:'user'}"), "BROWSER_ACT_FRONT_CAMERA_NOT_PINNED"],
   [!browser.includes('type="file"') && !browser.includes("switchCamera"), "BROWSER_ACT_ALTERNATE_PHOTO_SOURCE_PRESENT"],
+  [actingView.includes("모든 사진이 도착해 자동 판정을 시작해요."), "IOS_ACT_AUTO_JUDGE_COPY_MISSING"],
+  [!actingView.includes("store.judge()"), "IOS_ACT_MANUAL_JUDGE_CONTROL_PRESENT"],
+  [balanceView.includes("모든 답변이 도착해 자동 판정을 시작해요."), "IOS_BAL_AUTO_JUDGE_COPY_MISSING"],
+  [!balanceView.includes("store.judge()"), "IOS_BAL_MANUAL_JUDGE_CONTROL_PRESENT"],
 ];
 for (const [passed, error] of photoParityChecks) {
   if (!passed) throw new Error(error);

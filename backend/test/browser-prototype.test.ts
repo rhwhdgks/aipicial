@@ -76,6 +76,12 @@ async function action(
   });
 }
 
+async function roomSnapshot(participant: JoinPayload) {
+  return api(`/dev/api/rooms/${participant.roomCode}/snapshot`, {
+    headers: { Authorization: `Bearer ${participant.token}` },
+  });
+}
+
 const tinyJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
 async function uploadPhoto(participant: JoinPayload) {
@@ -238,6 +244,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("로컬 비공개 저장소");
     expect(html).toContain("실제 소품을 사용하지 말고 얼굴·손·상반신 연기만으로 표현하세요.");
     expect(html).not.toContain("위험한 소품은 넣지 마세요");
+    expect(html).toContain("모든 사진이 도착해 자동 판정을 시작해요.");
+    expect(html).toContain("모든 답변이 도착해 자동 판정을 시작해요.");
 
     expect(html).toContain("function captureDeadlinePassed()");
     expect(html).toContain("사진 제출 시간이 끝났어요");
@@ -886,7 +894,7 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
-  it("plays a complete three-person mock-judged balance trial", async () => {
+  it("automatically judges a three-person balance trial when the final answer arrives", async () => {
     const host = await create("재판장");
     const second = await join(host.roomCode, "에이팀");
     const third = await join(host.roomCode, "비팀");
@@ -924,17 +932,20 @@ describe("browser multiplayer prototype", () => {
       afterArgumentsMs + 30_000,
     );
 
+    let finalSubmission: any;
     for (const [participant, answer] of [
       [host, "절대 꺼지지 않으면 위급할 때 연락 수단만큼은 보장된다"],
       [second, "핵심 기능이 살아 있으면 충전기를 찾아다닐 필요가 없다"],
       [third, "기능을 전부 쓰는 편익이 무게의 불편보다 훨씬 크다"],
     ] as const) {
       const submitted = await action(participant, "answer", { answer });
+      finalSubmission = submitted;
       expect(submitted.response.status).toBe(200);
       expect(JSON.stringify(submitted.body)).not.toContain(answer);
     }
+    expect(finalSubmission.body.deadlineMs).toBeLessThanOrEqual(Date.now());
 
-    const judged = await action(host, "judge");
+    const judged = await roomSnapshot(host);
     expect(judged.response.status).toBe(200);
     expect(judged.body.state).toBe("RESULTS");
     expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(judged.body.roundOutcome);
@@ -1007,7 +1018,7 @@ describe("browser multiplayer prototype", () => {
       .response.status).toBe(200);
     expect((await action(second, "answer", { answer: "B는 오래 쓸수록 이득이 더 커진다" }))
       .response.status).toBe(200);
-    const judged = await action(host, "judge");
+    const judged = await roomSnapshot(host);
 
     expect(judged.response.status).toBe(200);
     expect(judged.body.state).toBe("RESULTS");
@@ -1036,7 +1047,7 @@ describe("browser multiplayer prototype", () => {
     expect((await action(second, "choice", { side: "B" })).body.state).toBe("ANSWERING");
     await action(host, "answer", { answer: "A는 매일 바로 쓸 수 있어서 좋다" });
     await action(second, "answer", { answer: "B는 오래 쓸수록 이득이 더 커진다" });
-    const awarded = await action(host, "judge");
+    const awarded = await roomSnapshot(host);
     expect(awarded.body.standings.map((row: any) => row.participantId)).toEqual(
       expect.arrayContaining([host.participantId, second.participantId]),
     );
@@ -1130,7 +1141,7 @@ describe("browser multiplayer prototype", () => {
     const sameArgument = "매일의 작은 이득도 일 년의 큰 이득도 결국 확실성이 중요하다";
     await action(host, "answer", { answer: sameArgument });
     await action(second, "answer", { answer: sameArgument });
-    const judged = await action(host, "judge");
+    const judged = await roomSnapshot(host);
 
     expect(judged.body).toMatchObject({
       state: "RESULTS",
@@ -1506,7 +1517,7 @@ describe("browser multiplayer prototype", () => {
     }
   });
 
-  it("uploads, judges, privately reveals, and deletes an ACT photo round", async () => {
+  it("automatically judges, privately reveals, and deletes ACT after the final photo", async () => {
     const host = await create("연기방장");
     const second = await join(host.roomCode, "연기둘째");
     const third = await join(host.roomCode, "연기셋째");
@@ -1538,19 +1549,22 @@ describe("browser multiplayer prototype", () => {
     expect(withoutConsent.response.status).toBe(400);
     expect(withoutConsent.body).toEqual({ error: "PHOTO_CONSENT_REQUIRED" });
 
+    let finalUpload: any;
     for (const participant of [host, second, third]) {
       const consented = await action(participant, "photo-consent", { accepted: true });
       expect(consented.response.status).toBe(200);
       expect(consented.body.myPhotoConsentAccepted).toBe(true);
       const uploaded = await uploadPhoto(participant);
+      finalUpload = uploaded;
       expect(uploaded.response.status).toBe(200);
       expect(uploaded.body.state).toBe("CAPTURING");
     }
+    expect(finalUpload.body.deadlineMs).toBeLessThanOrEqual(Date.now());
     const duplicate = await uploadPhoto(host);
     expect(duplicate.response.status).toBe(400);
-    expect(duplicate.body).toEqual({ error: "ALREADY_SUBMITTED" });
+    expect(duplicate.body).toEqual({ error: "INVALID_STATE" });
 
-    const judged = await action(host, "judge");
+    const judged = await roomSnapshot(host);
     expect(judged.response.status).toBe(200);
     expect(judged.body).toMatchObject({
       state: "RESULTS",
@@ -1924,7 +1938,7 @@ describe("browser multiplayer prototype", () => {
     const second = await join(host.roomCode, "제출상태둘째");
     const third = await join(host.roomCode, "제출상태셋째");
     const leaver = await join(host.roomCode, "제출상태퇴장");
-    const players = [host, second, third, leaver];
+    const players = [host, second, leaver];
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
     for (const participant of players) {
@@ -1933,6 +1947,9 @@ describe("browser multiplayer prototype", () => {
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
     expect((await action(leaver, "leave")).body).toEqual({ left: true });
+    expect((await action(third, "photo-consent", { accepted: true })).response.status)
+      .toBe(200);
+    expect((await uploadPhoto(third)).response.status).toBe(200);
 
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     await runInDurableObject(room, async (_instance, state) => {
@@ -2159,7 +2176,7 @@ describe("browser multiplayer prototype", () => {
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
-    expect((await action(host, "judge")).body).toMatchObject({
+    expect((await roomSnapshot(host)).body).toMatchObject({
       state: "RESULTS",
       roundOutcome: "SCORED",
     });
@@ -2272,7 +2289,7 @@ describe("browser multiplayer prototype", () => {
       serverNowMs: Date.now(),
     });
     expect(finalized.status).toBe("OK");
-    const judged = await action(host, "judge");
+    const judged = await roomSnapshot(host);
     expect(judged.body).toMatchObject({
       state: "RESULTS",
       gameId: "ACT",
@@ -2342,7 +2359,7 @@ describe("browser multiplayer prototype", () => {
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
-    expect((await action(host, "judge")).body.roundOutcome).toBe("SCORED");
+    expect((await roomSnapshot(host)).body.roundOutcome).toBe("SCORED");
 
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     let objectKeys: string[] = [];
@@ -2502,7 +2519,7 @@ describe("browser multiplayer prototype", () => {
     ] as const) {
       expect((await action(participant, "answer", { answer })).response.status).toBe(200);
     }
-    const finished = await action(host, "judge");
+    const finished = await roomSnapshot(host);
     expect(finished.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
@@ -2640,7 +2657,7 @@ describe("browser multiplayer prototype", () => {
     expect((await advanceActPreparation(actHost)).body.state).toBe("CAPTURING");
     expect((await action(actHost, "photo-consent", { accepted: true })).response.status).toBe(200);
     expect((await uploadPhoto(actHost)).response.status).toBe(200);
-    const actResult = await action(actHost, "judge");
+    const actResult = await roomSnapshot(actHost);
     expect(actResult.body).toMatchObject({
       state: "RESULTS",
       gameId: "ACT",
@@ -2670,7 +2687,7 @@ describe("browser multiplayer prototype", () => {
     });
     expect((await action(balanceHost, "answer", { answer: "내 선택이 일상에서 더 실용적이다" }))
       .response.status).toBe(200);
-    const soloBalanceJudged = await action(balanceHost, "judge");
+    const soloBalanceJudged = await roomSnapshot(balanceHost);
     expect(soloBalanceJudged.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",

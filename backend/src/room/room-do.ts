@@ -1989,6 +1989,16 @@ export class RoomDurableObject extends DurableObject<Env> {
           WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
         input.uploadId,
       );
+      if (
+        game.game_id === "ACT" &&
+        this.prototypeStoredActPhotoCount(game.round_id) === this.prototypeRosterCount(game.round_id)
+      ) {
+        this.armPrototypeImmediateRoundDeadline(
+          game.round_id,
+          game.round_number,
+          input.serverNowMs,
+        );
+      }
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
@@ -2778,6 +2788,17 @@ export class RoomDurableObject extends DurableObject<Env> {
         answer,
         input.serverNowMs,
       );
+      if (
+        game.game_id === "BAL" &&
+        this.prototypeBalanceAnswerCount(game.round_id) ===
+          this.prototypeBalanceChoiceCount(game.round_id)
+      ) {
+        this.armPrototypeImmediateRoundDeadline(
+          game.round_id,
+          game.round_number,
+          input.serverNowMs,
+        );
+      }
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
@@ -5182,6 +5203,61 @@ export class RoomDurableObject extends DurableObject<Env> {
         roundId,
       )
       .toArray()[0]?.count ?? 0;
+  }
+
+  private prototypeBalanceAnswerCount(roundId: string): number {
+    return this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM prototype_answers a
+          JOIN prototype_balance_choices c
+            ON c.round_id = a.round_id AND c.participant_id = a.participant_id
+         WHERE a.round_id = ?`,
+        roundId,
+      )
+      .toArray()[0]?.count ?? 0;
+  }
+
+  private prototypeStoredActPhotoCount(roundId: string): number {
+    return this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM prototype_photos p
+          JOIN prototype_round_roster r
+            ON r.round_id = p.round_id AND r.participant_id = p.participant_id
+          JOIN participants member ON member.participant_id = p.participant_id
+         WHERE p.round_id = ? AND p.state = 'STORED'
+           AND member.visibility_state = 'VISIBLE'
+           AND member.membership = 'ACTIVE'`,
+        roundId,
+      )
+      .toArray()[0]?.count ?? 0;
+  }
+
+  /**
+   * The last required input does not wait for provider I/O. Instead it moves
+   * the already-durable round wake-up to now in the same SQLite transaction;
+   * alarm() then starts the normal fenced judge path with system authority.
+   */
+  private armPrototypeImmediateRoundDeadline(
+    roundId: string,
+    roundNumber: number,
+    serverNowMs: number,
+  ): void {
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_game SET deadline_ms = ?
+        WHERE singleton_id = 1 AND round_id = ? AND round_number = ?
+          AND state IN ('ANSWERING', 'CAPTURING')`,
+      serverNowMs,
+      roundId,
+      roundNumber,
+    );
+    this.ctx.storage.sql.exec(
+      `UPDATE due_events SET due_at_ms = ?
+        WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'
+          AND scope_id = ? AND generation = ?`,
+      serverNowMs,
+      roundId,
+      roundNumber,
+    );
   }
 
   private prototypeRecentCardHistory(gameId: PrototypeGameId): string[] {
