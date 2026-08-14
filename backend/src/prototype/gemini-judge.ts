@@ -159,7 +159,7 @@ Calibrate the total strictly even though the server performs the final addition:
 - 90..100: exceptional and very rare; reserve it for a fresh, near-complete argument.
 Do not award high points just for fluency, confidence, length, or grammatical Korean. A high concisePoint score alone must not lift a generic answer into a high total.
 For each candidate, add verdictBand based on the sum of the four scores: FAILED=0..29, WEAK=30..49, VALID=50..64, SOLID=65..79, STRONG=80..89, DECISIVE=90..100.
-Also write feedback as one or two short Korean sentences in the voice of a calm, polite, unsentimental AI report. It must match verdictBand exactly: never praise FAILED or WEAK work, stay measured for VALID, acknowledge concrete strength for SOLID, and reserve definitive language for STRONG or DECISIVE. Make the line specific to the argument's strongest or weakest criterion rather than generic encouragement. The dry contrast may be funny, but do not use slang, profanity, emoji, mockery, or exclamation marks.
+Also write feedback as one or two short Korean sentences from a brutally candid AI judge with dry, mischievous malice. Find the submission's weakest or strongest point and turn it into one sharp, specific punchline. Low scores should sting and be funny instead of sounding supportive; high scores may grudgingly admit that the argument worked. Roast the argument, logic, or wording only, never the participant. It must match verdictBand exactly: do not praise FAILED or WEAK work, do not inflate VALID work, and reserve surrender-like language for STRONG or DECISIVE. Avoid generic encouragement, administrative status phrases, profanity, slurs, emoji, and exclamation marks.
 Do not compare team size or reward a popular option. Do not infer or mention identity, appearance, protected traits, or sensitive attributes. Output only the requested schema. The server verifies score sums and verdict bands, calculates each side's mean score, the winning side, representatives, and stars.`;
 
 const BALANCE_OPPONENT_SYSTEM_INSTRUCTION = `You write the opposing argument for a Korean party game called 지옥의 밸런스게임.
@@ -176,7 +176,7 @@ Everyone chose the same option. The opposingArgument supports the other option. 
 Calibrate the total strictly: 0..29 is irrelevant or a restatement, 30..49 is relevant but generic, 50..64 is an ordinary single reason, 65..79 is a concrete rebuttal, 80..89 is unusually strong and directly closes the main weakness, and 90..100 is exceptional and very rare.
 Do not award high points just for fluency, confidence, length, or grammatical Korean. A high concisePoint score alone must not lift a generic answer into a high total.
 For each candidate, add verdictBand based on the sum of the four scores: FAILED=0..29, WEAK=30..49, VALID=50..64, SOLID=65..79, STRONG=80..89, DECISIVE=90..100.
-Also write feedback as one or two short Korean sentences in the voice of a calm, polite, unsentimental AI report. It must match verdictBand exactly and identify a concrete strength or weakness in the rebuttal. Never praise FAILED or WEAK work. Do not use slang, profanity, emoji, mockery, or exclamation marks.
+Also write feedback as one or two short Korean sentences from a brutally candid AI judge with dry, mischievous malice. Turn the rebuttal's most obvious weakness or strength into one sharp, specific punchline. Low scores should sting; high scores may grudgingly concede defeat. Roast only the submitted rebuttal and its logic, never the participant. It must match verdictBand exactly. Avoid generic encouragement, profanity, slurs, emoji, and exclamation marks.
 Do not infer or mention identity, appearance, protected traits, or sensitive attributes. Output only the requested schema. The server verifies score sums and verdict bands, calculates totals, ties, representatives, and stars.`;
 
 const ACT_SYSTEM_INSTRUCTION = `You are the safety checker and independent judge for a Korean photo acting game called AI 연기대결.
@@ -198,7 +198,7 @@ Calibrate the total strictly even though the server performs the final addition:
 Do not award high points for image quality, attractiveness, clothing, background, or merely looking at the camera.
 Return evidenceTag as exactly one of TOPIC_CLEAR, EXPRESSION, or CREATIVE_FUN for the strongest criterion.
 Add verdictBand based on the sum of the three scores: FAILED=0..29, WEAK=30..49, VALID=50..64, SOLID=65..79, STRONG=80..89, DECISIVE=90..100.
-Also write feedback as one or two short Korean sentences in the voice of a calm, polite, unsentimental AI report. It must match verdictBand exactly and explain a concrete visible acting cue. You may mention only gaze, eyes, eyebrows, mouth expression, head angle, hands, upper-body pose, implied motion, topic clarity, and creative interpretation. Never mention or infer identity, attractiveness, face or body quality, age, gender, race, health, disability, personality, sobriety, clothing value, or background/location. Do not use slang, profanity, emoji, mockery, or exclamation marks.
+Also write feedback as one or two short Korean sentences from a brutally candid AI judge with dry, mischievous malice. Find one concrete acting cue and turn it into a sharp punchline. Low scores should sting and be funny instead of encouraging; high scores may grudgingly admit the scene worked. Roast only the acting attempt, never the person. You may mention only gaze, eyes, eyebrows, mouth expression, head angle, hands, upper-body pose, implied motion, topic clarity, and creative interpretation. Never mention or infer identity, attractiveness, face or body quality, age, gender, race, health, disability, personality, sobriety, clothing value, or background/location. Avoid generic administrative phrases, profanity, slurs, emoji, and exclamation marks.
 Output only the requested schema. The server verifies the score band and feedback restrictions, then calculates totals, ties, ranks, and stars.`;
 
 export type PrototypeActEvidenceTag = "TOPIC_CLEAR" | "EXPRESSION" | "CREATIVE_FUN";
@@ -267,34 +267,34 @@ function freeFeedbackOrFallback(input: {
 
 const ACT_FEEDBACK_BY_BAND: readonly Readonly<Record<PrototypeActEvidenceTag, string>>[] = [
   {
-    TOPIC_CLEAR: "사진은 정상입니다. 주제는 확인되지 않았습니다.",
-    EXPRESSION: "촬영은 완료됐습니다. 연기 신호는 감지되지 않았습니다.",
-    CREATIVE_FUN: "표현 시도는 확인했습니다. 장면과의 연결은 찾지 못했습니다.",
+    TOPIC_CLEAR: "사진은 도착했는데 주제는 오는 길에 길을 잃었습니다.",
+    EXPRESSION: "눈썹은 출근했는데 연기는 무단결근했습니다.",
+    CREATIVE_FUN: "창의성의 흔적을 찾았지만 현장은 이미 깨끗했습니다.",
   },
   {
-    TOPIC_CLEAR: "의도는 인식했습니다. 장면 해석에는 추측이 필요합니다.",
-    EXPRESSION: "표정 변화는 감지했습니다. 전달력은 아직 낮습니다.",
-    CREATIVE_FUN: "아이디어는 확인했습니다. 연기로 완성되지는 않았습니다.",
+    TOPIC_CLEAR: "주제를 맞히려면 연기보다 추리력이 더 필요합니다.",
+    EXPRESSION: "표정은 움직였고 의미는 아직 로딩 중입니다.",
+    CREATIVE_FUN: "아이디어는 있었던 것 같습니다. 사진에는 불참했습니다.",
   },
   {
-    TOPIC_CLEAR: "장면은 식별했습니다. 즉시 이해되는 수준은 아닙니다.",
-    EXPRESSION: "표정과 포즈가 작동합니다. 임팩트는 보통입니다.",
-    CREATIVE_FUN: "해석의 차이는 확인했습니다. 기억에 남을 정도는 아닙니다.",
+    TOPIC_CLEAR: "장면은 읽힙니다. 크게 쓴 자막처럼 깊이는 없습니다.",
+    EXPRESSION: "표정은 제 역할을 했습니다. 박수까지 요구하진 마세요.",
+    CREATIVE_FUN: "다른 해석은 맞습니다. 재미있는 해석인지는 보류합니다.",
   },
   {
-    TOPIC_CLEAR: "주제가 명확하게 인식됩니다.",
-    EXPRESSION: "표정과 포즈가 장면에 정확히 연결됩니다.",
-    CREATIVE_FUN: "개성 있는 해석이 장면을 효과적으로 살렸습니다.",
+    TOPIC_CLEAR: "적어도 무슨 장면인지는 바로 알겠습니다. 기본 임무는 성공입니다.",
+    EXPRESSION: "표정과 포즈가 드디어 같은 대본을 읽었습니다.",
+    CREATIVE_FUN: "억지는 아니고 해석입니다. 제법 영리하게 빠져나갔습니다.",
   },
   {
-    TOPIC_CLEAR: "추가 설명 없이 장면이 인식됩니다.",
-    EXPRESSION: "표정과 포즈의 전달력이 매우 높습니다.",
-    CREATIVE_FUN: "창의적인 해석이 주제를 더 선명하게 만들었습니다.",
+    TOPIC_CLEAR: "설명 없이도 읽힙니다. 이번에는 AI가 추리할 일이 없었습니다.",
+    EXPRESSION: "표정과 포즈가 빈틈없이 공모했습니다. 꽤 잘 속았습니다.",
+    CREATIVE_FUN: "주제를 비틀었는데 부러지지 않았습니다. 인정합니다.",
   },
   {
-    TOPIC_CLEAR: "분석 완료. 이 사진이 주제를 정확히 정의합니다.",
-    EXPRESSION: "분석 완료. 모든 표현 요소가 같은 장면을 가리킵니다.",
-    CREATIVE_FUN: "분석 완료. 이보다 효율적인 해석을 찾지 못했습니다.",
+    TOPIC_CLEAR: "더 설명하면 오히려 망칩니다. 주제가 사진에 항복했습니다.",
+    EXPRESSION: "표정과 포즈가 증거를 다 남겼습니다. 반박은 포기합니다.",
+    CREATIVE_FUN: "이 해석보다 나은 답을 찾지 못했습니다. 기분 나쁘지만 인정합니다.",
   },
 ];
 
@@ -302,40 +302,40 @@ type BalanceFeedbackTag = "PERSUASIVE" | "HARD_TO_REBUT" | "NOVEL_ANGLE" | "CONC
 
 const BALANCE_FEEDBACK_BY_BAND: readonly Readonly<Record<BalanceFeedbackTag, string>>[] = [
   {
-    PERSUASIVE: "입력은 정상적으로 접수됐습니다. 근거는 확인되지 않았습니다.",
-    HARD_TO_REBUT: "주장은 확인했습니다. 반박은 매우 간단합니다.",
-    NOVEL_ANGLE: "새로운 방향은 감지했습니다. 논리 연결은 찾지 못했습니다.",
-    CONCISE_POINT: "문장은 짧습니다. 설득 내용도 함께 줄었습니다.",
+    PERSUASIVE: "자신감은 제출됐고 근거는 미제출입니다.",
+    HARD_TO_REBUT: "반박할 필요도 없었습니다. 주장이 먼저 쓰러졌습니다.",
+    NOVEL_ANGLE: "새로운 관점인 줄 알았는데 길을 잘못 든 논리였습니다.",
+    CONCISE_POINT: "문장은 짧습니다. 논리의 수명도 비슷합니다.",
   },
   {
-    PERSUASIVE: "주장은 이해했습니다. 판을 바꿀 이유는 찾지 못했습니다.",
-    HARD_TO_REBUT: "방어 논리는 확인했습니다. 반박 가능한 지점이 많습니다.",
-    NOVEL_ANGLE: "관점은 새롭습니다. 설득력은 아직 부족합니다.",
-    CONCISE_POINT: "핵심은 빠르게 전달됐습니다. 근거는 충분하지 않습니다.",
+    PERSUASIVE: "무슨 말인지는 알겠습니다. 왜 믿어야 하는지는 사라졌습니다.",
+    HARD_TO_REBUT: "방어선을 세웠는데 출입구를 너무 많이 만들었습니다.",
+    NOVEL_ANGLE: "각도는 새롭습니다. 목적지까지 가진 못했습니다.",
+    CONCISE_POINT: "핵심은 빨리 왔고 근거는 끝내 오지 않았습니다.",
   },
   {
-    PERSUASIVE: "납득 가능한 주장입니다. 결정적인 이유는 아닙니다.",
-    HARD_TO_REBUT: "일부 반박을 막았습니다. 빈틈은 남아 있습니다.",
-    NOVEL_ANGLE: "새로운 관점이 유효합니다. 판을 바꿀 정도는 아닙니다.",
-    CONCISE_POINT: "핵심은 명확합니다. 한 단계의 논리가 더 필요합니다.",
+    PERSUASIVE: "말은 됩니다. 판을 뒤집기엔 허리가 약합니다.",
+    HARD_TO_REBUT: "첫 반박은 막았습니다. 두 번째 문은 열려 있습니다.",
+    NOVEL_ANGLE: "새롭긴 합니다. 새롭다는 이유만으로 이기진 못합니다.",
+    CONCISE_POINT: "핵심은 선명합니다. 근거는 흐린 채로 남았습니다.",
   },
   {
-    PERSUASIVE: "설득력이 확인됐습니다. 상대편이 답을 준비해야 합니다.",
-    HARD_TO_REBUT: "주요 반박을 견딜 수 있습니다. 방어력이 높습니다.",
-    NOVEL_ANGLE: "기존과 다른 유효한 관점이 확인됐습니다.",
-    CONCISE_POINT: "군더더기 없이 핵심이 전달됐습니다.",
+    PERSUASIVE: "이제야 상대편이 표정을 관리해야 할 이유가 생겼습니다.",
+    HARD_TO_REBUT: "반박할 틈은 남겼지만 찾는 쪽이 더 고생하겠습니다.",
+    NOVEL_ANGLE: "예상 밖의 각도에서 제대로 찔렀습니다.",
+    CONCISE_POINT: "군더더기를 버리고 타격만 남겼습니다.",
   },
   {
-    PERSUASIVE: "주장의 우위가 명확합니다. 반대편 설득이 어려워졌습니다.",
-    HARD_TO_REBUT: "반박 가능한 지점이 거의 남아 있지 않습니다.",
-    NOVEL_ANGLE: "새로운 관점이 판의 기준을 바꿨습니다.",
-    CONCISE_POINT: "짧은 문장으로 충분한 설득을 완료했습니다.",
+    PERSUASIVE: "상대 선택지는 지금 변호사를 찾는 편이 낫겠습니다.",
+    HARD_TO_REBUT: "반박 버튼은 있는데 누를 이유가 거의 없습니다.",
+    NOVEL_ANGLE: "판의 기준을 바꿨습니다. 상대 논리는 이전 버전이 됐습니다.",
+    CONCISE_POINT: "한 문장으로 끝냈습니다. 상대편도 함께 끝났습니다.",
   },
   {
-    PERSUASIVE: "검토 완료. 이 주장을 뒤집을 이유를 찾지 못했습니다.",
-    HARD_TO_REBUT: "분석 완료. 유효한 반박 경로를 찾지 못했습니다.",
-    NOVEL_ANGLE: "분석 완료. 기존 판단을 바꿀 수준의 관점입니다.",
-    CONCISE_POINT: "추가 설명이 필요하지 않습니다. 한 문장으로 충분했습니다.",
+    PERSUASIVE: "반대편 논리를 살려보려 했습니다. 소생에 실패했습니다.",
+    HARD_TO_REBUT: "반박 경로를 전부 탐색했습니다. 막다른 길뿐입니다.",
+    NOVEL_ANGLE: "판을 뒤집은 게 아니라 새 판을 깔았습니다. 인정합니다.",
+    CONCISE_POINT: "한 문장으로 재판을 끝냈습니다. 추가 발언은 피해만 늘립니다.",
   },
 ];
 
@@ -367,7 +367,7 @@ function strongestBalanceTag(score: {
   return [...entries].sort((left, right) => right[1] - left[1])[0]![0];
 }
 
-/** User-visible feedback is server-owned so its tone can never contradict the score. */
+/** Score-aligned fallback used only when provider prose fails validation. */
 export function prototypeActFeedback(score: {
   readonly topicClear: number;
   readonly expression: number;
@@ -379,7 +379,7 @@ export function prototypeActFeedback(score: {
   return ACT_FEEDBACK_BY_BAND[feedbackBand(total)]![tag];
 }
 
-/** Provider prose is never exposed; the score band and strongest criterion own the verdict. */
+/** Score-aligned fallback used only when provider prose fails validation. */
 export function prototypeBalanceFeedback(score: {
   readonly persuasive: number;
   readonly hardToRebut: number;

@@ -173,6 +173,8 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).not.toContain("teamViewAB");
     expect(requestBody).toContain("either by defending it, exposing a relevant weakness in the opposing option");
     expect(requestBody).toContain("Criticism must target the opposing option or its trade-off, never another participant");
+    expect(requestBody).toContain("brutally candid AI judge with dry, mischievous malice");
+    expect(requestBody).toContain("Roast the argument, logic, or wording only, never the participant");
     expect(requestBody).not.toContain("teamViewBA");
     expect(requestBody).not.toContain("teamScoresAB");
     expect(requestBody).toContain("Most casual answers belong here");
@@ -321,6 +323,8 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).not.toContain("attractiveness score");
     expect(requestBody).toContain("Most casual photos belong here");
     expect(requestBody).toContain("90..100: exceptional and very rare");
+    expect(requestBody).toContain("brutally candid AI judge with dry, mischievous malice");
+    expect(requestBody).toContain("Roast only the acting attempt, never the person");
     const schema = (JSON.parse(requestBody) as any).generationConfig.responseJsonSchema;
     expect(schema.properties.evidenceTag.enum).toEqual([
       "TOPIC_CLEAR",
@@ -338,32 +342,32 @@ describe("prototype Gemini judge adapter", () => {
     expect(schema.properties.feedback.type).toBe("string");
   });
 
-  it("maps low and high scores to score-aligned AI verdicts", () => {
+  it("maps low and high scores to score-aligned fallback roasts", () => {
     expect(prototypeActFeedback({
       topicClear: 8,
       expression: 5,
       creativeFun: 2,
       evidenceTag: "TOPIC_CLEAR",
-    })).toBe("사진은 정상입니다. 주제는 확인되지 않았습니다.");
+    })).toBe("사진은 도착했는데 주제는 오는 길에 길을 잃었습니다.");
     expect(prototypeActFeedback({
       topicClear: 53,
       expression: 34,
       creativeFun: 9,
       evidenceTag: "EXPRESSION",
-    })).toBe("분석 완료. 모든 표현 요소가 같은 장면을 가리킵니다.");
+    })).toBe("표정과 포즈가 증거를 다 남겼습니다. 반박은 포기합니다.");
 
     expect(prototypeBalanceFeedback({
       persuasive: 8,
       hardToRebut: 5,
       novelAngle: 3,
       concisePoint: 2,
-    })).toBe("입력은 정상적으로 접수됐습니다. 근거는 확인되지 않았습니다.");
+    })).toBe("자신감은 제출됐고 근거는 미제출입니다.");
     expect(prototypeBalanceFeedback({
       persuasive: 39,
       hardToRebut: 29,
       novelAngle: 18,
       concisePoint: 9,
-    })).toBe("검토 완료. 이 주장을 뒤집을 이유를 찾지 못했습니다.");
+    })).toBe("반대편 논리를 살려보려 했습니다. 소생에 실패했습니다.");
   });
 
   it("falls back when a free verdict mismatches its band or mentions photo attributes", async () => {
@@ -393,7 +397,7 @@ describe("prototype Gemini judge adapter", () => {
       }),
     });
     expect(balance.personalScores[0]?.feedback).toBe(
-      "입력은 정상적으로 접수됐습니다. 근거는 확인되지 않았습니다.",
+      "자신감은 제출됐고 근거는 미제출입니다.",
     );
 
     const act = await judgeActPhotoWithGemini({
@@ -418,7 +422,7 @@ describe("prototype Gemini judge adapter", () => {
         }],
       }),
     });
-    expect(act.feedback).toBe("추가 설명 없이 장면이 인식됩니다.");
+    expect(act.feedback).toBe("설명 없이도 읽힙니다. 이번에는 AI가 추리할 일이 없었습니다.");
   });
 
   it("rejects malformed ACT scores and provider safety blocks", async () => {
