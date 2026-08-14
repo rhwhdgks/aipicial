@@ -9,6 +9,8 @@ import {
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
+  prototypeActFeedback,
+  prototypeBalanceFeedback,
 } from "../src/prototype/gemini-judge";
 
 const candidates = [
@@ -125,7 +127,8 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 24,
                 novelAngle: 16,
                 concisePoint: 9,
-                feedback: "기능의 편익을 선명하게 밀어붙였어요.",
+                verdictBand: "SOLID",
+                feedback: "기능 범위를 근거로 선택의 실용성을 설명했습니다.",
               },
               {
                 participantId: "p1",
@@ -133,7 +136,8 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 23,
                 novelAngle: 14,
                 concisePoint: 8,
-                feedback: "위급 상황이라는 기준이 설득력 있었어요.",
+                verdictBand: "SOLID",
+                feedback: "비상 연락 가능성이 선택의 우위를 분명하게 만듭니다.",
               },
               {
                 participantId: "p2",
@@ -141,7 +145,8 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 22,
                 novelAngle: 15,
                 concisePoint: 9,
-                feedback: "충전 부담을 정확히 짚었어요.",
+                verdictBand: "SOLID",
+                feedback: "충전 부담이라는 약점을 구체적으로 지적했습니다.",
               },
             ],
           }) }] },
@@ -161,8 +166,13 @@ describe("prototype Gemini judge adapter", () => {
       fetcher,
     });
     expect(result.personalScores.map((score) => score.participantId)).toEqual(["p1", "p2", "p3"]);
+    expect(result.personalScores[0]?.feedback).toBe(
+      "비상 연락 가능성이 선택의 우위를 분명하게 만듭니다.",
+    );
     expect(requestBody).toContain("personalCandidates");
     expect(requestBody).not.toContain("teamViewAB");
+    expect(requestBody).toContain("either by defending it, exposing a relevant weakness in the opposing option");
+    expect(requestBody).toContain("Criticism must target the opposing option or its trade-off, never another participant");
     expect(requestBody).not.toContain("teamViewBA");
     expect(requestBody).not.toContain("teamScoresAB");
     expect(requestBody).toContain("Most casual answers belong here");
@@ -184,7 +194,8 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 23,
                 novelAngle: 13,
                 concisePoint: 9,
-                feedback: "당장 얻는 효용을 분명하게 설명했어요.",
+                verdictBand: "SOLID",
+                feedback: "매일 얻는 효용이 선택의 장점을 분명하게 뒷받침합니다.",
               },
             ],
           }) }] },
@@ -254,7 +265,8 @@ describe("prototype Gemini judge adapter", () => {
                   hardToRebut: 22,
                   novelAngle: 13,
                   concisePoint: 8,
-                  feedback: "누적 이득이라는 기준이 분명해요.",
+                  verdictBand: "SOLID",
+                  feedback: "누적 이득이라는 기준이 상대 주장에 유효하게 대응합니다.",
                 },
               ],
             }) }] },
@@ -282,6 +294,8 @@ describe("prototype Gemini judge adapter", () => {
             expression: 31,
             creativeFun: 8,
             evidenceTag: "TOPIC_CLEAR",
+            verdictBand: "STRONG",
+            feedback: "시선과 손동작이 주제를 즉시 이해하게 만듭니다.",
             safetyFlag: "ALLOW",
           }) }] },
         }],
@@ -298,7 +312,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(result).toMatchObject({
       participantId: "actor-1",
       topicClear: 49,
-      feedback: "주제가 바로 읽히는 표현이었어요.",
+      feedback: "시선과 손동작이 주제를 즉시 이해하게 만듭니다.",
       safetyFlag: "ALLOW",
     });
     expect(requestBody).toContain('"inlineData"');
@@ -313,7 +327,98 @@ describe("prototype Gemini judge adapter", () => {
       "EXPRESSION",
       "CREATIVE_FUN",
     ]);
-    expect(schema.properties.feedback).toBeUndefined();
+    expect(schema.properties.verdictBand.enum).toEqual([
+      "FAILED",
+      "WEAK",
+      "VALID",
+      "SOLID",
+      "STRONG",
+      "DECISIVE",
+    ]);
+    expect(schema.properties.feedback.type).toBe("string");
+  });
+
+  it("maps low and high scores to score-aligned AI verdicts", () => {
+    expect(prototypeActFeedback({
+      topicClear: 8,
+      expression: 5,
+      creativeFun: 2,
+      evidenceTag: "TOPIC_CLEAR",
+    })).toBe("사진은 정상입니다. 주제는 확인되지 않았습니다.");
+    expect(prototypeActFeedback({
+      topicClear: 53,
+      expression: 34,
+      creativeFun: 9,
+      evidenceTag: "EXPRESSION",
+    })).toBe("분석 완료. 모든 표현 요소가 같은 장면을 가리킵니다.");
+
+    expect(prototypeBalanceFeedback({
+      persuasive: 8,
+      hardToRebut: 5,
+      novelAngle: 3,
+      concisePoint: 2,
+    })).toBe("입력은 정상적으로 접수됐습니다. 근거는 확인되지 않았습니다.");
+    expect(prototypeBalanceFeedback({
+      persuasive: 39,
+      hardToRebut: 29,
+      novelAngle: 18,
+      concisePoint: 9,
+    })).toBe("검토 완료. 이 주장을 뒤집을 이유를 찾지 못했습니다.");
+  });
+
+  it("falls back when a free verdict mismatches its band or mentions photo attributes", async () => {
+    const balance = await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택 받기",
+      optionB: "1년에 한 번 큰 혜택 받기",
+      candidates: [
+        { participantId: "p1", selectedOption: "A", argument: "그냥 A가 좋다" },
+      ],
+      fetcher: async () => Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({
+            personalScores: [{
+              participantId: "p1",
+              persuasive: 8,
+              hardToRebut: 5,
+              novelAngle: 3,
+              concisePoint: 2,
+              verdictBand: "DECISIVE",
+              feedback: "분석 완료. 반박할 수 없는 주장입니다.",
+            }],
+          }) }] },
+        }],
+      }),
+    });
+    expect(balance.personalScores[0]?.feedback).toBe(
+      "입력은 정상적으로 접수됐습니다. 근거는 확인되지 않았습니다.",
+    );
+
+    const act = await judgeActPhotoWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      participantId: "actor-1",
+      prompt: "비밀을 숨기다 바로 질문받은 순간",
+      jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      fetcher: async () => Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({
+            participantId: "actor-1",
+            topicClear: 49,
+            expression: 31,
+            creativeFun: 8,
+            evidenceTag: "TOPIC_CLEAR",
+            verdictBand: "STRONG",
+            feedback: "예쁜 얼굴이라 장면이 더 잘 전달됩니다.",
+            safetyFlag: "ALLOW",
+          }) }] },
+        }],
+      }),
+    });
+    expect(act.feedback).toBe("추가 설명 없이 장면이 인식됩니다.");
   });
 
   it("rejects malformed ACT scores and provider safety blocks", async () => {
@@ -333,6 +438,8 @@ describe("prototype Gemini judge adapter", () => {
             expression: 20,
             creativeFun: 5,
             evidenceTag: "EXPRESSION",
+            verdictBand: "STRONG",
+            feedback: "표정 변화가 장면을 전달합니다.",
             safetyFlag: "ALLOW",
           }) }] },
         }],

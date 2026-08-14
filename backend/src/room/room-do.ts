@@ -17,6 +17,8 @@ import {
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
+  prototypeActFeedback,
+  prototypeBalanceFeedback,
   type PrototypeActJudgeScore,
   type PrototypeBalancePersonalScore,
   type PrototypeJudgeScore,
@@ -182,17 +184,12 @@ function prototypeActScore(seed: string, participantId: string): PrototypeActJud
   const topicClear = 18 + (hash % 27);
   const expression = 9 + ((hash >>> 6) % 20);
   const creativeFun = 1 + ((hash >>> 12) % 7);
-  const weighted = [
-    { value: topicClear / 55, feedback: "주제의 순간이 한눈에 들어왔어요." },
-    { value: expression / 35, feedback: "표정과 포즈가 장면을 또렷하게 살렸어요." },
-    { value: creativeFun / 10, feedback: "같은 주제를 자기 방식으로 재미있게 비틀었어요." },
-  ].sort((left, right) => right.value - left.value);
   return {
     participantId,
     topicClear,
     expression,
     creativeFun,
-    feedback: weighted[0]!.feedback,
+    feedback: prototypeActFeedback({ topicClear, expression, creativeFun }),
     safetyFlag: "ALLOW",
   };
 }
@@ -207,12 +204,6 @@ function prototypeBalanceScore(argument: string): PrototypeBalancePersonalScore 
   const length = [...argument].length;
   const concisePoint = length <= 30 ? 7 : length <= 45 ? 5 : 3;
   const total = persuasive + hardToRebut + novelAngle + concisePoint;
-  const weighted = [
-    { value: persuasive / 40, feedback: "설득력 있는 논리가 돋보였어요." },
-    { value: hardToRebut / 30, feedback: "쉽게 반박하기 어려운 주장이었어요." },
-    { value: novelAngle / 20, feedback: "새로운 관점이 돋보였어요." },
-    { value: concisePoint / 10, feedback: "핵심을 짧고 분명하게 전했어요." },
-  ].sort((left, right) => right.value - left.value);
   return {
     participantId: "",
     persuasive,
@@ -220,7 +211,12 @@ function prototypeBalanceScore(argument: string): PrototypeBalancePersonalScore 
     novelAngle,
     concisePoint,
     total,
-    feedback: weighted[0]!.feedback,
+    feedback: prototypeBalanceFeedback({
+      persuasive,
+      hardToRebut,
+      novelAngle,
+      concisePoint,
+    }),
   };
 }
 

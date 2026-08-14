@@ -105,7 +105,7 @@ struct BalanceGameView: View {
                     .foregroundStyle(.secondary)
             } else {
                 TextField(
-                    "내 선택을 지킬 한 문장",
+                    "내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.",
                     text: $answer,
                     axis: .vertical
                 )

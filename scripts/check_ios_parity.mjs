@@ -85,6 +85,8 @@ const photoParityChecks = [
   [!actingView.includes("store.judge()"), "IOS_ACT_MANUAL_JUDGE_CONTROL_PRESENT"],
   [balanceView.includes("모든 답변이 도착해 자동 판정을 시작해요."), "IOS_BAL_AUTO_JUDGE_COPY_MISSING"],
   [!balanceView.includes("store.judge()"), "IOS_BAL_MANUAL_JUDGE_CONTROL_PRESENT"],
+  [browser.includes("내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요."), "BROWSER_BAL_ARGUMENT_ROUTES_COPY_MISSING"],
+  [balanceView.includes("내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요."), "IOS_BAL_ARGUMENT_ROUTES_COPY_MISSING"],
 ];
 for (const [passed, error] of photoParityChecks) {
   if (!passed) throw new Error(error);
