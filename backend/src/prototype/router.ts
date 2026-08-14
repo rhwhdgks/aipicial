@@ -1,6 +1,7 @@
 import { prototypePage } from "./web-page";
 import {
   bearerToken,
+  prototypeOpaqueKey,
   verifyPrototypeToken,
 } from "./auth";
 import {
@@ -22,41 +23,71 @@ function json(payload: unknown, status = 200): Response {
   });
 }
 
+class PrototypeBodyReadError extends Error {
+  constructor(readonly code: "PAYLOAD_TOO_LARGE" | "BODY_TIMEOUT") {
+    super(code);
+  }
+}
+
 async function bodyObject(request: Request): Promise<Record<string, unknown> | null> {
   const declaredLength = request.headers.get("Content-Length");
   if (
     declaredLength !== null &&
     (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 4_096)
   ) {
-    return null;
+    throw new PrototypeBodyReadError("PAYLOAD_TOO_LARGE");
   }
   try {
-    const value = await request.json();
+    const bytes = await boundedBody(request, 4_096, Date.now() + 2_000);
+    if (bytes === null) return null;
+    const value = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes),
+    );
     return typeof value === "object" && value !== null && !Array.isArray(value)
       ? (value as Record<string, unknown>)
       : null;
-  } catch {
+  } catch (error) {
+    if (error instanceof PrototypeBodyReadError) throw error;
     return null;
   }
 }
 
-async function boundedBody(request: Request, maximumBytes: number): Promise<Uint8Array | null> {
+async function boundedBody(
+  request: Request,
+  maximumBytes: number,
+  deadlineMs: number,
+): Promise<Uint8Array | null> {
   if (request.body === null) return null;
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
     while (true) {
-      const next = await reader.read();
+      const remainingMs = deadlineMs - Date.now();
+      if (remainingMs <= 0) throw new PrototypeBodyReadError("BODY_TIMEOUT");
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const next = await Promise.race([
+        reader.read(),
+        new Promise<never>((_resolve, reject) => {
+          timeout = setTimeout(
+            () => reject(new PrototypeBodyReadError("BODY_TIMEOUT")),
+            remainingMs,
+          );
+        }),
+      ]).finally(() => {
+        if (timeout !== undefined) clearTimeout(timeout);
+      });
       if (next.done) break;
       total += next.value.byteLength;
       if (total > maximumBytes) {
-        await reader.cancel("prototype-photo-too-large");
-        return null;
+        void reader.cancel("prototype-body-too-large").catch(() => undefined);
+        throw new PrototypeBodyReadError("PAYLOAD_TOO_LARGE");
       }
       chunks.push(next.value);
     }
-  } catch {
+  } catch (error) {
+    void reader.cancel("prototype-body-read-aborted").catch(() => undefined);
+    if (error instanceof PrototypeBodyReadError) throw error;
     return null;
   }
   const bytes = new Uint8Array(total);
@@ -68,7 +99,107 @@ async function boundedBody(request: Request, maximumBytes: number): Promise<Uint
   return bytes;
 }
 
+type PrototypeGateKind = "REQUEST" | "CREATE" | "JOIN" | "PHOTO" | "JUDGE";
+
+function prototypeStrictLimit(kind: PrototypeGateKind): {
+  readonly ip: number;
+  readonly room?: number;
+  readonly install?: number;
+  readonly global: number;
+  readonly windowMs: number;
+} {
+  switch (kind) {
+    case "REQUEST": return { ip: 240, global: 10_000, windowMs: 60_000 };
+    case "CREATE": return { ip: 12, install: 6, global: 400, windowMs: 60 * 60 * 1_000 };
+    case "JOIN": return { ip: 120, install: 40, global: 4_000, windowMs: 60 * 60 * 1_000 };
+    case "PHOTO": return { ip: 60, room: 100, global: 1_000, windowMs: 60 * 60 * 1_000 };
+    case "JUDGE": return { ip: 60, room: 120, global: 1_000, windowMs: 60 * 60 * 1_000 };
+  }
+}
+
+function prototypeIpPrefix(rawValue: string | null): string {
+  const raw = rawValue?.trim() ?? "";
+  const ipv4 = raw.split(".");
+  if (
+    ipv4.length === 4 && ipv4.every((part) =>
+      /^(0|[1-9][0-9]{0,2})$/u.test(part) && Number(part) <= 255
+    )
+  ) {
+    return `${ipv4[0]}.${ipv4[1]}.${ipv4[2]}.0/24`;
+  }
+
+  if (/^[0-9a-f:]+$/iu.test(raw) && raw.includes(":")) {
+    const halves = raw.toLowerCase().split("::");
+    if (halves.length <= 2) {
+      const left = halves[0] === "" ? [] : halves[0]!.split(":");
+      const right = halves.length === 1 || halves[1] === "" ? [] : halves[1]!.split(":");
+      if (
+        [...left, ...right].every((part) => /^[0-9a-f]{1,4}$/u.test(part)) &&
+        (halves.length === 1 ? left.length === 8 : left.length + right.length < 8)
+      ) {
+        const expanded = halves.length === 1
+          ? left
+          : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+        return `${expanded.slice(0, 4).map((part) => Number.parseInt(part, 16).toString(16)).join(":")}::/64`;
+      }
+    }
+  }
+  return "unknown-client";
+}
+
+async function prototypeIpKey(request: Request, env: Env): Promise<string> {
+  const prefix = prototypeIpPrefix(request.headers.get("CF-Connecting-IP"));
+  return prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "RATE_IP_PREFIX", prefix);
+}
+
+async function reservePrototypeRequest(
+  env: Env,
+  kind: PrototypeGateKind,
+  ipKey: string,
+  options: { readonly roomId?: string; readonly installId?: string } = {},
+): Promise<Response | null> {
+  const base = prototypeStrictLimit(kind);
+  // Keep test buckets generous without exceeding the CostGate's validated
+  // per-rule ceiling (the REQUEST global limit is 10,000 before scaling).
+  const multiplier = env.PROTOTYPE_LIMIT_PROFILE === "test" ? 100 : 1;
+  const installKey = options.installId === undefined
+    ? undefined
+    : await prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "RATE_INSTALL", options.installId);
+  const rules = [
+    { key: `${kind}:ip:${ipKey}`, limit: base.ip * multiplier, windowMs: base.windowMs },
+    { key: `${kind}:global`, limit: base.global * multiplier, windowMs: base.windowMs },
+    ...(base.room === undefined || options.roomId === undefined ? [] : [{
+      key: `${kind}:room:${options.roomId}`,
+      limit: base.room * multiplier,
+      windowMs: base.windowMs,
+    }]),
+    ...(base.install === undefined || installKey === undefined ? [] : [{
+      key: `${kind}:install:${installKey}`,
+      limit: base.install * multiplier,
+      windowMs: base.windowMs,
+    }]),
+  ];
+  const gate = env.COST_GATE_DO.get(env.COST_GATE_DO.idFromName("prototype-global-v1"));
+  const result = await gate.reservePrototypeQuota({ serverNowMs: Date.now(), rules });
+  if (result.allowed) return null;
+  return new Response(JSON.stringify({ error: "RATE_LIMITED" }), {
+    status: 429,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "Retry-After": String(Math.max(1, Math.ceil(result.retryAfterMs / 1_000))),
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 function publicError(error: unknown): Response {
+  if (error instanceof PrototypeBodyReadError) {
+    return json(
+      { error: error.code },
+      error.code === "PAYLOAD_TOO_LARGE" ? 413 : 408,
+    );
+  }
   const code = error instanceof Error ? error.message : "PROTOTYPE_ERROR";
   const known = new Set([
     "ROOM_NOT_FOUND",
@@ -109,6 +240,12 @@ function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
   return configured.split(",").map((value) => value.trim()).includes(gameId);
 }
 
+function prototypeAdmissionIsOpen(env: Env, serverNowMs: number): boolean {
+  const untilMs = Number(env.PROTOTYPE_ADMISSION_UNTIL_MS ?? "0");
+  return env.PROTOTYPE_ADMISSION_MODE === "open" &&
+    Number.isSafeInteger(untilMs) && untilMs > serverNowMs;
+}
+
 export async function handlePrototypeRequest(
   request: Request,
   env: Env,
@@ -127,15 +264,30 @@ export async function handlePrototypeRequest(
     });
   }
   if (!url.pathname.startsWith("/dev/api/")) return null;
+  if (!prototypeAdmissionIsOpen(env, Date.now())) {
+    return json({ error: "PLAYTEST_CLOSED" }, 403);
+  }
+  const ipKey = await prototypeIpKey(request, env);
+  const requestLimited = await reservePrototypeRequest(env, "REQUEST", ipKey);
+  if (requestLimited !== null) return requestLimited;
 
   if (request.method === "POST" && url.pathname === "/dev/api/rooms") {
-    const body = await bodyObject(request);
+    let body: Record<string, unknown> | null;
+    try {
+      body = await bodyObject(request);
+    } catch (error) {
+      return publicError(error);
+    }
     if (typeof body?.displayName !== "string" || typeof body.installId !== "string") {
       return json({ error: "INVALID_REQUEST" }, 400);
     }
     if (body.ageConfirmed !== true || body.aiConsentAccepted !== true) {
       return json({ error: "PLAYTEST_CONSENT_REQUIRED" }, 400);
     }
+    const limited = await reservePrototypeRequest(env, "CREATE", ipKey, {
+      installId: body.installId,
+    });
+    if (limited !== null) return limited;
     try {
       return json(await createPrototypeRoom(env, body.displayName, body.installId), 201);
     } catch (error) {
@@ -145,13 +297,22 @@ export async function handlePrototypeRequest(
 
   const joinMatch = /^\/dev\/api\/rooms\/([^/]+)\/join$/u.exec(url.pathname);
   if (request.method === "POST" && joinMatch !== null) {
-    const body = await bodyObject(request);
+    let body: Record<string, unknown> | null;
+    try {
+      body = await bodyObject(request);
+    } catch (error) {
+      return publicError(error);
+    }
     if (typeof body?.displayName !== "string" || typeof body.installId !== "string") {
       return json({ error: "INVALID_REQUEST" }, 400);
     }
     if (body.ageConfirmed !== true || body.aiConsentAccepted !== true) {
       return json({ error: "PLAYTEST_CONSENT_REQUIRED" }, 400);
     }
+    const limited = await reservePrototypeRequest(env, "JOIN", ipKey, {
+      installId: body.installId,
+    });
+    if (limited !== null) return limited;
     try {
       return json(await joinPrototypeRoom(env, joinMatch[1]!, body.displayName, body.installId));
     } catch (error) {
@@ -236,6 +397,13 @@ export async function handlePrototypeRequest(
       ) {
         return json({ error: "INVALID_GAME" }, 400);
       }
+      if (
+        env.PROTOTYPE_JUDGE_MODE === "gemini" &&
+        (gameId === "ACT" || gameId === "BAL") &&
+        env.PROTOTYPE_AI_ENABLED !== "true"
+      ) {
+        return json({ error: "AI_DISABLED" }, 503);
+      }
       result = await room.startPrototypeRound({
         participantId: auth.participantId,
         serverNowMs: Date.now(),
@@ -319,6 +487,10 @@ export async function handlePrototypeRequest(
         participantId: auth.participantId,
       });
     } else if (action === "photo") {
+      const photoLimited = await reservePrototypeRequest(env, "PHOTO", ipKey, {
+        roomId: auth.roomId,
+      });
+      if (photoLimited !== null) return photoLimited;
       if (request.headers.get("Content-Type") !== "image/jpeg") {
         return json({ error: "INVALID_PHOTO" }, 400);
       }
@@ -340,8 +512,21 @@ export async function handlePrototypeRequest(
         serverNowMs: Date.now(),
       });
       if (claim.status !== "OK") return json({ error: claim.status }, 400);
+      let r2WriterStarted = false;
       try {
-        const bytes = await boundedBody(request, 512_000);
+        const bodyPermit = await room.beginPrototypePhotoBody({
+          uploadId: claim.uploadId,
+          serverNowMs: Date.now(),
+        });
+        if (bodyPermit.status !== "OK") {
+          await room.finishPrototypePhotoWriter({
+            uploadId: claim.uploadId,
+            serverNowMs: Date.now(),
+          });
+          await room.abortPrototypePhotoUpload(claim.uploadId);
+          return json({ error: bodyPermit.status }, 400);
+        }
+        const bytes = await boundedBody(request, 512_000, bodyPermit.writeDeadlineMs);
         if (
           bytes === null ||
           bytes.length !== declaredSize ||
@@ -352,12 +537,51 @@ export async function handlePrototypeRequest(
           bytes[bytes.length - 2] !== 0xff ||
           bytes[bytes.length - 1] !== 0xd9
         ) {
+          await room.finishPrototypePhotoWriter({
+            uploadId: claim.uploadId,
+            serverNowMs: Date.now(),
+          });
           await room.abortPrototypePhotoUpload(claim.uploadId);
           return json({ error: "INVALID_PHOTO" }, 400);
         }
-        await env.PROTOTYPE_PHOTOS.put(claim.objectKey, bytes, {
-          httpMetadata: { contentType: "image/jpeg", cacheControl: "no-store" },
-          customMetadata: { purpose: "prototype-photo-playtest" },
+        if (Date.now() >= bodyPermit.writeDeadlineMs) {
+          await room.finishPrototypePhotoWriter({
+            uploadId: claim.uploadId,
+            serverNowMs: Date.now(),
+          });
+          await room.abortPrototypePhotoUpload(claim.uploadId);
+          return json({ error: "DEADLINE_EXPIRED" }, 400);
+        }
+        let putTimeout: ReturnType<typeof setTimeout> | undefined;
+        r2WriterStarted = true;
+        const putAndReceipt = env.PROTOTYPE_PHOTOS.put(claim.objectKey, bytes, {
+            httpMetadata: { contentType: "image/jpeg", cacheControl: "no-store" },
+            customMetadata: { purpose: "prototype-photo-playtest" },
+          }).then(
+            async () => {
+              await room.finishPrototypePhotoWriter({
+                uploadId: claim.uploadId,
+                serverNowMs: Date.now(),
+              });
+            },
+            async (error: unknown) => {
+              await room.finishPrototypePhotoWriter({
+                uploadId: claim.uploadId,
+                serverNowMs: Date.now(),
+              });
+              throw error;
+            },
+          );
+        await Promise.race([
+          putAndReceipt,
+          new Promise<never>((_resolve, reject) => {
+            putTimeout = setTimeout(
+              () => reject(new PrototypeBodyReadError("BODY_TIMEOUT")),
+              Math.max(1, bodyPermit.writeDeadlineMs - Date.now()),
+            );
+          }),
+        ]).finally(() => {
+          if (putTimeout !== undefined) clearTimeout(putTimeout);
         });
         result = await room.finalizePrototypePhotoUpload({
           participantId: auth.participantId,
@@ -367,11 +591,23 @@ export async function handlePrototypeRequest(
         if (result.status !== "OK") {
           await room.abortPrototypePhotoUpload(claim.uploadId);
         }
-      } catch {
+      } catch (error) {
+        if (!r2WriterStarted) {
+          await room.finishPrototypePhotoWriter({
+            uploadId: claim.uploadId,
+            serverNowMs: Date.now(),
+          });
+        }
         await room.abortPrototypePhotoUpload(claim.uploadId);
-        return json({ error: "INVALID_PHOTO" }, 400);
+        return error instanceof PrototypeBodyReadError
+          ? publicError(error)
+          : json({ error: "INVALID_PHOTO" }, 400);
       }
     } else if (action === "judge") {
+      const judgeLimited = await reservePrototypeRequest(env, "JUDGE", ipKey, {
+        roomId: auth.roomId,
+      });
+      if (judgeLimited !== null) return judgeLimited;
       result = await room.judgePrototypeRound({
         participantId: auth.participantId,
         serverNowMs: Date.now(),

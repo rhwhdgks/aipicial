@@ -79,6 +79,7 @@ interface RoomRow extends Record<string, SqlStorageValue> {
   room_id: string;
   room_code: string;
   party_id: string;
+  score_epoch: number;
   room_created_at_ms: number;
   room_version: number;
   server_seq: number;
@@ -100,7 +101,9 @@ const PROTOTYPE_MIN_VALID_ANSWERS = 1;
 const PROTOTYPE_BAL_MIN_VALID_CHOICES = 3;
 const PROTOTYPE_BAL_CHOICE_DURATION_MS = 10_000;
 const PROTOTYPE_ANSWER_DURATION_MS = 30_000;
-const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 45_000;
+const PROTOTYPE_ACT_PREPARE_DURATION_MS = 5_000;
+const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 15_000;
+const PROTOTYPE_LIAR_CAPTURE_DURATION_MS = 45_000;
 const PROTOTYPE_ACT_REVEAL_DURATION_MS = 15_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 3;
 const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
@@ -112,7 +115,8 @@ const PROTOTYPE_LIAR_GUESS_DURATION_MS = 10_000;
 const PROTOTYPE_PHOTO_MAX_BYTES = 512_000;
 const PROTOTYPE_PHOTO_UPLOAD_GRACE_MS = 5_000;
 const PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS = 5_000;
-const PROTOTYPE_PHOTO_TOMBSTONE_RETENTION_MS = 30_000;
+const PROTOTYPE_PHOTO_TOMBSTONE_RETENTION_MS = 5 * 60_000;
+const PROTOTYPE_PHOTO_UNCERTAIN_WRITER_RETRY_MS = 30_000;
 const PROTOTYPE_RHYTHM_DEADLINE_PRIORITY = 48;
 const PROTOTYPE_RHYTHM_RECONNECT_PRIORITY = 47;
 const PROTOTYPE_RHYTHM_RECONNECT_GRACE_MS = 10_000;
@@ -491,7 +495,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           supported_card_schema_versions_json, session_ref_id,
           session_ref_version, connection_attempt_id,
           session_lease_expires_at_ms, created_at_ms, visible_at_ms
-        ) VALUES (?, ?, 'PENDING_ABUSE_FINALIZE', NULL, NULL, NULL, NULL, 0, 0,
+        ) VALUES (?, ?, 'PENDING_ABUSE_FINALIZE', NULL, NULL, NULL, NULL, 0,
+          CASE WHEN EXISTS (
+            SELECT 1 FROM prototype_scoring_roster sr
+             WHERE sr.score_epoch = (SELECT score_epoch FROM room_state WHERE singleton_id = 1)
+          ) THEN 1 ELSE 0 END,
           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         command.session.participantId,
         command.session.candidateId,
@@ -1186,8 +1194,19 @@ export class RoomDurableObject extends DurableObject<Env> {
         .exec<{ participant_id: string; seat_ordinal: number }>(
           `SELECT participant_id, seat_ordinal FROM participants
             WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
-              AND presence = 'CONNECTED'
+              AND presence = 'CONNECTED' AND score_spectator_locked = 0
+              AND (
+                NOT EXISTS (
+                  SELECT 1 FROM prototype_scoring_roster sr
+                   WHERE sr.score_epoch = ?
+                ) OR EXISTS (
+                  SELECT 1 FROM prototype_scoring_roster sr
+                   WHERE sr.score_epoch = ? AND sr.participant_id = participants.participant_id
+                )
+              )
             ORDER BY seat_ordinal`,
+          this.readRoom()?.score_epoch ?? 1,
+          this.readRoom()?.score_epoch ?? 1,
         )
         .toArray();
       const gameId = input.gameId ?? game.game_id ?? "SAL";
@@ -1251,8 +1270,10 @@ export class RoomDurableObject extends DurableObject<Env> {
         : input.serverNowMs + (
           gameId === "BAL"
           ? PROTOTYPE_BAL_CHOICE_DURATION_MS
-          : gameId === "ACT" || gameId === "LIAR"
-            ? PROTOTYPE_ACT_CAPTURE_DURATION_MS
+          : gameId === "ACT"
+            ? PROTOTYPE_ACT_PREPARE_DURATION_MS
+          : gameId === "LIAR"
+            ? PROTOTYPE_LIAR_CAPTURE_DURATION_MS
             : PROTOTYPE_ANSWER_DURATION_MS
         );
       const requestedJudgeMode = this.prototypeRequestedJudgeMode();
@@ -1356,7 +1377,9 @@ export class RoomDurableObject extends DurableObject<Env> {
           ? "PLAYING"
           : gameId === "BAL"
           ? "CHOOSING"
-          : gameId === "ACT" || gameId === "LIAR"
+          : gameId === "ACT"
+            ? "PREPARING"
+          : gameId === "LIAR"
             ? "CAPTURING"
             : "ANSWERING",
         roundNumber,
@@ -1413,7 +1436,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (
         game.round_id === null || game.deadline_ms === null ||
         input.serverNowMs >= game.deadline_ms || game.card_skip_used === 1 ||
-        !((game.game_id === "ACT" && game.state === "CAPTURING") ||
+        !((game.game_id === "ACT" && game.state === "PREPARING") ||
           (game.game_id === "BAL" && game.state === "CHOOSING"))
       ) {
         return { status: "CARD_SKIP_UNAVAILABLE" };
@@ -1445,7 +1468,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       const deadlineMs = input.serverNowMs + (
         game.game_id === "BAL"
           ? PROTOTYPE_BAL_CHOICE_DURATION_MS
-          : PROTOTYPE_ACT_CAPTURE_DURATION_MS
+          : PROTOTYPE_ACT_PREPARE_DURATION_MS
       );
       this.recordPrototypeCard(game.game_id, selectedCardId, game.round_number * 2 + 1);
       this.ctx.storage.sql.exec(
@@ -1736,7 +1759,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     byteSize: number;
     serverNowMs: number;
   }): Promise<
-    | { status: "OK"; uploadId: string; objectKey: string }
+    | { status: "OK"; uploadId: string; objectKey: string; writeDeadlineMs: number }
     | { status: Exclude<PrototypeActionResult["status"], "OK" | "LEFT"> }
   > {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
@@ -1799,7 +1822,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           `UPDATE prototype_photos
               SET upload_id = ?, object_key = ?, byte_size = ?, state = 'CLAIMED',
                   attempt_count = attempt_count + 1, created_at_ms = ?,
-                  stored_at_ms = NULL, deleted_at_ms = NULL
+                  body_started_at_ms = NULL, stored_at_ms = NULL, deleted_at_ms = NULL
             WHERE round_id = ? AND participant_id = ? AND state = 'DELETED'`,
           uploadId,
           objectKey,
@@ -1829,10 +1852,73 @@ export class RoomDurableObject extends DurableObject<Env> {
         createdAtMs: input.serverNowMs,
         serverNowMs: input.serverNowMs,
       });
-      return { status: "OK" as const, uploadId, objectKey };
+      return {
+        status: "OK" as const,
+        uploadId,
+        objectKey,
+        writeDeadlineMs: input.serverNowMs + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+      };
     });
     if (result.status === "OK") await this.rescheduleAlarm();
     return result;
+  }
+
+  async beginPrototypePhotoBody(input: {
+    uploadId: string;
+    serverNowMs: number;
+  }): Promise<{ status: "OK"; writeDeadlineMs: number } | { status: "DEADLINE_EXPIRED" | "INVALID_STATE" }> {
+    const result = this.ctx.storage.transactionSync(() => {
+      const photo = this.ctx.storage.sql
+        .exec<{ state: string; created_at_ms: number; body_started_at_ms: number | null }>(
+          `SELECT state, created_at_ms, body_started_at_ms FROM prototype_photos
+            WHERE upload_id = ?`,
+          input.uploadId,
+        )
+        .toArray()[0];
+      if (photo === undefined || photo.state !== "CLAIMED" || photo.body_started_at_ms !== null) {
+        return { status: "INVALID_STATE" as const };
+      }
+      const writeDeadlineMs = photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS;
+      if (input.serverNowMs >= writeDeadlineMs) {
+        this.ctx.storage.sql.exec(
+          "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE upload_id = ?",
+          input.uploadId,
+        );
+        return { status: "DEADLINE_EXPIRED" as const };
+      }
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_photos SET body_started_at_ms = ?
+          WHERE upload_id = ? AND state = 'CLAIMED' AND body_started_at_ms IS NULL`,
+        input.serverNowMs,
+        input.uploadId,
+      );
+      return { status: "OK" as const, writeDeadlineMs };
+    });
+    if (result.status !== "OK") {
+      await this.deletePendingPrototypePhotos();
+      await this.rescheduleAlarm();
+    }
+    return result;
+  }
+
+  /**
+   * Records that the only R2 writer for this upload has settled. If a Worker
+   * dies before this receipt, the tombstone stays armed through room max-age
+   * instead of assuming that a late PUT is impossible.
+   */
+  async finishPrototypePhotoWriter(input: {
+    uploadId: string;
+    serverNowMs: number;
+  }): Promise<void> {
+    if (!Number.isSafeInteger(input.serverNowMs) || input.serverNowMs < 0) return;
+    this.ctx.storage.sql.exec(
+      `UPDATE prototype_photo_tombstones
+          SET writer_finished_at_ms = COALESCE(writer_finished_at_ms, ?)
+        WHERE upload_id = ?`,
+      input.serverNowMs,
+      input.uploadId,
+    );
+    await this.rescheduleAlarm();
   }
 
   async finalizePrototypePhotoUpload(input: {
@@ -1851,17 +1937,22 @@ export class RoomDurableObject extends DurableObject<Env> {
         .exec<{
           state: string;
           object_key: string;
-          attempt_count: number;
-          created_at_ms: number;
-        }>(
-          `SELECT state, object_key, attempt_count, created_at_ms FROM prototype_photos
+            attempt_count: number;
+            created_at_ms: number;
+            body_started_at_ms: number | null;
+          }>(
+          `SELECT state, object_key, attempt_count, created_at_ms, body_started_at_ms
+             FROM prototype_photos
             WHERE round_id = ? AND participant_id = ? AND upload_id = ?`,
           game.round_id,
           input.participantId,
           input.uploadId,
         )
         .toArray()[0];
-      if (photo === undefined || photo.state !== "CLAIMED") {
+      if (
+        photo === undefined || photo.state !== "CLAIMED" ||
+        photo.body_started_at_ms === null
+      ) {
         return { status: "INVALID_STATE" };
       }
       if (
@@ -2152,19 +2243,20 @@ export class RoomDurableObject extends DurableObject<Env> {
         }>(
           `SELECT p.participant_id, a.prototype_display_name AS display_name,
                   p.seat_ordinal, s.total_stars, p.membership
-             FROM participants p
+             FROM prototype_scoring_roster sr
+             JOIN participants p ON p.participant_id = sr.participant_id
              JOIN session_admissions a ON a.participant_id = p.participant_id
              LEFT JOIN prototype_scores s ON s.participant_id = p.participant_id
-            WHERE p.visibility_state = 'VISIBLE'
+            WHERE sr.score_epoch = ? AND p.visibility_state = 'VISIBLE'
               AND p.membership IN ('ACTIVE', 'LEFT')
             ORDER BY COALESCE(s.total_stars, 0) DESC, p.seat_ordinal ASC`,
+          this.readRoom()?.score_epoch ?? 1,
         )
         .toArray();
       this.ctx.storage.sql.exec("DELETE FROM prototype_final_standings");
       let previousTotal: number | null = null;
       let previousRank = 0;
-      const hasAwardedScore = scores.some((score) => (score.total_stars ?? 0) !== 0);
-      for (let index = 0; hasAwardedScore && index < scores.length; index += 1) {
+      for (let index = 0; index < scores.length; index += 1) {
         const score = scores[index]!;
         const totalStars = score.total_stars ?? 0;
         const competitionRank = totalStars === previousTotal ? previousRank : index + 1;
@@ -2410,6 +2502,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       ? "A"
       : outcome === "BAL_B_WINS" ? "B" : null;
     const soloPractice = choices.length === 1;
+    if (!soloPractice) this.lockPrototypeScoringRoster(input.roundId);
     for (const entry of scored) {
       const isRepresentative = unanimousSide !== null
         ? entry.total === opinionMax
@@ -2853,6 +2946,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (current.state !== "JUDGING" || current.round_id !== prepared.roundId) {
         return { status: "INVALID_STATE" };
       }
+      this.lockPrototypeScoringRoster(prepared.roundId);
       let previousTotal: number | null = null;
       let previousRank = 0;
       for (let index = 0; index < scored.length; index += 1) {
@@ -3204,8 +3298,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
     const photoBytes = new Map<string, Uint8Array>();
-    let providerFailed = false;
+    let providerFailed = prepared.requestedMode === "GEMINI_PENDING" &&
+      !(await this.reservePrototypeAiCalls(prepared.roundId, prepared.photos.length));
     try {
+      if (providerFailed) throw new Error("PROTOTYPE_AI_CAP_REACHED");
       await Promise.all(prepared.photos.map(async (photo) => {
         const object = await this.env.PROTOTYPE_PHOTOS.get(photo.object_key);
         if (object === null) throw new Error("PROTOTYPE_PHOTO_MISSING");
@@ -3365,6 +3461,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           prepared.roundId,
         );
       } else {
+        if (!soloPractice) this.lockPrototypeScoringRoster(prepared.roundId);
         let previousTotal: number | null = null;
         let previousRank = 0;
         for (let index = 0; index < safeScores.length; index += 1) {
@@ -3564,6 +3661,12 @@ export class RoomDurableObject extends DurableObject<Env> {
       )
       .toArray();
     this.ctx.storage.sql.exec("DELETE FROM prototype_liar_results WHERE round_id = ?", input.roundId);
+    if (
+      input.outcome === "LIAR_PHOTO_MISSING" &&
+      (input.safeParticipantIds?.size ?? 0) > 0
+    ) {
+      this.lockPrototypeScoringRoster(input.roundId);
+    }
     for (const participant of roster) {
       const stars = input.outcome === "LIAR_PHOTO_MISSING" &&
           input.safeParticipantIds?.has(participant.participant_id)
@@ -3649,6 +3752,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     );
     this.ctx.storage.sql.exec("DELETE FROM prototype_liar_results WHERE round_id = ?", input.roundId);
     const soloTestMode = roster.length === 1;
+    if (!soloTestMode) this.lockPrototypeScoringRoster(input.roundId);
     for (const participant of roster) {
       const effectiveTarget = soloTestMode
         ? role.liar_participant_id
@@ -4537,8 +4641,11 @@ export class RoomDurableObject extends DurableObject<Env> {
       | "GEMINI_3_5_FLASH_LITE"
       | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
     let personalScores: readonly PrototypeBalancePersonalScore[];
+    const aiReserved = prepared.requestedMode !== "GEMINI_PENDING" ||
+      await this.reservePrototypeAiCalls(prepared.roundId, 1);
     if (
       prepared.requestedMode === "GEMINI_PENDING" &&
+      aiReserved &&
       this.env.GEMINI_API_KEY !== undefined &&
       this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
     ) {
@@ -4626,6 +4733,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         this.bumpPrototypeVersion();
         return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
       }
+      if (!soloPractice) this.lockPrototypeScoringRoster(prepared.roundId);
       for (const entry of scored) {
         const isRepresentative = prepared.unanimousSide !== null
           ? entry.total === opinionMax
@@ -4987,7 +5095,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     return (
       this.ctx.storage.sql
         .exec<RoomRow>(
-          `SELECT room_id, room_code, party_id, room_created_at_ms,
+          `SELECT room_id, room_code, party_id, score_epoch, room_created_at_ms,
                   room_version, server_seq, phase, next_seat_ordinal,
                   logical_close_at_ms, close_reason, room_connection_epoch
              FROM room_state WHERE singleton_id = 1`,
@@ -5009,6 +5117,52 @@ export class RoomDurableObject extends DurableObject<Env> {
           participantId,
         )
         .toArray()[0] ?? null
+    );
+  }
+
+  /**
+   * The first positive award freezes the exact current-round population for
+   * this room's score epoch. This method is called only inside the same SQLite
+   * transaction that writes that first award, so a concurrent JOIN is ordered
+   * either entirely before or entirely after the lock.
+   */
+  private lockPrototypeScoringRoster(roundId: string): void {
+    const room = this.readRoom();
+    if (room === null) throw new Error("ROOM_NOT_INITIALIZED");
+    const alreadyLocked = this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM prototype_scoring_roster
+          WHERE score_epoch = ?`,
+        room.score_epoch,
+      )
+      .toArray()[0]?.count ?? 0;
+    if (alreadyLocked > 0) return;
+
+    this.ctx.storage.sql.exec(
+      `INSERT INTO prototype_scoring_roster(score_epoch, participant_id, seat_ordinal)
+       SELECT ?, participant_id, seat_ordinal
+         FROM prototype_round_roster
+        WHERE round_id = ?
+        ORDER BY seat_ordinal`,
+      room.score_epoch,
+      roundId,
+    );
+    const lockedCount = this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM prototype_scoring_roster
+          WHERE score_epoch = ?`,
+        room.score_epoch,
+      )
+      .toArray()[0]?.count ?? 0;
+    if (lockedCount === 0) throw new Error("PROTOTYPE_SCORING_ROSTER_EMPTY");
+    this.ctx.storage.sql.exec(
+      `UPDATE participants
+          SET score_spectator_locked = CASE WHEN EXISTS (
+            SELECT 1 FROM prototype_scoring_roster sr
+             WHERE sr.score_epoch = ?
+               AND sr.participant_id = participants.participant_id
+          ) THEN 0 ELSE 1 END`,
+      room.score_epoch,
     );
   }
 
@@ -5416,7 +5570,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const canSkipCard = game.host_participant_id === participantId &&
       game.card_skip_used === 0 && game.deadline_ms !== null &&
       Date.now() < game.deadline_ms && (
-        game.game_id === "ACT" && game.state === "CAPTURING" &&
+        game.game_id === "ACT" && game.state === "PREPARING" &&
           this.ctx.storage.sql
             .exec<{ count: number }>(
               "SELECT COUNT(*) AS count FROM prototype_photos WHERE round_id = ?",
@@ -5464,8 +5618,15 @@ export class RoomDurableObject extends DurableObject<Env> {
         game.round_id,
       )
       .toArray();
-    const hasCumulativeScore = participants.some(
-      (participant) => (participant.total_stars ?? 0) !== 0,
+    const scoringRosterIds = new Set(
+      this.ctx.storage.sql
+        .exec<{ participant_id: string }>(
+          `SELECT participant_id FROM prototype_scoring_roster
+            WHERE score_epoch = ? ORDER BY seat_ordinal`,
+          room.score_epoch,
+        )
+        .toArray()
+        .map((row) => row.participant_id),
     );
     const standings: PrototypeStandingView[] = game.state === "FINAL_RESULTS"
       ? this.ctx.storage.sql
@@ -5491,10 +5652,12 @@ export class RoomDurableObject extends DurableObject<Env> {
             competitionRank: row.competition_rank,
             left: row.left === 1,
           }))
-      : !hasCumulativeScore
+      : scoringRosterIds.size === 0
         ? []
         : (() => {
-          const sorted = [...participants].sort(
+          const sorted = participants
+            .filter((participant) => scoringRosterIds.has(participant.participant_id))
+            .sort(
             (left, right) =>
               (right.total_stars ?? 0) - (left.total_stars ?? 0) ||
               left.seat_ordinal - right.seat_ordinal,
@@ -6021,6 +6184,43 @@ export class RoomDurableObject extends DurableObject<Env> {
       : "DETERMINISTIC_MOCK";
   }
 
+  private async reservePrototypeAiCalls(roundId: string, amount: number): Promise<boolean> {
+    if (this.prototypeRequestedJudgeMode() !== "GEMINI_PENDING") return true;
+    if (this.env.PROTOTYPE_AI_ENABLED !== "true") return false;
+    const configured = Number(this.env.PROTOTYPE_MAX_AI_CALLS_PER_DAY ?? "0");
+    if (!Number.isSafeInteger(configured) || configured < 1 || amount < 1) return false;
+    const multiplier = this.env.PROTOTYPE_LIMIT_PROFILE === "test" ? 100 : 1;
+    const room = this.readRoom();
+    if (room === null) return false;
+    const gate = this.env.COST_GATE_DO.get(
+      this.env.COST_GATE_DO.idFromName("prototype-global-v1"),
+    );
+    const result = await gate.reservePrototypeQuota({
+      serverNowMs: Date.now(),
+      rules: [
+        {
+          key: "AI:global:day",
+          limit: configured * multiplier,
+          windowMs: 24 * 60 * 60 * 1_000,
+          amount,
+        },
+        {
+          key: `AI:room:${room.room_id}:day`,
+          limit: Math.min(configured, 80) * multiplier,
+          windowMs: 24 * 60 * 60 * 1_000,
+          amount,
+        },
+        {
+          key: `AI:round:${roundId}`,
+          limit: 8,
+          windowMs: 24 * 60 * 60 * 1_000,
+          amount,
+        },
+      ],
+    });
+    return result.allowed;
+  }
+
   private async observePrototypeJudge(
     pending: Promise<PrototypeActionResult>,
     startedAtMs: number,
@@ -6165,8 +6365,10 @@ export class RoomDurableObject extends DurableObject<Env> {
         attempt_count: number;
         hard_end_ms: number;
         retain_until_ms: number;
+        writer_finished_at_ms: number | null;
       }>(
-        `SELECT upload_id, object_key, attempt_count, hard_end_ms, retain_until_ms
+        `SELECT upload_id, object_key, attempt_count, hard_end_ms, retain_until_ms,
+                writer_finished_at_ms
            FROM prototype_photo_tombstones
           WHERE next_delete_at_ms <= ?
           ORDER BY next_delete_at_ms, upload_id LIMIT 100`,
@@ -6182,17 +6384,29 @@ export class RoomDurableObject extends DurableObject<Env> {
             WHERE event_kind = 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE' AND scope_id = ?`,
           tombstone.upload_id,
         );
-        if (deletedAtMs >= tombstone.retain_until_ms) {
+        const room = this.readRoom();
+        const uncertainWriterFinalVerifyAtMs =
+          (room?.room_created_at_ms ?? deletedAtMs) + ROOM_MAX_AGE_MS +
+          PROTOTYPE_PHOTO_TOMBSTONE_RETENTION_MS;
+        if (
+          deletedAtMs >= tombstone.retain_until_ms &&
+          (tombstone.writer_finished_at_ms !== null ||
+            deletedAtMs >= uncertainWriterFinalVerifyAtMs)
+        ) {
           this.ctx.storage.sql.exec(
             "DELETE FROM prototype_photo_tombstones WHERE upload_id = ?",
             tombstone.upload_id,
           );
         } else {
           const nextDeleteAtMs = Math.min(
-            tombstone.retain_until_ms,
+            tombstone.writer_finished_at_ms === null
+              ? uncertainWriterFinalVerifyAtMs
+              : tombstone.retain_until_ms,
             Math.max(
               tombstone.hard_end_ms + PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS,
-              deletedAtMs + PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS,
+              deletedAtMs + (deletedAtMs >= tombstone.retain_until_ms
+                ? PROTOTYPE_PHOTO_UNCERTAIN_WRITER_RETRY_MS
+                : PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS),
             ),
           );
           this.ctx.storage.sql.exec(
@@ -6201,7 +6415,6 @@ export class RoomDurableObject extends DurableObject<Env> {
             nextDeleteAtMs,
             tombstone.upload_id,
           );
-          const room = this.readRoom();
           this.insertDueEvent({
             eventKind: "PROTOTYPE_PHOTO_TOMBSTONE_DELETE",
             scopeType: "PROTOTYPE_PHOTO_UPLOAD",
@@ -6426,6 +6639,32 @@ export class RoomDurableObject extends DurableObject<Env> {
       ) {
         const game = this.prototypeGame();
         if (
+          game.game_id === "ACT" && game.state === "PREPARING" &&
+          game.round_id === event.scope_id && game.round_number === event.generation &&
+          game.deadline_ms === event.due_at_ms
+        ) {
+          const captureDeadlineMs = event.due_at_ms + PROTOTYPE_ACT_CAPTURE_DURATION_MS;
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_game
+                SET state = 'CAPTURING', started_at_ms = ?, deadline_ms = ?
+              WHERE singleton_id = 1 AND state = 'PREPARING' AND round_id = ?`,
+            event.due_at_ms,
+            captureDeadlineMs,
+            event.scope_id,
+          );
+          const room = this.readRoom();
+          this.insertDueEvent({
+            eventKind: "PROTOTYPE_ROUND_DEADLINE",
+            scopeType: "PROTOTYPE_ROUND",
+            scopeId: event.scope_id,
+            generation: event.generation,
+            creationServerSeq: room?.server_seq ?? 0,
+            ordinal: 1,
+            dueAtMs: captureDeadlineMs,
+            canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
+            payload: { roundId: event.scope_id, phase: "CAPTURING" },
+          });
+        } else if (
           game.game_id === "BAL" &&
           (game.state === "CHOOSING" || game.state === "ANSWERING") &&
           game.round_id === event.scope_id && game.round_number === event.generation
@@ -6593,7 +6832,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     const game = this.prototypeGame();
     const prototypeDeadline =
       this.env.ENVIRONMENT_MODE === "development" &&
-      (game.state === "ANSWERING" || game.state === "CHOOSING" || game.state === "CAPTURING") &&
+      (game.state === "ANSWERING" || game.state === "CHOOSING" ||
+        game.state === "PREPARING" || game.state === "CAPTURING") &&
       game.deadline_ms !== null &&
       game.deadline_ms > Date.now()
         ? game.deadline_ms

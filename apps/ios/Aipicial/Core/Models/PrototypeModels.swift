@@ -24,6 +24,7 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
 
 enum GameState: String, Codable, Sendable {
     case lobby = "LOBBY"
+    case preparing = "PREPARING"
     case choosing = "CHOOSING"
     case capturing = "CAPTURING"
     case discussing = "DISCUSSING"

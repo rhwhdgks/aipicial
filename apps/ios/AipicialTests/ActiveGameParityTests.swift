@@ -43,6 +43,19 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertEqual(snapshot.requiredSubmissionCount, 1)
     }
 
+    func testDecodesActPreparationSnapshot() throws {
+        let snapshot = try decode(
+            gameId: "ACT",
+            state: "PREPARING",
+            prompt: "복권 1등에 당첨된 순간",
+            deadlineMs: 1_786_286_005_000
+        )
+
+        XCTAssertEqual(snapshot.gameId, .acting)
+        XCTAssertEqual(snapshot.state, .preparing)
+        XCTAssertFalse(snapshot.myPhotoConsentAccepted)
+    }
+
     func testDecodesBalanceOpinionSnapshot() throws {
         let snapshot = try decode(
             gameId: "BAL",

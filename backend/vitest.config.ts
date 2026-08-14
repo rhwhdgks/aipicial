@@ -10,6 +10,11 @@ export default defineConfig({
           ENVIRONMENT_MODE: "development",
           PROTOTYPE_JUDGE_MODE: "mock",
           PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite",
+          PROTOTYPE_ADMISSION_MODE: "open",
+          PROTOTYPE_ADMISSION_UNTIL_MS: "4102444800000",
+          PROTOTYPE_AI_ENABLED: "true",
+          PROTOTYPE_MAX_AI_CALLS_PER_DAY: "10000",
+          PROTOTYPE_LIMIT_PROFILE: "test",
           SESSION_RECEIPT_HMAC_KEY:
             "vitest-only-session-receipt-key-32-bytes-minimum",
         },

@@ -17,7 +17,12 @@
   "vars": {
     "ENVIRONMENT_MODE": "disabled",
     "PROTOTYPE_JUDGE_MODE": "mock",
-    "PROTOTYPE_GEMINI_MODEL": "gemini-3.5-flash-lite"
+    "PROTOTYPE_GEMINI_MODEL": "gemini-3.5-flash-lite",
+    "PROTOTYPE_ADMISSION_MODE": "closed",
+    "PROTOTYPE_ADMISSION_UNTIL_MS": "0",
+    "PROTOTYPE_AI_ENABLED": "false",
+    "PROTOTYPE_MAX_AI_CALLS_PER_DAY": "0",
+    "PROTOTYPE_LIMIT_PROFILE": "strict"
   },
   "durable_objects": {
     "bindings": [

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const [configText, models, lobby, browser, apiClient, sessionStore, actingView, resultsView] = await Promise.all([
+const [configText, models, lobby, browser, apiClient, sessionStore, actingView, resultsView, cameraController, infoPlist] = await Promise.all([
   readFile(new URL("backend/wrangler.playtest.jsonc", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Core/Models/PrototypeModels.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Room/LobbyView.swift", root), "utf8"),
@@ -10,6 +10,8 @@ const [configText, models, lobby, browser, apiClient, sessionStore, actingView, 
   readFile(new URL("apps/ios/Aipicial/Core/Session/SessionStore.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Games/ActingGameView.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Room/ResultsView.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Features/Games/CameraController.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Resources/Info.plist", root), "utf8"),
 ]);
 
 const config = JSON.parse(configText);
@@ -69,6 +71,15 @@ const photoParityChecks = [
   [actingView.includes("deadlineSafetyMarginMs: Int64 = 250"), "IOS_CAPTURE_MARGIN_DRIFT"],
   [resultsView.includes("expirySafetyMarginMs: Int64 = 250"), "IOS_RESULT_EXPIRY_MARGIN_DRIFT"],
   [resultsView.includes("@Environment(\\.scenePhase)"), "IOS_RESULT_BACKGROUND_PURGE_MISSING"],
+  [models.includes('case preparing = "PREPARING"'), "IOS_ACT_PREPARING_STATE_MISSING"],
+  [actingView.includes("snapshot.state == .preparing"), "IOS_ACT_PREPARING_UI_MISSING"],
+  [actingView.includes("cameraStartTaskKey"), "IOS_ACT_CAPTURE_TRANSITION_CAMERA_START_MISSING"],
+  [!actingView.includes("PhotosPicker") && !actingView.includes("PhotosUI"), "IOS_ACT_LIBRARY_PICKER_PRESENT"],
+  [!actingView.includes("전·후면 전환") && !cameraController.includes("func flip"), "IOS_ACT_REAR_CAMERA_CONTROL_PRESENT"],
+  [cameraController.includes("position: .front"), "IOS_ACT_FRONT_CAMERA_NOT_PINNED"],
+  [!infoPlist.includes("NSPhotoLibraryUsageDescription"), "IOS_PHOTO_LIBRARY_PERMISSION_PRESENT"],
+  [browser.includes("facingMode:{exact:'user'}"), "BROWSER_ACT_FRONT_CAMERA_NOT_PINNED"],
+  [!browser.includes('type="file"') && !browser.includes("switchCamera"), "BROWSER_ACT_ALTERNATE_PHOTO_SOURCE_PRESENT"],
 ];
 for (const [passed, error] of photoParityChecks) {
   if (!passed) throw new Error(error);

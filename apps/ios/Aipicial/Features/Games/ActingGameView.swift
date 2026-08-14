@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -9,7 +8,6 @@ struct ActingGameView: View {
     @StateObject private var camera = CameraController()
     @State private var jpegData: Data?
     @State private var previewImage: UIImage?
-    @State private var selectedPhoto: PhotosPickerItem?
     @State private var localError: String?
     @State private var captureDeadlineExpired = false
     @Environment(\.scenePhase) private var scenePhase
@@ -37,7 +35,7 @@ struct ActingGameView: View {
 
                 if snapshot.canSkipCard == true {
                     HStack {
-                        Text("아무도 사진을 보내기 전 · 이번 판 1회")
+                        Text("준비 중 · 이번 판 1회")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -50,7 +48,9 @@ struct ActingGameView: View {
                     }
                 }
 
-                if snapshot.meRoundEligible != true {
+                if snapshot.state == .preparing {
+                    preparationContent
+                } else if snapshot.meRoundEligible != true {
                     ContentUnavailableView(
                         "이번 판은 관전해요",
                         systemImage: "eye",
@@ -75,39 +75,42 @@ struct ActingGameView: View {
                     Text(localError).font(.footnote).foregroundStyle(.red)
                 }
 
-                SubmissionProgress(
-                    participants: snapshot.participants.filter { !$0.left },
-                    requiredCount: snapshot.requiredSubmissionCount,
-                    label: "촬영"
-                )
+                if snapshot.state == .capturing {
+                    SubmissionProgress(
+                        participants: snapshot.participants.filter { !$0.left },
+                        requiredCount: snapshot.requiredSubmissionCount,
+                        label: "촬영"
+                    )
 
-                if snapshot.meRoundEligible == true, snapshot.me?.isHost == true {
-                    let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
-                    let complete = submitted >= snapshot.requiredSubmissionCount
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(
-                            complete
-                                ? "모든 사진이 도착했어요."
-                                : "전원 촬영 또는 제한시간 종료 후 자동으로 진행해요."
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        Button(
-                            snapshot.requiredSubmissionCount == 1
-                                ? "연습 결과 보기"
-                                : "AI피셜 결과 공개"
-                        ) {
-                            Task { await store.judge() }
+                    if snapshot.meRoundEligible == true, snapshot.me?.isHost == true {
+                        let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
+                        let complete = submitted >= snapshot.requiredSubmissionCount
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(
+                                complete
+                                    ? "모든 사진이 도착했어요."
+                                    : "전원 촬영 또는 제한시간 종료 후 자동으로 진행해요."
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            Button(
+                                snapshot.requiredSubmissionCount == 1
+                                    ? "연습 결과 보기"
+                                    : "AI피셜 결과 공개"
+                            ) {
+                                Task { await store.judge() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(store.isBusy || !complete)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(store.isBusy || !complete)
                     }
                 }
             }
             .padding(20)
         }
-        .task(id: snapshot.myPhotoConsentAccepted) {
-            guard snapshot.myPhotoConsentAccepted,
+        .task(id: cameraStartTaskKey) {
+            guard snapshot.state == .capturing,
+                  snapshot.myPhotoConsentAccepted,
                   snapshot.meRoundEligible == true,
                   snapshot.me?.submitted != true,
                   !store.isPhotoUploadUncertain,
@@ -139,47 +142,11 @@ struct ActingGameView: View {
             camera.stop()
             clearPhoto()
         }
-        .onChange(of: selectedPhoto) { _, item in
-            guard let item else { return }
-            Task {
-                guard !isCaptureDeadlineExpired else {
-                    clearPhoto()
-                    localError = "사진 제출 시간이 끝났어요."
-                    selectedPhoto = nil
-                    return
-                }
-                guard snapshot.meRoundEligible == true else {
-                    clearPhoto()
-                    selectedPhoto = nil
-                    return
-                }
-                do {
-                    guard let data = try await item.loadTransferable(type: Data.self),
-                          let normalized = PhotoNormalizer.jpegData(from: data),
-                          let image = UIImage(data: normalized) else {
-                        throw CameraControllerError.captureFailed
-                    }
-                    guard scenePhase == .active,
-                          snapshot.meRoundEligible == true,
-                          !isCaptureDeadlineExpired else {
-                        clearPhoto()
-                        localError = scenePhase == .active ? "사진 제출 시간이 끝났어요." : nil
-                        selectedPhoto = nil
-                        return
-                    }
-                    jpegData = normalized
-                    previewImage = image
-                    camera.stop()
-                } catch {
-                    localError = error.localizedDescription
-                }
-                selectedPhoto = nil
-            }
-        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                guard snapshot.myPhotoConsentAccepted,
+                guard snapshot.state == .capturing,
+                      snapshot.myPhotoConsentAccepted,
                       snapshot.meRoundEligible == true,
                       snapshot.me?.submitted != true,
                       previewImage == nil,
@@ -211,6 +178,19 @@ struct ActingGameView: View {
         }
     }
 
+    private var preparationContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("5초 동안 준비하세요", systemImage: "figure.stand")
+                .font(.title2.bold())
+            Text("표정과 포즈를 정한 뒤, 다음 화면에서 전면 카메라로 15초 동안 촬영해요.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+    }
+
     private var consentContent: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("사진 판정에 동의할까요?").font(.title2.bold())
@@ -240,7 +220,7 @@ struct ActingGameView: View {
             Text(
                 store.isBusy
                     ? "마감 전에 시작한 사진 전송을 마무리하고 있어요. 새 촬영이나 제출은 시작할 수 없어요."
-                    : "새 촬영, 보관함 선택, 사진 제출은 시작할 수 없어요."
+                    : "새 촬영이나 사진 제출은 시작할 수 없어요."
             )
             .font(.footnote)
             .foregroundStyle(.secondary)
@@ -301,29 +281,17 @@ struct ActingGameView: View {
         } else {
             CameraPreview(
                 session: camera.session,
-                mirrored: camera.isUsingFrontCamera
+                mirrored: true
             )
                 .frame(height: 420)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .privacySensitive()
 
-            HStack {
-                Button("사진 찍기") {
-                    Task { await capture() }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!camera.isRunning || isCaptureDeadlineExpired)
-
-                Button("전·후면 전환") {
-                    guard !isCaptureDeadlineExpired else { return }
-                    Task {
-                        do { try await camera.flip() }
-                        catch { localError = error.localizedDescription }
-                    }
-                }
-                .buttonStyle(.bordered)
-                .disabled(!camera.isRunning || isCaptureDeadlineExpired)
+            Button("사진 찍기") {
+                Task { await capture() }
             }
+            .buttonStyle(.borderedProminent)
+            .disabled(!camera.isRunning || isCaptureDeadlineExpired)
 
             if camera.isRunning {
                 Button("카메라 닫기") {
@@ -344,11 +312,6 @@ struct ActingGameView: View {
                 .disabled(isCaptureDeadlineExpired)
             }
 
-            PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                Label("사진 보관함에서 선택", systemImage: "photo.on.rectangle")
-            }
-            .buttonStyle(.bordered)
-            .disabled(isCaptureDeadlineExpired)
         }
 
         if store.isBusy {
@@ -397,6 +360,10 @@ struct ActingGameView: View {
 
     private var captureDeadlineTaskKey: String {
         "\(snapshot.roundId ?? "none"):\(snapshot.deadlineMs ?? 0)"
+    }
+
+    private var cameraStartTaskKey: String {
+        "\(snapshot.roundId ?? "none"):\(snapshot.state.rawValue):\(snapshot.myPhotoConsentAccepted)"
     }
 
     private static let deadlineSafetyMarginMs: Int64 = 250

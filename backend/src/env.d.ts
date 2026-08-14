@@ -7,6 +7,16 @@ interface Env {
   PROTOTYPE_JUDGE_MODE: "mock" | "gemini";
   /** Exact model ID; aliases such as latest are intentionally rejected. */
   PROTOTYPE_GEMINI_MODEL: "gemini-3.5-flash-lite";
+  /** New room admission is fail-closed unless explicitly opened. */
+  PROTOTYPE_ADMISSION_MODE?: "open" | "closed";
+  /** Absolute server timestamp. All prototype API traffic is closed at/after it. */
+  PROTOTYPE_ADMISSION_UNTIL_MS?: string;
+  /** Remote provider kill switch. Mock mode remains available for local tests. */
+  PROTOTYPE_AI_ENABLED?: "true" | "false";
+  /** Exact daily Gemini request ceiling for the playtest. */
+  PROTOTYPE_MAX_AI_CALLS_PER_DAY?: string;
+  /** Test-only generous request quotas; deployed configs must use strict. */
+  PROTOTYPE_LIMIT_PROFILE?: "strict" | "test";
   /** Playtest-only Durable Object residency. Omitted in local tests. */
   PROTOTYPE_ROOM_JURISDICTION?: "us";
   /** Server-side secret. Never expose it to the browser or commit it. */

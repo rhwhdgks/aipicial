@@ -22,11 +22,8 @@ final class CameraController: NSObject, ObservableObject {
     let session = AVCaptureSession()
 
     @Published private(set) var isRunning = false
-    @Published private(set) var isUsingFrontCamera = true
-
     private let output = AVCapturePhotoOutput()
     private let sessionQueue = DispatchQueue(label: "com.aipicial.camera-session")
-    private var position: AVCaptureDevice.Position = .front
     private var captureContinuation: CheckedContinuation<Data, Error>?
     private var isStarting = false
     private var sessionGeneration = 0
@@ -39,13 +36,12 @@ final class CameraController: NSObject, ObservableObject {
         guard await cameraPermission() else { throw CameraControllerError.permissionDenied }
         let session = self.session
         let output = self.output
-        let position = self.position
         let configured = await withCheckedContinuation { continuation in
             sessionQueue.async {
                 session.beginConfiguration()
                 session.sessionPreset = .photo
                 for input in session.inputs { session.removeInput(input) }
-                guard let device = Self.device(position: position),
+                guard let device = Self.frontCamera(),
                       let input = try? AVCaptureDeviceInput(device: device),
                       session.canAddInput(input) else {
                     session.commitConfiguration()
@@ -85,13 +81,6 @@ final class CameraController: NSObject, ObservableObject {
         isRunning = false
     }
 
-    func flip() async throws {
-        position = position == .front ? .back : .front
-        isUsingFrontCamera = position == .front
-        stop()
-        try await start()
-    }
-
     func capture() async throws -> Data {
         guard isRunning, captureContinuation == nil else {
             throw CameraControllerError.captureFailed
@@ -115,11 +104,11 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    nonisolated private static func device(position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+    nonisolated private static func frontCamera() -> AVCaptureDevice? {
         AVCaptureDevice.DiscoverySession(
             deviceTypes: [.builtInWideAngleCamera],
             mediaType: .video,
-            position: position
+            position: .front
         ).devices.first
     }
 }

@@ -109,6 +109,13 @@ const SCHEMA_STATEMENTS = [
     seat_ordinal INTEGER NOT NULL,
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_scoring_roster (
+    score_epoch INTEGER NOT NULL,
+    participant_id TEXT NOT NULL,
+    seat_ordinal INTEGER NOT NULL,
+    PRIMARY KEY (score_epoch, participant_id),
+    UNIQUE (score_epoch, seat_ordinal)
+  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_answers (
     round_id TEXT NOT NULL,
     participant_id TEXT NOT NULL,
@@ -171,6 +178,7 @@ const SCHEMA_STATEMENTS = [
     state TEXT NOT NULL CHECK (state IN ('CLAIMED', 'STORED', 'DELETE_PENDING', 'DELETED')),
     attempt_count INTEGER NOT NULL DEFAULT 1 CHECK (attempt_count BETWEEN 1 AND 2),
     created_at_ms INTEGER NOT NULL,
+    body_started_at_ms INTEGER,
     stored_at_ms INTEGER,
     deleted_at_ms INTEGER,
     PRIMARY KEY (round_id, participant_id)
@@ -181,6 +189,7 @@ const SCHEMA_STATEMENTS = [
     attempt_count INTEGER NOT NULL CHECK (attempt_count BETWEEN 1 AND 2),
     hard_end_ms INTEGER NOT NULL,
     retain_until_ms INTEGER NOT NULL CHECK (retain_until_ms >= hard_end_ms),
+    writer_finished_at_ms INTEGER,
     next_delete_at_ms INTEGER NOT NULL
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_act_results (
@@ -361,6 +370,21 @@ export function initializeRoomSchema(sql: SqlStorage): void {
       "ALTER TABLE prototype_photos ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 1 CHECK (attempt_count BETWEEN 1 AND 2)",
     );
   }
+  if (!prototypePhotoColumns.has("body_started_at_ms")) {
+    sql.exec("ALTER TABLE prototype_photos ADD COLUMN body_started_at_ms INTEGER");
+  }
+
+  const prototypePhotoTombstoneColumns = new Set(
+    sql
+      .exec<{ name: string }>("PRAGMA table_info(prototype_photo_tombstones)")
+      .toArray()
+      .map((column) => column.name),
+  );
+  if (!prototypePhotoTombstoneColumns.has("writer_finished_at_ms")) {
+    sql.exec(
+      "ALTER TABLE prototype_photo_tombstones ADD COLUMN writer_finished_at_ms INTEGER",
+    );
+  }
 
   const prototypeActResultColumns = new Set(
     sql
@@ -401,8 +425,8 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .toArray();
   let schemaVersion = rows[0]?.schema_version;
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (12)");
-    schemaVersion = 12;
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (13)");
+    schemaVersion = 13;
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
@@ -508,7 +532,11 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 12");
     schemaVersion = 12;
   }
-  if (schemaVersion !== 12) {
+  if (schemaVersion === 12) {
+    sql.exec("UPDATE schema_meta SET schema_version = 13");
+    schemaVersion = 13;
+  }
+  if (schemaVersion !== 13) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

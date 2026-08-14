@@ -4,6 +4,7 @@ export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL" | "RHY";
 export type PrototypeBalanceSide = "A" | "B";
 export type PrototypeGameState =
   | "LOBBY"
+  | "PREPARING"
   | "CHOOSING"
   | "CAPTURING"
   | "DISCUSSING"
