@@ -110,6 +110,11 @@ const PROTOTYPE_LIAR_CAPTURE_DURATION_MS = 45_000;
 const PROTOTYPE_ACT_REVEAL_DURATION_MS = 15_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 3;
 const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
+
+export function prototypeAiRoundQuotaKey(roomId: string, roundId: string): string {
+  return `AI:round:${roomId}:${roundId}`;
+}
+
 const PROTOTYPE_BAL_VERDICT_JUDGE_TIMEOUT_MS = 15_000;
 const PROTOTYPE_LIAR_DISCUSSION_DURATION_MS = 30_000;
 const PROTOTYPE_LIAR_VOTE_DURATION_MS = 10_000;
@@ -6305,7 +6310,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           amount,
         },
         {
-          key: `AI:round:${roundId}`,
+          key: prototypeAiRoundQuotaKey(room.room_id, roundId),
           limit: 8,
           windowMs: 24 * 60 * 60 * 1_000,
           amount,

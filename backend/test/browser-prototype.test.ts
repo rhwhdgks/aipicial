@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { prototypeRoomHandle } from "../src/prototype/orchestrator";
 import { PROTOTYPE_BAL_CARDS } from "../src/prototype/cards";
 import { initializeRoomSchema } from "../src/room/schema";
+import { prototypeAiRoundQuotaKey } from "../src/room/room-do";
 
 interface JoinPayload {
   roomCode: string;
@@ -711,6 +712,28 @@ describe("browser multiplayer prototype", () => {
       retryAfterMs: 40_000,
     });
     warn.mockRestore();
+  });
+
+  it("isolates the per-round AI quota by room", async () => {
+    const firstRoomKey = prototypeAiRoundQuotaKey("room-a", "prototype-round-1");
+    const secondRoomKey = prototypeAiRoundQuotaKey("room-b", "prototype-round-1");
+    expect(firstRoomKey).toBe("AI:round:room-a:prototype-round-1");
+    expect(secondRoomKey).toBe("AI:round:room-b:prototype-round-1");
+    expect(firstRoomKey).not.toBe(secondRoomKey);
+
+    const id = env.COST_GATE_DO.idFromName(`round-isolation-${crypto.randomUUID()}`);
+    const stub = env.COST_GATE_DO.get(id);
+    const serverNowMs = 1_700_000_000_000;
+    for (let index = 0; index < 8; index += 1) {
+      await expect(stub.reservePrototypeQuota({
+        serverNowMs,
+        rules: [{ key: firstRoomKey, limit: 8, windowMs: 60_000 }],
+      })).resolves.toEqual({ allowed: true });
+    }
+    await expect(stub.reservePrototypeQuota({
+      serverNowMs,
+      rules: [{ key: secondRoomKey, limit: 8, windowMs: 60_000 }],
+    })).resolves.toEqual({ allowed: true });
   });
 
   it("rate-limits room creation across rotating install IDs in one IP prefix", async () => {
