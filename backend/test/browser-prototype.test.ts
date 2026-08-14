@@ -248,6 +248,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("모든 답변이 도착해 자동 판정을 시작해요.");
     expect(html).toContain("내 편을 이기게 할 한 문장");
     expect(html).toContain("내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.");
+    expect(html).toContain("두 선택지를 비교해 한 줄로 밀어붙이세요");
+    expect(html).toContain("balance-options balance-answer-options");
+    expect(html).toContain("<em>내 선택</em>");
 
     expect(html).toContain("function captureDeadlinePassed()");
     expect(html).toContain("사진 제출 시간이 끝났어요");

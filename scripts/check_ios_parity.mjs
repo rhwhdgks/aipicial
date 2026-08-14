@@ -87,6 +87,9 @@ const photoParityChecks = [
   [!balanceView.includes("store.judge()"), "IOS_BAL_MANUAL_JUDGE_CONTROL_PRESENT"],
   [browser.includes("내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요."), "BROWSER_BAL_ARGUMENT_ROUTES_COPY_MISSING"],
   [balanceView.includes("내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요."), "IOS_BAL_ARGUMENT_ROUTES_COPY_MISSING"],
+  [browser.includes("balance-options balance-answer-options"), "BROWSER_BAL_ANSWER_OPTIONS_MISSING"],
+  [balanceView.includes("balanceAnswerOption(side: .a") && balanceView.includes("balanceAnswerOption(side: .b"), "IOS_BAL_ANSWER_OPTIONS_MISSING"],
+  [browser.includes("<em>내 선택</em>") && balanceView.includes('Text("내 선택")'), "BAL_SELECTED_OPTION_MARKER_MISSING"],
 ];
 for (const [passed, error] of photoParityChecks) {
   if (!passed) throw new Error(error);

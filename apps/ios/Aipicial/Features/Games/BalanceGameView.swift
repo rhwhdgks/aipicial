@@ -91,11 +91,16 @@ struct BalanceGameView: View {
 
     @ViewBuilder
     private var answeringContent: some View {
-        let selected = snapshot.myChoice == .a ? snapshot.optionA : snapshot.optionB
-
-        if let side = snapshot.myChoice, let selected {
-            Text("\(side.rawValue) · \(selected)")
+        if let side = snapshot.myChoice,
+           let optionA = snapshot.optionA,
+           let optionB = snapshot.optionB {
+            Text("두 선택지를 비교해 한 줄로 밀어붙이세요")
                 .font(.title.bold())
+
+            VStack(spacing: 12) {
+                balanceAnswerOption(side: .a, text: optionA, selected: side == .a)
+                balanceAnswerOption(side: .b, text: optionB, selected: side == .b)
+            }
 
             if snapshot.me?.submitted == true {
                 Label("답변을 잠갔어요", systemImage: "checkmark.circle.fill")
@@ -138,6 +143,43 @@ struct BalanceGameView: View {
                 systemImage: "eye",
                 description: Text("선택 시간이 지나 다음 판부터 다시 참여할 수 있어요.")
             )
+        }
+    }
+
+    private func balanceAnswerOption(side: BalanceSide, text: String, selected: Bool) -> some View {
+        let tint: Color = side == .a ? .pink : .purple
+
+        return HStack(alignment: .top, spacing: 12) {
+            Text(side.rawValue)
+                .font(.caption.bold())
+                .foregroundStyle(tint)
+                .frame(width: 32, height: 32)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(tint, lineWidth: 1)
+                }
+
+            Text(text)
+                .font(.headline)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if selected {
+                Text("내 선택")
+                    .font(.caption2.bold())
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(tint.opacity(0.12))
+                    .clipShape(Capsule())
+            }
+        }
+        .padding(16)
+        .background(tint.opacity(selected ? 0.12 : 0.04))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(tint.opacity(selected ? 1 : 0.25), lineWidth: selected ? 2 : 1)
         }
     }
 

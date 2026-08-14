@@ -133,6 +133,8 @@ export function prototypePage(): string {
     .balance-option.side-b{background:var(--color-paper-2)}.balance-option b,.side-label{display:inline-grid;place-items:center;width:32px;height:32px;margin-bottom:var(--space-md);border:var(--rule-fine) solid var(--color-accent);border-radius:var(--radius-input);color:var(--color-ink);font-size:var(--text-xs)}
     .balance-option.side-b b,.side-label.side-b{border-color:var(--color-ink-2);color:var(--color-ink-2)}
     .balance-option span{display:block;font-size:1.0625rem;font-weight:800;line-height:1.42;word-break:keep-all}.balance-option.selected{border-color:var(--color-accent);background:color-mix(in oklch,var(--color-accent) 10%,var(--color-paper-2))}
+    .balance-answer-options{margin-bottom:0}.balance-answer-option{min-height:132px}.balance-answer-option-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-sm);margin-bottom:var(--space-md)}
+    .balance-answer-option-head b{margin-bottom:0}.balance-answer-option-head em{padding:var(--space-2xs) var(--space-xs);border:var(--rule-hair) solid var(--color-accent);border-radius:var(--radius-input);color:var(--color-ink);font-size:.625rem;font-style:normal;font-weight:800;white-space:nowrap}
     .verdict{margin-bottom:var(--space-md);padding:var(--space-xl) var(--space-lg);border:var(--rule-hair) solid var(--color-rule-2);border-top:var(--rule-fine) solid var(--color-accent);border-radius:var(--radius-card);background:var(--color-paper-2)}
     .verdict-icon{display:inline-block;padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);font-size:var(--text-xs)}
     .verdict h2{min-width:0;margin:var(--space-md) 0 var(--space-xs);font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em;overflow-wrap:anywhere;word-break:keep-all}.verdict p{max-width:62ch;margin:0;color:var(--color-muted);font-size:var(--text-xs);line-height:1.6}
@@ -684,8 +686,8 @@ export function prototypePage(): string {
       if(s.state==='ANSWERING'){
         var submitted=mine&&mine.submitted;var done=submittedCount();var allDone=done>=s.requiredSubmissionCount;var isBalance=s.gameId==='BAL';
         if(isBalance){
-          var selectedText=s.myChoice==='A'?s.optionA:s.myChoice==='B'?s.optionB:'';
-          html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · BAL</span></div><div id="timer" class="timer">--</div></div><span class="side-label '+(s.myChoice==='B'?'side-b':'')+'">'+esc(s.myChoice||'—')+'</span><div class="prompt">'+esc(selectedText||'선택 시간 종료')+'</div></div>';
+          var answerChoice=function(side,text){var selected=s.myChoice===side;return '<div class="balance-option balance-answer-option '+(side==='B'?'side-b ':'')+(selected?'selected':'')+'"><div class="balance-answer-option-head"><b>'+side+'</b>'+(selected?'<em>내 선택</em>':'')+'</div><span>'+esc(text||'—')+'</span></div>'};
+          html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · BAL</span></div><div id="timer" class="timer">--</div></div><div class="prompt">두 선택지를 비교해 한 줄로 밀어붙이세요</div><div class="balance-options balance-answer-options">'+answerChoice('A',s.optionA)+answerChoice('B',s.optionB)+'</div></div>';
         }else html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 이걸 살리네</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(s.prompt)+'</div></div>';
         html+='<div class="panel">';
         if(isBalance&&!s.myChoice)html+='<div class="locked"><span class="locked-icon">—</span><h3>선택 시간이 지났어요</h3><p>이번 판은 0점으로 관전하고 다음 판부터 다시 참여할 수 있어요.</p></div>';
