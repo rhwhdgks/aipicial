@@ -257,7 +257,7 @@ export function prototypePage(): string {
   <script>
     var RHYTHM_CONFIG=${rhythmConfig};
     var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_FETCH_RETRY_DELAY_MS=300;
-    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,captureDeadlineRenderedKey:null,photoBlob:null,photoPreviewUrl:null,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null,lastRenderedViewKey:null,resultRevealKey:null};
+    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null,lastRenderedViewKey:null,resultRevealKey:null};
     var installId=sessionStorage.getItem('aipicial-install')||crypto.randomUUID();
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
@@ -277,6 +277,8 @@ export function prototypePage(): string {
       app.snapshot=snapshot;if(cardChanged)clearPhotoPreview();return true;
     }
     function rhythmServerNow(){return Date.now()+app.serverClockOffsetMs}
+    function clearAnswerDraft(){app.answerDraftKey=null;app.answerDraft=''}
+    function answerDraftKey(snapshot){return snapshot&&snapshot.state==='ANSWERING'?(snapshot.roomCode||app.code)+':'+snapshot.roundId+':'+snapshot.gameId:null}
 
     function toast(message){
       var box=el('toast');
@@ -307,7 +309,7 @@ export function prototypePage(): string {
     function persistSession(){if(app.token&&app.code)sessionStorage.setItem('aipicial-session',JSON.stringify({token:app.token,code:app.code}))}
     function inviteUrl(){var url=new URL(location.origin+location.pathname);url.searchParams.set('room',app.code);return url.toString()}
     function expireSession(){
-      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);
+      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearAnswerDraft();clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);
       var socket=app.socket;app.socket=null;if(socket)socket.close();
       el('room').classList.add('hidden');el('landing').classList.remove('hidden');
       if(app.code)el('joinCode').value=app.code;setConnection(false);
@@ -616,7 +618,7 @@ export function prototypePage(): string {
       var group=state.group,names=group.rows.map(function(row){return esc(row.displayName)}).join(' · ');return '<div class="reveal-stage" aria-live="polite"><div><span class="micro-label">낮은 점수부터 공개</span><h2>'+names+'</h2><span class="reveal-score">AI 평가 '+group.total+'/100</span></div></div>';
     }
     function render(){
-      var s=app.snapshot;if(!s)return;document.body.classList.toggle('round-active',s.state!=='LOBBY');var viewKey=(s.roundId||'ROOM')+':'+s.state,viewChanged=viewKey!==app.lastRenderedViewKey;app.lastRenderedViewKey=viewKey;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight)clearPhotoPreview()}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
+      var s=app.snapshot;if(!s)return;var previousAnswer=el('answer'),restoreAnswerFocus=!!(previousAnswer&&document.activeElement===previousAnswer),restoreAnswerStart=previousAnswer&&previousAnswer.selectionStart,restoreAnswerEnd=previousAnswer&&previousAnswer.selectionEnd,nextAnswerDraftKey=answerDraftKey(s),nextAnswerParticipant=s.participants.find(function(p){return p.participantId===s.meParticipantId}),keepAnswerDraft=!!nextAnswerDraftKey&&!(nextAnswerParticipant&&nextAnswerParticipant.submitted);if(previousAnswer&&keepAnswerDraft){app.answerDraftKey=previousAnswer.getAttribute('data-draft-key');app.answerDraft=previousAnswer.value}if(!keepAnswerDraft)clearAnswerDraft();else if(app.answerDraftKey!==nextAnswerDraftKey){app.answerDraftKey=nextAnswerDraftKey;app.answerDraft=''}document.body.classList.toggle('round-active',s.state!=='LOBBY');var viewKey=(s.roundId||'ROOM')+':'+s.state,viewChanged=viewKey!==app.lastRenderedViewKey;app.lastRenderedViewKey=viewKey;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight)clearPhotoPreview()}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
       if(s.gameId==='RHY'&&s.state==='PLAYING'&&s.rhythm){renderRhythmMultiplayer();return}
       if(app.rhythm&&app.rhythm.mode==='MULTI'){rhythmClearClock();app.rhythm=null;document.body.classList.remove('rhythm-active');if(s.gameId==='RHY'&&s.state==='RESULTS'&&app.lastRhythmResultRound!==s.roundId){app.lastRhythmResultRound=s.roundId;rhythmFailureSound()}}
@@ -691,7 +693,7 @@ export function prototypePage(): string {
         }else html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 이걸 살리네</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(s.prompt)+'</div></div>';
         html+='<div class="panel">';
         if(isBalance&&!s.myChoice)html+='<div class="locked"><span class="locked-icon">—</span><h3>선택 시간이 지났어요</h3><p>이번 판은 0점으로 관전하고 다음 판부터 다시 참여할 수 있어요.</p></div>';
-        else if(!submitted){var max=isBalance?60:40;html+='<label class="field-label" for="answer">'+(isBalance?'내 편을 이기게 할 한 문장':'당신의 한 줄')+'</label><div class="input-wrap"><textarea id="answer" maxlength="'+max+'" data-max="'+max+'" placeholder="'+(isBalance?'내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.':'엉뚱해도 좋아요. 딱 한 줄로 살려보세요.')+'" autofocus></textarea><span id="counter" class="counter">0 / '+max+'</span></div><div class="answer-actions"><button id="submit" class="button">이 답변으로 잠그기</button><span class="shortcut">⌘/Ctrl + Enter로 바로 제출</span></div>'}
+        else if(!submitted){var max=isBalance?60:40,draft=app.answerDraftKey===nextAnswerDraftKey?app.answerDraft:'';html+='<label class="field-label" for="answer">'+(isBalance?'내 편을 이기게 할 한 문장':'당신의 한 줄')+'</label><div class="input-wrap"><textarea id="answer" maxlength="'+max+'" data-max="'+max+'" data-draft-key="'+esc(nextAnswerDraftKey)+'" placeholder="'+(isBalance?'내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.':'엉뚱해도 좋아요. 딱 한 줄로 살려보세요.')+'"'+(viewChanged?' autofocus':'')+'>'+esc(draft)+'</textarea><span id="counter" class="counter">'+Array.from(draft).length+' / '+max+'</span></div><div class="answer-actions"><button id="submit" class="button">이 답변으로 잠그기</button><span class="shortcut">⌘/Ctrl + Enter로 바로 제출</span></div>'}
         else html+='<div class="locked"><span class="locked-icon">✓</span><h3>답변을 잠갔어요</h3><p>결과가 공개될 때까지 다른 사람의 답은 보이지 않아요.</p></div>';
         html+='<div class="section-head status-head"><div><span class="micro-label">제출 현황</span><h2>'+done+' / '+s.requiredSubmissionCount+' 제출</h2></div><span class="count-pill">'+(allDone?'판정 준비 완료':'답변 수집 중')+'</span></div><div class="progress"><span style="width:'+(done/Math.max(1,s.requiredSubmissionCount)*100)+'%"></span></div>'+people(false);
         if(isBalance)html+='<div class="judge-zone"><p>'+(allDone?'모든 답변이 도착해 자동 판정을 시작해요.':'전원 제출 시 바로 판정하고, 미제출이 있으면 제한시간 종료 후 진행해요.')+'</p></div>';
@@ -751,7 +753,7 @@ export function prototypePage(): string {
         html+='<div class="results-hero"><div class="winner-index">'+(winners.length?'#1':'—')+'</div><div class="winner-copy"><div class="winner-label">'+(winners.length>1?'최종 공동 1위':winners.length?'최종 1위':'최종 결과')+'</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div><p class="winner-summary">'+(!winners.length?'아직 지급된 점수가 없어 순위를 만들지 않았어요.':winners.length>1?'공동 1위로 게임을 마쳤어요.':'이번 게임의 최종 1위예요.')+'</p></div></div>';
         html+='<div class="panel"><div class="section-head"><div><span class="micro-label">게임 종료</span><h2>최종 순위</h2><p>종료 순간의 점수와 공동 순위가 서버에 고정됐어요.</p></div></div>'+scoreboard()+'<button id="newRoom" class="button">새 게임 시작하기</button></div>';
       }
-      el('game').innerHTML=html;if(viewChanged)window.scrollTo(0,0);bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
+      el('game').innerHTML=html;if(viewChanged)window.scrollTo(0,0);bindActions();if(restoreAnswerFocus){var restoredAnswer=el('answer');if(restoredAnswer&&restoredAnswer.getAttribute('data-draft-key')===app.answerDraftKey){restoredAnswer.focus({preventScroll:true});if(Number.isInteger(restoreAnswerStart)&&Number.isInteger(restoreAnswerEnd))restoredAnswer.setSelectionRange(Math.min(restoreAnswerStart,restoredAnswer.value.length),Math.min(restoreAnswerEnd,restoredAnswer.value.length))}}loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
       var submit=el('submit'),judge=el('judge'),answer=el('answer'),skipCard=el('skipCard'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),rhythmReady=el('rhythmReady'),photoConsent=el('photoConsent'),photoSubmit=el('photoSubmit'),cameraPreview=el('cameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),stopCameraButton=el('stopCamera'),liarGuess=el('liarGuess'),submitLiarGuess=el('submitLiarGuess');
@@ -773,11 +775,11 @@ export function prototypePage(): string {
       if(stopCameraButton)stopCameraButton.onclick=function(){stopCamera();render()};
       if(submitLiarGuess)submitLiarGuess.onclick=function(){action('liar-guess',{guess:liarGuess.value},submitLiarGuess,'정답 확인 중…')};
       if(liarGuess)liarGuess.onkeydown=function(event){if(event.key==='Enter')submitLiarGuess.click()};
-      if(answer){answer.oninput=function(){el('counter').textContent=Array.from(answer.value).length+' / '+answer.getAttribute('data-max')};answer.onkeydown=function(event){if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();submit.click()}}}
+      if(answer){answer.oninput=function(){app.answerDraftKey=answer.getAttribute('data-draft-key');app.answerDraft=answer.value;el('counter').textContent=Array.from(answer.value).length+' / '+answer.getAttribute('data-max')};answer.onkeydown=function(event){if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();submit.click()}}}
     }
     async function action(name,body,button,busyText){
       prepareRevealAudio();if(app.busy)return;app.busy=true;if(button){button.disabled=true;button.textContent=busyText}
-      try{applySnapshot(await api('/dev/api/rooms/'+app.code+'/'+name,{method:'POST',body:JSON.stringify(body||{})}));render()}catch(e){app.busy=false;if(name==='judge'&&e.message==='INVALID_STATE'){await poll();return}toast(e.message);render()}
+      try{var snapshot=await api('/dev/api/rooms/'+app.code+'/'+name,{method:'POST',body:JSON.stringify(body||{})});if(name==='answer')clearAnswerDraft();applySnapshot(snapshot);render()}catch(e){app.busy=false;if(name==='judge'&&e.message==='INVALID_STATE'){await poll();return}toast(e.message);render()}
     }
     function updateTimer(){
       if(app.snapshot&&app.snapshot.state==='RESULTS'){

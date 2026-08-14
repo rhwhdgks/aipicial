@@ -251,6 +251,12 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("두 선택지를 비교해 한 줄로 밀어붙이세요");
     expect(html).toContain("balance-options balance-answer-options");
     expect(html).toContain("<em>내 선택</em>");
+    expect(html).toContain("answerDraftKey:null,answerDraft:''");
+    expect(html).toContain("data-draft-key=");
+    expect(html).toContain("app.answerDraft=answer.value");
+    expect(html).toContain("keepAnswerDraft=!!nextAnswerDraftKey");
+    expect(html).toContain("if(name==='answer')clearAnswerDraft()");
+    expect(html).toContain("restoredAnswer.setSelectionRange");
 
     expect(html).toContain("function captureDeadlinePassed()");
     expect(html).toContain("사진 제출 시간이 끝났어요");
