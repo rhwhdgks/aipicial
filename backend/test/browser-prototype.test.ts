@@ -153,6 +153,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("AI BALANCE VERDICT");
     expect(html).toContain("design-system: design.md");
     expect(html).toContain("AI 연기대결");
+    expect(html).toContain("오늘의 AI 테스트 한도 소진");
+    expect(html).toContain("사진 문제가 아니라 오늘 허용된 AI 판정 횟수를 모두 사용했습니다.");
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).not.toContain("한 줄이면 충분해");
     expect(html).not.toContain("linear-gradient(");
@@ -692,6 +694,23 @@ describe("browser multiplayer prototype", () => {
     const restartedStub = env.COST_GATE_DO.get(id);
     await expect(restartedStub.reservePrototypeQuota({ serverNowMs, rules }))
       .resolves.toEqual({ allowed: false, retryAfterMs: 40_000 });
+
+    const aiId = env.COST_GATE_DO.idFromName(`ai-quota-observability-${crypto.randomUUID()}`);
+    const aiStub = env.COST_GATE_DO.get(aiId);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await expect(aiStub.reservePrototypeQuota({
+      serverNowMs,
+      rules: [{ key: "AI:global:day", limit: 1, windowMs: 60_000 }],
+    })).resolves.toEqual({ allowed: true });
+    await expect(aiStub.reservePrototypeQuota({
+      serverNowMs,
+      rules: [{ key: "AI:global:day", limit: 1, windowMs: 60_000 }],
+    })).resolves.toEqual({ allowed: false, retryAfterMs: 40_000 });
+    expect(warn).toHaveBeenCalledWith("prototype_ai_quota_denied", {
+      aiDenials: [{ scope: "GLOBAL_DAY", used: 1, requested: 1, limit: 1 }],
+      retryAfterMs: 40_000,
+    });
+    warn.mockRestore();
   });
 
   it("rate-limits room creation across rotating install IDs in one IP prefix", async () => {

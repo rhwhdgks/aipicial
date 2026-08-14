@@ -3329,8 +3329,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
     const photoBytes = new Map<string, Uint8Array>();
-    let providerFailed = prepared.requestedMode === "GEMINI_PENDING" &&
+    const aiLimitReached = prepared.requestedMode === "GEMINI_PENDING" &&
       !(await this.reservePrototypeAiCalls(prepared.roundId, prepared.photos.length));
+    let providerFailed = aiLimitReached;
     try {
       if (providerFailed) throw new Error("PROTOTYPE_AI_CAP_REACHED");
       await Promise.all(prepared.photos.map(async (photo) => {
@@ -3376,7 +3377,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     const blockedParticipantIds = new Set<string>();
     let finalJudgeMode:
       | "DETERMINISTIC_MOCK"
-      | "GEMINI_3_5_FLASH_LITE" = "DETERMINISTIC_MOCK";
+      | "GEMINI_3_5_FLASH_LITE"
+      | "DETERMINISTIC_MOCK_FALLBACK" = aiLimitReached
+        ? "DETERMINISTIC_MOCK_FALLBACK"
+        : "DETERMINISTIC_MOCK";
     if (!providerFailed && prepared.requestedMode === "GEMINI_PENDING") {
       if (
         this.env.GEMINI_API_KEY === undefined ||
@@ -3483,7 +3487,9 @@ export class RoomDurableObject extends DurableObject<Env> {
                   photo_reveal_deadline_ms = NULL
             WHERE singleton_id = 1`,
           Date.now(),
-          providerFailed ? "VOID_PHOTO_AI_FAILURE" : "VOID_MIN_PHOTOS",
+          providerFailed
+            ? aiLimitReached ? "VOID_AI_LIMIT_REACHED" : "VOID_PHOTO_AI_FAILURE"
+            : "VOID_MIN_PHOTOS",
           finalJudgeMode,
           finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
         );

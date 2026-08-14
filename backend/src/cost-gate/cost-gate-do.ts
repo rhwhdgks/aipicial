@@ -70,9 +70,28 @@ export class CostGateDurableObject extends DurableObject<Env> {
             windowStartMs + rule.windowMs - input.serverNowMs,
           );
         }
-        return { ...rule, windowStartMs };
+        return { ...rule, windowStartMs, used };
       });
-      if (retryAfterMs > 0) return { allowed: false, retryAfterMs };
+      if (retryAfterMs > 0) {
+        const aiDenials = buckets
+          .filter((bucket) =>
+            bucket.key.startsWith("AI:") && bucket.used + bucket.amount > bucket.limit
+          )
+          .map((bucket) => ({
+            scope: bucket.key === "AI:global:day"
+              ? "GLOBAL_DAY"
+              : bucket.key.startsWith("AI:room:")
+                ? "ROOM_DAY"
+                : bucket.key.startsWith("AI:round:") ? "ROUND" : "OTHER",
+            used: bucket.used,
+            requested: bucket.amount,
+            limit: bucket.limit,
+          }));
+        if (aiDenials.length > 0) {
+          console.warn("prototype_ai_quota_denied", { aiDenials, retryAfterMs });
+        }
+        return { allowed: false, retryAfterMs };
+      }
 
       for (const bucket of buckets) {
         this.ctx.storage.sql.exec(
