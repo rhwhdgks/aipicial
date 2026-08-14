@@ -389,7 +389,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(variants.size).toBeGreaterThan(1);
   });
 
-  it("falls back when a free verdict mismatches its band or mentions photo attributes", async () => {
+  it("preserves provider prose across score-band mismatch but blocks photo attributes", async () => {
     const balance = await judgeBalanceWithGemini({
       apiKey: "test-only-api-key-value",
       model: PROTOTYPE_GEMINI_MODEL,
@@ -409,14 +409,14 @@ describe("prototype Gemini judge adapter", () => {
               novelAngle: 3,
               concisePoint: 2,
               verdictBand: "DECISIVE",
-              feedback: "분석 완료. 반박할 수 없는 주장입니다.",
+              feedback: "분석 완료. 반박할 수 없는 주장입니다! 🤖",
             }],
           }) }] },
         }],
       }),
     });
     expect(balance.personalScores[0]?.feedback).toBe(
-      "자신감은 제출됐고 근거는 미제출입니다.",
+      "분석 완료. 반박할 수 없는 주장입니다! 🤖",
     );
 
     const fallbackVariantKey = "fallback-test-round:actor-1";
@@ -451,6 +451,45 @@ describe("prototype Gemini judge adapter", () => {
       evidenceTag: "TOPIC_CLEAR",
       variantKey: fallbackVariantKey,
     }));
+  });
+
+  it("falls back only for broken or plainly unsafe free feedback", async () => {
+    const unsafeFeedback = [
+      "   ",
+      "판정은 https://example.com 에서 확인하세요.",
+      "씨발 이건 말도 안 됩니다.",
+      "가".repeat(241),
+    ];
+    for (const feedback of unsafeFeedback) {
+      const result = await judgeBalanceWithGemini({
+        apiKey: "test-only-api-key-value",
+        model: PROTOTYPE_GEMINI_MODEL,
+        optionA: "매일 작은 혜택 받기",
+        optionB: "1년에 한 번 큰 혜택 받기",
+        candidates: [
+          { participantId: "p1", selectedOption: "A", argument: "그냥 A가 좋다" },
+        ],
+        fetcher: async () => Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({
+              personalScores: [{
+                participantId: "p1",
+                persuasive: 8,
+                hardToRebut: 5,
+                novelAngle: 3,
+                concisePoint: 2,
+                verdictBand: "FAILED",
+                feedback,
+              }],
+            }) }] },
+          }],
+        }),
+      });
+      expect(result.personalScores[0]?.feedback).toBe(
+        "자신감은 제출됐고 근거는 미제출입니다.",
+      );
+    }
   });
 
   it("rejects malformed ACT scores and provider safety blocks", async () => {
