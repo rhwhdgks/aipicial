@@ -372,6 +372,23 @@ describe("prototype Gemini judge adapter", () => {
     })).toBe("반대편 논리를 살려보려 했습니다. 소생에 실패했습니다.");
   });
 
+  it("selects ACT fallback variants deterministically without repeating one global line", () => {
+    const score = {
+      topicClear: 8,
+      expression: 5,
+      creativeFun: 2,
+      evidenceTag: "TOPIC_CLEAR" as const,
+    };
+    const first = prototypeActFeedback({ ...score, variantKey: "round-1:actor-1" });
+    expect(prototypeActFeedback({ ...score, variantKey: "round-1:actor-1" })).toBe(first);
+    const variants = new Set(
+      Array.from({ length: 24 }, (_, index) =>
+        prototypeActFeedback({ ...score, variantKey: `round-${index}:actor-1` })
+      ),
+    );
+    expect(variants.size).toBeGreaterThan(1);
+  });
+
   it("falls back when a free verdict mismatches its band or mentions photo attributes", async () => {
     const balance = await judgeBalanceWithGemini({
       apiKey: "test-only-api-key-value",
@@ -402,12 +419,14 @@ describe("prototype Gemini judge adapter", () => {
       "자신감은 제출됐고 근거는 미제출입니다.",
     );
 
+    const fallbackVariantKey = "fallback-test-round:actor-1";
     const act = await judgeActPhotoWithGemini({
       apiKey: "test-only-api-key-value",
       model: PROTOTYPE_GEMINI_MODEL,
       participantId: "actor-1",
       prompt: "비밀을 숨기다 바로 질문받은 순간",
       jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      fallbackVariantKey,
       fetcher: async () => Response.json({
         candidates: [{
           finishReason: "STOP",
@@ -425,7 +444,13 @@ describe("prototype Gemini judge adapter", () => {
         }],
       }),
     });
-    expect(act.feedback).toBe("설명 없이도 읽힙니다. 이번에는 AI가 추리할 일이 없었습니다.");
+    expect(act.feedback).toBe(prototypeActFeedback({
+      topicClear: 49,
+      expression: 31,
+      creativeFun: 8,
+      evidenceTag: "TOPIC_CLEAR",
+      variantKey: fallbackVariantKey,
+    }));
   });
 
   it("rejects malformed ACT scores and provider safety blocks", async () => {

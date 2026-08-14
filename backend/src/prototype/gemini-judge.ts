@@ -299,36 +299,110 @@ function actFreeFeedbackOrFallback(input: {
   return combined;
 }
 
-const ACT_FEEDBACK_BY_BAND: readonly Readonly<Record<PrototypeActEvidenceTag, string>>[] = [
+const ACT_FEEDBACK_BY_BAND: readonly Readonly<
+  Record<PrototypeActEvidenceTag, readonly string[]>
+>[] = [
   {
-    TOPIC_CLEAR: "사진은 도착했는데 주제는 오는 길에 길을 잃었습니다.",
-    EXPRESSION: "눈썹은 출근했는데 연기는 무단결근했습니다.",
-    CREATIVE_FUN: "창의성의 흔적을 찾았지만 현장은 이미 깨끗했습니다.",
+    TOPIC_CLEAR: [
+      "사진은 도착했는데 주제는 오는 길에 길을 잃었습니다.",
+      "장면의 정체를 확인하려 했습니다. 사진이 끝까지 묵비권을 행사했습니다.",
+      "주제 단서를 찾았습니다. 발견된 것은 촬영 완료 기록뿐입니다.",
+    ],
+    EXPRESSION: [
+      "눈썹은 출근했는데 연기는 무단결근했습니다.",
+      "표정 변화는 확인했습니다. 주제 전달에는 아무도 합류하지 않았습니다.",
+      "포즈는 잡혔습니다. 연기는 아직 준비 화면에 남아 있습니다.",
+    ],
+    CREATIVE_FUN: [
+      "창의성의 흔적을 찾았지만 현장은 이미 깨끗했습니다.",
+      "해석의 차이를 찾았습니다. 결과는 차이 없음에 가깝습니다.",
+      "아이디어는 제출됐을지 몰라도 사진에서는 확인되지 않았습니다.",
+    ],
   },
   {
-    TOPIC_CLEAR: "주제를 맞히려면 연기보다 추리력이 더 필요합니다.",
-    EXPRESSION: "표정은 움직였고 의미는 아직 로딩 중입니다.",
-    CREATIVE_FUN: "아이디어는 있었던 것 같습니다. 사진에는 불참했습니다.",
+    TOPIC_CLEAR: [
+      "주제를 맞히려면 연기보다 추리력이 더 필요합니다.",
+      "무슨 장면인지 짐작은 됩니다. 확신은 사진 밖에 두고 왔습니다.",
+      "주제와 사진이 아는 사이인 건 맞습니다. 친해 보이진 않습니다.",
+    ],
+    EXPRESSION: [
+      "표정은 움직였고 의미는 아직 로딩 중입니다.",
+      "표정 변화는 있습니다. 장면을 설명하기엔 증거가 모자랍니다.",
+      "연기 신호는 잡혔습니다. 수신 감도는 한 칸입니다.",
+    ],
+    CREATIVE_FUN: [
+      "아이디어는 있었던 것 같습니다. 사진에는 불참했습니다.",
+      "평범함을 피하려 했습니다. 멀리 가진 못했습니다.",
+      "해석은 달라졌습니다. 재미까지 따라오진 않았습니다.",
+    ],
   },
   {
-    TOPIC_CLEAR: "장면은 읽힙니다. 크게 쓴 자막처럼 깊이는 없습니다.",
-    EXPRESSION: "표정은 제 역할을 했습니다. 박수까지 요구하진 마세요.",
-    CREATIVE_FUN: "다른 해석은 맞습니다. 재미있는 해석인지는 보류합니다.",
+    TOPIC_CLEAR: [
+      "장면은 읽힙니다. 크게 쓴 자막처럼 깊이는 없습니다.",
+      "주제는 전달됐습니다. 설명서까지 버릴 정도는 아닙니다.",
+      "무슨 순간인지는 알겠습니다. 기억할 이유는 아직 부족합니다.",
+    ],
+    EXPRESSION: [
+      "표정은 제 역할을 했습니다. 박수까지 요구하진 마세요.",
+      "연기는 작동합니다. 성능이 기본 설정에 머물렀을 뿐입니다.",
+      "표정과 포즈는 연결됐습니다. 전압은 높지 않습니다.",
+    ],
+    CREATIVE_FUN: [
+      "다른 해석은 맞습니다. 재미있는 해석인지는 보류합니다.",
+      "변주는 확인했습니다. 원본보다 오래 남을지는 의문입니다.",
+      "아이디어는 유효합니다. 놀라움은 정시에 도착하지 않았습니다.",
+    ],
   },
   {
-    TOPIC_CLEAR: "적어도 무슨 장면인지는 바로 알겠습니다. 기본 임무는 성공입니다.",
-    EXPRESSION: "표정과 포즈가 드디어 같은 대본을 읽었습니다.",
-    CREATIVE_FUN: "억지는 아니고 해석입니다. 제법 영리하게 빠져나갔습니다.",
+    TOPIC_CLEAR: [
+      "적어도 무슨 장면인지는 바로 알겠습니다. 기본 임무는 성공입니다.",
+      "주제가 설명 없이 읽힙니다. 이제야 사진이 할 일을 했습니다.",
+      "장면 전달은 분명합니다. AI의 추리 비용도 아꼈습니다.",
+    ],
+    EXPRESSION: [
+      "표정과 포즈가 드디어 같은 대본을 읽었습니다.",
+      "연기 요소들이 서로 방해하지 않습니다. 제법 정상적인 팀입니다.",
+      "표현이 장면에 정확히 붙었습니다. 쉽게 떼어내긴 어렵겠습니다.",
+    ],
+    CREATIVE_FUN: [
+      "억지는 아니고 해석입니다. 제법 영리하게 빠져나갔습니다.",
+      "예상과 다른 방향인데도 주제를 놓치지 않았습니다. 계산된 일탈입니다.",
+      "아이디어가 장면을 살렸습니다. 우연으로 처리하기엔 제법 정확합니다.",
+    ],
   },
   {
-    TOPIC_CLEAR: "설명 없이도 읽힙니다. 이번에는 AI가 추리할 일이 없었습니다.",
-    EXPRESSION: "표정과 포즈가 빈틈없이 공모했습니다. 꽤 잘 속았습니다.",
-    CREATIVE_FUN: "주제를 비틀었는데 부러지지 않았습니다. 인정합니다.",
+    TOPIC_CLEAR: [
+      "설명 없이도 읽힙니다. 이번에는 AI가 추리할 일이 없었습니다.",
+      "주제가 사진에서 바로 검거됐습니다. 숨을 곳이 없었습니다.",
+      "장면이 한 번에 인식됩니다. 추가 단서는 과잉 친절입니다.",
+    ],
+    EXPRESSION: [
+      "표정과 포즈가 빈틈없이 공모했습니다. 꽤 잘 속았습니다.",
+      "연기 신호가 선명합니다. 모른 척하기가 더 어렵습니다.",
+      "표현 요소들이 같은 결론을 밀어붙입니다. 반대 증거가 부족합니다.",
+    ],
+    CREATIVE_FUN: [
+      "주제를 비틀었는데 부러지지 않았습니다. 인정합니다.",
+      "예상 밖의 해석이 주제를 더 선명하게 만들었습니다. 꽤 얄밉게 잘했습니다.",
+      "아이디어가 장면을 훔쳤습니다. 원래 해석은 신고도 못 하겠습니다.",
+    ],
   },
   {
-    TOPIC_CLEAR: "더 설명하면 오히려 망칩니다. 주제가 사진에 항복했습니다.",
-    EXPRESSION: "표정과 포즈가 증거를 다 남겼습니다. 반박은 포기합니다.",
-    CREATIVE_FUN: "이 해석보다 나은 답을 찾지 못했습니다. 기분 나쁘지만 인정합니다.",
+    TOPIC_CLEAR: [
+      "더 설명하면 오히려 망칩니다. 주제가 사진에 항복했습니다.",
+      "장면이 스스로 정답을 자백했습니다. 심문은 여기서 끝냅니다.",
+      "주제 전달에 빈틈이 없습니다. 오류를 찾는 쪽이 오류였습니다.",
+    ],
+    EXPRESSION: [
+      "표정과 포즈가 증거를 다 남겼습니다. 반박은 포기합니다.",
+      "모든 연기 신호가 같은 순간을 가리킵니다. 이견을 폐기합니다.",
+      "표현력이 판정을 끝냈습니다. 더 분석하면 시간 낭비입니다.",
+    ],
+    CREATIVE_FUN: [
+      "이 해석보다 나은 답을 찾지 못했습니다. 기분 나쁘지만 인정합니다.",
+      "주제를 자기 방식으로 완전히 장악했습니다. 원본이 오히려 평범해졌습니다.",
+      "창의성이 정확도까지 챙겼습니다. 트집 잡을 예산이 바닥났습니다.",
+    ],
   },
 ];
 
@@ -407,10 +481,18 @@ export function prototypeActFeedback(score: {
   readonly expression: number;
   readonly creativeFun: number;
   readonly evidenceTag?: PrototypeActEvidenceTag;
+  readonly variantKey?: string;
 }): string {
   const total = score.topicClear + score.expression + score.creativeFun;
   const tag = score.evidenceTag ?? strongestActTag(score);
-  return ACT_FEEDBACK_BY_BAND[feedbackBand(total)]![tag];
+  const candidates = ACT_FEEDBACK_BY_BAND[feedbackBand(total)]![tag];
+  if (!score.variantKey) return candidates[0]!;
+  let hash = 2166136261;
+  for (const character of `${score.variantKey}:${total}:${tag}`) {
+    hash ^= character.codePointAt(0)!;
+    hash = Math.imul(hash, 16777619);
+  }
+  return candidates[(hash >>> 0) % candidates.length]!;
 }
 
 /** Score-aligned fallback used only when provider prose fails validation. */
@@ -652,7 +734,11 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function parseActScore(rawText: string, participantId: string): PrototypeActJudgeScore {
+function parseActScore(
+  rawText: string,
+  participantId: string,
+  fallbackVariantKey: string,
+): PrototypeActJudgeScore {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
@@ -701,6 +787,7 @@ function parseActScore(rawText: string, participantId: string): PrototypeActJudg
         expression: score.expression,
         creativeFun: score.creativeFun,
         evidenceTag: score.evidenceTag as PrototypeActEvidenceTag,
+        variantKey: fallbackVariantKey,
       })
       : actFreeFeedbackOrFallback({
         total: score.topicClear + score.expression + score.creativeFun,
@@ -712,6 +799,7 @@ function parseActScore(rawText: string, participantId: string): PrototypeActJudg
           expression: score.expression,
           creativeFun: score.creativeFun,
           evidenceTag: score.evidenceTag as PrototypeActEvidenceTag,
+          variantKey: fallbackVariantKey,
         }),
       }),
     safetyFlag: score.safetyFlag,
@@ -724,6 +812,7 @@ type ActGeminiJudgeInput = {
   readonly participantId: string;
   readonly prompt: string;
   readonly jpeg: Uint8Array;
+  readonly fallbackVariantKey?: string;
   readonly timeoutMs?: number;
   readonly fetcher?: typeof fetch;
 };
@@ -845,7 +934,11 @@ async function judgeActPhotoOnce(
   if (generatedText === undefined || generatedText.length === 0) {
     throw new PrototypeGeminiError("GEMINI_RESPONSE_EMPTY");
   }
-  return parseActScore(generatedText, input.participantId);
+  return parseActScore(
+    generatedText,
+    input.participantId,
+    input.fallbackVariantKey ?? `${input.participantId}:${input.prompt}`,
+  );
 }
 
 export async function judgeActPhotoWithGemini(

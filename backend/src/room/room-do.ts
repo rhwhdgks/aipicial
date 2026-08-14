@@ -189,7 +189,12 @@ function prototypeActScore(seed: string, participantId: string): PrototypeActJud
     topicClear,
     expression,
     creativeFun,
-    feedback: prototypeActFeedback({ topicClear, expression, creativeFun }),
+    feedback: prototypeActFeedback({
+      topicClear,
+      expression,
+      creativeFun,
+      variantKey: `${seed}:${participantId}`,
+    }),
     safetyFlag: "ALLOW",
   };
 }
@@ -3377,6 +3382,7 @@ export class RoomDurableObject extends DurableObject<Env> {
             participantId: photo.participant_id,
             prompt: prepared.prompt,
             jpeg: photoBytes.get(photo.participant_id)!,
+            fallbackVariantKey: `${prepared.roundId}:${photo.participant_id}`,
           })
         ));
         for (let index = 0; index < outcomes.length; index += 1) {
@@ -3974,6 +3980,7 @@ export class RoomDurableObject extends DurableObject<Env> {
             participantId: photo.participant_id,
             prompt: `${prepared.location}에서 ${photo.assigned_job} 역할`,
             jpeg: photoBytes.get(photo.participant_id)!,
+            fallbackVariantKey: `${prepared.roundId}:${photo.participant_id}`,
           })
         ));
         for (let index = 0; index < outcomes.length; index += 1) {
