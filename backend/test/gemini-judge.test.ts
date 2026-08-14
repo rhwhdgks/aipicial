@@ -297,7 +297,8 @@ describe("prototype Gemini judge adapter", () => {
             creativeFun: 8,
             evidenceTag: "TOPIC_CLEAR",
             verdictBand: "STRONG",
-            feedback: "시선과 손동작이 주제를 즉시 이해하게 만듭니다.",
+            observation: "시선이 정면에 고정되고 손이 몸 앞에서 멈춰 있습니다.",
+            feedback: "숨기다 들킨 장면의 긴장이 바로 읽혀 주제 전달력이 높습니다.",
             safetyFlag: "ALLOW",
           }) }] },
         }],
@@ -314,7 +315,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(result).toMatchObject({
       participantId: "actor-1",
       topicClear: 49,
-      feedback: "시선과 손동작이 주제를 즉시 이해하게 만듭니다.",
+      feedback: "시선이 정면에 고정되고 손이 몸 앞에서 멈춰 있습니다. 숨기다 들킨 장면의 긴장이 바로 읽혀 주제 전달력이 높습니다.",
       safetyFlag: "ALLOW",
     });
     expect(requestBody).toContain('"inlineData"');
@@ -339,6 +340,7 @@ describe("prototype Gemini judge adapter", () => {
       "STRONG",
       "DECISIVE",
     ]);
+    expect(schema.properties.observation.type).toBe("string");
     expect(schema.properties.feedback.type).toBe("string");
   });
 
@@ -416,6 +418,7 @@ describe("prototype Gemini judge adapter", () => {
             creativeFun: 8,
             evidenceTag: "TOPIC_CLEAR",
             verdictBand: "STRONG",
+            observation: "입꼬리가 태평하게 올라가 있습니다.",
             feedback: "예쁜 얼굴이라 장면이 더 잘 전달됩니다.",
             safetyFlag: "ALLOW",
           }) }] },
@@ -443,6 +446,7 @@ describe("prototype Gemini judge adapter", () => {
             creativeFun: 5,
             evidenceTag: "EXPRESSION",
             verdictBand: "STRONG",
+            observation: "눈썹과 입의 표정이 크게 움직입니다.",
             feedback: "표정 변화가 장면을 전달합니다.",
             safetyFlag: "ALLOW",
           }) }] },

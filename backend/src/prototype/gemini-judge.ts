@@ -198,7 +198,8 @@ Calibrate the total strictly even though the server performs the final addition:
 Do not award high points for image quality, attractiveness, clothing, background, or merely looking at the camera.
 Return evidenceTag as exactly one of TOPIC_CLEAR, EXPRESSION, or CREATIVE_FUN for the strongest criterion.
 Add verdictBand based on the sum of the three scores: FAILED=0..29, WEAK=30..49, VALID=50..64, SOLID=65..79, STRONG=80..89, DECISIVE=90..100.
-Also write feedback as one or two short Korean sentences from a brutally candid AI judge with dry, mischievous malice. Find one concrete acting cue and turn it into a sharp punchline. Low scores should sting and be funny instead of encouraging; high scores may grudgingly admit the scene worked. Roast only the acting attempt, never the person. You may mention only gaze, eyes, eyebrows, mouth expression, head angle, hands, upper-body pose, implied motion, topic clarity, and creative interpretation. Never mention or infer identity, attractiveness, face or body quality, age, gender, race, health, disability, personality, sobriety, clothing value, or background/location. Avoid generic administrative phrases, profanity, slurs, emoji, and exclamation marks.
+Return observation as one factual Korean sentence describing a specific visible acting cue from the gaze, eyes, eyebrows, mouth expression, head angle, hands, upper-body pose, or implied motion. Do not judge the person in observation.
+Return feedback as one or two Korean sentences that explicitly compare that observation with the supplied moment and explain why it raises or lowers the score. Write it from a brutally candid AI judge with dry, mischievous malice. Low scores should sting and be funny instead of encouraging; high scores may grudgingly admit the scene worked. Roast only the acting attempt, never the person. The app displays observation followed by feedback, so do not repeat the observation verbatim in feedback. Never mention or infer identity, attractiveness, face or body quality, age, gender, race, health, disability, personality, sobriety, clothing value, or background/location. Avoid generic administrative phrases, profanity, slurs, emoji, and exclamation marks.
 Output only the requested schema. The server verifies the score band and feedback restrictions, then calculates totals, ties, ranks, and stars.`;
 
 export type PrototypeActEvidenceTag = "TOPIC_CLEAR" | "EXPRESSION" | "CREATIVE_FUN";
@@ -253,16 +254,49 @@ function freeFeedbackOrFallback(input: {
   readonly claimedBand: unknown;
   readonly feedback: unknown;
   readonly fallback: string;
-  readonly photoActing: boolean;
 }): string {
   if (
     input.claimedBand !== verdictBand(input.total) ||
-    !feedbackTextIsUsable(input.feedback) ||
-    (input.photoActing && ACT_FEEDBACK_FORBIDDEN_ATTRIBUTE.test(input.feedback))
+    !feedbackTextIsUsable(input.feedback)
   ) {
     return input.fallback;
   }
   return input.feedback;
+}
+
+const ACT_VISIBLE_CUE =
+  /(시선|눈|눈썹|입|입꼬리|입술|고개|머리|손|팔|어깨|상체|자세|포즈|표정|움직임|동작)/u;
+const ACT_SCORE_REASON =
+  /(주제|장면|전달|읽히|보이|느껴|맞지|어긋|부족|떨어|높|강하|약하|때문|대신|효과|표현|인식)/u;
+
+function actFreeFeedbackOrFallback(input: {
+  readonly total: number;
+  readonly claimedBand: unknown;
+  readonly observation: unknown;
+  readonly feedback: unknown;
+  readonly fallback: string;
+}): string {
+  if (
+    input.claimedBand !== verdictBand(input.total) ||
+    !feedbackTextIsUsable(input.observation) ||
+    !feedbackTextIsUsable(input.feedback)
+  ) {
+    return input.fallback;
+  }
+  const observation = input.observation.trim();
+  const feedback = input.feedback.trim();
+  const combined = `${observation} ${feedback}`;
+  if (
+    observation.length < 8 ||
+    !ACT_VISIBLE_CUE.test(observation) ||
+    feedback.length < 15 ||
+    !ACT_SCORE_REASON.test(feedback) ||
+    combined.length > 120 ||
+    ACT_FEEDBACK_FORBIDDEN_ATTRIBUTE.test(combined)
+  ) {
+    return input.fallback;
+  }
+  return combined;
 }
 
 const ACT_FEEDBACK_BY_BAND: readonly Readonly<Record<PrototypeActEvidenceTag, string>>[] = [
@@ -636,6 +670,7 @@ function parseActScore(rawText: string, participantId: string): PrototypeActJudg
       "creativeFun",
       "evidenceTag",
       "verdictBand",
+      "observation",
       "feedback",
       "safetyFlag",
     ])
@@ -660,18 +695,25 @@ function parseActScore(rawText: string, participantId: string): PrototypeActJudg
     topicClear: score.topicClear,
     expression: score.expression,
     creativeFun: score.creativeFun,
-    feedback: freeFeedbackOrFallback({
-      total: score.topicClear + score.expression + score.creativeFun,
-      claimedBand: score.verdictBand,
-      feedback: score.feedback,
-      photoActing: true,
-      fallback: prototypeActFeedback({
+    feedback: score.safetyFlag === "BLOCK"
+      ? prototypeActFeedback({
         topicClear: score.topicClear,
         expression: score.expression,
         creativeFun: score.creativeFun,
         evidenceTag: score.evidenceTag as PrototypeActEvidenceTag,
+      })
+      : actFreeFeedbackOrFallback({
+        total: score.topicClear + score.expression + score.creativeFun,
+        claimedBand: score.verdictBand,
+        observation: score.observation,
+        feedback: score.feedback,
+        fallback: prototypeActFeedback({
+          topicClear: score.topicClear,
+          expression: score.expression,
+          creativeFun: score.creativeFun,
+          evidenceTag: score.evidenceTag as PrototypeActEvidenceTag,
+        }),
       }),
-    }),
     safetyFlag: score.safetyFlag,
   };
 }
@@ -715,6 +757,7 @@ async function judgeActPhotoOnce(
         enum: ["TOPIC_CLEAR", "EXPRESSION", "CREATIVE_FUN"],
       },
       verdictBand: { type: "string", enum: VERDICT_BANDS },
+      observation: { type: "string" },
       feedback: { type: "string" },
       safetyFlag: { type: "string", enum: ["ALLOW", "BLOCK"] },
     },
@@ -725,6 +768,7 @@ async function judgeActPhotoOnce(
       "creativeFun",
       "evidenceTag",
       "verdictBand",
+      "observation",
       "feedback",
       "safetyFlag",
     ],
@@ -993,7 +1037,6 @@ function parseBalanceResult(
         claimedBand: score.verdictBand,
         feedback: score.feedback,
         fallback,
-        photoActing: false,
       }),
     });
   }
@@ -1076,7 +1119,6 @@ function parseBalancePersonalResult(
         claimedBand: score.verdictBand,
         feedback: score.feedback,
         fallback,
-        photoActing: false,
       }),
     });
   }
