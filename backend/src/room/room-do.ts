@@ -1254,7 +1254,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         ? selectPrototypeBalanceCard(
             PROTOTYPE_BAL_CARDS,
             recentCardIds,
-            recentCardHistory[0] ?? null,
+            recentCardHistory,
           )
         : null;
       const selectedCardId = salCard?.id ?? actCard?.id ?? liarCard?.id ?? balanceCard?.id;
@@ -1470,7 +1470,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         ? selectPrototypeBalanceCard(
             PROTOTYPE_BAL_CARDS,
             recentIds,
-            recentHistory[0] ?? null,
+            recentHistory,
           )
         : null;
       const selectedCardId = actCard?.id ?? balanceCard?.id;

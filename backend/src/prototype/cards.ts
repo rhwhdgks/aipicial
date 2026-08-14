@@ -29,10 +29,12 @@ export interface PrototypeBalanceCard {
 }
 
 export type PrototypeBalanceCardCategory =
-  | "ROMANCE"
-  | "PRIVACY"
-  | "MONEY_WORK"
-  | "ABSURD_TRAVEL";
+  | "ROMANCE_PAST"
+  | "ROMANCE_DYNAMICS"
+  | "PRIVACY_REPUTATION"
+  | "MONEY_LOYALTY"
+  | "WORK_RELATIONSHIPS"
+  | "ABSURD_SOCIAL";
 
 export interface PrototypeLiarCard {
   readonly id: string;
@@ -119,29 +121,25 @@ export function selectPrototypeActCard(
 }
 
 /**
- * Keeps the playtest deck from feeling like an uninterrupted romance deck.
- * Exact-card recent history remains the first constraint; when possible, a
- * romance card follows a non-romance card and vice versa.
+ * Exact recent-card exclusion remains authoritative. Within that pool, avoid
+ * the two most recently served balance categories whenever another category
+ * is available so closely related dilemmas do not cluster.
  */
 export function selectPrototypeBalanceCard(
   cards: readonly PrototypeBalanceCard[],
   recentCardIds: ReadonlySet<string>,
-  previousCardId: string | null,
+  previousCardIds: readonly string[],
   randomUint32: () => number = secureRandomUint32,
 ): PrototypeBalanceCard {
-  const previous = previousCardId === null
-    ? undefined
-    : cards.find((card) => card.id === previousCardId);
-  if (previous === undefined) {
-    return selectPrototypeCard(cards, recentCardIds, randomUint32);
-  }
-
-  const wantsRomance = previous.primaryCategory !== "ROMANCE";
+  const recentCategories = new Set(
+    previousCardIds
+      .slice(0, 2)
+      .map((cardId) => cards.find((card) => card.id === cardId)?.primaryCategory)
+      .filter((category): category is PrototypeBalanceCardCategory => category !== undefined),
+  );
   const freshCards = cards.filter((card) => !recentCardIds.has(card.id));
   const basePool = freshCards.length > 0 ? freshCards : cards;
-  const cadencePool = basePool.filter(
-    (card) => (card.primaryCategory === "ROMANCE") === wantsRomance,
-  );
+  const cadencePool = basePool.filter((card) => !recentCategories.has(card.primaryCategory));
   return selectPrototypeCard(
     cadencePool.length > 0 ? cadencePool : basePool,
     new Set<string>(),

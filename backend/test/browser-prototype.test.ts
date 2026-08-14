@@ -884,11 +884,21 @@ describe("browser multiplayer prototype", () => {
     const balanceById = new Map(PROTOTYPE_BAL_CARDS.map((card) => [card.id, card]));
     const servedBalance = servedByGame.get("BAL")!;
     for (let index = 1; index < servedBalance.length; index += 1) {
-      const previous = balanceById.get(servedBalance[index - 1]!)!;
-      const current = balanceById.get(servedBalance[index]!)!;
-      expect(
-        previous.primaryCategory === "ROMANCE" && current.primaryCategory === "ROMANCE",
-      ).toBe(false);
+      const recentIds = new Set(servedBalance.slice(Math.max(0, index - 20), index));
+      const freshCards = PROTOTYPE_BAL_CARDS.filter((card) => !recentIds.has(card.id));
+      const basePool = freshCards.length > 0 ? freshCards : PROTOTYPE_BAL_CARDS;
+      const recentCategories = new Set(
+        servedBalance
+          .slice(Math.max(0, index - 2), index)
+          .map((cardId) => balanceById.get(cardId)!.primaryCategory),
+      );
+      const categoryAlternatives = basePool.filter(
+        (card) => !recentCategories.has(card.primaryCategory),
+      );
+      if (categoryAlternatives.length > 0) {
+        expect(recentCategories.has(balanceById.get(servedBalance[index]!)!.primaryCategory))
+          .toBe(false);
+      }
     }
     await runInDurableObject(room, async (_instance, state) => {
       const counts = state.storage.sql
