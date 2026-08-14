@@ -5,6 +5,7 @@ import {
   PROTOTYPE_BAL_CARDS,
   PROTOTYPE_RECENT_CARD_LIMIT,
   PROTOTYPE_SAL_CARDS,
+  selectPrototypeActCard,
   selectPrototypeBalanceCard,
   selectPrototypeCard,
 } from "../src/prototype/cards";
@@ -12,7 +13,7 @@ import {
 describe("prototype card registry", () => {
   it("contains the frozen SAL deck and curated selfie ACT/Hell Balance decks", () => {
     expect(PROTOTYPE_SAL_CARDS).toHaveLength(100);
-    expect(PROTOTYPE_ACT_CARDS).toHaveLength(40);
+    expect(PROTOTYPE_ACT_CARDS).toHaveLength(30);
     expect(PROTOTYPE_BAL_CARDS).toHaveLength(30);
     expect(PROTOTYPE_RECENT_CARD_LIMIT).toBe(20);
 
@@ -29,8 +30,33 @@ describe("prototype card registry", () => {
       ],
     );
     expect(PROTOTYPE_ACT_CARDS.map((card) => card.id)).toEqual(
-      Array.from({ length: 40 }, (_, index) => `ACT-${String(index + 1).padStart(3, "0")}`),
+      [
+        "ACT-001", "ACT-002", "ACT-003", "ACT-004", "ACT-005", "ACT-006",
+        "ACT-007", "ACT-009", "ACT-010", "ACT-011", "ACT-013", "ACT-015",
+        "ACT-016", "ACT-017", "ACT-018", "ACT-019", "ACT-020", "ACT-022",
+        "ACT-023", "ACT-025", "ACT-027", "ACT-028", "ACT-029", "ACT-030",
+        "ACT-031", "ACT-034", "ACT-035", "ACT-036", "ACT-039", "ACT-040",
+      ],
     );
+    expect(
+      PROTOTYPE_ACT_CARDS.reduce<Record<string, number>>((counts, card) => {
+        counts[card.primaryCategory] = (counts[card.primaryCategory] ?? 0) + 1;
+        return counts;
+      }, {}),
+    ).toEqual({
+      SURPRISE_PANIC: 5,
+      PHYSICAL_REACTION: 4,
+      SOCIAL_AWKWARD: 5,
+      HIDDEN_EMOTION: 6,
+      ACTION_POSE: 5,
+      EMOTION_REVEAL: 5,
+    });
+    for (const removedId of [
+      "ACT-008", "ACT-012", "ACT-014", "ACT-021", "ACT-024",
+      "ACT-026", "ACT-032", "ACT-033", "ACT-037", "ACT-038",
+    ]) {
+      expect(PROTOTYPE_ACT_CARDS.some((card) => card.id === removedId)).toBe(false);
+    }
     expect(PROTOTYPE_SAL_CARDS.every((card) => card.version === 1 || card.version === 2))
       .toBe(true);
     expect(PROTOTYPE_BAL_CARDS.every((card) => card.version === 1 || card.version === 2))
@@ -49,11 +75,10 @@ describe("prototype card registry", () => {
       ["ACT-019", "강풍에 눈을 찡그리고 한 손으로 얼굴을 가린 순간"],
       ["ACT-023", "신나게 어깨춤을 추다 누군가와 눈이 마주친 순간"],
       ["ACT-028", "얼굴 쪽으로 날아온 무언가를 두 손으로 막으려는 순간"],
-      ["ACT-037", "신나게 어깨춤을 추다 문 열린 소리에 얼어붙은 순간"],
       ["ACT-039", "넘어진 직후 옷을 털며 아무렇지 않은 표정을 짓는 순간"],
       ["ACT-040", "멀리 있는 친구를 발견해 두 팔을 크게 흔드는 순간"],
     ] as const);
-    expect(selfieRewritePrompts.size).toBe(10);
+    expect(selfieRewritePrompts.size).toBe(9);
     for (const card of PROTOTYPE_ACT_CARDS) {
       const prompt = selfieRewritePrompts.get(card.id);
       if (prompt === undefined) continue;
@@ -105,6 +130,20 @@ describe("prototype card registry", () => {
   it("falls back to the full pool only when every card is recent", () => {
     const cards = [{ id: "A" }, { id: "B" }] as const;
     expect(selectPrototypeCard(cards, new Set(["A", "B"]), () => 1).id).toBe("B");
+  });
+
+  it("avoids the two most recent ACT categories whenever another fresh category exists", () => {
+    const cards = [
+      { id: "S1", version: 1, prompt: "s1", primaryCategory: "SURPRISE_PANIC" },
+      { id: "S2", version: 1, prompt: "s2", primaryCategory: "SURPRISE_PANIC" },
+      { id: "P1", version: 1, prompt: "p1", primaryCategory: "PHYSICAL_REACTION" },
+      { id: "A1", version: 1, prompt: "a1", primaryCategory: "ACTION_POSE" },
+    ] as const;
+
+    expect(selectPrototypeActCard(cards, new Set(["S1"]), ["S1", "P1"], () => 0).id)
+      .toBe("A1");
+    expect(selectPrototypeActCard(cards, new Set(["S1", "P1", "A1"]), ["S1", "P1"], () => 0).id)
+      .toBe("S2");
   });
 
   it("alternates romance and variety cards while preserving the recent-card window", () => {

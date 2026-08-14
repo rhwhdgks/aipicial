@@ -7,6 +7,7 @@ import {
   PROTOTYPE_LIAR_CARDS,
   PROTOTYPE_RECENT_CARD_LIMIT,
   PROTOTYPE_SAL_CARDS,
+  selectPrototypeActCard,
   selectPrototypeBalanceCard,
   selectPrototypeCard,
 } from "../prototype/cards";
@@ -1240,7 +1241,11 @@ export class RoomDurableObject extends DurableObject<Env> {
         ? selectPrototypeCard(PROTOTYPE_SAL_CARDS, recentCardIds)
         : null;
       const actCard = gameId === "ACT"
-        ? selectPrototypeCard(PROTOTYPE_ACT_CARDS, recentCardIds)
+        ? selectPrototypeActCard(
+            PROTOTYPE_ACT_CARDS,
+            recentCardIds,
+            recentCardHistory,
+          )
         : null;
       const liarCard = gameId === "LIAR"
         ? selectPrototypeCard(PROTOTYPE_LIAR_CARDS, recentCardIds)
@@ -1455,7 +1460,11 @@ export class RoomDurableObject extends DurableObject<Env> {
       const recentHistory = this.prototypeRecentCardHistory(game.game_id);
       const recentIds = new Set(recentHistory);
       const actCard = game.game_id === "ACT"
-        ? selectPrototypeCard(PROTOTYPE_ACT_CARDS, recentIds)
+        ? selectPrototypeActCard(
+            PROTOTYPE_ACT_CARDS,
+            recentIds,
+            recentHistory,
+          )
         : null;
       const balanceCard = game.game_id === "BAL"
         ? selectPrototypeBalanceCard(

@@ -1,5 +1,62 @@
 import { GENERATED_PROTOTYPE_ACT_CARDS } from "./cards.generated";
 
+export const PROTOTYPE_ACT_CARD_CATEGORIES = [
+  "SURPRISE_PANIC",
+  "PHYSICAL_REACTION",
+  "SOCIAL_AWKWARD",
+  "HIDDEN_EMOTION",
+  "ACTION_POSE",
+  "EMOTION_REVEAL",
+] as const;
+
+export type PrototypeActCardCategory = typeof PROTOTYPE_ACT_CARD_CATEGORIES[number];
+
+const OVERLAPPING_ACT_CARD_IDS = new Set<string>([
+  "ACT-008", // spicy/hot-food facial reaction overlap
+  "ACT-012", // broad surprise overlap
+  "ACT-014", // camera-meta overlap and weak present-moment expression
+  "ACT-021", // hidden-positive-emotion overlap
+  "ACT-024", // camera-meta/caught overlap
+  "ACT-026", // spicy/hot-food facial reaction overlap
+  "ACT-032", // bodily-reflex suppression overlap
+  "ACT-033", // caught-hiding-something overlap
+  "ACT-037", // near-duplicate of ACT-023
+  "ACT-038", // public-awkwardness overlap
+]);
+
+const ACT_CARD_CATEGORY: Readonly<Record<string, PrototypeActCardCategory>> = {
+  "ACT-001": "EMOTION_REVEAL",
+  "ACT-002": "SOCIAL_AWKWARD",
+  "ACT-003": "PHYSICAL_REACTION",
+  "ACT-004": "SURPRISE_PANIC",
+  "ACT-005": "PHYSICAL_REACTION",
+  "ACT-006": "HIDDEN_EMOTION",
+  "ACT-007": "PHYSICAL_REACTION",
+  "ACT-009": "ACTION_POSE",
+  "ACT-010": "SOCIAL_AWKWARD",
+  "ACT-011": "SURPRISE_PANIC",
+  "ACT-013": "HIDDEN_EMOTION",
+  "ACT-015": "ACTION_POSE",
+  "ACT-016": "EMOTION_REVEAL",
+  "ACT-017": "SURPRISE_PANIC",
+  "ACT-018": "HIDDEN_EMOTION",
+  "ACT-019": "ACTION_POSE",
+  "ACT-020": "HIDDEN_EMOTION",
+  "ACT-022": "SOCIAL_AWKWARD",
+  "ACT-023": "SOCIAL_AWKWARD",
+  "ACT-025": "EMOTION_REVEAL",
+  "ACT-027": "PHYSICAL_REACTION",
+  "ACT-028": "ACTION_POSE",
+  "ACT-029": "EMOTION_REVEAL",
+  "ACT-030": "SOCIAL_AWKWARD",
+  "ACT-031": "SURPRISE_PANIC",
+  "ACT-034": "EMOTION_REVEAL",
+  "ACT-035": "SURPRISE_PANIC",
+  "ACT-036": "HIDDEN_EMOTION",
+  "ACT-039": "HIDDEN_EMOTION",
+  "ACT-040": "ACTION_POSE",
+};
+
 /**
  * Private-playtest ACT copy tuned for a single front-camera frame. The frozen
  * PRD remains untouched; IDs stay stable and only rewritten cards advance.
@@ -50,7 +107,17 @@ const SELFIE_ACTING_REWRITES: Readonly<Record<
   },
 };
 
-export const SELFIE_ACTING_CARDS = GENERATED_PROTOTYPE_ACT_CARDS.map((card) => {
-  const rewrite = SELFIE_ACTING_REWRITES[card.id];
-  return rewrite === undefined ? card : { ...card, ...rewrite };
-});
+export const SELFIE_ACTING_CARDS = GENERATED_PROTOTYPE_ACT_CARDS
+  .filter((card) => !OVERLAPPING_ACT_CARD_IDS.has(card.id))
+  .map((card) => {
+    const primaryCategory = ACT_CARD_CATEGORY[card.id];
+    if (primaryCategory === undefined) {
+      throw new Error(`PROTOTYPE_ACT_CATEGORY_MISSING:${card.id}`);
+    }
+    const rewrite = SELFIE_ACTING_REWRITES[card.id];
+    return {
+      ...card,
+      ...rewrite,
+      primaryCategory,
+    };
+  });
