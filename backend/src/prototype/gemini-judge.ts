@@ -188,10 +188,15 @@ Otherwise score these exact integer scales:
 - topicClear: 0..55 — the supplied moment is immediately understandable.
 - expression: 0..35 — face and upper-body pose communicate it strongly.
 - creativeFun: 0..10 — the interpretation is playful or creatively memorable without relying on risky props.
-Calibrate the total strictly even though the server performs the final addition:
+Score the three criteria independently from visible evidence before considering their sum:
+- topicClear: 0..10 unrelated or unreadable; 11..24 only a weak hint; 25..37 partly recognizable after guessing; 38..47 clear; 48..55 immediate and unmistakable.
+- expression: 0..5 nearly neutral; 6..14 slight reaction; 15..23 deliberate but generic acting; 24..30 strong face and upper-body acting; 31..35 exceptional control.
+- creativeFun: 0..1 no memorable interpretation; 2..3 ordinary; 4..6 specific and playful; 7..8 notably clever; 9..10 exceptional and rare.
+Use the most accurate integer inside each range. Do not default to 60, a band midpoint, or multiples of five. Do not choose a target total first and reverse-engineer criterion scores to reach it.
+After summing those independently chosen scores, use these bands only as a consistency description:
 - 0..29: the moment is unclear or the pose is nearly neutral.
 - 30..49: somewhat related, but viewers must guess the intended moment.
-- 50..64: an ordinary readable attempt. Most casual photos belong here.
+- 50..64: an ordinary readable attempt.
 - 65..79: clearly readable with deliberate face and upper-body acting.
 - 80..89: unusually vivid, specific, and memorable.
 - 90..100: exceptional and very rare; the moment reads instantly and every visible acting choice reinforces it.

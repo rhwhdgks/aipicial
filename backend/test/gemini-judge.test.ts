@@ -322,7 +322,10 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain('"image/jpeg"');
     expect(requestBody).toContain('"responseJsonSchema"');
     expect(requestBody).not.toContain("attractiveness score");
-    expect(requestBody).toContain("Most casual photos belong here");
+    expect(requestBody).not.toContain("Most casual photos belong here");
+    expect(requestBody).toContain("Score the three criteria independently from visible evidence");
+    expect(requestBody).toContain("Do not default to 60, a band midpoint, or multiples of five");
+    expect(requestBody).toContain("Do not choose a target total first");
     expect(requestBody).toContain("90..100: exceptional and very rare");
     expect(requestBody).toContain("brutally candid AI judge with dry, mischievous malice");
     expect(requestBody).toContain("Roast only the acting attempt, never the person");

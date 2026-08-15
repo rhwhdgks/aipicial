@@ -3193,6 +3193,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       readonly roundId: string;
       readonly roundNumber: number;
       readonly rosterCount: number;
+      readonly cardId: string;
       readonly prompt: string;
       readonly judgeDeadlineMs: number;
       readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
@@ -3311,6 +3312,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           roundId: game.round_id,
           roundNumber: game.round_number,
           rosterCount,
+          cardId: game.prompt_id ?? "UNKNOWN",
           prompt: game.prompt_text ?? "",
           judgeDeadlineMs,
           requestedMode,
@@ -3451,6 +3453,17 @@ export class RoomDurableObject extends DurableObject<Env> {
       .sort((left, right) => right.total - left.total || left.seatOrdinal - right.seatOrdinal);
     const minimumValidPhotos = Math.min(PROTOTYPE_ACT_MIN_VALID_PHOTOS, prepared.rosterCount);
     const shouldVoid = providerFailed || safeScores.length < minimumValidPhotos;
+    if (finalJudgeMode === "GEMINI_3_5_FLASH_LITE" && !providerFailed) {
+      console.info("prototype_act_score_distribution", {
+        cardId: prepared.cardId,
+        scores: safeScores.map((score) => ({
+          topicClear: score.topicClear,
+          expression: score.expression,
+          creativeFun: score.creativeFun,
+          total: score.total,
+        })),
+      });
+    }
     const soloPractice = prepared.rosterCount === 1;
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const game = this.prototypeGame();
