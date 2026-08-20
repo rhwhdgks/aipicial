@@ -5,7 +5,7 @@
 ## 기록 원칙
 
 - v1 라운드 이벤트: `ROUND_STARTED`, `CARD_SKIPPED`, `JUDGE_FINISHED`, `ROUND_COMPLETED`.
-- v2 진단 이벤트: `ACT_JUDGE_TIMING`, `WS_OPENED`, `WS_CLOSED`, `WS_ERROR`.
+- v2 진단 이벤트: `ACT_JUDGE_TIMING`, `ACT_PHOTO_FAILURE`, `WS_OPENED`, `WS_CLOSED`, `WS_ERROR`.
 - 저장하지 않는 값: 방 ID·방 코드, 참가자·설치·세션 ID, 닉네임, 사진, 답변·변론 원문, IP, 재접속 토큰.
 - 추가 인덱스는 `v1:<event>:<game>` 하나뿐이며 방이나 사용자를 역추적할 수 없다.
 - Analytics Engine write는 비동기·non-blocking이다. 메트릭 실패나 binding 부재로 라운드 결과를 되돌리지 않는다.
@@ -45,7 +45,7 @@ Gemini 요청은 병렬이므로 `gemini wall`은 합계가 아니라 가장 느
 | `blob4` | 카드 ID |
 | `blob5` | 최종 판정 모드 |
 | `blob6` | 라운드 결과 |
-| `blob7` | `OK`, `AI_LIMIT`, `PROVIDER_FAILED` |
+| `blob7` | `OK`, `AI_LIMIT`, `PHOTO_PIPELINE_FAILED` |
 | `double1` | event count, 항상 `1` |
 | `double2` | 방 내 라운드 번호 |
 | `double3` | 판정 사진 수 |
@@ -59,8 +59,28 @@ Gemini 요청은 병렬이므로 `gemini wall`은 합계가 아니라 가장 느
 | `double11` | 결과 SQLite transaction ms |
 | `double12` | 사진 정리·alarm 재예약·snapshot broadcast ms |
 | `double13` | AI 일일 한도 도달이면 `1` |
-| `double14` | provider 판정 실패면 `1` |
+| `double14` | R2 읽기 또는 Gemini 판정 중 사진 하나 이상이 기술적으로 실패하면 `1` |
 | `index1` | 항상 `v2:ACT_JUDGE_TIMING:ACT` |
+
+## v2 ACT 사진별 실패 계약
+
+`ACT_PHOTO_FAILURE`는 한 사진의 R2 읽기·Gemini 판정·안전 판정 실패를 종류별로
+합산해 기록한다. 사진 한 장이 실패해도 다른 사진이 정상 판정되면 라운드는
+`SCORED`로 끝날 수 있다. 방·참가자·업로드·오브젝트 식별자와 제공자 원문은
+기록하지 않는다.
+
+| Analytics Engine 컬럼 | 의미 |
+| --- | --- |
+| `blob1` | 계약 버전, 항상 `v2` |
+| `blob2` | 항상 `ACT_PHOTO_FAILURE` |
+| `blob3` | 항상 `ACT` |
+| `blob4` | 카드 ID |
+| `blob5` | `AI_LIMIT`, `R2_MISSING`, `R2_READ`, `R2_INVALID`, `GEMINI_CONFIG`, `GEMINI_NETWORK`, `GEMINI_RATE_LIMIT`, `GEMINI_PROVIDER`, `GEMINI_RESPONSE`, `SAFETY_BLOCK` |
+| `blob6` | 최종 판정 모드 |
+| `blob7` | 라운드 결과 |
+| `double1` | 해당 실패 종류의 사진 수 |
+| `double2` | 방 내 라운드 번호 |
+| `index1` | 항상 `v2:ACT_PHOTO_FAILURE:ACT` |
 
 ## v2 WebSocket 연결 계약
 
@@ -137,6 +157,15 @@ WHERE blob1 = 'v2' AND blob2 = 'ACT_JUDGE_TIMING'
   AND timestamp > NOW() - INTERVAL '1' HOUR
 ORDER BY timestamp DESC
 LIMIT 20;
+
+-- 최근 ACT 사진 실패 종류별 건수
+SELECT blob5 AS failure_kind,
+       SUM(_sample_interval * double1) AS failed_photos
+FROM aipicial_playtest_round_metrics_v1
+WHERE blob1 = 'v2' AND blob2 = 'ACT_PHOTO_FAILURE'
+  AND timestamp > NOW() - INTERVAL '1' HOUR
+GROUP BY failure_kind
+ORDER BY failed_photos DESC;
 
 -- 최근 연결 종료 원인과 평균 수명
 SELECT blob5 AS close_kind,

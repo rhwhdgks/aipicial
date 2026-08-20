@@ -311,11 +311,14 @@ final class SessionStore: ObservableObject {
 
     func advanceWhenDeadlineExpires(snapshot expected: RoomSnapshot) async {
         guard expected.me?.isHost == true,
-              let deadlineMs = expected.deadlineMs,
+              let visibleDeadlineMs = expected.deadlineMs,
               let roundId = expected.roundId,
               [.choosing, .capturing, .answering].contains(expected.state) else {
             return
         }
+        let deadlineMs = expected.state == .capturing && expected.gameId == .acting
+            ? expected.photoUploadDeadlineMs ?? visibleDeadlineMs
+            : visibleDeadlineMs
         let key = "\(roundId):\(expected.state.rawValue)"
         guard autoAdvanceKey != key else { return }
         let waitMs = max(0, deadlineMs - serverNowMs()) + 150

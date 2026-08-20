@@ -220,7 +220,10 @@ export interface PrototypeSnapshot {
   readonly resultRevealComplete: boolean | null;
   readonly requiredSubmissionCount: number;
   readonly roundOutcome: PrototypeRoundOutcome | null;
+  /** Visible capture deadline. ACT may keep an upload-only grace after this instant. */
   readonly deadlineMs: number | null;
+  /** ACT-only hard end for a frame captured by deadlineMs to finish uploading. */
+  readonly photoUploadDeadlineMs: number | null;
   readonly minimumPlayers: number;
   readonly minimumValidAnswers: number;
   readonly participants: readonly PrototypeParticipantView[];

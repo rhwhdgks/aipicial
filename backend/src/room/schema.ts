@@ -219,11 +219,12 @@ const SCHEMA_STATEMENTS = [
     stars INTEGER NOT NULL,
     feedback TEXT NOT NULL,
     submitted INTEGER NOT NULL CHECK (submitted IN (0, 1)),
-    result_reason TEXT NOT NULL CHECK (result_reason IN ('SCORED', 'SAFETY_EXCLUDED', 'MISSING')),
+    result_reason TEXT NOT NULL CHECK (result_reason IN ('SCORED', 'SAFETY_EXCLUDED', 'JUDGE_FAILED', 'MISSING')),
     excluded INTEGER NOT NULL CHECK (excluded IN (0, 1)),
     CHECK (
       (result_reason = 'SCORED' AND submitted = 1 AND excluded = 0) OR
       (result_reason = 'SAFETY_EXCLUDED' AND submitted = 1 AND excluded = 1) OR
+      (result_reason = 'JUDGE_FAILED' AND submitted = 1 AND excluded = 1) OR
       (result_reason = 'MISSING' AND submitted = 0 AND excluded = 0)
     ),
     PRIMARY KEY (round_id, participant_id)
@@ -441,8 +442,8 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .toArray();
   let schemaVersion = rows[0]?.schema_version;
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (14)");
-    schemaVersion = 14;
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (15)");
+    schemaVersion = 15;
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
@@ -591,7 +592,47 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 14");
     schemaVersion = 14;
   }
-  if (schemaVersion !== 14) {
+  if (schemaVersion === 14) {
+    // v15 distinguishes a provider/storage failure from a policy exclusion.
+    // Rebuild because SQLite cannot widen either CHECK in place.
+    sql.exec(
+      `CREATE TABLE prototype_act_results_v15 (
+        round_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        topic_clear INTEGER NOT NULL,
+        expression INTEGER NOT NULL,
+        creative_fun INTEGER NOT NULL,
+        total INTEGER NOT NULL,
+        competition_rank INTEGER,
+        stars INTEGER NOT NULL,
+        feedback TEXT NOT NULL,
+        submitted INTEGER NOT NULL CHECK (submitted IN (0, 1)),
+        result_reason TEXT NOT NULL CHECK (result_reason IN ('SCORED', 'SAFETY_EXCLUDED', 'JUDGE_FAILED', 'MISSING')),
+        excluded INTEGER NOT NULL CHECK (excluded IN (0, 1)),
+        CHECK (
+          (result_reason = 'SCORED' AND submitted = 1 AND excluded = 0) OR
+          (result_reason = 'SAFETY_EXCLUDED' AND submitted = 1 AND excluded = 1) OR
+          (result_reason = 'JUDGE_FAILED' AND submitted = 1 AND excluded = 1) OR
+          (result_reason = 'MISSING' AND submitted = 0 AND excluded = 0)
+        ),
+        PRIMARY KEY (round_id, participant_id)
+      ) STRICT`,
+    );
+    sql.exec(
+      `INSERT INTO prototype_act_results_v15(
+        round_id, participant_id, topic_clear, expression, creative_fun,
+        total, competition_rank, stars, feedback, submitted, result_reason, excluded
+      )
+      SELECT round_id, participant_id, topic_clear, expression, creative_fun,
+             total, competition_rank, stars, feedback, submitted, result_reason, excluded
+        FROM prototype_act_results`,
+    );
+    sql.exec("DROP TABLE prototype_act_results");
+    sql.exec("ALTER TABLE prototype_act_results_v15 RENAME TO prototype_act_results");
+    sql.exec("UPDATE schema_meta SET schema_version = 15");
+    schemaVersion = 15;
+  }
+  if (schemaVersion !== 15) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

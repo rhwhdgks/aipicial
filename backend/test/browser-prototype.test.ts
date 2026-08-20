@@ -180,11 +180,18 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain(".consent-row{display:flex;align-items:flex-start;min-height:44px;");
     expect(html).toContain("WS_HEARTBEAT_INTERVAL_MS=15000");
     expect(html).toContain("WS_RECONNECT_NOTICE_DELAY_MS=1800");
+    expect(html).not.toContain("PHOTO_AUTO_CAPTURE_LEAD_MS");
     expect(html).toContain("socket.send('PING')");
     expect(html).toContain("socket.close(4000,'heartbeat timeout')");
     expect(html).toContain("status==='reconnecting'?'재연결 중':'연결 중'");
     expect(html).toContain("if(app.hasConnectedOnce)scheduleReconnectNotice();else setConnection('connecting')");
     expect(html).toContain("socket.onerror=function(){scheduleReconnectNotice()}");
+    expect(html).toContain("찍고 바로 보내기");
+    expect(html).toContain("촬영하면 미리보기 없이 바로 전송돼요.");
+    expect(html).toContain("render();await uploadPhoto(button)");
+    expect(html).toContain("app.snapshot.gameId==='ACT'&&remaining===0");
+    expect(html).toContain("app.autoCaptureKey=autoCaptureKey;captureCameraPhoto(el('takePhoto'),true)");
+    expect(html).not.toContain("이 사진으로 잠그기");
     expect(html).toContain("height:18px;min-height:18px;margin:0;padding:0;accent-color:var(--color-accent)");
     expect(html).toContain("--color-accent-text:oklch(64% .200 29)");
     expect(html).toContain("body.round-active .brand{display:none}");
@@ -329,6 +336,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("답변은 줄바꿈과 URL 없이");
 
     expect(html).toContain("function captureDeadlinePassed()");
+    expect(html).toContain("function photoUploadDeadlinePassed()");
+    expect(html).toContain("Number.isFinite(app.snapshot.photoUploadDeadlineMs)");
     expect(html).toContain("사진 제출 시간이 끝났어요");
     expect(html).toContain("새 카메라·사진 선택·제출은 잠겼어요.");
     expect(html).toContain("업로드 접수 결과를 확인 중이에요");
@@ -1799,6 +1808,7 @@ describe("browser multiplayer prototype", () => {
     expect(capturing.body.state).toBe("CAPTURING");
     expect(capturing.body.deadlineMs).toBeGreaterThanOrEqual(beforeCaptureMs + 14_000);
     expect(capturing.body.deadlineMs).toBeLessThanOrEqual(afterCaptureMs + 15_000);
+    expect(capturing.body.photoUploadDeadlineMs - capturing.body.deadlineMs).toBe(3_000);
 
     const withoutConsent = await uploadPhoto(host);
     expect(withoutConsent.response.status).toBe(400);
@@ -1968,7 +1978,7 @@ describe("browser multiplayer prototype", () => {
         .exec<{ name: string }>("PRAGMA table_info(prototype_photo_tombstones)")
         .toArray()
         .map((column) => column.name);
-      expect(schemaVersion).toBe(14);
+      expect(schemaVersion).toBe(15);
       expect(actResultColumns).toEqual(expect.arrayContaining(["submitted", "result_reason"]));
       expect(photoColumns).toContain("body_started_at_ms");
       expect(photoTombstoneColumns).toContain("writer_finished_at_ms");
@@ -2007,7 +2017,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(14);
+        .toArray()[0]?.schema_version).toBe(15);
       expect(state.storage.sql
         .exec<{ submitted: number; result_reason: string }>(
           `SELECT submitted, result_reason FROM prototype_act_results
@@ -2019,6 +2029,18 @@ describe("browser multiplayer prototype", () => {
           round_id, participant_id, topic_clear, expression, creative_fun,
           total, competition_rank, stars, feedback, submitted, result_reason, excluded
         ) VALUES ('bad-round', 'bad-row', 1, 1, 1, 3, 1, 0, 'bad', 0, 'SCORED', 0)`,
+      )).toThrow();
+      expect(() => state.storage.sql.exec(
+        `INSERT INTO prototype_act_results(
+          round_id, participant_id, topic_clear, expression, creative_fun,
+          total, competition_rank, stars, feedback, submitted, result_reason, excluded
+        ) VALUES ('failed-round', 'failed-row', 0, 0, 0, 0, NULL, 0, 'failed', 1, 'JUDGE_FAILED', 1)`,
+      )).not.toThrow();
+      expect(() => state.storage.sql.exec(
+        `INSERT INTO prototype_act_results(
+          round_id, participant_id, topic_clear, expression, creative_fun,
+          total, competition_rank, stars, feedback, submitted, result_reason, excluded
+        ) VALUES ('bad-failed-round', 'bad-failed-row', 0, 0, 0, 0, NULL, 0, 'bad', 1, 'JUDGE_FAILED', 0)`,
       )).toThrow();
     });
   });
@@ -2051,7 +2073,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(14);
+        .toArray()[0]?.schema_version).toBe(15);
       expect(state.storage.sql
         .exec<{ name: string }>(
           `SELECT name FROM sqlite_master
@@ -2546,24 +2568,24 @@ describe("browser multiplayer prototype", () => {
     expect(rosterPhoto.status).toBe(200);
   });
 
-  it("voids and deletes an ACT round with fewer than three photos", async () => {
-    const host = await create("사진부족방장");
-    await join(host.roomCode, "사진부족둘째");
-    await join(host.roomCode, "사진부족셋째");
+  it("voids an ACT round only when no photo can be judged", async () => {
+    const host = await create("사진없음방장");
+    await join(host.roomCode, "사진없음둘째");
+    await join(host.roomCode, "사진없음셋째");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
-    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
-    expect((await uploadPhoto(host)).response.status).toBe(200);
 
     const room = prototypeRoomHandle(env as Env, host.roomCode);
-    let objectKey = "";
     await runInDurableObject(room, async (_instance, state) => {
-      objectKey = state.storage.sql
-        .exec<{ object_key: string }>("SELECT object_key FROM prototype_photos LIMIT 1")
-        .toArray()[0]!.object_key;
+      const expiredAtMs = Date.now() - 1;
       state.storage.sql.exec(
         "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
-        Date.now() - 1,
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
+        expiredAtMs,
       );
       await state.storage.setAlarm(Date.now() + 1_000);
     });
@@ -2579,7 +2601,84 @@ describe("browser multiplayer prototype", () => {
       photoRevealDeadlineMs: null,
       results: [],
     });
-    await expect(env.PROTOTYPE_PHOTOS.head(objectKey)).resolves.toBeNull();
+  });
+
+  it("scores one readable ACT photo while isolating one missing R2 object", async () => {
+    const host = await create("부분성공방장");
+    const failed = await join(host.roomCode, "부분실패둘째");
+    const missing = await join(host.roomCode, "미제출셋째");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    await advanceActPreparation(host);
+    for (const participant of [host, failed]) {
+      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+        .toBe(200);
+      expect((await uploadPhoto(participant)).response.status).toBe(200);
+    }
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let hostObjectKey = "";
+    let failedObjectKey = "";
+    await runInDurableObject(room, async (_instance, state) => {
+      const objects = state.storage.sql
+        .exec<{ participant_id: string; object_key: string }>(
+          "SELECT participant_id, object_key FROM prototype_photos",
+        )
+        .toArray();
+      hostObjectKey = objects.find((row) => row.participant_id === host.participantId)!.object_key;
+      failedObjectKey = objects.find((row) => row.participant_id === failed.participantId)!.object_key;
+    });
+    await env.PROTOTYPE_PHOTOS.delete(failedObjectKey);
+
+    await runInDurableObject(room, async (_instance, state) => {
+      const expiredAtMs = Date.now() - 1;
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1",
+        expiredAtMs,
+      );
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
+        expiredAtMs,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+
+    const snapshot = await completeResultReveal(host);
+    expect(snapshot.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "ACT",
+      roundOutcome: "SCORED",
+    });
+    expect(snapshot.body.results.find((row: any) => row.participantId === host.participantId))
+      .toMatchObject({
+        submitted: true,
+        excluded: false,
+        competitionRank: 1,
+        stars: 5,
+        photoAvailable: true,
+      });
+    expect(snapshot.body.results.find((row: any) => row.participantId === failed.participantId))
+      .toMatchObject({
+        submitted: true,
+        excluded: true,
+        competitionRank: null,
+        total: 0,
+        stars: 0,
+        photoAvailable: false,
+        feedback: "사진 판정을 완료하지 못해 이번 판은 0점이에요.",
+      });
+    expect(snapshot.body.results.find((row: any) => row.participantId === missing.participantId))
+      .toMatchObject({
+        submitted: false,
+        excluded: false,
+        competitionRank: null,
+        total: 0,
+        stars: 0,
+        photoAvailable: false,
+      });
+    await expect(env.PROTOTYPE_PHOTOS.head(hostObjectKey)).resolves.not.toBeNull();
+    await expect(env.PROTOTYPE_PHOTOS.head(failedObjectKey)).resolves.toBeNull();
   });
 
   it("lets an ACT upload that started before the deadline finish during its grace window", async () => {
@@ -2643,6 +2742,42 @@ describe("browser multiplayer prototype", () => {
       gameId: "ACT",
       roundOutcome: "SCORED",
     });
+  });
+
+  it("accepts an ACT frame at visible zero but closes the upload-only grace after three seconds", async () => {
+    const host = await create("0초촬영방장");
+    const second = await join(host.roomCode, "0초촬영둘째");
+    expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+    const capturing = await advanceActPreparation(host);
+    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await action(second, "photo-consent", { accepted: true })).response.status).toBe(200);
+
+    const visibleDeadlineMs = capturing.body.deadlineMs as number;
+    const uploadDeadlineMs = capturing.body.photoUploadDeadlineMs as number;
+    expect(uploadDeadlineMs - visibleDeadlineMs).toBe(3_000);
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const claim = await room.claimPrototypePhotoUpload({
+      participantId: host.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: visibleDeadlineMs + 1,
+    });
+    if (claim.status !== "OK") throw new Error(`unexpected claim status: ${claim.status}`);
+    expect(claim.writeDeadlineMs).toBe(uploadDeadlineMs);
+    expect(await room.beginPrototypePhotoBody({
+      uploadId: claim.uploadId,
+      serverNowMs: visibleDeadlineMs + 2,
+    })).toEqual({ status: "OK", writeDeadlineMs: uploadDeadlineMs });
+    expect(await room.claimPrototypePhotoUpload({
+      participantId: second.participantId,
+      byteSize: tinyJpeg.length,
+      serverNowMs: uploadDeadlineMs,
+    })).toEqual({ status: "DEADLINE_EXPIRED" });
+    expect((await room.finalizePrototypePhotoUpload({
+      participantId: host.participantId,
+      uploadId: claim.uploadId,
+      serverNowMs: uploadDeadlineMs - 1,
+    })).status).toBe("OK");
   });
 
   it("finishes a LIAR round when an in-flight upload never completes its grace window", async () => {

@@ -63,8 +63,10 @@ import {
   prototypeRoundUsesSequentialReveal,
 } from "../prototype/result-reveal";
 import {
+  prototypeActPhotoFailureDataPoint,
   prototypeActJudgeTimingDataPoint,
   prototypeConnectionDataPoint,
+  type PrototypeActPhotoFailureKind,
   type PrototypeConnectionMetricEvent,
 } from "../prototype/metrics";
 import type {
@@ -134,10 +136,11 @@ const PROTOTYPE_BAL_ANSWER_DURATION_MS = 60_000;
 const PROTOTYPE_COOK_ANSWER_DURATION_MS = 20_000;
 const PROTOTYPE_ACT_PREPARE_DURATION_MS = 5_000;
 const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 15_000;
+const PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS = 3_000;
 const PROTOTYPE_LIAR_CAPTURE_DURATION_MS = 45_000;
 const PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS = 30_000;
 const PROTOTYPE_LIAR_REVEAL_DURATION_MS = 15_000;
-const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 3;
+const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 1;
 const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
 
 export function prototypeAiRoundQuotaKey(roomId: string, roundId: string): string {
@@ -1932,18 +1935,28 @@ export class RoomDurableObject extends DurableObject<Env> {
           input.serverNowMs,
         );
       }
+      const usesActUploadOnlyGrace = game.game_id === "ACT" && game.started_at_ms !== null &&
+        (game.deadline_ms ?? 0) >= game.started_at_ms + PROTOTYPE_ACT_CAPTURE_DURATION_MS +
+          PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
+      const writeDeadlineMs = Math.min(
+        input.serverNowMs + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+        usesActUploadOnlyGrace
+          ? game.deadline_ms ?? input.serverNowMs
+          : Number.POSITIVE_INFINITY,
+      );
       this.schedulePrototypePhotoTombstoneDelete({
         uploadId,
         objectKey,
         attemptCount: existing?.state === "DELETED" ? existing.attempt_count + 1 : 1,
         createdAtMs: input.serverNowMs,
         serverNowMs: input.serverNowMs,
+        hardEndMs: writeDeadlineMs,
       });
       return {
         status: "OK" as const,
         uploadId,
         objectKey,
-        writeDeadlineMs: input.serverNowMs + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+        writeDeadlineMs,
       };
     });
     if (result.status === "OK") await this.rescheduleAlarm();
@@ -1956,8 +1969,13 @@ export class RoomDurableObject extends DurableObject<Env> {
   }): Promise<{ status: "OK"; writeDeadlineMs: number } | { status: "DEADLINE_EXPIRED" | "INVALID_STATE" }> {
     const result = this.ctx.storage.transactionSync(() => {
       const photo = this.ctx.storage.sql
-        .exec<{ state: string; created_at_ms: number; body_started_at_ms: number | null }>(
-          `SELECT state, created_at_ms, body_started_at_ms FROM prototype_photos
+        .exec<{
+          state: string;
+          round_id: string;
+          created_at_ms: number;
+          body_started_at_ms: number | null;
+        }>(
+          `SELECT state, round_id, created_at_ms, body_started_at_ms FROM prototype_photos
             WHERE upload_id = ?`,
           input.uploadId,
         )
@@ -1965,7 +1983,16 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (photo === undefined || photo.state !== "CLAIMED" || photo.body_started_at_ms !== null) {
         return { status: "INVALID_STATE" as const };
       }
-      const writeDeadlineMs = photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS;
+      const game = this.prototypeGame();
+      const usesActUploadOnlyGrace = game.game_id === "ACT" && game.started_at_ms !== null &&
+        (game.deadline_ms ?? 0) >= game.started_at_ms + PROTOTYPE_ACT_CAPTURE_DURATION_MS +
+          PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
+      const writeDeadlineMs = Math.min(
+        photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+        usesActUploadOnlyGrace && game.state === "CAPTURING" && game.round_id === photo.round_id
+          ? game.deadline_ms ?? 0
+          : Number.POSITIVE_INFINITY,
+      );
       if (input.serverNowMs >= writeDeadlineMs) {
         this.ctx.storage.sql.exec(
           "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE upload_id = ?",
@@ -2042,17 +2069,26 @@ export class RoomDurableObject extends DurableObject<Env> {
       ) {
         return { status: "INVALID_STATE" };
       }
-      if (
-        game.state !== "CAPTURING" ||
-        input.serverNowMs >= (game.deadline_ms ?? 0) + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS ||
-        input.serverNowMs >= photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS
-      ) {
+      const usesActUploadOnlyGrace = game.game_id === "ACT" && game.started_at_ms !== null &&
+        (game.deadline_ms ?? 0) >= game.started_at_ms + PROTOTYPE_ACT_CAPTURE_DURATION_MS +
+          PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
+      const finalizeDeadlineMs = usesActUploadOnlyGrace
+        ? Math.min(
+            game.deadline_ms ?? 0,
+            photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+          )
+        : Math.min(
+            (game.deadline_ms ?? 0) + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+            photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
+          );
+      if (game.state !== "CAPTURING" || input.serverNowMs >= finalizeDeadlineMs) {
         this.schedulePrototypePhotoTombstoneDelete({
           uploadId: input.uploadId,
           objectKey: photo.object_key,
           attemptCount: photo.attempt_count,
           createdAtMs: photo.created_at_ms,
           serverNowMs: input.serverNowMs,
+          hardEndMs: finalizeDeadlineMs,
         });
         this.ctx.storage.sql.exec(
           "UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE upload_id = ?",
@@ -2150,8 +2186,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     attemptCount: number;
     createdAtMs: number;
     serverNowMs: number;
+    hardEndMs?: number;
   }): void {
-    const hardEndMs = input.createdAtMs + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS;
+    const hardEndMs = input.hardEndMs ?? input.createdAtMs + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS;
     const retainUntilMs = hardEndMs + PROTOTYPE_PHOTO_TOMBSTONE_RETENTION_MS;
     const nextDeleteAtMs = Math.max(input.serverNowMs, hardEndMs);
     this.ctx.storage.sql.exec(
@@ -3330,8 +3367,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           return { terminal: { status: "INVALID_STATE" } };
         }
         const deadlineMs = game.deadline_ms ?? 0;
+        const usesUploadOnlyGrace = game.started_at_ms !== null &&
+          deadlineMs >= game.started_at_ms + PROTOTYPE_ACT_CAPTURE_DURATION_MS +
+            PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
         if (
-          input.serverNowMs >= deadlineMs &&
+          !usesUploadOnlyGrace && input.serverNowMs >= deadlineMs &&
           this.deferPrototypePhotoDeadlineForActiveClaims({
             roundId: game.round_id,
             roundNumber: game.round_number,
@@ -3451,15 +3491,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
     const photoBytes = new Map<string, Uint8Array>();
-    const aiReservationStartedAtMs = Date.now();
-    const aiLimitReached = prepared.requestedMode === "GEMINI_PENDING" &&
-      !(await this.reservePrototypeAiCalls(prepared.roundId, prepared.photos.length));
-    const aiReservationMs = Date.now() - aiReservationStartedAtMs;
-    let providerFailed = aiLimitReached;
+    const photoFailures = new Map<string, PrototypeActPhotoFailureKind>();
     const r2ReadStartedAtMs = Date.now();
-    try {
-      if (providerFailed) throw new Error("PROTOTYPE_AI_CAP_REACHED");
-      await Promise.all(prepared.photos.map(async (photo) => {
+    await Promise.all(prepared.photos.map(async (photo) => {
+      try {
         const object = await this.env.PROTOTYPE_PHOTOS.get(photo.object_key);
         if (object === null) throw new Error("PROTOTYPE_PHOTO_MISSING");
         const bytes = new Uint8Array(await object.arrayBuffer());
@@ -3467,11 +3502,31 @@ export class RoomDurableObject extends DurableObject<Env> {
           throw new Error("PROTOTYPE_PHOTO_SIZE_INVALID");
         }
         photoBytes.set(photo.participant_id, bytes);
-      }));
-    } catch {
-      providerFailed = true;
-    }
+      } catch (error) {
+        photoFailures.set(
+          photo.participant_id,
+          error instanceof Error && error.message === "PROTOTYPE_PHOTO_MISSING"
+            ? "R2_MISSING"
+            : error instanceof Error && error.message === "PROTOTYPE_PHOTO_SIZE_INVALID"
+              ? "R2_INVALID"
+              : "R2_READ",
+        );
+      }
+    }));
     const r2ReadMs = Date.now() - r2ReadStartedAtMs;
+    const readablePhotos = prepared.photos.filter((photo) =>
+      photoBytes.has(photo.participant_id)
+    );
+    const aiReservationStartedAtMs = Date.now();
+    const aiLimitReached = prepared.requestedMode === "GEMINI_PENDING" &&
+      readablePhotos.length > 0 &&
+      !(await this.reservePrototypeAiCalls(prepared.roundId, readablePhotos.length));
+    const aiReservationMs = Date.now() - aiReservationStartedAtMs;
+    if (aiLimitReached) {
+      for (const photo of readablePhotos) {
+        photoFailures.set(photo.participant_id, "AI_LIMIT");
+      }
+    }
 
     // R2 reads can consume a meaningful portion of the judge budget. Recheck
     // the exact judge lease only after every photo is local, immediately before
@@ -3500,7 +3555,6 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
 
     const scores: PrototypeActJudgeScore[] = [];
-    const blockedParticipantIds = new Set<string>();
     const geminiRequestMs: number[] = [];
     let geminiWallMs: number | null = null;
     let finalJudgeMode:
@@ -3509,15 +3563,18 @@ export class RoomDurableObject extends DurableObject<Env> {
       | "DETERMINISTIC_MOCK_FALLBACK" = aiLimitReached
         ? "DETERMINISTIC_MOCK_FALLBACK"
         : "DETERMINISTIC_MOCK";
-    if (!providerFailed && prepared.requestedMode === "GEMINI_PENDING") {
+    if (!aiLimitReached && prepared.requestedMode === "GEMINI_PENDING") {
       if (
         this.env.GEMINI_API_KEY === undefined ||
         this.env.PROTOTYPE_GEMINI_MODEL !== PROTOTYPE_GEMINI_MODEL
       ) {
-        providerFailed = true;
+        for (const photo of readablePhotos) {
+          photoFailures.set(photo.participant_id, "GEMINI_CONFIG");
+        }
+        finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
       } else {
         const geminiWallStartedAtMs = Date.now();
-        const outcomes = await Promise.allSettled(prepared.photos.map(async (photo, index) => {
+        const outcomes = await Promise.allSettled(readablePhotos.map(async (photo, index) => {
           const requestStartedAtMs = Date.now();
           try {
             return await judgeActPhotoWithGemini({
@@ -3535,10 +3592,10 @@ export class RoomDurableObject extends DurableObject<Env> {
         geminiWallMs = Date.now() - geminiWallStartedAtMs;
         for (let index = 0; index < outcomes.length; index += 1) {
           const outcome = outcomes[index]!;
-          const participantId = prepared.photos[index]!.participant_id;
+          const participantId = readablePhotos[index]!.participant_id;
           if (outcome.status === "fulfilled") {
             if (outcome.value.safetyFlag === "BLOCK") {
-              blockedParticipantIds.add(participantId);
+              photoFailures.set(participantId, "SAFETY_BLOCK");
             } else {
               scores.push(outcome.value);
             }
@@ -3546,12 +3603,27 @@ export class RoomDurableObject extends DurableObject<Env> {
             outcome.reason instanceof PrototypeGeminiError &&
             outcome.reason.code === "GEMINI_SAFETY_BLOCK"
           ) {
-            blockedParticipantIds.add(participantId);
+            photoFailures.set(participantId, "SAFETY_BLOCK");
           } else {
+            const failureCode = outcome.reason instanceof PrototypeGeminiError
+              ? outcome.reason.code
+              : null;
+            const failureKind: PrototypeActPhotoFailureKind =
+              failureCode === "GEMINI_RATE_LIMITED"
+                ? "GEMINI_RATE_LIMIT"
+                : failureCode === "GEMINI_TIMEOUT" ||
+                    failureCode === "GEMINI_NETWORK_OR_TIMEOUT"
+                  ? "GEMINI_NETWORK"
+                  : failureCode?.includes("CONFIG")
+                    ? "GEMINI_CONFIG"
+                    : failureCode?.startsWith("GEMINI_ACT_") ||
+                        failureCode?.startsWith("GEMINI_RESPONSE_") ||
+                        failureCode?.includes("SCHEMA")
+                    ? "GEMINI_RESPONSE"
+                    : "GEMINI_PROVIDER";
+            photoFailures.set(participantId, failureKind);
             console.warn("prototype_act_judge_failed", {
-              code: outcome.reason instanceof PrototypeGeminiError
-                ? outcome.reason.code
-                : "UNKNOWN",
+              code: failureCode ?? "UNKNOWN",
               providerHttpStatus: outcome.reason instanceof PrototypeGeminiError
                 ? outcome.reason.providerHttpStatus
                 : null,
@@ -3559,13 +3631,12 @@ export class RoomDurableObject extends DurableObject<Env> {
                 ? outcome.reason.providerErrorStatus
                 : null,
             });
-            providerFailed = true;
           }
         }
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
       }
-    } else if (!providerFailed) {
-      for (const photo of prepared.photos) {
+    } else if (!aiLimitReached) {
+      for (const photo of readablePhotos) {
         scores.push(prototypeActScore(photo.upload_id, photo.participant_id));
       }
     }
@@ -3579,9 +3650,11 @@ export class RoomDurableObject extends DurableObject<Env> {
         total: score.topicClear + score.expression + score.creativeFun,
       }))
       .sort((left, right) => right.total - left.total || left.seatOrdinal - right.seatOrdinal);
-    const minimumValidPhotos = Math.min(PROTOTYPE_ACT_MIN_VALID_PHOTOS, prepared.rosterCount);
-    const shouldVoid = providerFailed || safeScores.length < minimumValidPhotos;
-    if (finalJudgeMode === "GEMINI_3_5_FLASH_LITE" && !providerFailed) {
+    const photoPipelineFailed = [...photoFailures.values()].some((kind) =>
+      kind !== "SAFETY_BLOCK"
+    );
+    const shouldVoid = safeScores.length === 0;
+    if (finalJudgeMode === "GEMINI_3_5_FLASH_LITE" && safeScores.length > 0) {
       console.info("prototype_act_score_distribution", {
         cardId: prepared.cardId,
         scores: safeScores.map((score) => ({
@@ -3634,7 +3707,7 @@ export class RoomDurableObject extends DurableObject<Env> {
                   photo_reveal_deadline_ms = NULL
             WHERE singleton_id = 1`,
           Date.now(),
-          providerFailed
+          photoPipelineFailed
             ? aiLimitReached ? "VOID_AI_LIMIT_REACHED" : "VOID_PHOTO_AI_FAILURE"
             : "VOID_MIN_PHOTOS",
           finalJudgeMode,
@@ -3685,15 +3758,19 @@ export class RoomDurableObject extends DurableObject<Env> {
           previousTotal = score.total;
           previousRank = competitionRank;
         }
-        for (const participantId of blockedParticipantIds) {
+        for (const [participantId, failureKind] of photoFailures) {
+          const safetyExcluded = failureKind === "SAFETY_BLOCK";
           this.ctx.storage.sql.exec(
             `INSERT INTO prototype_act_results(
               round_id, participant_id, topic_clear, expression, creative_fun,
               total, competition_rank, stars, feedback, submitted, result_reason, excluded
-            ) VALUES (?, ?, 0, 0, 0, 0, NULL, 0, ?, 1, 'SAFETY_EXCLUDED', 1)`,
+            ) VALUES (?, ?, 0, 0, 0, 0, NULL, 0, ?, 1, ?, 1)`,
             prepared.roundId,
             participantId,
-            "사진 판정에서 제외되어 공개하지 않아요.",
+            safetyExcluded
+              ? "사진 판정에서 제외되어 공개하지 않아요."
+              : "사진 판정을 완료하지 못해 이번 판은 0점이에요.",
+            safetyExcluded ? "SAFETY_EXCLUDED" : "JUDGE_FAILED",
           );
           this.ctx.storage.sql.exec(
             `UPDATE prototype_photos SET state = 'DELETE_PENDING'
@@ -3777,14 +3854,30 @@ export class RoomDurableObject extends DurableObject<Env> {
       await this.broadcastPrototypeSnapshot();
     }
     const postCommitMs = Date.now() - postCommitStartedAtMs;
+    const roundOutcome = result.status === "OK"
+      ? result.snapshot.roundOutcome ?? "NONE"
+      : "INVALID_STATE";
+    const committedJudgeMode = result.status === "OK"
+      ? result.snapshot.judgeMode
+      : finalJudgeMode;
+    if (result.status === "OK" && photoFailures.size > 0) {
+      const failureCounts = new Map<PrototypeActPhotoFailureKind, number>();
+      for (const failureKind of photoFailures.values()) {
+        failureCounts.set(failureKind, (failureCounts.get(failureKind) ?? 0) + 1);
+      }
+      for (const [failureKind, count] of failureCounts) {
+        this.writeAnalyticsDataPoint(prototypeActPhotoFailureDataPoint({
+          roundNumber: prepared.roundNumber,
+          cardId: prepared.cardId,
+          judgeMode: committedJudgeMode,
+          roundOutcome,
+          failureKind,
+          count,
+        }));
+      }
+    }
     if (prepared.requestedMode === "GEMINI_PENDING") {
       const totalServerMs = Math.max(0, Date.now() - input.serverNowMs);
-      const roundOutcome = result.status === "OK"
-        ? result.snapshot.roundOutcome ?? "NONE"
-        : "INVALID_STATE";
-      const committedJudgeMode = result.status === "OK"
-        ? result.snapshot.judgeMode
-        : finalJudgeMode;
       const sortedGeminiRequestMs = [...geminiRequestMs]
         .sort((left, right) => left - right);
       console.info("prototype_act_judge_latency", {
@@ -3798,7 +3891,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         postCommitMs,
         totalServerMs,
         aiLimitReached,
-        providerFailed,
+        photoPipelineFailed,
       });
       this.writeAnalyticsDataPoint(prototypeActJudgeTimingDataPoint({
         roundNumber: prepared.roundNumber,
@@ -3814,7 +3907,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         resultCommitMs,
         postCommitMs,
         aiLimitReached,
-        providerFailed,
+        photoPipelineFailed,
       }));
     }
     return result;
@@ -6384,7 +6477,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           stars: number;
           feedback: string;
           submitted: number;
-          result_reason: "SCORED" | "SAFETY_EXCLUDED" | "MISSING";
+          result_reason: "SCORED" | "SAFETY_EXCLUDED" | "JUDGE_FAILED" | "MISSING";
           excluded: number;
           photo_state: string | null;
           seat_ordinal: number;
@@ -6419,7 +6512,8 @@ export class RoomDurableObject extends DurableObject<Env> {
           stars: row.stars,
           feedback: row.feedback,
           submitted: row.result_reason !== "MISSING",
-          excluded: row.result_reason === "SAFETY_EXCLUDED",
+          excluded:
+            row.result_reason === "SAFETY_EXCLUDED" || row.result_reason === "JUDGE_FAILED",
           photoAvailable:
             meRoundEligible &&
             row.result_reason === "SCORED" &&
@@ -6789,6 +6883,17 @@ export class RoomDurableObject extends DurableObject<Env> {
         })
       : null;
     const revealPending = resultReveal !== null && !resultReveal.complete;
+    const actCaptureDeadlineMs =
+      game.game_id === "ACT" && game.state === "CAPTURING" && game.started_at_ms !== null
+        ? Math.min(
+            game.deadline_ms ?? Number.POSITIVE_INFINITY,
+            game.started_at_ms + PROTOTYPE_ACT_CAPTURE_DURATION_MS,
+          )
+        : null;
+    const photoUploadDeadlineMs =
+      game.game_id === "ACT" && game.state === "CAPTURING"
+        ? game.deadline_ms
+        : null;
     const currentRoundStars = new Map(
       results.map((result) => [result.participantId, result.stars] as const),
     );
@@ -6832,7 +6937,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       canSkipCard,
       requiredSubmissionCount,
       roundOutcome: revealPending ? null : game.round_outcome,
-      deadlineMs: game.deadline_ms,
+      deadlineMs: actCaptureDeadlineMs ?? game.deadline_ms,
+      photoUploadDeadlineMs,
       myPhotoConsentAccepted:
         participants.find((row) => row.participant_id === participantId)?.photo_consent_valid === 1,
       photoRevealDeadlineMs: game.photo_reveal_deadline_ms,
@@ -7385,13 +7491,15 @@ export class RoomDurableObject extends DurableObject<Env> {
           game.round_id === event.scope_id && game.round_number === event.generation &&
           game.deadline_ms === event.due_at_ms
         ) {
-          const captureDeadlineMs = event.due_at_ms + PROTOTYPE_ACT_CAPTURE_DURATION_MS;
+          const captureStartedAtMs = event.due_at_ms;
+          const captureDeadlineMs = captureStartedAtMs + PROTOTYPE_ACT_CAPTURE_DURATION_MS;
+          const uploadDeadlineMs = captureDeadlineMs + PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
           this.ctx.storage.sql.exec(
             `UPDATE prototype_game
                 SET state = 'CAPTURING', started_at_ms = ?, deadline_ms = ?
               WHERE singleton_id = 1 AND state = 'PREPARING' AND round_id = ?`,
-            event.due_at_ms,
-            captureDeadlineMs,
+            captureStartedAtMs,
+            uploadDeadlineMs,
             event.scope_id,
           );
           const room = this.readRoom();
@@ -7402,9 +7510,13 @@ export class RoomDurableObject extends DurableObject<Env> {
             generation: event.generation,
             creationServerSeq: room?.server_seq ?? 0,
             ordinal: 1,
-            dueAtMs: captureDeadlineMs,
+            dueAtMs: uploadDeadlineMs,
             canonicalPriority: PROTOTYPE_ROUND_DEADLINE_PRIORITY,
-            payload: { roundId: event.scope_id, phase: "CAPTURING" },
+            payload: {
+              roundId: event.scope_id,
+              phase: "CAPTURING_UPLOAD_ONLY_GRACE",
+              captureDeadlineMs,
+            },
           });
         } else if (
           (game.game_id === "BAL" || game.game_id === "COOK") &&
@@ -7468,10 +7580,14 @@ export class RoomDurableObject extends DurableObject<Env> {
           game.round_number === event.generation &&
           game.host_participant_id === null
         ) {
-          const deferred = this.deferPrototypePhotoDeadlineForActiveClaims({
+          const deadlineMs = game.deadline_ms ?? event.due_at_ms;
+          const usesUploadOnlyGrace = game.started_at_ms !== null &&
+            deadlineMs >= game.started_at_ms + PROTOTYPE_ACT_CAPTURE_DURATION_MS +
+              PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
+          const deferred = !usesUploadOnlyGrace && this.deferPrototypePhotoDeadlineForActiveClaims({
             roundId: event.scope_id,
             roundNumber: event.generation,
-            deadlineMs: game.deadline_ms ?? event.due_at_ms,
+            deadlineMs,
             serverNowMs,
           });
           if (!deferred) {

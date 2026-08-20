@@ -167,6 +167,8 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     let requiredSubmissionCount: Int
     let roundOutcome: String?
     let deadlineMs: Int64?
+    // ACT-only hard end for uploading the frame captured at deadlineMs.
+    let photoUploadDeadlineMs: Int64?
     let minimumPlayers: Int
     let minimumValidAnswers: Int
     let participants: [Participant]

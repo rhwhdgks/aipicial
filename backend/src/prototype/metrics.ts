@@ -21,7 +21,28 @@ export interface PrototypeActJudgeTimingMetricInput {
   readonly resultCommitMs: number;
   readonly postCommitMs: number;
   readonly aiLimitReached: boolean;
-  readonly providerFailed: boolean;
+  readonly photoPipelineFailed: boolean;
+}
+
+export type PrototypeActPhotoFailureKind =
+  | "AI_LIMIT"
+  | "R2_MISSING"
+  | "R2_READ"
+  | "R2_INVALID"
+  | "GEMINI_CONFIG"
+  | "GEMINI_NETWORK"
+  | "GEMINI_RATE_LIMIT"
+  | "GEMINI_PROVIDER"
+  | "GEMINI_RESPONSE"
+  | "SAFETY_BLOCK";
+
+export interface PrototypeActPhotoFailureMetricInput {
+  readonly roundNumber: number;
+  readonly cardId: string;
+  readonly judgeMode: string;
+  readonly roundOutcome: string;
+  readonly failureKind: PrototypeActPhotoFailureKind;
+  readonly count: number;
 }
 
 export function prototypeActJudgeTimingDataPoint(
@@ -42,7 +63,7 @@ export function prototypeActJudgeTimingDataPoint(
       input.roundOutcome,
       input.aiLimitReached
         ? "AI_LIMIT"
-        : input.providerFailed ? "PROVIDER_FAILED" : "OK",
+        : input.photoPipelineFailed ? "PHOTO_PIPELINE_FAILED" : "OK",
     ],
     doubles: [
       1,
@@ -58,9 +79,29 @@ export function prototypeActJudgeTimingDataPoint(
       nonNegative(input.resultCommitMs),
       nonNegative(input.postCommitMs),
       input.aiLimitReached ? 1 : 0,
-      input.providerFailed ? 1 : 0,
+      input.photoPipelineFailed ? 1 : 0,
     ],
     indexes: ["v2:ACT_JUDGE_TIMING:ACT"],
+  };
+}
+
+export function prototypeActPhotoFailureDataPoint(
+  input: PrototypeActPhotoFailureMetricInput,
+): AnalyticsEngineDataPoint {
+  return {
+    // Aggregated only. Never include room, participant, upload, object, photo,
+    // provider body, or provider request identifiers in this diagnostic event.
+    blobs: [
+      "v2",
+      "ACT_PHOTO_FAILURE",
+      "ACT",
+      input.cardId,
+      input.failureKind,
+      input.judgeMode,
+      input.roundOutcome,
+    ],
+    doubles: [nonNegative(input.count), nonNegative(input.roundNumber)],
+    indexes: ["v2:ACT_PHOTO_FAILURE:ACT"],
   };
 }
 
