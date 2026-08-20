@@ -257,8 +257,8 @@ export function prototypePage(): string {
 
   <script>
     var RHYTHM_CONFIG=${rhythmConfig};
-    var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_FETCH_RETRY_DELAY_MS=300,RESULT_REVEAL_MAX_STEP_MS=3000;
-    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
+    var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_FETCH_RETRY_DELAY_MS=300,RESULT_REVEAL_MAX_STEP_MS=3000,WS_HEARTBEAT_INTERVAL_MS=15000,WS_HEARTBEAT_TIMEOUT_MS=40000;
+    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,heartbeatTimer:null,lastPongAtMs:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
     var installId=sessionStorage.getItem('aipicial-install')||crypto.randomUUID();
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
@@ -310,7 +310,7 @@ export function prototypePage(): string {
     function persistSession(){if(app.token&&app.code)sessionStorage.setItem('aipicial-session',JSON.stringify({token:app.token,code:app.code}))}
     function inviteUrl(){var url=new URL(location.origin+location.pathname);url.searchParams.set('room',app.code);return url.toString()}
     function expireSession(){
-      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearAnswerDraft();clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);
+      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearAnswerDraft();clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);stopHeartbeat();
       var socket=app.socket;app.socket=null;if(socket)socket.close();
       el('room').classList.add('hidden');el('landing').classList.remove('hidden');
       if(app.code)el('joinCode').value=app.code;setConnection(false);
@@ -355,15 +355,27 @@ export function prototypePage(): string {
       var node=el('connection');if(!node)return;
       node.classList.toggle('live',live);node.querySelector('span').textContent=live?'실시간 연결':navigator.onLine?'재연결 중':'오프라인';
     }
+    function stopHeartbeat(){clearInterval(app.heartbeatTimer);app.heartbeatTimer=null}
+    function startHeartbeat(socket){
+      stopHeartbeat();app.lastPongAtMs=Date.now();
+      app.heartbeatTimer=setInterval(function(){
+        if(app.socket!==socket||socket.readyState!==WebSocket.OPEN){stopHeartbeat();return}
+        if(document.visibilityState!=='visible'){app.lastPongAtMs=Date.now();return}
+        if(Date.now()-app.lastPongAtMs>WS_HEARTBEAT_TIMEOUT_MS){socket.close(4000,'heartbeat timeout');return}
+        try{socket.send('PING')}catch(_){socket.close(4000,'heartbeat timeout')}
+      },WS_HEARTBEAT_INTERVAL_MS);
+      try{socket.send('PING')}catch(_){}
+    }
     function connect(){
       clearTimeout(app.reconnectTimer);if(!app.token)return;
-      if(app.socket&&(app.socket.readyState===WebSocket.OPEN||app.socket.readyState===WebSocket.CONNECTING))return;
+      if(app.socket&&app.socket.readyState===WebSocket.OPEN){startHeartbeat(app.socket);setConnection(true);return}
+      if(app.socket&&app.socket.readyState===WebSocket.CONNECTING)return;
       var scheme=location.protocol==='https:'?'wss:':'ws:';
       var socket=new WebSocket(scheme+'//'+location.host+'/dev/api/rooms/'+app.code+'/ws?token='+encodeURIComponent(app.token));
       app.socket=socket;setConnection(false);
-      socket.onopen=function(){if(app.socket===socket){app.reconnectAttempt=0;setConnection(true)}};
-      socket.onmessage=function(event){if(event.data==='PONG')return;try{if(applySnapshot(JSON.parse(event.data)))render()}catch(_){}};
-      socket.onclose=function(event){if(app.socket!==socket)return;if(event.reason==='replaced'){expireSession();toast('다른 창에서 같은 세션으로 연결해 이 창의 연결을 종료했어요.');return}app.socket=null;setConnection(false);var delay=Math.min(10000,800*Math.pow(2,app.reconnectAttempt++));app.reconnectTimer=setTimeout(async function(){if(!navigator.onLine)return;await poll();connect()},delay)};
+      socket.onopen=function(){if(app.socket===socket){app.reconnectAttempt=0;startHeartbeat(socket);setConnection(true)}};
+      socket.onmessage=function(event){if(event.data==='PONG'){app.lastPongAtMs=Date.now();return}try{if(applySnapshot(JSON.parse(event.data)))render()}catch(_){}};
+      socket.onclose=function(event){if(app.socket!==socket)return;stopHeartbeat();if(event.reason==='replaced'){expireSession();toast('다른 창에서 같은 세션으로 연결해 이 창의 연결을 종료했어요.');return}app.socket=null;setConnection(false);var delay=Math.min(10000,800*Math.pow(2,app.reconnectAttempt++));app.reconnectTimer=setTimeout(async function(){if(!navigator.onLine)return;await poll();connect()},delay)};
       socket.onerror=function(){setConnection(false)};
     }
     async function poll(){if(!app.token)return;try{if(applySnapshot(await api('/dev/api/rooms/'+app.code+'/snapshot')))render()}catch(e){if(e.message!=='UNAUTHORIZED')toast(e.message)}}
@@ -825,8 +837,8 @@ export function prototypePage(): string {
     el('leave').onclick=leaveRoom;
     document.addEventListener('pointerdown',prepareRevealAudio,{once:true,passive:true});
     document.addEventListener('keydown',prepareRevealAudio,{once:true});
-    window.addEventListener('online',function(){setConnection(false);if(app.token){poll();connect()}});
-    window.addEventListener('offline',function(){clearTimeout(app.reconnectTimer);setConnection(false)});
+    window.addEventListener('online',function(){app.lastPongAtMs=Date.now();setConnection(false);if(app.token){poll();connect()}});
+    window.addEventListener('offline',function(){clearTimeout(app.reconnectTimer);stopHeartbeat();setConnection(false)});
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){clearPhotoPreview();expireVisiblePhotos();if(app.rhythm&&app.rhythm.mode==='SOLO'&&app.rhythm.running)rhythmFinish('APP_HIDDEN',app.rhythm.activeBeat);return}if(app.token){poll();connect()}});
     window.addEventListener('pagehide',function(){clearPhotoPreview();expireVisiblePhotos()});
     window.addEventListener('pagehide',stopCamera);

@@ -178,6 +178,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("찍고 우기면 AI가 순위를 냅니다.");
     expect(html).not.toContain("사진으로 연기하고, 말로 우겨요.");
     expect(html).toContain(".consent-row{display:flex;align-items:flex-start;min-height:44px;");
+    expect(html).toContain("WS_HEARTBEAT_INTERVAL_MS=15000");
+    expect(html).toContain("socket.send('PING')");
+    expect(html).toContain("socket.close(4000,'heartbeat timeout')");
     expect(html).toContain("height:18px;min-height:18px;margin:0;padding:0;accent-color:var(--color-accent)");
     expect(html).toContain("--color-accent-text:oklch(64% .200 29)");
     expect(html).toContain("body.round-active .brand{display:none}");

@@ -23,4 +23,6 @@ interface Env {
   GEMINI_API_KEY?: string;
   /** Private prototype originals. Objects are never exposed through a public R2 URL. */
   PROTOTYPE_PHOTOS: R2Bucket;
+  /** Anonymous playtest timings and connection-health counters. */
+  PLAYTEST_METRICS?: AnalyticsEngineDataset;
 }

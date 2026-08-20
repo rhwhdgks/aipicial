@@ -38,9 +38,9 @@ BAL 활성 덱은 의미 중복 6장을 더 뺀 24장이며 최근 20개 ID를 �
 소재 유형과 다른 카드를 우선한다. 가능한 대체 유형이 없을 때만 같은 유형을 허용한다.
 판정 결과는 `judged_at_ms + 3초`의 서버 경계를 공유한다. ACT/BAL은 낮은 점수부터
 닉네임·사진 또는 변론·AI 점수를, COOK은 닉네임·재료·통과 여부·이유·점수를 한 명씩 순차 공개한다.
-플레이테스트 코드는 Analytics Engine binding이 있을 때만 식별자 없는 라운드 운영
-지표를 비동기로 기록한다. 현재 배포는 계정 활성화가 확인될 때까지 binding을 두지
-않으며, 필드 계약과 쿼리는 [`docs/PLAYTEST_METRICS.md`](../docs/PLAYTEST_METRICS.md)에 고정한다.
+플레이테스트 코드는 Analytics Engine binding이 있을 때만 식별자 없는 라운드 운영,
+ACT 판정 단계별 지연, WebSocket 연결 상태를 비동기로 기록한다. 플레이테스트 config는
+이 binding을 연결하며, 필드 계약과 쿼리는 [`docs/PLAYTEST_METRICS.md`](../docs/PLAYTEST_METRICS.md)에 고정한다.
 이 경로는 `ENVIRONMENT_MODE=development`일 때만 존재하며 production config는
 `disabled`다. App Attest/실제 연령 증명 검증, production reconnect credential,
 개발 모드의 ACT/BAL/COOK 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을

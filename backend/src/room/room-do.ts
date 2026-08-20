@@ -62,6 +62,11 @@ import {
   projectPrototypeResultsForReveal,
   prototypeRoundUsesSequentialReveal,
 } from "../prototype/result-reveal";
+import {
+  prototypeActJudgeTimingDataPoint,
+  prototypeConnectionDataPoint,
+  type PrototypeConnectionMetricEvent,
+} from "../prototype/metrics";
 import type {
   CommittedMatchReceipt,
   CommitStagedJoinResult,
@@ -305,6 +310,8 @@ const ACTIVE_STAGED_VISIBILITY_STATES = [
 export class RoomDurableObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // Cloudflare answers heartbeat frames without waking this hibernating DO.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("PING", "PONG"));
     ctx.blockConcurrencyWhile(async () => {
       ctx.storage.transactionSync(() => initializeRoomSchema(ctx.storage.sql));
       await this.rescheduleAlarm();
@@ -3545,18 +3552,6 @@ export class RoomDurableObject extends DurableObject<Env> {
       .sort((left, right) => right.total - left.total || left.seatOrdinal - right.seatOrdinal);
     const minimumValidPhotos = Math.min(PROTOTYPE_ACT_MIN_VALID_PHOTOS, prepared.rosterCount);
     const shouldVoid = providerFailed || safeScores.length < minimumValidPhotos;
-    if (prepared.requestedMode === "GEMINI_PENDING") {
-      console.info("prototype_act_judge_latency", {
-        photoCount: prepared.photos.length,
-        aiReservationMs,
-        r2ReadMs,
-        geminiWallMs,
-        geminiRequestMs: [...geminiRequestMs].sort((left, right) => left - right),
-        precommitTotalMs: Date.now() - judgePipelineStartedAtMs,
-        aiLimitReached,
-        providerFailed,
-      });
-    }
     if (finalJudgeMode === "GEMINI_3_5_FLASH_LITE" && !providerFailed) {
       console.info("prototype_act_score_distribution", {
         cardId: prepared.cardId,
@@ -3569,6 +3564,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       });
     }
     const soloPractice = prepared.rosterCount === 1;
+    const resultCommitStartedAtMs = Date.now();
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const game = this.prototypeGame();
       if (
@@ -3744,10 +3740,53 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
+    const resultCommitMs = Date.now() - resultCommitStartedAtMs;
+    const postCommitStartedAtMs = Date.now();
     if (result.status === "OK") {
       await this.deletePendingPrototypePhotos();
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
+    }
+    const postCommitMs = Date.now() - postCommitStartedAtMs;
+    if (prepared.requestedMode === "GEMINI_PENDING") {
+      const totalServerMs = Math.max(0, Date.now() - input.serverNowMs);
+      const roundOutcome = result.status === "OK"
+        ? result.snapshot.roundOutcome ?? "NONE"
+        : "INVALID_STATE";
+      const committedJudgeMode = result.status === "OK"
+        ? result.snapshot.judgeMode
+        : finalJudgeMode;
+      const sortedGeminiRequestMs = [...geminiRequestMs]
+        .sort((left, right) => left - right);
+      console.info("prototype_act_judge_latency", {
+        photoCount: prepared.photos.length,
+        aiReservationMs,
+        r2ReadMs,
+        geminiWallMs,
+        geminiRequestMs: sortedGeminiRequestMs,
+        precommitTotalMs: resultCommitStartedAtMs - judgePipelineStartedAtMs,
+        resultCommitMs,
+        postCommitMs,
+        totalServerMs,
+        aiLimitReached,
+        providerFailed,
+      });
+      this.writeAnalyticsDataPoint(prototypeActJudgeTimingDataPoint({
+        roundNumber: prepared.roundNumber,
+        cardId: prepared.cardId,
+        judgeMode: committedJudgeMode,
+        roundOutcome,
+        photoCount: prepared.photos.length,
+        totalServerMs,
+        aiReservationMs,
+        r2ReadMs,
+        geminiWallMs,
+        geminiRequestMs: sortedGeminiRequestMs,
+        resultCommitMs,
+        postCommitMs,
+        aiLimitReached,
+        providerFailed,
+      }));
     }
     return result;
   }
@@ -5480,9 +5519,14 @@ export class RoomDurableObject extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    server.serializeAttachment({ participantId, socketGeneration });
+    const connectedAtMs = Date.now();
+    server.serializeAttachment({ participantId, socketGeneration, connectedAtMs });
     this.ctx.acceptWebSocket(server, [participantId]);
     for (const previous of previousSockets) previous.close(1000, "replaced");
+    this.writePrototypeConnectionMetric("WS_OPENED", {
+      isReconnect: socketGeneration > 1,
+      closeKind: "OPEN",
+    });
     await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
     return new Response(null, { status: 101, webSocket: client });
@@ -5493,8 +5537,9 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
+    const closedAtMs = Date.now();
     const attachment = socket.deserializeAttachment() as
-      | { participantId?: string; socketGeneration?: number }
+      | { participantId?: string; socketGeneration?: number; connectedAtMs?: number }
       | null;
     const participantId = attachment?.participantId;
     const socketGeneration = attachment?.socketGeneration;
@@ -5557,10 +5602,39 @@ export class RoomDurableObject extends DurableObject<Env> {
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
     }
+    const closeKind = reason === "replaced"
+      ? "REPLACED"
+      : reason === "heartbeat timeout"
+        ? "HEARTBEAT_TIMEOUT"
+        : code === 1000 ? "CLEAN" : "ABNORMAL";
+    this.writePrototypeConnectionMetric("WS_CLOSED", {
+      isReconnect: (socketGeneration ?? 0) > 1,
+      closeCode: code,
+      socketLifetimeMs: attachment?.connectedAtMs === undefined
+        ? 0
+        : Math.max(0, closedAtMs - attachment.connectedAtMs),
+      activeConnectionClosed: changed,
+      closeKind,
+    });
     // 1005 means that the peer did not put a status code on the wire. It is a
     // reporting sentinel and cannot itself be sent in a close frame.
     const sendableCode = code === 1000 || (code >= 3_000 && code <= 4_999) ? code : 1000;
     socket.close(sendableCode, reason);
+  }
+
+  async webSocketError(socket: WebSocket, _error: unknown): Promise<void> {
+    const attachment = socket.deserializeAttachment() as
+      | { socketGeneration?: number; connectedAtMs?: number }
+      | null;
+    this.writePrototypeConnectionMetric("WS_ERROR", {
+      isReconnect: (attachment?.socketGeneration ?? 0) > 1,
+      closeCode: 1011,
+      socketLifetimeMs: attachment?.connectedAtMs === undefined
+        ? 0
+        : Math.max(0, Date.now() - attachment.connectedAtMs),
+      closeKind: "ERROR",
+    });
+    await this.webSocketClose(socket, 1011, "socket error");
   }
 
   private readRoom(): RoomRow | null {
@@ -6842,10 +6916,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     snapshot?: PrototypeSnapshot,
     durationMs = 0,
   ): void {
-    const dataset = (this.env as Env & {
-      readonly PLAYTEST_METRICS?: AnalyticsEngineDataset;
-    }).PLAYTEST_METRICS;
-    if (dataset === undefined) return;
+    if (this.env.PLAYTEST_METRICS === undefined) return;
     const game = this.prototypeGame();
     const roundId = game.round_id;
     const rosterCount = roundId === null ? 0 : this.prototypeRosterCount(roundId);
@@ -6864,8 +6935,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const submittedCount = snapshot?.participants.filter(
       (participant) => participant.roundEligible && participant.submitted,
     ).length ?? 0;
-    try {
-      dataset.writeDataPoint({
+    this.writeAnalyticsDataPoint({
         // Ordered v1 contract. Never add room, participant, install, nickname, answer,
         // photo, IP, or room-code identifiers to this operational dataset.
         blobs: [
@@ -6887,15 +6957,40 @@ export class RoomDurableObject extends DurableObject<Env> {
           game.judge_mode === "DETERMINISTIC_MOCK_FALLBACK" ? 1 : 0,
         ],
         indexes: [`v1:${eventName}:${game.game_id ?? "NONE"}`],
-      });
+    });
+  }
+
+  private writeAnalyticsDataPoint(point: AnalyticsEngineDataPoint): void {
+    try {
+      this.env.PLAYTEST_METRICS?.writeDataPoint(point);
     } catch {
       // Metrics are observational. A binding or quota failure cannot change play.
     }
   }
 
+  private writePrototypeConnectionMetric(
+    eventName: PrototypeConnectionMetricEvent,
+    input: {
+      readonly isReconnect: boolean;
+      readonly closeCode?: number;
+      readonly socketLifetimeMs?: number;
+      readonly activeConnectionClosed?: boolean;
+      readonly closeKind?: "OPEN" | "CLEAN" | "REPLACED" | "HEARTBEAT_TIMEOUT" | "ABNORMAL" | "ERROR";
+    },
+  ): void {
+    if (this.env.PLAYTEST_METRICS === undefined) return;
+    const game = this.prototypeGame();
+    this.writeAnalyticsDataPoint(prototypeConnectionDataPoint({
+      eventName,
+      gameId: game.game_id ?? "NONE",
+      gameState: game.state,
+      roundNumber: game.round_number,
+      ...input,
+    }));
+  }
+
   private flushPrototypeResultMetric(): void {
-    if ((this.env as Env & { readonly PLAYTEST_METRICS?: AnalyticsEngineDataset })
-      .PLAYTEST_METRICS === undefined) return;
+    if (this.env.PLAYTEST_METRICS === undefined) return;
     const shouldWrite = this.ctx.storage.transactionSync(() => {
       const game = this.prototypeGame();
       if (game.state !== "RESULTS" || game.metrics_result_emitted === 1) return false;

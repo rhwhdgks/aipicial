@@ -8,6 +8,12 @@
   "observability": {
     "enabled": false
   },
+  "analytics_engine_datasets": [
+    {
+      "binding": "PLAYTEST_METRICS",
+      "dataset": "aipicial_playtest_round_metrics_v1"
+    }
+  ],
   "r2_buckets": [
     {
       "binding": "PROTOTYPE_PHOTOS",
