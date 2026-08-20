@@ -21,7 +21,7 @@ describe("prototype cook rules", () => {
     )).toBeNull();
   });
 
-  it("draws a stable per-participant 8:1:1 criterion mix", () => {
+  it("draws a stable per-participant 7:2:1 criterion mix", () => {
     const counts = { NORMAL: 0, STRICT: 0, LENIENT: 0 };
     for (let index = 0; index < 2_000; index += 1) {
       const input = {
@@ -32,10 +32,10 @@ describe("prototype cook rules", () => {
       expect(selectPrototypeCookCriterion(input)).toBe(first);
       counts[first] += 1;
     }
-    expect(counts.NORMAL / 2_000).toBeGreaterThan(0.76);
-    expect(counts.NORMAL / 2_000).toBeLessThan(0.84);
-    expect(counts.STRICT / 2_000).toBeGreaterThan(0.07);
-    expect(counts.STRICT / 2_000).toBeLessThan(0.13);
+    expect(counts.NORMAL / 2_000).toBeGreaterThan(0.66);
+    expect(counts.NORMAL / 2_000).toBeLessThan(0.74);
+    expect(counts.STRICT / 2_000).toBeGreaterThan(0.16);
+    expect(counts.STRICT / 2_000).toBeLessThan(0.24);
     expect(counts.LENIENT / 2_000).toBeGreaterThan(0.07);
     expect(counts.LENIENT / 2_000).toBeLessThan(0.13);
   });

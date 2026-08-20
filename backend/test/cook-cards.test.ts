@@ -7,15 +7,15 @@ import {
 } from "../src/prototype/cook-cards";
 
 describe("prototype cook card registry", () => {
-  it("contains the fixed 40-card food-name-only deck", () => {
-    expect(PROTOTYPE_COOK_CARDS).toHaveLength(40);
+  it("contains the fixed 50-card food-name-only deck", () => {
+    expect(PROTOTYPE_COOK_CARDS).toHaveLength(50);
     expect(PROTOTYPE_COOK_RECENT_CARD_LIMIT).toBe(20);
     expect(PROTOTYPE_COOK_CARDS.map((card) => card.id)).toEqual(
-      Array.from({ length: 40 }, (_, index) =>
+      Array.from({ length: 50 }, (_, index) =>
         `COOK-${String(index + 1).padStart(3, "0")}`
       ),
     );
-    expect(new Set(PROTOTYPE_COOK_CARDS.map((card) => card.foodName)).size).toBe(40);
+    expect(new Set(PROTOTYPE_COOK_CARDS.map((card) => card.foodName)).size).toBe(50);
     for (const card of PROTOTYPE_COOK_CARDS) {
       expect(card).toEqual({
         id: card.id,
@@ -27,7 +27,7 @@ describe("prototype cook card registry", () => {
   });
 
   it("keeps COOK-025 through COOK-040 in the requested Korean bar-food order", () => {
-    expect(PROTOTYPE_COOK_CARDS.slice(24).map((card) => card.foodName)).toEqual([
+    expect(PROTOTYPE_COOK_CARDS.slice(24, 40).map((card) => card.foodName)).toEqual([
       "치킨",
       "닭발",
       "골뱅이무침",
@@ -44,6 +44,21 @@ describe("prototype cook card registry", () => {
       "알탕",
       "조개탕",
       "김치전",
+    ]);
+  });
+
+  it("mixes ten difficult but real dishes into exactly one fifth of the deck", () => {
+    expect(PROTOTYPE_COOK_CARDS.slice(40).map((card) => card.foodName)).toEqual([
+      "어복쟁반",
+      "신선로",
+      "부야베스",
+      "비프 웰링턴",
+      "뵈프 부르기뇽",
+      "세비체",
+      "샥슈카",
+      "바바가누쉬",
+      "푸팟퐁커리",
+      "터덕컨",
     ]);
   });
 

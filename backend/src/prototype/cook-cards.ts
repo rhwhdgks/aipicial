@@ -61,6 +61,16 @@ export const PROTOTYPE_COOK_CARDS: readonly PrototypeCookFoodCard[] = [
   foodCard("COOK-038", "알탕"),
   foodCard("COOK-039", "조개탕"),
   foodCard("COOK-040", "김치전"),
+  foodCard("COOK-041", "어복쟁반"),
+  foodCard("COOK-042", "신선로"),
+  foodCard("COOK-043", "부야베스"),
+  foodCard("COOK-044", "비프 웰링턴"),
+  foodCard("COOK-045", "뵈프 부르기뇽"),
+  foodCard("COOK-046", "세비체"),
+  foodCard("COOK-047", "샥슈카"),
+  foodCard("COOK-048", "바바가누쉬"),
+  foodCard("COOK-049", "푸팟퐁커리"),
+  foodCard("COOK-050", "터덕컨"),
 ];
 
 function secureRandomUint32(): number {
