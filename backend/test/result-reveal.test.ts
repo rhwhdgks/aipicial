@@ -139,7 +139,11 @@ describe("server-authoritative prototype result reveal", () => {
       const prefix = projectPrototypeResultsForReveal({ ...base, serverNowMs: 10_000 });
       expect(prefix).toMatchObject({
         complete: false,
-        results: [{ stars: 0, competitionRank: null }],
+        results: [{
+          stars: 0,
+          competitionRank: null,
+          ...(fixture.gameId === "ACT" ? { photoAvailable: false } : {}),
+        }],
       });
       if (fixture.gameId === "BAL") {
         expect(prefix.results[0]).toMatchObject({ side: "A", isRepresentative: false });
@@ -191,7 +195,7 @@ describe("server-authoritative prototype result reveal", () => {
     }
   });
 
-  it("keeps every 1-to-8 player ACT dwell inside the photo-window parity bounds", () => {
+  it("keeps every 1-to-8 player ACT reveal at three seconds without photo loading", () => {
     for (let totalCount = 1; totalCount <= 8; totalCount += 1) {
       const stepMs = prototypeResultRevealStepMs({
         gameId: "ACT",
@@ -199,12 +203,7 @@ describe("server-authoritative prototype result reveal", () => {
         photoRevealDeadlineMs: 112_000,
         totalCount,
       });
-      expect(stepMs).toBe(
-        Math.max(750, Math.min(3_000, Math.floor(11_750 / totalCount))),
-      );
-      expect(stepMs).toBeGreaterThanOrEqual(750);
-      expect(stepMs).toBeLessThanOrEqual(3_000);
-      expect(stepMs * totalCount).toBeLessThanOrEqual(11_750);
+      expect(stepMs).toBe(3_000);
     }
   });
 });

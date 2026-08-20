@@ -102,7 +102,7 @@ const photoParityChecks = [
   [browser.includes("if(Number.isFinite(s.resultRevealStepMs))return (s.results||[]).slice()") && resultsView.includes("if snapshot.resultRevealStepMs != nil {\n            return snapshot.results"), "RESULT_REVEAL_SERVER_ORDER_DRIFT"],
   [!browser.includes("if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return {phase:'done'"), "BROWSER_REDUCED_MOTION_SKIPS_REVEAL"],
   [resultsView.includes("return !resultRevealComplete") && !resultsView.includes("return !reduceMotion && resultRevealIndex"), "IOS_REDUCED_MOTION_SKIPS_REVEAL"],
-  [resultsView.includes(".id(row.participantId)"), "IOS_ACT_RESULT_PHOTO_IDENTITY_MISSING"],
+  [resultsView.includes(".id(result.participantId)"), "IOS_ACT_RESULT_PHOTO_IDENTITY_MISSING"],
   [resultsView.includes(".task(id: resultRevealCueTaskKey)") && resultsView.includes("snapshot.results.count") && resultsView.includes("snapshot.resultRevealComplete == true"), "IOS_RESULT_REVEAL_CUE_TASK_STALE"],
   [resultsView.includes(".task(id: resultRevealPollTaskKey)") && resultsView.includes('"\\(snapshot.roundId ?? "none"):\\(snapshot.resultRevealAtMs ?? 0):\\(snapshot.resultRevealStepMs ?? 0)"'), "IOS_RESULT_REVEAL_POLL_TASK_DRIFT"],
 ];

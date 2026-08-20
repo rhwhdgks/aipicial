@@ -181,13 +181,7 @@ struct ResultsView: View {
         if let resultRevealStepMs = snapshot.resultRevealStepMs {
             return resultRevealStepMs
         }
-        guard snapshot.gameId == .acting,
-              let revealAt = snapshot.resultRevealAtMs,
-              let photoDeadline = snapshot.photoRevealDeadlineMs else {
-            return 3_000
-        }
-        let available = photoDeadline - revealAt - 250
-        return max(750, min(3_000, available / Int64(max(1, revealRows.count))))
+        return 3_000
     }
 
     private var effectiveRevealNowMs: Int64 {
@@ -248,16 +242,11 @@ struct ResultsView: View {
                 Text(row.displayName)
                     .font(.largeTitle.bold())
                     .multilineTextAlignment(.center)
-                if snapshot.gameId == .acting,
-                   row.photoAvailable == true,
-                   snapshot.meRoundEligible == true {
-                    PhotoResultImage(
-                        store: store,
-                        participantId: row.participantId,
-                        expiresAtMs: snapshot.photoRevealDeadlineMs
-                    )
-                    .id(row.participantId)
-                    .frame(maxHeight: 300)
+                if snapshot.gameId == .acting {
+                    Text(row.feedback ?? "평가를 준비하지 못했어요.")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 } else if snapshot.gameId == .balance,
                           let argument = row.argument,
                           !argument.isEmpty {
@@ -472,8 +461,8 @@ struct ResultsView: View {
             }
             if snapshot.results.isEmpty {
                 ContentUnavailableView(
-                    "공개할 사진과 점수가 없어요",
-                    systemImage: "photo.badge.exclamationmark"
+                    "공개할 연기 점수가 없어요",
+                    systemImage: "chart.bar.xaxis"
                 )
             }
             ForEach(snapshot.results) { result in
@@ -502,6 +491,7 @@ struct ResultsView: View {
                             participantId: result.participantId,
                             expiresAtMs: snapshot.photoRevealDeadlineMs
                         )
+                        .id(result.participantId)
                     }
                     if result.submitted == false {
                         Text("사진 미제출")

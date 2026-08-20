@@ -129,6 +129,12 @@ async function advanceResultReveal(
   const room = prototypeRoomHandle(env as Env, participant.roomCode);
   const judgedAtMs = Date.now() - 3_000 - Math.max(0, elapsedSinceRevealMs);
   await runInDurableObject(room, async (_instance, state) => {
+    const actRevealCount = state.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM prototype_act_results
+          WHERE result_reason = 'SCORED'`,
+      )
+      .toArray()[0]?.count ?? 0;
     state.storage.sql.exec(
       `UPDATE prototype_game
           SET judged_at_ms = ?,
@@ -139,7 +145,7 @@ async function advanceResultReveal(
               END
         WHERE singleton_id = 1 AND state = 'RESULTS'`,
       judgedAtMs,
-      judgedAtMs + 15_000,
+      judgedAtMs + 3_000 + 3_000 * actRevealCount + 30_000,
     );
   });
   return roomSnapshot(participant);
@@ -206,7 +212,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("사진 보관함에서 선택");
     expect(html).toContain("facingMode:{exact:'user'}");
     expect(html).toContain("사진 처리 자세히");
-    expect(html).toContain("결과에서 같은 방에 최대 15초만 보여요");
+    expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
     expect(html).toContain('.feedback{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center');
     expect(html).toContain('font-size:var(--text-sm);font-weight:650');
     expect(html).toContain('.feedback:before{content:"AI 평가"');
@@ -242,6 +248,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("s.roundId===roundId&&s.meRoundEligible===true");
     expect(html).toContain("진행 중 들어와 현재 라운드에는 참여하지 않아요");
     expect(html).toContain("r.photoAvailable&&s.meRoundEligible===true");
+    expect(html).toContain("app.snapshot.resultRevealComplete===true");
     expect(html).toContain("p.roundEligible===false");
     expect(html).toContain("rows.every(function(p){return p.totalStars===0})");
     expect(html).toContain("choiceMissing=r.choiceSubmitted===false");
@@ -286,7 +293,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('capture="user"');
   });
 
-  it("keeps ACT capture and private photo reveal bounded in the browser", async () => {
+  it("keeps ACT capture and post-score photo reveal bounded in the browser", async () => {
     const response = await exports.default.fetch("https://prototype.test/");
     const html = await response.text();
 
@@ -294,7 +301,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('type="file"');
     expect(html).not.toContain("switchCamera");
     expect(html).not.toContain("choosePhoto");
-    expect(html).toContain("사진은 서버와 Google Gemini로 전송되고");
+    expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
     expect(html).not.toContain("로컬 비공개 저장소");
     expect(html).toContain("실제 소품을 사용하지 말고 얼굴·손·상반신 연기만으로 표현하세요.");
     expect(html).not.toContain("위험한 소품은 넣지 마세요");
@@ -1756,7 +1763,7 @@ describe("browser multiplayer prototype", () => {
     }
   });
 
-  it("automatically judges, privately reveals, and deletes ACT after the final photo", async () => {
+  it("reveals ACT scores first, then photos for 30 seconds, and deletes them", async () => {
     const host = await create("연기방장");
     const second = await join(host.roomCode, "연기둘째");
     const third = await join(host.roomCode, "연기셋째");
@@ -1835,16 +1842,17 @@ describe("browser multiplayer prototype", () => {
       gameId: "ACT",
       stars: 0,
       competitionRank: null,
+      photoAvailable: false,
     });
     const firstParticipantId = firstReveal.body.results[0].participantId;
     const futureParticipantId = [host, second, third]
       .map((participant) => participant.participantId)
       .find((participantId) => participantId !== firstParticipantId)!;
-    const visiblePhoto = await exports.default.fetch(
+    const announcedPhoto = await exports.default.fetch(
       `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${firstParticipantId}`,
       { headers: { Authorization: `Bearer ${host.token}` } },
     );
-    expect(visiblePhoto.status).toBe(200);
+    expect(announcedPhoto.status).toBe(404);
     const futurePhoto = await exports.default.fetch(
       `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${futureParticipantId}`,
       { headers: { Authorization: `Bearer ${host.token}` } },
@@ -1858,7 +1866,7 @@ describe("browser multiplayer prototype", () => {
     });
     expect(judged.body.photoRevealDeadlineMs).toEqual(expect.any(Number));
     expect(judged.body.resultRevealAtMs).toEqual(expect.any(Number));
-    expect(judged.body.photoRevealDeadlineMs - judged.body.resultRevealAtMs).toBe(12_000);
+    expect(judged.body.photoRevealDeadlineMs - judged.body.resultRevealAtMs).toBe(39_000);
     expect(judged.body.results).toHaveLength(3);
     expect(judged.body.results[0]).toMatchObject({
       gameId: "ACT",

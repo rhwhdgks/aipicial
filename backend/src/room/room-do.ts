@@ -57,6 +57,7 @@ import {
 } from "../prototype/rhythm-engine";
 import {
   PROTOTYPE_RESULT_REVEAL_DELAY_MS,
+  PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS,
   projectPrototypeResultsForReveal,
   prototypeRoundUsesSequentialReveal,
 } from "../prototype/result-reveal";
@@ -128,7 +129,8 @@ const PROTOTYPE_COOK_ANSWER_DURATION_MS = 20_000;
 const PROTOTYPE_ACT_PREPARE_DURATION_MS = 5_000;
 const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 15_000;
 const PROTOTYPE_LIAR_CAPTURE_DURATION_MS = 45_000;
-const PROTOTYPE_ACT_REVEAL_DURATION_MS = 15_000;
+const PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS = 30_000;
+const PROTOTYPE_LIAR_REVEAL_DURATION_MS = 15_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 3;
 const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
 
@@ -3711,14 +3713,19 @@ export class RoomDurableObject extends DurableObject<Env> {
             WHERE round_id = ? AND state = 'CLAIMED'`,
           prepared.roundId,
         );
-        const revealDeadlineMs = Date.now() + PROTOTYPE_ACT_REVEAL_DURATION_MS;
+        const judgedAtMs = Date.now();
+        // Do not load photos during the countdown or participant-by-participant
+        // score reveal. The private photo window starts after that sequence ends.
+        const revealDeadlineMs = judgedAtMs + PROTOTYPE_RESULT_REVEAL_DELAY_MS +
+          PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS * safeScores.length +
+          PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS;
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game
               SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
                   round_outcome = 'SCORED', judge_mode = ?, judge_model = ?,
                   photo_reveal_deadline_ms = ?
             WHERE singleton_id = 1`,
-          Date.now(),
+          judgedAtMs,
           finalJudgeMode,
           finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
           revealDeadlineMs,
@@ -3962,7 +3969,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
       }
     }
-    const revealDeadlineMs = input.serverNowMs + PROTOTYPE_ACT_REVEAL_DURATION_MS;
+    const revealDeadlineMs = input.serverNowMs + PROTOTYPE_LIAR_REVEAL_DURATION_MS;
     this.ctx.storage.sql.exec(
       `UPDATE prototype_game
           SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,

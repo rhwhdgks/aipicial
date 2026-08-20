@@ -14,7 +14,7 @@ production 설정인 `backend/wrangler.jsonc`는 계속 `ENVIRONMENT_MODE=disabl
 - 초대 URL에는 방 코드만 있고 bearer token은 넣지 않는다.
 - bearer token은 브라우저 탭의 `sessionStorage`에만 두며 새로고침 시 최대 방 수명6시간 안에서 복구한다.
 - 무료 Gemini API에 보낸 닉네임·게임 답변·ACT 사진은 Google 제품 개선에 사용될 수 있다. 민감정보·실명·연락처가 보이게 입력하거나 촬영하지 않는다.
-- ACT 원본은 public URL 없이 인증된 방 API로만 읽고 정상 결과에서 최대15초 공개한다. 안전·판정 실패, 나가기, 로비 복귀, 공개창 종료 시 R2 직접 삭제를 시도한다.
+- ACT 원본은 public URL 없이 인증된 방 API로만 읽는다. 개인별 점수 발표 중에는 공개하지 않고, 전원 발표 완료 뒤 같은 방에서 30초 동안 확인한 다음 R2 직접 삭제를 시도한다. 안전 실패·판정 실패·나가기·로비 복귀 시에는 즉시 삭제를 시도한다.
 - ACT는 표정과 포즈만 촬영한다. 실제 음식·뜨거운 물건·낙하물 등 소품을 사용하지 않고, 화면·종이·신분증·연락처가 읽히지 않게 한다.
 - 1인 ACT/BAL/COOK은 동작 확인용 연습판이라 누적 점수를 지급하지 않는다. 점수 경쟁 검수는 2명 이상으로 진행한다.
 - 현재 알파에는 참가자용 `내 사진 지금 삭제`와 신고 접수 기능이 없다. 서로 신뢰하는 소수 지인의 명시적 동의 테스트에만 사용하고, 이 두 기능과 production safety 경로를 붙이기 전에는 테스트 대상을 넓히거나 App Store용으로 취급하지 않는다.
@@ -66,7 +66,7 @@ npx wrangler r2 bucket lifecycle add aipicial-playtest-photos playtest-emergency
 
 이미 존재한다는 응답이면 현재 계정의 bucket 이름과 `backend/wrangler.playtest.jsonc`의
 `PROTOTYPE_PHOTOS` binding이 일치하는지만 확인한다.
-1일 lifecycle은 15초 삭제를 대신하지 않는 장애 시 장기 잔존 방지용 안전망이다.
+1일 lifecycle은 30초 확인창 종료 삭제를 대신하지 않는 장애 시 장기 잔존 방지용 안전망이다.
 
 ## 4. 최초 배포
 

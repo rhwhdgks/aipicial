@@ -5,9 +5,7 @@ import type {
 } from "./contracts";
 
 export const PROTOTYPE_RESULT_REVEAL_DELAY_MS = 3_000;
-export const PROTOTYPE_RESULT_REVEAL_MIN_STEP_MS = 750;
 export const PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS = 3_000;
-export const PROTOTYPE_RESULT_PHOTO_EXPIRY_MARGIN_MS = 250;
 
 export interface PrototypeResultRevealProjection {
   readonly results: readonly PrototypeResultView[];
@@ -63,7 +61,7 @@ function sanitizePrototypeResultRevealRow(
   result: PrototypeResultView,
 ): PrototypeResultView {
   if (result.gameId === "ACT") {
-    return { ...result, stars: 0, competitionRank: null };
+    return { ...result, stars: 0, competitionRank: null, photoAvailable: false };
   }
   if (result.gameId === "BAL") {
     return {
@@ -82,18 +80,8 @@ export function prototypeResultRevealStepMs(input: {
   readonly photoRevealDeadlineMs: number | null;
   readonly totalCount: number;
 }): number {
-  if (input.gameId !== "ACT" || input.photoRevealDeadlineMs === null) {
-    return PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS;
-  }
-  const available = input.photoRevealDeadlineMs - input.revealAtMs -
-    PROTOTYPE_RESULT_PHOTO_EXPIRY_MARGIN_MS;
-  return Math.max(
-    PROTOTYPE_RESULT_REVEAL_MIN_STEP_MS,
-    Math.min(
-      PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS,
-      Math.floor(available / Math.max(1, input.totalCount)),
-    ),
-  );
+  void input;
+  return PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS;
 }
 
 export function projectPrototypeResultsForReveal(input: {

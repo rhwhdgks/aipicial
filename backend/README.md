@@ -17,8 +17,8 @@ SQLite transaction, 5초 Alarm, HMAC receipt, 멱등 replay로 연결되어 있�
 `fetch()`는 `SERVICE_NOT_READY`를 반환하며 Worker 내부 RPC만 테스트할 수 있다.
 개발 모드에서는 브라우저 하네스, 공개 prototype admission orchestration,
 WebSocket 로비와 게임 선택, `AI 연기대결`, `지옥의 밸런스게임`, `오늘은 내가 요리사`의
-mock 또는 Gemini 라운드를 실행할 수 있다. ACT는 인증된 방 API를 통한 비공개 R2 사진 저장, 판정 뒤
-최대15초 공개와 삭제를 포함한다. 1인 ACT는 누적 점수 없는 연습판이고, 2인 이상부터
+mock 또는 Gemini 라운드를 실행할 수 있다. ACT는 인증된 방 API를 통한 비공개 R2 사진 저장과
+Gemini 판정을 포함하며, 순차 점수 발표 중에는 사진을 숨기고 발표 완료 뒤 30초 동안만 공개한 다음 삭제한다. 1인 ACT는 누적 점수 없는 연습판이고, 2인 이상부터
 정상 순위를 만든다. BAL은 비공개 선택20초, 의견 작성60초와 전원 제출 즉시 판정,
 유효 선택자 전원의 개인 AI 점수 진영 평균, 한쪽 선택의 개인 의견 순위를 포함한다.
 COOK은 흔한 음식 카드 40장, 20초 단일 재료 제출, 전원 제출 즉시 판정과 참가자별

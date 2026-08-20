@@ -181,10 +181,10 @@ struct ActingGameView: View {
     private var consentContent: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("사진 판정에 동의할까요?").font(.title2.bold())
-            Text("사진은 서버와 Google Gemini로 전송되고, 결과에서 같은 방에 최대 15초만 보여요.")
+            Text("사진은 서버와 Google Gemini로 전송되고, 개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요.")
                 .font(.subheadline)
             DisclosureGroup("사진 처리 자세히") {
-                Text("동의는 이 방에서 나갈 때까지 유지됩니다. 안전검사 실패·판정 실패·나가기·로비 복귀 시 서버 원본 삭제를 시도합니다. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.")
+                Text("동의는 이 방에서 나갈 때까지 유지됩니다. 안전검사 실패·사진 확인 종료·판정 실패·나가기·로비 복귀 시 서버 원본 삭제를 시도합니다. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
