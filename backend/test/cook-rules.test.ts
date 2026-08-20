@@ -65,6 +65,9 @@ describe("prototype cook rules", () => {
       const lenient = prototypeCookFallbackJudgment({ ...common, criterion: "LENIENT" });
       expect(strict).toMatchObject({ verdict: "FAIL", passed: false, stars: 0 });
       expect(lenient).toMatchObject({ verdict: "PASS", passed: true, stars: 1 });
+      expect(strict.reason).toMatch(/(?:불|간|향|수분|식감|맛|열)/u);
+      expect(lenient.reason).toMatch(/(?:불|간|향|수분|식감|맛|열)/u);
+      expect(`${strict.reason} ${lenient.reason}`).not.toMatch(/(?:회의|발언권|예약)/u);
       expect(prototypeCookFallbackJudgment({ ...common, criterion: "NORMAL" })).toEqual(normal);
     }
   });

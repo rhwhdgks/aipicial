@@ -66,7 +66,36 @@ function result(verdict: PrototypeCookVerdict, reason: string): PrototypeCookJud
   };
 }
 
-/** Deterministic provider-outage fallback; it never claims recipe knowledge. */
+type CookFallbackReasonBuilder = (foodName: string, ingredient: string) => string;
+
+const PASS_FALLBACK_REASONS: readonly CookFallbackReasonBuilder[] = [
+  (food, ingredient) => `${ingredient}가 ${food}의 남는 수분을 잡아 식감을 살리므로 통과예요.`,
+  (food, ingredient) => `${ingredient}를 마지막에 넣으면 향이 한 겹 올라와 ${food}의 끝맛을 살리므로 통과예요.`,
+  (food, ingredient) => `${ingredient}가 ${food}의 간을 붙잡아 첫맛과 끝맛을 이어주므로 통과예요.`,
+  (food, ingredient) => `${ingredient}가 열을 머금었다가 풀어 ${food}의 익는 속도를 맞추므로 통과예요.`,
+];
+
+const FAIL_FALLBACK_REASONS: readonly CookFallbackReasonBuilder[] = [
+  (food, ingredient) => `${ingredient}가 ${food}의 수분을 먼저 먹어 식감이 한 덩어리로 무너지므로 탈락이에요.`,
+  (food, ingredient) => `${ingredient}를 넣는 순간 향이 먼저 튀어 ${food}의 간이 흐트러지므로 탈락이에요.`,
+  (food, ingredient) => `${ingredient}가 불의 열을 독점해 ${food}의 익는 타이밍을 놓치므로 탈락이에요.`,
+  (food, ingredient) => `${ingredient} 때문에 ${food}의 단맛과 짠맛 순서가 뒤집혀 끝맛부터 나므로 탈락이에요.`,
+];
+
+function fallbackReason(input: {
+  readonly foodName: string;
+  readonly ingredient: string;
+  readonly key: string;
+  readonly verdict: PrototypeCookVerdict;
+}): string {
+  const builders = input.verdict === "PASS" ? PASS_FALLBACK_REASONS : FAIL_FALLBACK_REASONS;
+  return builders[stableHash(`${input.key}\u0000${input.verdict}`) % builders.length]!(
+    input.foodName,
+    input.ingredient,
+  );
+}
+
+/** Deterministic provider-outage fallback using cooking-shaped comic logic. */
 export function prototypeCookFallbackJudgment(input: {
   readonly foodName: string;
   readonly criterion: PrototypeCookCriterion;
@@ -76,21 +105,29 @@ export function prototypeCookFallbackJudgment(input: {
   if (input.ingredient === null) {
     return result("FAIL", "제한 시간 안에 유효한 재료 한 가지를 제출하지 않아 탈락이에요.");
   }
+  const ingredient = input.ingredient;
+  const key = `${input.foodName}\u0000${input.participantId}\u0000${ingredient}`;
   if (input.criterion === "STRICT") {
-    return result(
-      "FAIL",
-      `${input.ingredient}는 오늘 ${input.foodName} 재료 회의에서 발언권이 접시 밖으로 밀려 탈락이에요.`,
-    );
+    return result("FAIL", fallbackReason({
+      foodName: input.foodName,
+      ingredient,
+      key,
+      verdict: "FAIL",
+    }));
   }
   if (input.criterion === "LENIENT") {
-    return result(
-      "PASS",
-      `${input.ingredient}는 오늘 ${input.foodName}의 빈자리를 먼저 예약해 통과예요.`,
-    );
+    return result("PASS", fallbackReason({
+      foodName: input.foodName,
+      ingredient,
+      key,
+      verdict: "PASS",
+    }));
   }
-  const key = `${input.foodName}\u0000${input.participantId}\u0000${input.ingredient}`;
   const verdict: PrototypeCookVerdict = stableHash(key) % 100 < 55 ? "PASS" : "FAIL";
-  return verdict === "PASS"
-    ? result("PASS", `${input.ingredient}가 오늘 ${input.foodName} 판정선을 넘어 통과예요.`)
-    : result("FAIL", `${input.ingredient}는 오늘 ${input.foodName} 판정선을 넘지 못해 탈락이에요.`);
+  return result(verdict, fallbackReason({
+    foodName: input.foodName,
+    ingredient,
+    key,
+    verdict,
+  }));
 }

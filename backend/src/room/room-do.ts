@@ -3416,14 +3416,18 @@ export class RoomDurableObject extends DurableObject<Env> {
       return prepared.terminal;
     }
 
+    const judgePipelineStartedAtMs = Date.now();
     // Arm the durable judge deadline before any provider I/O. If this request
     // is interrupted while awaiting Gemini, the alarm owns terminal cleanup.
     await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
     const photoBytes = new Map<string, Uint8Array>();
+    const aiReservationStartedAtMs = Date.now();
     const aiLimitReached = prepared.requestedMode === "GEMINI_PENDING" &&
       !(await this.reservePrototypeAiCalls(prepared.roundId, prepared.photos.length));
+    const aiReservationMs = Date.now() - aiReservationStartedAtMs;
     let providerFailed = aiLimitReached;
+    const r2ReadStartedAtMs = Date.now();
     try {
       if (providerFailed) throw new Error("PROTOTYPE_AI_CAP_REACHED");
       await Promise.all(prepared.photos.map(async (photo) => {
@@ -3438,6 +3442,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     } catch {
       providerFailed = true;
     }
+    const r2ReadMs = Date.now() - r2ReadStartedAtMs;
 
     // R2 reads can consume a meaningful portion of the judge budget. Recheck
     // the exact judge lease only after every photo is local, immediately before
@@ -3467,6 +3472,8 @@ export class RoomDurableObject extends DurableObject<Env> {
 
     const scores: PrototypeActJudgeScore[] = [];
     const blockedParticipantIds = new Set<string>();
+    const geminiRequestMs: number[] = [];
+    let geminiWallMs: number | null = null;
     let finalJudgeMode:
       | "DETERMINISTIC_MOCK"
       | "GEMINI_3_5_FLASH_LITE"
@@ -3480,16 +3487,23 @@ export class RoomDurableObject extends DurableObject<Env> {
       ) {
         providerFailed = true;
       } else {
-        const outcomes = await Promise.allSettled(prepared.photos.map((photo) =>
-          judgeActPhotoWithGemini({
-            apiKey: this.env.GEMINI_API_KEY!,
-            model: PROTOTYPE_GEMINI_MODEL,
-            participantId: photo.participant_id,
-            prompt: prepared.prompt,
-            jpeg: photoBytes.get(photo.participant_id)!,
-            fallbackVariantKey: `${prepared.roundId}:${photo.participant_id}`,
-          })
-        ));
+        const geminiWallStartedAtMs = Date.now();
+        const outcomes = await Promise.allSettled(prepared.photos.map(async (photo, index) => {
+          const requestStartedAtMs = Date.now();
+          try {
+            return await judgeActPhotoWithGemini({
+              apiKey: this.env.GEMINI_API_KEY!,
+              model: PROTOTYPE_GEMINI_MODEL,
+              participantId: photo.participant_id,
+              prompt: prepared.prompt,
+              jpeg: photoBytes.get(photo.participant_id)!,
+              fallbackVariantKey: `${prepared.roundId}:${photo.participant_id}`,
+            });
+          } finally {
+            geminiRequestMs[index] = Date.now() - requestStartedAtMs;
+          }
+        }));
+        geminiWallMs = Date.now() - geminiWallStartedAtMs;
         for (let index = 0; index < outcomes.length; index += 1) {
           const outcome = outcomes[index]!;
           const participantId = prepared.photos[index]!.participant_id;
@@ -3538,6 +3552,18 @@ export class RoomDurableObject extends DurableObject<Env> {
       .sort((left, right) => right.total - left.total || left.seatOrdinal - right.seatOrdinal);
     const minimumValidPhotos = Math.min(PROTOTYPE_ACT_MIN_VALID_PHOTOS, prepared.rosterCount);
     const shouldVoid = providerFailed || safeScores.length < minimumValidPhotos;
+    if (prepared.requestedMode === "GEMINI_PENDING") {
+      console.info("prototype_act_judge_latency", {
+        photoCount: prepared.photos.length,
+        aiReservationMs,
+        r2ReadMs,
+        geminiWallMs,
+        geminiRequestMs: [...geminiRequestMs].sort((left, right) => left - right),
+        precommitTotalMs: Date.now() - judgePipelineStartedAtMs,
+        aiLimitReached,
+        providerFailed,
+      });
+    }
     if (finalJudgeMode === "GEMINI_3_5_FLASH_LITE" && !providerFailed) {
       console.info("prototype_act_score_distribution", {
         cardId: prepared.cardId,

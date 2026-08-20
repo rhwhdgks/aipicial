@@ -296,8 +296,6 @@ describe("prototype Gemini judge adapter", () => {
             topicClear: 49,
             expression: 31,
             creativeFun: 8,
-            evidenceTag: "TOPIC_CLEAR",
-            verdictBand: "STRONG",
             observation: "시선이 정면에 고정되고 손이 몸 앞에서 멈춰 있습니다.",
             feedback: "숨기다 들킨 장면의 긴장이 바로 읽혀 주제 전달력이 높습니다.",
             safetyFlag: "ALLOW",
@@ -330,22 +328,13 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("90..100: exceptional and very rare");
     expect(requestBody).toContain("brutally candid AI judge with dry, mischievous malice");
     expect(requestBody).toContain("Roast only the acting attempt, never the person");
-    const schema = (JSON.parse(requestBody) as any).generationConfig.responseJsonSchema;
-    expect(schema.properties.evidenceTag.enum).toEqual([
-      "TOPIC_CLEAR",
-      "EXPRESSION",
-      "CREATIVE_FUN",
-    ]);
-    expect(schema.properties.verdictBand.enum).toEqual([
-      "FAILED",
-      "WEAK",
-      "VALID",
-      "SOLID",
-      "STRONG",
-      "DECISIVE",
-    ]);
+    const generationConfig = (JSON.parse(requestBody) as any).generationConfig;
+    const schema = generationConfig.responseJsonSchema;
+    expect(schema.properties.evidenceTag).toBeUndefined();
+    expect(schema.properties.verdictBand).toBeUndefined();
     expect(schema.properties.observation.type).toBe("string");
     expect(schema.properties.feedback.type).toBe("string");
+    expect(generationConfig.maxOutputTokens).toBe(512);
   });
 
   it("maps low and high scores to score-aligned fallback roasts", () => {
@@ -439,8 +428,6 @@ describe("prototype Gemini judge adapter", () => {
             topicClear: 49,
             expression: 31,
             creativeFun: 8,
-            evidenceTag: "TOPIC_CLEAR",
-            verdictBand: "STRONG",
             observation: "입꼬리가 태평하게 올라가 있습니다.",
             feedback: "예쁜 얼굴이라 장면이 더 잘 전달됩니다.",
             safetyFlag: "ALLOW",
@@ -452,7 +439,6 @@ describe("prototype Gemini judge adapter", () => {
       topicClear: 49,
       expression: 31,
       creativeFun: 8,
-      evidenceTag: "TOPIC_CLEAR",
       variantKey: fallbackVariantKey,
     }));
   });
@@ -512,8 +498,6 @@ describe("prototype Gemini judge adapter", () => {
             topicClear: 56,
             expression: 20,
             creativeFun: 5,
-            evidenceTag: "EXPRESSION",
-            verdictBand: "STRONG",
             observation: "눈썹과 입의 표정이 크게 움직입니다.",
             feedback: "표정 변화가 장면을 전달합니다.",
             safetyFlag: "ALLOW",
@@ -737,6 +721,7 @@ describe("prototype Gemini judge adapter", () => {
     "전원 탈락 모드라서 김치도 탈락이에요.",
     "통과예요. 그런데 오늘은 탈락이에요.",
     "김치는 오늘 출석부에서\n결석 처리돼 탈락이에요.",
+    "치즈는 콘치즈 재료 회의에서 발언권이 없어 탈락이에요.",
   ])("rejects hidden-policy disclosure or contradictory markers", async (reason) => {
     await expect(judgeCookWithGemini({
       apiKey: "test-only-api-key-value",
