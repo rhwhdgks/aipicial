@@ -12,9 +12,10 @@ describe("prototype cook rules", () => {
     expect(normalizePrototypeCookIngredient("  돼지   고기  ")).toBe("돼지 고기");
     expect(normalizePrototypeCookIngredient("계란")).toBe("계란");
     expect(normalizePrototypeCookIngredient("")).toBeNull();
-    expect(normalizePrototypeCookIngredient("김치\n두부")).toBeNull();
+    expect(normalizePrototypeCookIngredient("김치\n두부")).toBe("김치 두부");
     expect(normalizePrototypeCookIngredient("김치, 두부")).toBeNull();
     expect(normalizePrototypeCookIngredient("https://example.com/ingredient")).toBeNull();
+    expect(normalizePrototypeCookIngredient("김치 https://example.com/ingredient")).toBe("김치");
     expect(normalizePrototypeCookIngredient(
       "가".repeat(PROTOTYPE_COOK_INGREDIENT_MAX_GRAPHEMES + 1),
     )).toBeNull();

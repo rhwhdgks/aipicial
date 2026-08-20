@@ -28,7 +28,7 @@ enum APIClientError: LocalizedError, Equatable {
         case "INVALID_GAME": "지원하지 않는 게임이에요."
         case "CARD_SKIP_UNAVAILABLE": "아무도 입력하기 전 방장이 판당 한 번만 카드를 넘길 수 있어요."
         case "INVALID_CHOICE": "A 또는 B를 골라주세요."
-        case "INVALID_ANSWER": "답변은 줄바꿈과 URL 없이 정해진 길이로 써주세요."
+        case "INVALID_ANSWER": "답변 내용을 확인하고 다시 제출해주세요."
         case "UNAUTHORIZED": "세션이 만료됐어요. 이름을 입력해 다시 들어가주세요."
         case "PLAYTEST_CONSENT_REQUIRED": "성인 확인과 Gemini 전송 동의가 모두 필요해요."
         case "NOT_READY": "모든 참가자가 리듬게임 준비를 눌러야 시작할 수 있어요."

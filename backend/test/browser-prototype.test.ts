@@ -318,6 +318,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("keepAnswerDraft=!!nextAnswerDraftKey");
     expect(html).toContain("if(name==='answer')clearAnswerDraft()");
     expect(html).toContain("restoredAnswer.setSelectionRange");
+    expect(html).not.toContain("⌘/Ctrl + Enter로 바로 제출");
+    expect(html).not.toContain("답변은 줄바꿈과 URL 없이");
 
     expect(html).toContain("function captureDeadlinePassed()");
     expect(html).toContain("사진 제출 시간이 끝났어요");

@@ -1,3 +1,5 @@
+import { normalizePrototypeAnswer } from "./answer-normalization";
+
 export const PROTOTYPE_COOK_INGREDIENT_MAX_GRAPHEMES = 30;
 
 export type PrototypeCookCriterion = "NORMAL" | "STRICT" | "LENIENT";
@@ -10,16 +12,15 @@ export interface PrototypeCookJudgment {
   readonly reason: string;
 }
 
-const segmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
-
 export function normalizePrototypeCookIngredient(value: string): string | null {
-  if (/[\u0000-\u001f\u007f\r\n]/u.test(value)) return null;
-  const normalized = value.normalize("NFC").trim().replace(/\s+/gu, " ");
+  const normalized = normalizePrototypeAnswer(
+    value,
+    PROTOTYPE_COOK_INGREDIENT_MAX_GRAPHEMES,
+  );
   if (
-    normalized.length === 0 ||
-    [...segmenter.segment(normalized)].length > PROTOTYPE_COOK_INGREDIENT_MAX_GRAPHEMES ||
+    normalized === null ||
     /[,/\\|;:]/u.test(normalized) ||
-    /https?:\/\/|www\./iu.test(normalized)
+    normalized.length === 0
   ) return null;
   return normalized;
 }

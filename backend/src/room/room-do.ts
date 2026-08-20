@@ -22,6 +22,7 @@ import {
   type PrototypeCookJudgment,
   type PrototypeCookCriterion,
 } from "../prototype/cook-rules";
+import { normalizePrototypeAnswer } from "../prototype/answer-normalization";
 import {
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
@@ -2801,20 +2802,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     const maximumLength = gameBeforeValidation.game_id === "BAL"
       ? 60
       : gameBeforeValidation.game_id === "COOK" ? 30 : 40;
-    const normalizedCookIngredient = gameBeforeValidation.game_id === "COOK"
+    const answer = gameBeforeValidation.game_id === "COOK"
       ? normalizePrototypeCookIngredient(input.answer)
-      : null;
-    if (gameBeforeValidation.game_id === "COOK" && normalizedCookIngredient === null) {
-      return { status: "INVALID_ANSWER" };
-    }
-    const answer = normalizedCookIngredient ?? input.answer.normalize("NFC").trim();
-    const graphemes = [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(answer)];
-    if (
-      graphemes.length < 1 ||
-      graphemes.length > maximumLength ||
-      /[\u0000-\u001f\u007f\r\n]/u.test(answer) ||
-      /https?:\/\/|www\./iu.test(answer)
-    ) {
+      : normalizePrototypeAnswer(input.answer, maximumLength);
+    if (answer === null) {
       return { status: "INVALID_ANSWER" };
     }
 
