@@ -67,12 +67,53 @@ struct RoomRootView: View {
 
 private struct ConnectionStatusLabel: View {
     @ObservedObject var socket: RoomSocket
+    @State private var displayedState: DisplayedConnectionState = .connecting
+    @State private var hasConnected = false
 
     var body: some View {
         Label(
-            socket.state == .connected ? "실시간 연결" : "재연결 중",
-            systemImage: socket.state == .connected ? "wifi" : "wifi.exclamationmark"
+            displayedState.title,
+            systemImage: displayedState.systemImage
         )
         .font(.caption)
+        .task(id: socket.state) {
+            await updateDisplayedState()
+        }
+    }
+
+    private func updateDisplayedState() async {
+        if socket.state == .connected {
+            hasConnected = true
+            displayedState = .connected
+            return
+        }
+        guard hasConnected else {
+            displayedState = .connecting
+            return
+        }
+
+        // Keep a healthy-looking label through brief mobile network handoffs.
+        displayedState = .connected
+        try? await Task.sleep(for: .milliseconds(1_800))
+        guard !Task.isCancelled, socket.state != .connected else { return }
+        displayedState = .reconnecting
+    }
+
+    private enum DisplayedConnectionState: Equatable {
+        case connecting
+        case connected
+        case reconnecting
+
+        var title: String {
+            switch self {
+            case .connecting: "연결 중"
+            case .connected: "실시간 연결"
+            case .reconnecting: "재연결 중"
+            }
+        }
+
+        var systemImage: String {
+            self == .connected ? "wifi" : "wifi.exclamationmark"
+        }
     }
 }
