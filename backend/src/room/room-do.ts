@@ -1078,6 +1078,35 @@ export class RoomDurableObject extends DurableObject<Env> {
     return this.prototypeSnapshot(participantId);
   }
 
+  /**
+   * Playtest-only final admission projection. ACTIVE receipt verification,
+   * visibility, identity uniqueness, broadcast, and the caller snapshot keep
+   * their original order while sharing one cross-region RPC.
+   */
+  async makePrototypeJoinVisibleAndSnapshot(input: {
+    readonly receipt: SessionActiveReceipt;
+    readonly serverNowMs: number;
+    readonly displayName: string;
+  }): Promise<
+    | { readonly status: "OK"; readonly snapshot: PrototypeSnapshot }
+    | { readonly status: string }
+  > {
+    const visible = await this.makeStagedJoinVisible({
+      receipt: input.receipt,
+      serverNowMs: input.serverNowMs,
+    });
+    if (visible.status !== "VISIBLE") return { status: visible.status };
+    const attached = await this.attachPrototypeIdentity({
+      participantId: input.receipt.participantId,
+      displayName: input.displayName,
+    });
+    if (attached.status !== "OK") return { status: attached.status };
+    const snapshot = this.prototypeSnapshot(input.receipt.participantId);
+    return snapshot === null
+      ? { status: "SNAPSHOT_UNAVAILABLE" }
+      : { status: "OK", snapshot };
+  }
+
   async setPrototypeRhythmReady(input: {
     participantId: string;
     ready: boolean;

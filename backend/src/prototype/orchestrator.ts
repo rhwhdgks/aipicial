@@ -48,7 +48,14 @@ export async function createPrototypeRoom(
       serverNowMs: Date.now(),
     });
     if (created.status === "CREATED") {
-      return joinPrototypeRoom(env, roomCode, displayName, installId);
+      return completePrototypeJoin({
+        env,
+        roomCode,
+        roomId,
+        roomCreatedAtMs: created.roomMaxAgeAtMs - ROOM_MAX_AGE_MS,
+        displayName,
+        installId,
+      });
     }
   }
   throw new Error("PROTOTYPE_ROOM_CODE_EXHAUSTED");
@@ -69,45 +76,58 @@ export async function joinPrototypeRoom(
     throw new Error("ROOM_NOT_FOUND");
   }
 
+  return completePrototypeJoin({
+    env,
+    roomCode,
+    roomId,
+    roomCreatedAtMs: roomSnapshot.room.roomCreatedAtMs,
+    displayName,
+    installId,
+  });
+}
+
+async function completePrototypeJoin(input: {
+  readonly env: Env;
+  readonly roomCode: string;
+  readonly roomId: string;
+  readonly roomCreatedAtMs: number;
+  readonly displayName: string;
+  readonly installId: string;
+}): Promise<PrototypeJoinResponse> {
+  const { env, roomCode, roomId, roomCreatedAtMs, displayName, installId } = input;
+  const room = roomHandle(env, roomCode);
+
   const now = Date.now();
-  const abuseSubjectKey = await prototypeOpaqueKey(
-    env.SESSION_RECEIPT_HMAC_KEY,
-    "SUBJECT",
-    installId,
-  );
-  const installKey = await prototypeOpaqueKey(
-    env.SESSION_RECEIPT_HMAC_KEY,
-    "INSTALL",
-    installId,
-  );
+  const [abuseSubjectKey, installKey] = await Promise.all([
+    prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "SUBJECT", installId),
+    prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "INSTALL", installId),
+  ]);
   const gate = env.ABUSE_GATE_DO.get(
     env.ABUSE_GATE_DO.idFromName("prototype-development"),
   );
-  const access = await gate.commitVerifiedSubjectAccess({
-    verificationReceiptId: `prototype:${abuseSubjectKey}`,
-    abuseSubjectKey,
-    installKey,
-    sanctionState: "NONE",
-    sanctionVersion: 1,
-    ageState: "VALID",
-    ageGateVersion: 1,
-    serverNowMs: now,
-  });
-  if (access.status !== "COMMITTED" && access.status !== "ALREADY_COMMITTED") {
-    throw new Error("ACCESS_NOT_ELIGIBLE");
-  }
-
   const participantId = crypto.randomUUID();
-  const prepared = await gate.prepareSessionAccess({
-    sessionRefId: crypto.randomUUID(),
-    abuseSubjectKey,
-    installKey,
-    roomId,
-    candidateId: crypto.randomUUID(),
-    participantId,
-    connectionAttemptId: crypto.randomUUID(),
-    connectionId: crypto.randomUUID(),
-    serverNowMs: now,
+  const prepared = await gate.commitAndPreparePrototypeSessionAccess({
+    access: {
+      verificationReceiptId: `prototype:${abuseSubjectKey}`,
+      abuseSubjectKey,
+      installKey,
+      sanctionState: "NONE",
+      sanctionVersion: 1,
+      ageState: "VALID",
+      ageGateVersion: 1,
+      serverNowMs: now,
+    },
+    session: {
+      sessionRefId: crypto.randomUUID(),
+      abuseSubjectKey,
+      installKey,
+      roomId,
+      candidateId: crypto.randomUUID(),
+      participantId,
+      connectionAttemptId: crypto.randomUUID(),
+      connectionId: crypto.randomUUID(),
+      serverNowMs: now,
+    },
   });
   if (!("receipt" in prepared)) throw new Error("ACCESS_NOT_ELIGIBLE");
 
@@ -146,35 +166,27 @@ export async function joinPrototypeRoom(
     serverNowMs: Date.now(),
   });
   if (!("receipt" in committed)) throw new Error(committed.status);
-  const recorded = await gate.recordRoomCommitted({
-    receipt: committed.receipt,
-    serverNowMs: Date.now(),
-  });
-  if (recorded.status !== "RECORDED" && recorded.status !== "ALREADY_RECORDED") {
-    throw new Error(recorded.status);
-  }
-  const active = await gate.activateSessionRefIfCurrent({
+  const active = await gate.recordAndActivatePrototypeSessionAccess({
     receipt: committed.receipt,
     serverNowMs: Date.now(),
   });
   if (!("receipt" in active)) throw new Error(active.status);
-  const visible = await room.makeStagedJoinVisible({
+  const visible = await room.makePrototypeJoinVisibleAndSnapshot({
     receipt: active.receipt,
     serverNowMs: Date.now(),
+    displayName,
   });
-  if (visible.status !== "VISIBLE") throw new Error(visible.status);
-  const attached = await room.attachPrototypeIdentity({ participantId, displayName });
-  if (attached.status !== "OK") throw new Error("INVALID_DISPLAY_NAME");
-  const snapshot = await room.getPrototypeSnapshot(participantId);
-  if (snapshot === null) throw new Error("SNAPSHOT_UNAVAILABLE");
+  if (!("snapshot" in visible)) {
+    throw new Error(visible.status === "INVALID" ? "INVALID_DISPLAY_NAME" : visible.status);
+  }
   const token = await issuePrototypeToken(env.SESSION_RECEIPT_HMAC_KEY, {
     version: 1,
     roomCode,
     roomId,
     participantId,
-    expiresAtMs: Math.min(now + ROOM_MAX_AGE_MS, roomSnapshot.room.roomCreatedAtMs + ROOM_MAX_AGE_MS),
+    expiresAtMs: Math.min(now + ROOM_MAX_AGE_MS, roomCreatedAtMs + ROOM_MAX_AGE_MS),
   });
-  return { roomCode, participantId, token, snapshot };
+  return { roomCode, participantId, token, snapshot: visible.snapshot };
 }
 
 export function prototypeRoomHandle(env: Env, roomCode: string) {

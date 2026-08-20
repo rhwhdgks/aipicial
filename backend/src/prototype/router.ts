@@ -156,29 +156,46 @@ async function reservePrototypeRequest(
   env: Env,
   kind: PrototypeGateKind,
   ipKey: string,
-  options: { readonly roomId?: string; readonly installId?: string } = {},
+  options: {
+    readonly roomId?: string;
+    readonly installId?: string;
+    readonly includeBaseRequest?: boolean;
+  } = {},
 ): Promise<Response | null> {
-  const base = prototypeStrictLimit(kind);
   // Keep test buckets generous without exceeding the CostGate's validated
   // per-rule ceiling (the REQUEST global limit is 10,000 before scaling).
   const multiplier = env.PROTOTYPE_LIMIT_PROFILE === "test" ? 100 : 1;
   const installKey = options.installId === undefined
     ? undefined
     : await prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "RATE_INSTALL", options.installId);
-  const rules = [
-    { key: `${kind}:ip:${ipKey}`, limit: base.ip * multiplier, windowMs: base.windowMs },
-    { key: `${kind}:global`, limit: base.global * multiplier, windowMs: base.windowMs },
-    ...(base.room === undefined || options.roomId === undefined ? [] : [{
-      key: `${kind}:room:${options.roomId}`,
-      limit: base.room * multiplier,
-      windowMs: base.windowMs,
-    }]),
-    ...(base.install === undefined || installKey === undefined ? [] : [{
-      key: `${kind}:install:${installKey}`,
-      limit: base.install * multiplier,
-      windowMs: base.windowMs,
-    }]),
-  ];
+  const kinds: PrototypeGateKind[] = options.includeBaseRequest && kind !== "REQUEST"
+    ? ["REQUEST", kind]
+    : [kind];
+  const rules = kinds.flatMap((ruleKind) => {
+    const base = prototypeStrictLimit(ruleKind);
+    return [
+      {
+        key: `${ruleKind}:ip:${ipKey}`,
+        limit: base.ip * multiplier,
+        windowMs: base.windowMs,
+      },
+      {
+        key: `${ruleKind}:global`,
+        limit: base.global * multiplier,
+        windowMs: base.windowMs,
+      },
+      ...(base.room === undefined || options.roomId === undefined ? [] : [{
+        key: `${ruleKind}:room:${options.roomId}`,
+        limit: base.room * multiplier,
+        windowMs: base.windowMs,
+      }]),
+      ...(base.install === undefined || installKey === undefined ? [] : [{
+        key: `${ruleKind}:install:${installKey}`,
+        limit: base.install * multiplier,
+        windowMs: base.windowMs,
+      }]),
+    ];
+  });
   const gate = env.COST_GATE_DO.get(env.COST_GATE_DO.idFromName("prototype-global-v1"));
   const result = await gate.reservePrototypeQuota({ serverNowMs: Date.now(), rules });
   if (result.allowed) return null;
@@ -268,10 +285,15 @@ export async function handlePrototypeRequest(
     return json({ error: "PLAYTEST_CLOSED" }, 403);
   }
   const ipKey = await prototypeIpKey(request, env);
-  const requestLimited = await reservePrototypeRequest(env, "REQUEST", ipKey);
-  if (requestLimited !== null) return requestLimited;
+  const createRequest = request.method === "POST" && url.pathname === "/dev/api/rooms";
+  const joinMatch = /^\/dev\/api\/rooms\/([^/]+)\/join$/u.exec(url.pathname);
+  const joinRequest = request.method === "POST" && joinMatch !== null;
+  if (!createRequest && !joinRequest) {
+    const requestLimited = await reservePrototypeRequest(env, "REQUEST", ipKey);
+    if (requestLimited !== null) return requestLimited;
+  }
 
-  if (request.method === "POST" && url.pathname === "/dev/api/rooms") {
+  if (createRequest) {
     let body: Record<string, unknown> | null;
     try {
       body = await bodyObject(request);
@@ -286,6 +308,7 @@ export async function handlePrototypeRequest(
     }
     const limited = await reservePrototypeRequest(env, "CREATE", ipKey, {
       installId: body.installId,
+      includeBaseRequest: true,
     });
     if (limited !== null) return limited;
     try {
@@ -295,8 +318,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const joinMatch = /^\/dev\/api\/rooms\/([^/]+)\/join$/u.exec(url.pathname);
-  if (request.method === "POST" && joinMatch !== null) {
+  if (joinRequest) {
     let body: Record<string, unknown> | null;
     try {
       body = await bodyObject(request);
@@ -311,6 +333,7 @@ export async function handlePrototypeRequest(
     }
     const limited = await reservePrototypeRequest(env, "JOIN", ipKey, {
       installId: body.installId,
+      includeBaseRequest: true,
     });
     if (limited !== null) return limited;
     try {

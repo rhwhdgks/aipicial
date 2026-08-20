@@ -161,6 +161,21 @@ export class AbuseGateDurableObject extends DurableObject<Env> {
     });
   }
 
+  /**
+   * Playtest admission shortcut. It preserves the exact subject-commit then
+   * session-prepare order while avoiding a second cross-region RPC.
+   */
+  async commitAndPreparePrototypeSessionAccess(input: {
+    readonly access: CommitVerifiedSubjectAccessCommand;
+    readonly session: PrepareSessionAccessCommand;
+  }): Promise<CommitVerifiedSubjectAccessResult | PrepareSessionAccessResult> {
+    const access = await this.commitVerifiedSubjectAccess(input.access);
+    if (access.status !== "COMMITTED" && access.status !== "ALREADY_COMMITTED") {
+      return access;
+    }
+    return this.prepareSessionAccess(input.session);
+  }
+
   async prepareSessionAccess(
     command: PrepareSessionAccessCommand,
   ): Promise<PrepareSessionAccessResult> {
@@ -407,6 +422,20 @@ export class AbuseGateDurableObject extends DurableObject<Env> {
       );
       return { status: "RECORDED" } as const;
     });
+  }
+
+  /**
+   * Playtest admission shortcut. Room-commit recording remains the mandatory
+   * predecessor of activation; only the network boundary is collapsed.
+   */
+  async recordAndActivatePrototypeSessionAccess(
+    command: ActivateSessionCommand,
+  ): Promise<RecordRoomCommittedResult | ActivateSessionResult> {
+    const recorded = await this.recordRoomCommitted(command);
+    if (recorded.status !== "RECORDED" && recorded.status !== "ALREADY_RECORDED") {
+      return recorded;
+    }
+    return this.activateSessionRefIfCurrent(command);
   }
 
   async activateSessionRefIfCurrent(
