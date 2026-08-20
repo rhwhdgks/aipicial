@@ -673,7 +673,7 @@ export function prototypePage(): string {
       }
       if(s.state==='CHOOSING'){
         var roundEligible=s.meRoundEligible===true,chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();
-        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · BAL</span></div><div id="timer" class="timer">--</div></div><div class="prompt">둘 중 하나를 골라라</div></div>';
+        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · BAL</span></div><div id="timer" class="timer">--</div></div><div class="prompt">둘 중 더 나은 쪽을 골라라</div></div>';
         if(s.canSkipCard)html+='<div class="card-skip"><span>아무도 고르기 전 · 이번 판 1회</span><button id="skipCard" class="button ghost">다른 카드</button></div>';
         html+='<div class="panel"><span class="micro-label">비공개 선택</span><h2 style="margin:0;font-size:24px">선택은 변론이 끝날 때까지 비공개예요</h2><p class="waiting-copy" style="text-align:left">같은 쪽을 골라도 괜찮아요. 모두 고르거나 20초가 지나면 60초 변론을 시작해요.</p>';
         if(!roundEligible)html+='<div class="locked"><span class="locked-icon">—</span><h3>이번 판은 관전해요</h3><p>진행 중 들어와 현재 라운드에는 참여하지 않아요. 다음 판부터 선택할 수 있어요.</p></div>';

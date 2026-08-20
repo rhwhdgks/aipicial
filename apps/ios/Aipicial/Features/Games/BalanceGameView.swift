@@ -57,7 +57,7 @@ struct BalanceGameView: View {
 
     @ViewBuilder
     private var choosingContent: some View {
-        Text("둘 중 하나를 골라라")
+        Text("둘 중 더 나은 쪽을 골라라")
             .font(.largeTitle.bold())
 
         Text("선택은 변론이 끝날 때까지 비공개예요. 모두 고르거나 20초가 지나면 60초 변론을 시작해요.")

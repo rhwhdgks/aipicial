@@ -246,6 +246,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("재료를 판정하고 이유를 만들고 있어요");
     expect(html).toContain("app.snapshot.gameId==='COOK'?20000:30000");
     expect(html).toContain("지옥의 밸런스게임");
+    expect(html).toContain("둘 중 더 나은 쪽을 골라라");
+    expect(html).not.toContain("둘 중 하나를 골라라");
     expect(html).toContain("같은 쪽을 골라도 괜찮아요");
     expect(html).toContain("진영 승패 없이 각 의견을 AI 점수순으로 세웠어요");
     expect(html).not.toContain("AI의 주장을 반박하세요");
