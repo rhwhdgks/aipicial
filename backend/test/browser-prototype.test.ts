@@ -122,6 +122,40 @@ async function advanceActPreparation(participant: JoinPayload) {
   });
 }
 
+async function advanceResultReveal(
+  participant: JoinPayload,
+  elapsedSinceRevealMs: number,
+) {
+  const room = prototypeRoomHandle(env as Env, participant.roomCode);
+  const judgedAtMs = Date.now() - 3_000 - Math.max(0, elapsedSinceRevealMs);
+  await runInDurableObject(room, async (_instance, state) => {
+    state.storage.sql.exec(
+      `UPDATE prototype_game
+          SET judged_at_ms = ?,
+              photo_reveal_deadline_ms = CASE
+                WHEN game_id = 'ACT' AND photo_reveal_deadline_ms IS NOT NULL
+                THEN ?
+                ELSE photo_reveal_deadline_ms
+              END
+        WHERE singleton_id = 1 AND state = 'RESULTS'`,
+      judgedAtMs,
+      judgedAtMs + 15_000,
+    );
+  });
+  return roomSnapshot(participant);
+}
+
+async function completeResultReveal(participant: JoinPayload) {
+  const pending = await roomSnapshot(participant);
+  expect(pending.body.state).toBe("RESULTS");
+  expect(pending.body.resultRevealStepMs).toEqual(expect.any(Number));
+  expect(pending.body.resultRevealTotalCount).toEqual(expect.any(Number));
+  return advanceResultReveal(
+    participant,
+    pending.body.resultRevealStepMs * pending.body.resultRevealTotalCount,
+  );
+}
+
 describe("browser multiplayer prototype", () => {
   it("serves the single-page playtest only in development mode", async () => {
     const response = await exports.default.fetch("https://prototype.test/");
@@ -145,7 +179,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("s.roundNumber+'라운드 · BAL</span>");
     expect(html).toContain("(isLiarGame?'직업 라이어':'ACT')+'</span>");
     expect(html).toContain("오늘의 판정");
-    expect(html).toContain("개발판 · ACT/BAL");
+    expect(html).toContain("개발판 · ACT/BAL/COOK");
     expect(html).toContain('class="winner-index"');
     expect(html).toContain("AI 판정");
     expect(html).toContain('class="judge-orb" aria-hidden="true"');
@@ -185,6 +219,12 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("app.snapshot.gameId==='ACT'?15000:45000");
     expect(html).toContain('<button class="game-card" data-game="ACT"');
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
+    expect(html).toContain('<button class="game-card" data-game="COOK"');
+    expect(html).toContain("오늘은 내가 요리사");
+    expect(html).toContain("판정 기준은 끝까지 비밀이에요");
+    expect(html).toContain("한 명씩 재료 판정 공개");
+    expect(html).toContain("재료를 판정하고 이유를 만들고 있어요");
+    expect(html).toContain("app.snapshot.gameId==='COOK'?20000:30000");
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).toContain("같은 쪽을 골라도 괜찮아요");
     expect(html).toContain("진영 승패 없이 각 의견을 AI 점수순으로 세웠어요");
@@ -210,8 +250,19 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("준비 중 · 이번 판 1회");
     expect(html).toContain("action('skip-card'");
     expect(html).toContain("function resultRevealState(s)");
-    expect(html).toContain("낮은 점수부터 공개");
+    expect(html).toContain("낮은 점수부터 한 명씩 공개");
+    expect(html).toContain("RESULT_REVEAL_MAX_STEP_MS=3000");
+    expect(html).toContain("resultRevealStepMs(s,rows.length)");
+    expect(html).toContain("function pollResultRevealIfDue(s)");
+    expect(html).toContain("s.resultRevealComplete===true");
+    expect(html).toContain("pollResultRevealIfDue(app.snapshot)");
+    expect(html).not.toContain(
+      "if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return {phase:'done'",
+    );
+    expect(html).toContain("data-room-photo");
+    expect(html).toContain("row.argument");
     expect(html).toContain("resultRevealAtMs");
+    expect(html).toContain("모두 고르거나 20초가 지나면 60초 변론을 시작해요");
     expect(html).not.toContain("AI 반론 돌파");
     expect(html).not.toContain("<strong>딸기당근수박참외메론</strong>");
     expect(html).not.toContain('data-game="RHY"');
@@ -339,7 +390,7 @@ describe("browser multiplayer prototype", () => {
     const balanceSkipped = await action(balanceHost, "skip-card");
     expect(balanceSkipped.body.canSkipCard).toBe(false);
     expect([balanceSkipped.body.optionA, balanceSkipped.body.optionB]).not.toEqual(originalBalance);
-    expect(balanceSkipped.body.deadlineMs).toBeGreaterThanOrEqual(beforeSkipMs + 10_000);
+    expect(balanceSkipped.body.deadlineMs).toBeGreaterThanOrEqual(beforeSkipMs + 20_000);
     expect((await action(balanceHost, "skip-card")).body).toEqual({
       error: "CARD_SKIP_UNAVAILABLE",
     });
@@ -889,14 +940,14 @@ describe("browser multiplayer prototype", () => {
     );
   });
 
-  it("keeps separate 20-card no-repeat windows for SAL, ACT, and BAL", async () => {
+  it("keeps separate 20-card no-repeat windows for SAL, ACT, BAL, and COOK", async () => {
     const host = await create("카드방장");
     await join(host.roomCode, "카드둘");
     await join(host.roomCode, "카드셋");
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     const servedByGame = new Map<string, string[]>();
 
-    for (const gameId of ["SAL", "ACT", "BAL"] as const) {
+    for (const gameId of ["SAL", "ACT", "BAL", "COOK"] as const) {
       const served: string[] = [];
       servedByGame.set(gameId, served);
       for (let round = 0; round < 21; round += 1) {
@@ -923,6 +974,7 @@ describe("browser multiplayer prototype", () => {
     expect(new Set(servedByGame.get("SAL"))).toHaveProperty("size", 21);
     expect(new Set(servedByGame.get("ACT"))).toHaveProperty("size", 21);
     expect(new Set(servedByGame.get("BAL"))).toHaveProperty("size", 21);
+    expect(new Set(servedByGame.get("COOK"))).toHaveProperty("size", 21);
     const balanceById = new Map(PROTOTYPE_BAL_CARDS.map((card) => [card.id, card]));
     const servedBalance = servedByGame.get("BAL")!;
     for (let index = 1; index < servedBalance.length; index += 1) {
@@ -952,9 +1004,91 @@ describe("browser multiplayer prototype", () => {
       expect(counts).toEqual([
         { game_id: "ACT", count: 20 },
         { game_id: "BAL", count: 20 },
+        { game_id: "COOK", count: 20 },
         { game_id: "SAL", count: 20 },
       ]);
     });
+  });
+
+
+  it("auto-finishes four COOK submissions without exposing per-person criteria", async () => {
+    const host = await create("요리사방장");
+    const guests = await Promise.all([
+      join(host.roomCode, "요리사둘"),
+      join(host.roomCode, "요리사셋"),
+      join(host.roomCode, "요리사넷"),
+    ]);
+    const started = await action(host, "start", { gameId: "COOK" });
+    expect(started.body).toMatchObject({
+      state: "ANSWERING",
+      gameId: "COOK",
+      requiredSubmissionCount: 4,
+    });
+    expect(started.body.deadlineMs - started.body.serverNowMs)
+      .toBeGreaterThanOrEqual(19_000);
+
+    for (const [participant, answer] of [
+      [host, "김치"],
+      [guests[0]!, "치즈"],
+      [guests[1]!, "초콜릿"],
+      [guests[2]!, "대파"],
+    ] as const) {
+      expect((await action(participant, "answer", { answer })).response.status).toBe(200);
+    }
+
+    const pending = await roomSnapshot(host);
+    expect(pending.body).toMatchObject({
+      state: "RESULTS",
+      results: [],
+      standings: [],
+      resultRevealTotalCount: 4,
+      resultRevealComplete: false,
+    });
+    const completed = await completeResultReveal(host);
+    expect(completed.body.results).toHaveLength(4);
+    for (const row of completed.body.results) {
+      expect(row).toMatchObject({ submitted: true, passed: expect.any(Boolean) });
+      expect([0, 1]).toContain(row.stars);
+      expect(row.reason).toMatch(/(?:통과예요|탈락이에요)\.$/u);
+    }
+    const publicJson = JSON.stringify(completed.body);
+    for (const secret of [
+      "CONVENTIONAL_NORMAL",
+      "ABSURD_FORCED_FAIL",
+      "ABSURD_FORCED_PASS",
+      "judgmentStyle",
+      "cookCriterion",
+    ]) {
+      expect(publicJson).not.toContain(secret);
+    }
+  });
+
+  it("keeps every host bypass API locked until sequential reveal completes", async () => {
+    for (const fixture of [
+      { actionName: "start" as const, body: { gameId: "COOK" }, finalState: "ANSWERING" },
+      { actionName: "lobby" as const, body: {}, finalState: "LOBBY" },
+      { actionName: "end" as const, body: {}, finalState: "FINAL_RESULTS" },
+    ]) {
+      const host = await create(`공개잠금${fixture.actionName}`);
+      expect((await action(host, "start", { gameId: "COOK" })).body.state)
+        .toBe("ANSWERING");
+      expect((await action(host, "answer", { answer: "김치" })).response.status).toBe(200);
+      const pending = await roomSnapshot(host);
+      expect(pending.body).toMatchObject({
+        state: "RESULTS",
+        resultRevealComplete: false,
+        results: [],
+      });
+
+      const rejected = await action(host, fixture.actionName, fixture.body);
+      expect(rejected.response.status).toBe(400);
+      expect(rejected.body).toEqual({ error: "INVALID_STATE" });
+
+      expect((await completeResultReveal(host)).body.resultRevealComplete).toBe(true);
+      const accepted = await action(host, fixture.actionName, fixture.body);
+      expect(accepted.response.status).toBe(200);
+      expect(accepted.body.state).toBe(fixture.finalState);
+    }
   });
 
   it("automatically judges a three-person balance trial when the final answer arrives", async () => {
@@ -974,8 +1108,8 @@ describe("browser multiplayer prototype", () => {
       requiredSubmissionCount: 3,
       minimumValidAnswers: 3,
     });
-    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 10_000);
-    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 10_000);
+    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 20_000);
+    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 20_000);
 
     expect((await action(host, "choice", { side: "A" })).body.state).toBe("CHOOSING");
     expect((await action(second, "choice", { side: "A" })).body.state).toBe("CHOOSING");
@@ -989,10 +1123,10 @@ describe("browser multiplayer prototype", () => {
     });
     expect(choicesComplete.body.myChoice).toBe("B");
     expect(choicesComplete.body.deadlineMs).toBeGreaterThanOrEqual(
-      beforeArgumentsMs + 30_000,
+      beforeArgumentsMs + 60_000,
     );
     expect(choicesComplete.body.deadlineMs).toBeLessThanOrEqual(
-      afterArgumentsMs + 30_000,
+      afterArgumentsMs + 60_000,
     );
 
     let finalSubmission: any;
@@ -1008,8 +1142,32 @@ describe("browser multiplayer prototype", () => {
     }
     expect(finalSubmission.body.deadlineMs).toBeLessThanOrEqual(Date.now());
 
-    const judged = await roomSnapshot(host);
-    expect(judged.response.status).toBe(200);
+    const judgedCountdown = await roomSnapshot(host);
+    expect(judgedCountdown.response.status).toBe(200);
+    expect(judgedCountdown.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: null,
+      balanceAverageScoreA: null,
+      balanceAverageScoreB: null,
+      results: [],
+      standings: [],
+      resultRevealStepMs: 3_000,
+      resultRevealTotalCount: 3,
+      resultRevealComplete: false,
+    });
+    expect(judgedCountdown.body.participants.every(
+      (participant: any) => participant.totalStars === 0,
+    )).toBe(true);
+    const firstReveal = await advanceResultReveal(host, 0);
+    expect(firstReveal.body.results).toHaveLength(1);
+    expect(firstReveal.body.roundOutcome).toBeNull();
+    expect(firstReveal.body.results[0]).toMatchObject({
+      gameId: "BAL",
+      stars: 0,
+      competitionRank: null,
+      isRepresentative: false,
+    });
+    const judged = await completeResultReveal(host);
     expect(judged.body.state).toBe("RESULTS");
     expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(judged.body.roundOutcome);
     expect(judged.body.resultRevealAtMs).toEqual(expect.any(Number));
@@ -1081,7 +1239,7 @@ describe("browser multiplayer prototype", () => {
       .response.status).toBe(200);
     expect((await action(second, "answer", { answer: "B는 오래 쓸수록 이득이 더 커진다" }))
       .response.status).toBe(200);
-    const judged = await roomSnapshot(host);
+    const judged = await completeResultReveal(host);
 
     expect(judged.response.status).toBe(200);
     expect(judged.body.state).toBe("RESULTS");
@@ -1110,7 +1268,7 @@ describe("browser multiplayer prototype", () => {
     expect((await action(second, "choice", { side: "B" })).body.state).toBe("ANSWERING");
     await action(host, "answer", { answer: "A는 매일 바로 쓸 수 있어서 좋다" });
     await action(second, "answer", { answer: "B는 오래 쓸수록 이득이 더 커진다" });
-    const awarded = await roomSnapshot(host);
+    const awarded = await completeResultReveal(host);
     expect(awarded.body.standings.map((row: any) => row.participantId)).toEqual(
       expect.arrayContaining([host.participantId, second.participantId]),
     );
@@ -1168,7 +1326,8 @@ describe("browser multiplayer prototype", () => {
         Date.now() - 1,
       );
     });
-    const judged = await action(host, "judge");
+    await action(host, "judge");
+    const judged = await completeResultReveal(host);
 
     expect(judged.body).toMatchObject({
       state: "RESULTS",
@@ -1204,7 +1363,7 @@ describe("browser multiplayer prototype", () => {
     const sameArgument = "매일의 작은 이득도 일 년의 큰 이득도 결국 확실성이 중요하다";
     await action(host, "answer", { answer: sameArgument });
     await action(second, "answer", { answer: sameArgument });
-    const judged = await roomSnapshot(host);
+    const judged = await completeResultReveal(host);
 
     expect(judged.body).toMatchObject({
       state: "RESULTS",
@@ -1238,7 +1397,8 @@ describe("browser multiplayer prototype", () => {
         Date.now() - 1,
       );
     });
-    const judged = await action(host, "judge");
+    await action(host, "judge");
+    const judged = await completeResultReveal(host);
     expect(judged.body).toMatchObject({
       state: "RESULTS",
       roundOutcome: "BAL_UNANIMOUS",
@@ -1298,7 +1458,8 @@ describe("browser multiplayer prototype", () => {
         Date.now() - 1,
       );
     });
-    const judged = await action(host, "judge");
+    await action(host, "judge");
+    const judged = await completeResultReveal(host);
     expect(judged.body).toMatchObject({
       state: "RESULTS",
       roundOutcome: "BAL_UNANIMOUS",
@@ -1418,9 +1579,17 @@ describe("browser multiplayer prototype", () => {
       await state.storage.setAlarm(Date.now() + 1_000);
     });
     await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
-    expect((await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+    const pending = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
       headers: { Authorization: `Bearer ${host.token}` },
-    })).body).toMatchObject({
+    });
+    expect(pending.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: null,
+      results: [],
+      standings: [],
+    });
+    const revealed = await completeResultReveal(host);
+    expect(revealed.body).toMatchObject({
       state: "RESULTS",
       judgeMode: "DETERMINISTIC_MOCK",
       roundOutcome: expect.stringMatching(/^BAL_(A_WINS|B_WINS|TIE)$/u),
@@ -1463,10 +1632,10 @@ describe("browser multiplayer prototype", () => {
       balanceJudgeStage: null,
     });
     expect(recovered.body.deadlineMs).toBeGreaterThanOrEqual(
-      beforeRecoveryMs + 30_000,
+      beforeRecoveryMs + 60_000,
     );
     expect(recovered.body.deadlineMs).toBeLessThanOrEqual(
-      afterRecoveryMs + 30_000,
+      afterRecoveryMs + 60_000,
     );
     await runInDurableObject(room, async (_instance, state) => {
       expect(state.storage.sql
@@ -1509,9 +1678,16 @@ describe("browser multiplayer prototype", () => {
       await state.storage.setAlarm(Date.now() + 1_000);
     });
     await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
-    const recovered = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+    const recoveredPending = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
       headers: { Authorization: `Bearer ${host.token}` },
     });
+    expect(recoveredPending.body).toMatchObject({
+      state: "RESULTS",
+      roundOutcome: null,
+      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
+      results: [],
+    });
+    const recovered = await completeResultReveal(host);
     expect(recovered.body).toMatchObject({
       state: "RESULTS",
       roundOutcome: "BAL_UNANIMOUS",
@@ -1627,13 +1803,58 @@ describe("browser multiplayer prototype", () => {
     expect(duplicate.response.status).toBe(400);
     expect(duplicate.body).toEqual({ error: "INVALID_STATE" });
 
-    const judged = await roomSnapshot(host);
-    expect(judged.response.status).toBe(200);
-    expect(judged.body).toMatchObject({
+    const judgedCountdown = await roomSnapshot(host);
+    expect(judgedCountdown.response.status).toBe(200);
+    expect(judgedCountdown.body).toMatchObject({
       state: "RESULTS",
       gameId: "ACT",
-      roundOutcome: "SCORED",
+      roundOutcome: null,
       judgeMode: "DETERMINISTIC_MOCK",
+      results: [],
+      standings: [],
+      resultRevealStepMs: 3_000,
+      resultRevealTotalCount: 3,
+      resultRevealComplete: false,
+    });
+    expect(judgedCountdown.body.participants.every(
+      (participant: any) => participant.totalStars === 0,
+    )).toBe(true);
+    const countdownPhoto = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
+      { headers: { Authorization: `Bearer ${host.token}` } },
+    );
+    expect(countdownPhoto.status).toBe(404);
+
+    const firstReveal = await advanceResultReveal(host, 0);
+    expect(firstReveal.body).toMatchObject({
+      roundOutcome: null,
+      resultRevealComplete: false,
+    });
+    expect(firstReveal.body.results).toHaveLength(1);
+    expect(firstReveal.body.results[0]).toMatchObject({
+      gameId: "ACT",
+      stars: 0,
+      competitionRank: null,
+    });
+    const firstParticipantId = firstReveal.body.results[0].participantId;
+    const futureParticipantId = [host, second, third]
+      .map((participant) => participant.participantId)
+      .find((participantId) => participantId !== firstParticipantId)!;
+    const visiblePhoto = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${firstParticipantId}`,
+      { headers: { Authorization: `Bearer ${host.token}` } },
+    );
+    expect(visiblePhoto.status).toBe(200);
+    const futurePhoto = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${futureParticipantId}`,
+      { headers: { Authorization: `Bearer ${host.token}` } },
+    );
+    expect(futurePhoto.status).toBe(404);
+
+    const judged = await completeResultReveal(host);
+    expect(judged.body).toMatchObject({
+      roundOutcome: "SCORED",
+      resultRevealComplete: true,
     });
     expect(judged.body.photoRevealDeadlineMs).toEqual(expect.any(Number));
     expect(judged.body.resultRevealAtMs).toEqual(expect.any(Number));
@@ -1730,7 +1951,7 @@ describe("browser multiplayer prototype", () => {
         .exec<{ name: string }>("PRAGMA table_info(prototype_photo_tombstones)")
         .toArray()
         .map((column) => column.name);
-      expect(schemaVersion).toBe(13);
+      expect(schemaVersion).toBe(14);
       expect(actResultColumns).toEqual(expect.arrayContaining(["submitted", "result_reason"]));
       expect(photoColumns).toContain("body_started_at_ms");
       expect(photoTombstoneColumns).toContain("writer_finished_at_ms");
@@ -1769,7 +1990,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(13);
+        .toArray()[0]?.schema_version).toBe(14);
       expect(state.storage.sql
         .exec<{ submitted: number; result_reason: string }>(
           `SELECT submitted, result_reason FROM prototype_act_results
@@ -1782,6 +2003,52 @@ describe("browser multiplayer prototype", () => {
           total, competition_rank, stars, feedback, submitted, result_reason, excluded
         ) VALUES ('bad-round', 'bad-row', 1, 1, 1, 3, 1, 0, 'bad', 0, 'SCORED', 0)`,
       )).toThrow();
+    });
+  });
+
+  it("migrates an existing v13 room to COOK tables and card history", async () => {
+    const host = await create("요리스키마이관");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec("DROP TABLE prototype_cook_results");
+      state.storage.sql.exec("DROP TABLE prototype_cook_rounds");
+      state.storage.sql.exec("ALTER TABLE prototype_recent_cards RENAME TO prototype_recent_cards_v13_test");
+      state.storage.sql.exec(
+        `CREATE TABLE prototype_recent_cards (
+          game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL')),
+          card_id TEXT NOT NULL,
+          served_round_number INTEGER NOT NULL,
+          PRIMARY KEY (game_id, card_id),
+          UNIQUE (game_id, served_round_number)
+        ) STRICT`,
+      );
+      state.storage.sql.exec(
+        `INSERT INTO prototype_recent_cards(game_id, card_id, served_round_number)
+         SELECT game_id, card_id, served_round_number
+           FROM prototype_recent_cards_v13_test WHERE game_id != 'COOK'`,
+      );
+      state.storage.sql.exec("DROP TABLE prototype_recent_cards_v13_test");
+      state.storage.sql.exec("UPDATE schema_meta SET schema_version = 13");
+
+      initializeRoomSchema(state.storage.sql);
+
+      expect(state.storage.sql
+        .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
+        .toArray()[0]?.schema_version).toBe(14);
+      expect(state.storage.sql
+        .exec<{ name: string }>(
+          `SELECT name FROM sqlite_master
+            WHERE type = 'table' AND name IN ('prototype_cook_rounds', 'prototype_cook_results')
+            ORDER BY name`,
+        )
+        .toArray().map((row) => row.name)).toEqual([
+          "prototype_cook_results",
+          "prototype_cook_rounds",
+        ]);
+      expect(() => state.storage.sql.exec(
+        `INSERT INTO prototype_recent_cards(game_id, card_id, served_round_number)
+         VALUES ('COOK', 'COOK-001', 1)`,
+      )).not.toThrow();
     });
   });
 
@@ -2021,7 +2288,8 @@ describe("browser multiplayer prototype", () => {
         Date.now() - 1,
       );
     });
-    const judged = await action(host, "judge");
+    await action(host, "judge");
+    const judged = await completeResultReveal(host);
     expect(judged.body).toMatchObject({ state: "RESULTS", roundOutcome: "SCORED" });
     const missing = judged.body.results.find(
       (row: any) => row.participantId === leaver.participantId,
@@ -2239,7 +2507,7 @@ describe("browser multiplayer prototype", () => {
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
-    expect((await roomSnapshot(host)).body).toMatchObject({
+    expect((await completeResultReveal(host)).body).toMatchObject({
       state: "RESULTS",
       roundOutcome: "SCORED",
     });
@@ -2352,7 +2620,7 @@ describe("browser multiplayer prototype", () => {
       serverNowMs: Date.now(),
     });
     expect(finalized.status).toBe("OK");
-    const judged = await roomSnapshot(host);
+    const judged = await completeResultReveal(host);
     expect(judged.body).toMatchObject({
       state: "RESULTS",
       gameId: "ACT",
@@ -2422,7 +2690,7 @@ describe("browser multiplayer prototype", () => {
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
-    expect((await roomSnapshot(host)).body.roundOutcome).toBe("SCORED");
+    expect((await completeResultReveal(host)).body.roundOutcome).toBe("SCORED");
 
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     let objectKeys: string[] = [];
@@ -2570,10 +2838,10 @@ describe("browser multiplayer prototype", () => {
       requiredSubmissionCount: 3,
     });
     expect(answering.body.deadlineMs).toBeGreaterThanOrEqual(
-      beforeOpinionMs + 30_000,
+      beforeOpinionMs + 60_000,
     );
     expect(answering.body.deadlineMs).toBeLessThanOrEqual(
-      afterOpinionMs + 30_000,
+      afterOpinionMs + 60_000,
     );
     for (const [participant, answer] of [
       [host, "이 선택은 결정적인 비용을 줄여준다"],
@@ -2582,7 +2850,7 @@ describe("browser multiplayer prototype", () => {
     ] as const) {
       expect((await action(participant, "answer", { answer })).response.status).toBe(200);
     }
-    const finished = await roomSnapshot(host);
+    const finished = await completeResultReveal(host);
     expect(finished.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
@@ -2666,7 +2934,8 @@ describe("browser multiplayer prototype", () => {
         Date.now() - 1,
       );
     });
-    const judged = await action(host, "judge");
+    await action(host, "judge");
+    const judged = await completeResultReveal(host);
     expect(judged.body.state).toBe("RESULTS");
     const missingResult = judged.body.results.find(
       (row: any) => row.participantId === missing.participantId,
@@ -2695,7 +2964,7 @@ describe("browser multiplayer prototype", () => {
     expect(nonHost.body).toEqual({ error: "NOT_HOST" });
   });
 
-  it("runs SAL, ACT, and BAL with one participant", async () => {
+  it("runs SAL, ACT, BAL, and COOK with one participant", async () => {
     const salHost = await create("혼자한줄");
     const salStarted = await action(salHost, "start", { gameId: "SAL" });
     expect(salStarted.body).toMatchObject({
@@ -2720,7 +2989,7 @@ describe("browser multiplayer prototype", () => {
     expect((await advanceActPreparation(actHost)).body.state).toBe("CAPTURING");
     expect((await action(actHost, "photo-consent", { accepted: true })).response.status).toBe(200);
     expect((await uploadPhoto(actHost)).response.status).toBe(200);
-    const actResult = await roomSnapshot(actHost);
+    const actResult = await completeResultReveal(actHost);
     expect(actResult.body).toMatchObject({
       state: "RESULTS",
       gameId: "ACT",
@@ -2750,7 +3019,7 @@ describe("browser multiplayer prototype", () => {
     });
     expect((await action(balanceHost, "answer", { answer: "내 선택이 일상에서 더 실용적이다" }))
       .response.status).toBe(200);
-    const soloBalanceJudged = await roomSnapshot(balanceHost);
+    const soloBalanceJudged = await completeResultReveal(balanceHost);
     expect(soloBalanceJudged.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
@@ -2765,6 +3034,29 @@ describe("browser multiplayer prototype", () => {
       }),
     ]);
     expect(soloBalanceJudged.body.standings).toEqual([]);
+
+    const cookHost = await create("혼자요리사");
+    expect((await action(cookHost, "start", { gameId: "COOK" })).body).toMatchObject({
+      state: "ANSWERING",
+      gameId: "COOK",
+      requiredSubmissionCount: 1,
+    });
+    expect((await action(cookHost, "answer", { answer: "김치" })).response.status).toBe(200);
+    const soloCookJudged = await completeResultReveal(cookHost);
+    expect(soloCookJudged.body).toMatchObject({
+      state: "RESULTS",
+      gameId: "COOK",
+      roundOutcome: "SCORED",
+    });
+    expect(soloCookJudged.body.results).toEqual([
+      expect.objectContaining({
+        participantId: cookHost.participantId,
+        submitted: true,
+        stars: 0,
+        reason: expect.any(String),
+      }),
+    ]);
+    expect(soloCookJudged.body.standings).toEqual([]);
   });
 
   it("runs a solo job liar round by skipping the vote", async () => {

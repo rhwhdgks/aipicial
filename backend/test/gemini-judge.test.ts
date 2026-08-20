@@ -4,6 +4,7 @@ import {
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
   generateBalanceOpponentWithGemini,
+  judgeCookWithGemini,
   judgeActPhotoWithGemini,
   judgeBalanceRebuttalsWithGemini,
   judgeBalanceWithGemini,
@@ -637,6 +638,123 @@ describe("prototype Gemini judge adapter", () => {
       },
     })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
     expect(attempts).toBe(1);
+  });
+
+
+  it("lets Gemini apply different hidden criteria within one request", async () => {
+    let requestBody = "";
+    const result = await judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "김치찌개",
+      candidates: [
+        { participantId: "cook-1", ingredient: "김치", judgmentStyle: "CONVENTIONAL_NORMAL" },
+        { participantId: "cook-2", ingredient: "초콜릿", judgmentStyle: "ABSURD_FORCED_FAIL" },
+      ],
+      fetcher: async (_input, init) => {
+        requestBody = String(init?.body);
+        return Response.json({ candidates: [{ finishReason: "STOP", content: {
+          parts: [{ text: JSON.stringify({ judgments: [
+            { participantId: "cook-2", verdict: "FAIL", reason: "초콜릿은 이 조합의 판정선을 넘지 못해 탈락이에요." },
+            { participantId: "cook-1", verdict: "PASS", reason: "김치는 중심 재료로 인정돼 통과예요." },
+          ] }) }],
+        } }] });
+      },
+    });
+    expect(result.map((row) => [row.participantId, row.verdict])).toEqual([
+      ["cook-1", "PASS"],
+      ["cook-2", "FAIL"],
+    ]);
+    const userText = (JSON.parse(requestBody) as {
+      contents: Array<{ parts: Array<{ text: string }> }>;
+    }).contents[0]!.parts[0]!.text;
+    expect(userText).toContain('"judgmentStyle":"CONVENTIONAL_NORMAL"');
+    expect(userText).toContain('"judgmentStyle":"ABSURD_FORCED_FAIL"');
+  });
+
+  it("rejects a PASS verdict for an absurd forced-fail candidate", async () => {
+    await expect(judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "김치찌개",
+      candidates: [{
+        participantId: "cook-1",
+        ingredient: "김치",
+        judgmentStyle: "ABSURD_FORCED_FAIL",
+      }],
+      fetcher: async () => Response.json({ candidates: [{ finishReason: "STOP", content: {
+        parts: [{ text: JSON.stringify({ judgments: [{
+          participantId: "cook-1",
+          verdict: "PASS",
+          reason: "김치는 이름에도 들어가 있으니 통과예요.",
+        }] }) }],
+      } }] }),
+    })).rejects.toMatchObject({ message: "GEMINI_COOK_REASON_VALUE" });
+  });
+
+  it("accepts the required PASS from an absurd forced-pass candidate", async () => {
+    const result = await judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "콘치즈",
+      candidates: [{
+        participantId: "cook-1",
+        ingredient: "할라피뇨",
+        judgmentStyle: "ABSURD_FORCED_PASS",
+      }],
+      fetcher: async () => Response.json({ candidates: [{ finishReason: "STOP", content: {
+        parts: [{ text: JSON.stringify({ judgments: [{
+          participantId: "cook-1",
+          verdict: "PASS",
+          reason: "할라피뇨는 익숙한 변형 토핑으로 볼 수 있어 통과예요.",
+        }] }) }],
+      } }] }),
+    });
+    expect(result[0]).toMatchObject({ participantId: "cook-1", verdict: "PASS" });
+  });
+
+  it("rejects a FAIL verdict for an absurd forced-pass candidate", async () => {
+    await expect(judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "콘치즈",
+      candidates: [{
+        participantId: "cook-1",
+        ingredient: "운석 가루",
+        judgmentStyle: "ABSURD_FORCED_PASS",
+      }],
+      fetcher: async () => Response.json({ candidates: [{ finishReason: "STOP", content: {
+        parts: [{ text: JSON.stringify({ judgments: [{
+          participantId: "cook-1",
+          verdict: "FAIL",
+          reason: "운석 가루는 먹을 수 없어 탈락이에요.",
+        }] }) }],
+      } }] }),
+    })).rejects.toMatchObject({ message: "GEMINI_COOK_REASON_VALUE" });
+  });
+
+  it.each([
+    "전원 탈락 모드라서 김치도 탈락이에요.",
+    "통과예요. 그런데 오늘은 탈락이에요.",
+    "김치는 오늘 출석부에서\n결석 처리돼 탈락이에요.",
+  ])("rejects hidden-policy disclosure or contradictory markers", async (reason) => {
+    await expect(judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "김치찌개",
+      candidates: [{
+        participantId: "cook-1",
+        ingredient: "김치",
+        judgmentStyle: "ABSURD_FORCED_FAIL",
+      }],
+      fetcher: async () => Response.json({ candidates: [{ finishReason: "STOP", content: {
+        parts: [{ text: JSON.stringify({ judgments: [{
+          participantId: "cook-1",
+          verdict: "FAIL",
+          reason,
+        }] }) }],
+      } }] }),
+    })).rejects.toMatchObject({ message: "GEMINI_COOK_REASON_VALUE" });
   });
 
   it("accepts only an exact boolean LIAR semantic response", async () => {

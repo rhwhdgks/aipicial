@@ -92,7 +92,9 @@ struct JudgingView: View {
     var body: some View {
         VStack(spacing: 20) {
             ProgressView().controlSize(.large).tint(.pink)
-            JudgeModeBadge(mode: snapshot.judgeMode)
+            if snapshot.gameId != .cook {
+                JudgeModeBadge(mode: snapshot.judgeMode)
+            }
             Text(judgingTitle)
             .font(.title2.bold())
             .multilineTextAlignment(.center)
@@ -110,6 +112,9 @@ struct JudgingView: View {
         if snapshot.gameId == .balance {
             return "의견을 비교하고 있어요"
         }
+        if snapshot.gameId == .cook {
+            return "재료를 판정하고 이유를 만들고 있어요"
+        }
         return "한 줄을 읽고 있어요"
     }
 
@@ -119,6 +124,9 @@ struct JudgingView: View {
         }
         if snapshot.gameId == .acting {
             return "결과가 준비되면 순위와 사진을 함께 공개해요."
+        }
+        if snapshot.gameId == .cook {
+            return "누가 통과하고 탈락했는지 이유와 함께 한 명씩 공개해요."
         }
         return snapshot.judgeMode == "GEMINI_PENDING"
             ? "Gemini 판정 결과가 도착하면 자동으로 넘어갑니다."

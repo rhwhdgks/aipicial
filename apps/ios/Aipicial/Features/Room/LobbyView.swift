@@ -70,6 +70,11 @@ struct LobbyView: View {
                         icon: "scale.3d",
                         description: "극단적인 선택을 한 문장으로 변론하고 AI 판정을 받아요."
                     ) { await store.start(.balance) }
+                    GameStartButton(
+                        game: .cook,
+                        icon: "fork.knife",
+                        description: "음식에 들어갈 재료 하나를 내세요. 판정 기준은 끝까지 비밀이에요."
+                    ) { await store.start(.cook) }
                     Button("게임 끝내고 최종 순위 보기", role: .destructive) {
                         confirmsEndParty = true
                     }
@@ -144,7 +149,15 @@ private struct GameStartButton: View {
             .padding(.vertical, 8)
         }
         .buttonStyle(.borderedProminent)
-        .tint(game == .balance ? .purple : .pink)
+        .tint(buttonTint)
         .disabled(disabled)
+    }
+
+    private var buttonTint: Color {
+        switch game {
+        case .balance: .purple
+        case .cook: .orange
+        default: .pink
+        }
     }
 }

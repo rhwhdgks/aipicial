@@ -60,7 +60,7 @@ struct BalanceGameView: View {
         Text("둘 중 하나를 골라라")
             .font(.largeTitle.bold())
 
-        Text("선택은 변론이 끝날 때까지 비공개예요. 같은 쪽을 골라도 각자 의견을 AI 점수순으로 공개해요.")
+        Text("선택은 변론이 끝날 때까지 비공개예요. 모두 고르거나 20초가 지나면 60초 변론을 시작해요.")
             .foregroundStyle(.secondary)
 
         if snapshot.canSkipCard == true {

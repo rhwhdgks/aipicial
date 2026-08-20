@@ -8,9 +8,10 @@
 - HTTP API client와 snapshot 모델
 - `URLSessionWebSocketTask` 기반 실시간 snapshot 수신·PING/PONG·재연결
 - Keychain의 설치 ID와 방 session 보관
-- 신규 로비에서 선택 가능한 활성 게임은 ACT·BAL 두 개
+- 신규 로비에서 선택 가능한 활성 게임은 ACT·BAL·COOK 세 개
 - BAL 선택·한 줄 답변·판정 대기·결과 화면
-- ACT 카메라·사진 선택, 640px/500KB 메모리 JPEG 정규화, 업로드와 결과 공개
+- COOK 20초 단일 재료 제출·판정 대기·참가자별 결과 공개
+- ACT 전면 카메라 촬영, 640px/500KB 메모리 JPEG 정규화, 업로드와 결과 공개
 - 브라우저와 같은 제한시간 종료 진행, 무효 결과 설명, 공동 최종 순위
 
 현재 Swift DTO는 브라우저 플레이테스트 API용 임시 projection이다. production 계약의 Swift 생성 타입을 대신하지 않는다.
@@ -54,7 +55,8 @@ AIPICIAL_API_BASE_URL=http://127.0.0.1:8787
 1. 실기기에서 앱을 열고 성인 확인과 Gemini 전송 동의 후 새 방을 만든다.
 2. `지옥의 밸런스게임`을 1인으로 시작해 선택 → 답변 → 판정 → 결과를 확인한다.
 3. `AI 연기대결`에서 사진 처리 동의 → 실제 소품 없이 전면 카메라 촬영 → 사진 잠금 → 결과 사진의 15초 만료를 확인한다. 1인판은 누적 점수가 없는 연습판이다. Simulator의 사진 보관함 입력은 흐름 검수용 대체 수단이지 경쟁 모드 촬영 수단이 아니다.
-4. 두 번째 기기에서는 공유한 6자리 방 코드로 들어가 ACT·BAL의 실시간 진행과 재접속 복구를 확인한다.
+4. `오늘은 내가 요리사`에서 재료 한 가지 제출 → 자동 판정 → 참가자별 이유 공개를 확인한다. 내부 판정 모드는 화면에 나오지 않아야 한다.
+5. 두 번째 기기에서는 공유한 6자리 방 코드로 들어가 ACT·BAL·COOK의 실시간 진행과 재접속 복구를 확인한다.
 
 앱이 백그라운드로 가면 카메라와 WebSocket을 닫고, 복귀 시 최신 snapshot을 다시 받아 연결한다. 미제출 사진은 디스크에 저장하지 않으며 앱 전환기에는 게임 화면 대신 가림 화면을 표시한다.
 
@@ -62,7 +64,7 @@ AIPICIAL_API_BASE_URL=http://127.0.0.1:8787
 
 ## 다음 구현 순서
 
-1. Codemagic에서 compile·XCTest를 통과시킨 뒤 Appetize에서 활성 게임 ACT·BAL 화면 검수
+1. Codemagic에서 compile·XCTest를 통과시킨 뒤 Appetize에서 활성 게임 ACT·BAL·COOK 화면 검수
 2. 접근성·카메라 방향·오디오 route와 백그라운드 복구 조정
 3. 브라우저에서 신규 규칙을 검증하고 같은 snapshot fixture로 iOS에 반영
 4. production endpoint와 App Attest 전환

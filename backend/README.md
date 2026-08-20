@@ -16,11 +16,19 @@ SQLite transaction, 5초 Alarm, HMAC receipt, 멱등 replay로 연결되어 있�
 외부 공개 범위는 그대로 fail-closed다. `/healthz` 외 public route와 모든 DO
 `fetch()`는 `SERVICE_NOT_READY`를 반환하며 Worker 내부 RPC만 테스트할 수 있다.
 개발 모드에서는 브라우저 하네스, 공개 prototype admission orchestration,
-WebSocket 로비와 게임 선택, `AI 연기대결`, `지옥의 밸런스게임`의 mock 또는 Gemini
-라운드를 실행할 수 있다. ACT는 인증된 방 API를 통한 비공개 R2 사진 저장, 판정 뒤
+WebSocket 로비와 게임 선택, `AI 연기대결`, `지옥의 밸런스게임`, `오늘은 내가 요리사`의
+mock 또는 Gemini 라운드를 실행할 수 있다. ACT는 인증된 방 API를 통한 비공개 R2 사진 저장, 판정 뒤
 최대15초 공개와 삭제를 포함한다. 1인 ACT는 누적 점수 없는 연습판이고, 2인 이상부터
-정상 순위를 만든다. BAL은 비공개 선택10초, 의견 작성30초,
+정상 순위를 만든다. BAL은 비공개 선택20초, 의견 작성60초와 전원 제출 즉시 판정,
 유효 선택자 전원의 개인 AI 점수 진영 평균, 한쪽 선택의 개인 의견 순위를 포함한다.
+COOK은 흔한 음식 카드 40장, 20초 단일 재료 제출, 전원 제출 즉시 판정과 참가자별
+통과·탈락 이유를 포함한다. 서버는 제출자마다 `NORMAL 80% / ABSURD_FAIL 10% /
+ABSURD_PASS 10%` 기준을 비공개로 배정한다. `ABSURD_FAIL`은 실제 재료 여부와 관계없이
+항상 탈락시키고, `ABSURD_PASS`는 무관한 재료도 항상 통과시킨다. 두 억지 기준에서는
+Gemini가 음식명과 재료를 직접 엮은 구체적이고 엉뚱한 요리 논리를 자신 있게 우겨
+술자리에서 소리 내 읽을 만한 이유를 만든다. 한 라운드 안에서도 참가자마다 기준이 다를 수
+있으며, 기준 이름과 내부 값은 public snapshot과 결과 DTO에 포함하지 않는다.
+통과1점·탈락/미제출0점이고 1인 COOK은 누적 없는 연습판이다.
 진행 중 입장자는 현재 round roster 밖의 관전자로 유지해 입력과 ACT 사진 열람을
 차단하고, 다음 라운드부터 참가시킨다.
 방장은 아무도 입력하기 전 ACT/BAL 카드를 라운드당 한 번 교체할 수 있다.
@@ -28,13 +36,14 @@ ACT 활성 덱은 의미 중복 10장을 뺀 30장이며 최근 20개 ID를 제�
 연기 유형과 다른 카드를 우선한다. 새 방에서는 이 방 단위 이력이 다시 시작된다.
 BAL 활성 덱은 의미 중복 6장을 더 뺀 24장이며 최근 20개 ID를 제외한 뒤 직전 두
 소재 유형과 다른 카드를 우선한다. 가능한 대체 유형이 없을 때만 같은 유형을 허용한다.
-판정 결과는 `judged_at_ms + 3초`의 서버 경계를 공유해 낮은 점수부터 순차 공개한다.
+판정 결과는 `judged_at_ms + 3초`의 서버 경계를 공유한다. ACT/BAL은 낮은 점수부터
+닉네임·사진 또는 변론·AI 점수를, COOK은 닉네임·재료·통과 여부·이유·점수를 한 명씩 순차 공개한다.
 플레이테스트 코드는 Analytics Engine binding이 있을 때만 식별자 없는 라운드 운영
 지표를 비동기로 기록한다. 현재 배포는 계정 활성화가 확인될 때까지 binding을 두지
 않으며, 필드 계약과 쿼리는 [`docs/PLAYTEST_METRICS.md`](../docs/PLAYTEST_METRICS.md)에 고정한다.
 이 경로는 `ENVIRONMENT_MODE=development`일 때만 존재하며 production config는
 `disabled`다. App Attest/실제 연령 증명 검증, production reconnect credential,
-개발 모드의 ACT/BAL 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을
+개발 모드의 ACT/BAL/COOK 라운드는 기본적으로 deterministic mock을 사용하며, 별도 secret을
 설정하면 `gemini-3.5-flash-lite`의 실제 `generateContent` 판정을 시험할 수 있다.
 이는 로컬 플레이테스트 adapter이며 production CostGate·AbuseGate dispatch 계약,
 동의·안전검사·외부 출시 gate를 대체하지 않는다. ACT의 단일 요청 upload는 비공개
@@ -57,14 +66,21 @@ key는 오직 로컬 프로토타입용이며 공유 서버나 production 배포
 1인 ACT는 촬영·판정·삭제 흐름만 확인하고 누적 점수를 받지 않는다. 1인 BAL도 자기
 선택을 옹호하거나 상대 선택지의 약점을 찌르는 한 줄의 AI 평가 결과를 확인하지만
 누적 점수를 받지 않는다. 두 방식은 같은 기준으로 평가하고 참가자 인신공격은 변론으로
-인정하지 않는다. 이는
+인정하지 않는다. 1인 COOK도 재료 verdict와 이유만 확인하고 누적 점수를 받지 않는다. 이는
 브라우저 플레이테스트 완화이며 production 최소 인원 규칙을 바꾸지 않는다.
 
 BAL의 일반 대결은 2명부터 가능하다. 두 참가자가 서로 다른 쪽을 선택하면 각 진영의
 모든 선택자를 분모로 한 평균을 비교해 mock 또는 Gemini 판정과 순위를 만든다. 변론
 미제출자는 0점으로 평균에 포함한다. 유효 선택이 한쪽뿐이면 별도 반대 주장을 만들지 않고,
-30초 동안 받은 참가자 의견끼리 순위를 내 최고 의견5점·그 외 유효 의견1점을 지급한다.
+60초 동안 받은 참가자 의견끼리 순위를 내 최고 의견5점·그 외 유효 의견1점을 지급한다.
 이 한쪽 선택 분기는 동결 v0.11과 다른 플레이테스트 실험이다.
+
+COOK 카드는 음식명만 저장하며 서버에는 정답 재료표·별칭 목록이 없다. 참가자별 기준은
+round ID와 participant ID로 안정적으로 배정해 재시도·재접속에도 바뀌지 않는다. Gemini는
+참가자 ID별 통과·탈락과 짧은 이유를 함께 반환한다. 기준 노출, URL, 줄바꿈, 명백한 욕설,
+참가자 공격, 서로 모순되는 판정 문구가 검출되면 레시피 지식을 주장하지 않는 결정적
+대체 판정을 쓴다.
+provider 장애·timeout·schema 오류도 같은 fallback으로 종료하며 JUDGING 15초 hard deadline을 둔다.
 
 브라우저 탭에는 room bearer를 `sessionStorage`로 저장하므로 새로고침 뒤 같은 방으로
 복구한다. 방장은 방 코드가 포함된 링크를 복사하거나 모바일 공유 sheet로 보낼 수 있다.

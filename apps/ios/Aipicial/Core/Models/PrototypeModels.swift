@@ -5,16 +5,18 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
     case acting = "ACT"
     case liar = "LIAR"
     case balance = "BAL"
+    case cook = "COOK"
     case rhythm = "RHY"
 
     var id: String { rawValue }
 
-    static let activeCases: [GameID] = [.acting, .balance]
+    static let activeCases: [GameID] = [.acting, .balance, .cook]
 
     var title: String {
         switch self {
         case .acting: "AI 연기대결"
         case .balance: "지옥의 밸런스게임"
+        case .cook: "오늘은 내가 요리사"
         case .rhythm: "딸기당근수박참외메론"
         case .sal: "이걸 살리네"
         case .liar: "직업 라이어"
@@ -124,6 +126,9 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
     let photoAvailable: Bool?
     let excluded: Bool?
     let isRepresentative: Bool?
+    let ingredient: String?
+    let passed: Bool?
+    let reason: String?
 
     var id: String { "\(gameId.rawValue):\(participantId)" }
 }
@@ -156,6 +161,9 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     let photoRevealDeadlineMs: Int64?
     // Optional while an older playtest Worker drains.
     let resultRevealAtMs: Int64?
+    let resultRevealStepMs: Int64?
+    let resultRevealTotalCount: Int?
+    let resultRevealComplete: Bool?
     let requiredSubmissionCount: Int
     let roundOutcome: String?
     let deadlineMs: Int64?

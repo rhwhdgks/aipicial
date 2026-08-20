@@ -1,6 +1,6 @@
 import type { RhythmFruit } from "./rhythm-engine";
 
-export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL" | "RHY";
+export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL" | "COOK" | "RHY";
 export type PrototypeBalanceSide = "A" | "B";
 export type PrototypeGameState =
   | "LOBBY"
@@ -139,11 +139,23 @@ export interface PrototypeLiarResultView {
   readonly photoAvailable: boolean;
 }
 
+export interface PrototypeCookResultView {
+  readonly gameId: "COOK";
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly ingredient: string;
+  readonly submitted: boolean;
+  readonly passed: boolean;
+  readonly stars: number;
+  readonly reason: string;
+}
+
 export type PrototypeResultView =
   | PrototypeSalResultView
   | PrototypeActResultView
   | PrototypeLiarResultView
-  | PrototypeBalanceResultView;
+  | PrototypeBalanceResultView
+  | PrototypeCookResultView;
 
 export type PrototypeRoundOutcome =
   | "SCORED"
@@ -200,6 +212,12 @@ export interface PrototypeSnapshot {
   readonly photoRevealDeadlineMs: number | null;
   /** Shared 3-2-1 reveal boundary. Result payloads remain hidden in clients before this time. */
   readonly resultRevealAtMs: number | null;
+  /** Server-authoritative dwell length for sequential result disclosure. */
+  readonly resultRevealStepMs: number | null;
+  /** Number of rows disclosed one at a time before the final full result projection. */
+  readonly resultRevealTotalCount: number | null;
+  /** True only after every sequential row has received its full dwell. */
+  readonly resultRevealComplete: boolean | null;
   readonly requiredSubmissionCount: number;
   readonly roundOutcome: PrototypeRoundOutcome | null;
   readonly deadlineMs: number | null;

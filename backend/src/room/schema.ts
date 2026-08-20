@@ -97,7 +97,7 @@ const SCHEMA_STATEMENTS = [
     metrics_result_emitted INTEGER NOT NULL DEFAULT 0 CHECK (metrics_result_emitted IN (0, 1))
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_recent_cards (
-    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL')),
+    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL', 'COOK')),
     card_id TEXT NOT NULL,
     served_round_number INTEGER NOT NULL,
     PRIMARY KEY (game_id, card_id),
@@ -167,6 +167,22 @@ const SCHEMA_STATEMENTS = [
     is_representative INTEGER NOT NULL CHECK (is_representative IN (0, 1)),
     stars INTEGER NOT NULL,
     feedback TEXT NOT NULL,
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_cook_rounds (
+    round_id TEXT PRIMARY KEY,
+    mode TEXT NOT NULL CHECK (mode IN ('STRICT', 'LENIENT', 'PASS_ALL', 'FAIL_ALL'))
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_cook_results (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    ingredient TEXT NOT NULL,
+    submitted INTEGER NOT NULL CHECK (submitted IN (0, 1)),
+    passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+    stars INTEGER NOT NULL CHECK (stars BETWEEN 0 AND 1),
+    reason TEXT NOT NULL,
+    CHECK (submitted = 1 OR (passed = 0 AND stars = 0)),
+    CHECK (passed = 0 OR submitted = 1),
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_photos (
@@ -425,8 +441,8 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .toArray();
   let schemaVersion = rows[0]?.schema_version;
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (13)");
-    schemaVersion = 13;
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (14)");
+    schemaVersion = 14;
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
@@ -536,7 +552,46 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 13");
     schemaVersion = 13;
   }
-  if (schemaVersion !== 13) {
+  if (schemaVersion === 13) {
+    sql.exec(
+      `CREATE TABLE IF NOT EXISTS prototype_cook_rounds (
+        round_id TEXT PRIMARY KEY,
+        mode TEXT NOT NULL CHECK (mode IN ('STRICT', 'LENIENT', 'PASS_ALL', 'FAIL_ALL'))
+      ) STRICT`,
+    );
+    sql.exec(
+      `CREATE TABLE IF NOT EXISTS prototype_cook_results (
+        round_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        ingredient TEXT NOT NULL,
+        submitted INTEGER NOT NULL CHECK (submitted IN (0, 1)),
+        passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+        stars INTEGER NOT NULL CHECK (stars BETWEEN 0 AND 1),
+        reason TEXT NOT NULL,
+        CHECK (submitted = 1 OR (passed = 0 AND stars = 0)),
+        CHECK (passed = 0 OR submitted = 1),
+        PRIMARY KEY (round_id, participant_id)
+      ) STRICT`,
+    );
+    sql.exec(
+      `CREATE TABLE prototype_recent_cards_v14 (
+        game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL', 'COOK')),
+        card_id TEXT NOT NULL,
+        served_round_number INTEGER NOT NULL,
+        PRIMARY KEY (game_id, card_id),
+        UNIQUE (game_id, served_round_number)
+      ) STRICT`,
+    );
+    sql.exec(
+      `INSERT INTO prototype_recent_cards_v14(game_id, card_id, served_round_number)
+       SELECT game_id, card_id, served_round_number FROM prototype_recent_cards`,
+    );
+    sql.exec("DROP TABLE prototype_recent_cards");
+    sql.exec("ALTER TABLE prototype_recent_cards_v14 RENAME TO prototype_recent_cards");
+    sql.exec("UPDATE schema_meta SET schema_version = 14");
+    schemaVersion = 14;
+  }
+  if (schemaVersion !== 14) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

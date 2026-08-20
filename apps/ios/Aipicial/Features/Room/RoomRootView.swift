@@ -13,8 +13,14 @@ struct RoomRootView: View {
                     LobbyView(store: store, snapshot: snapshot)
                 case .results, .finalResults:
                     ResultsView(store: store, snapshot: snapshot)
-                case .choosing, .answering:
+                case .choosing:
                     BalanceGameView(store: store, snapshot: snapshot)
+                case .answering:
+                    if snapshot.gameId == .cook {
+                        CookGameView(store: store, snapshot: snapshot)
+                    } else {
+                        BalanceGameView(store: store, snapshot: snapshot)
+                    }
                 case .playing:
                     RhythmGameView(store: store, snapshot: snapshot)
                 case .preparing, .capturing:

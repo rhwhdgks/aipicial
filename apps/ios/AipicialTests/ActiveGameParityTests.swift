@@ -4,7 +4,7 @@ import XCTest
 
 final class ActiveGameParityTests: XCTestCase {
     func testNativeActiveGamesMatchBrowserPlaytest() {
-        XCTAssertEqual(GameID.activeCases, [.acting, .balance])
+        XCTAssertEqual(GameID.activeCases, [.acting, .balance, .cook])
     }
 
     func testNormalizesAndParsesBrowserInviteLinks() throws {
@@ -199,6 +199,30 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertNil(snapshot.balanceAverageScoreB)
     }
 
+    func testDecodesCookResultWithoutExposingHiddenJudgePersonality() throws {
+        let results = #"[{"gameId":"COOK","participantId":"p1","displayName":"테스터","ingredient":"김치","submitted":true,"passed":false,"stars":0,"reason":"오늘 냄비가 김치와 낯을 가려서 탈락이에요."}]"#
+        let snapshot = try decode(
+            gameId: "COOK",
+            state: "RESULTS",
+            prompt: "김치찌개",
+            deadlineMs: 1_786_286_020_000,
+            roundOutcome: "SCORED",
+            resultRevealAtMs: 1_786_286_023_000,
+            resultsJSON: results
+        )
+
+        XCTAssertEqual(snapshot.gameId, .cook)
+        XCTAssertEqual(snapshot.resultRevealAtMs, 1_786_286_023_000)
+        let result = try XCTUnwrap(snapshot.results.first)
+        XCTAssertEqual(result.ingredient, "김치")
+        XCTAssertEqual(result.passed, false)
+        XCTAssertEqual(result.stars, 0)
+        XCTAssertEqual(result.reason, "오늘 냄비가 김치와 낯을 가려서 탈락이에요.")
+        XCTAssertFalse(Mirror(reflecting: result).children.contains { child in
+            child.label == "mode" || child.label == "cookMode" || child.label == "judgePersonality"
+        })
+    }
+
     private func decode(
         gameId: String,
         state: String,
@@ -214,6 +238,7 @@ final class ActiveGameParityTests: XCTestCase {
         photoConsent: Bool = false,
         roundOutcome: String? = nil,
         photoRevealDeadlineMs: Int64? = nil,
+        resultRevealAtMs: Int64? = nil,
         resultsJSON: String = "[]",
         rhythmJSON: String = #""rhythm":null"#
     ) throws -> RoomSnapshot {
@@ -244,6 +269,7 @@ final class ActiveGameParityTests: XCTestCase {
           "balanceJudgeStage":\(encoded(balanceJudgeStage)),
           "myPhotoConsentAccepted":\(photoConsent),
           "photoRevealDeadlineMs":\(photoRevealDeadlineMs.map { String($0) } ?? "null"),
+          "resultRevealAtMs":\(resultRevealAtMs.map { String($0) } ?? "null"),
           "requiredSubmissionCount":1,
           "roundOutcome":\(encoded(roundOutcome)),
           "deadlineMs":\(deadlineMs),

@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  PROTOTYPE_COOK_INGREDIENT_MAX_GRAPHEMES,
+  normalizePrototypeCookIngredient,
+  prototypeCookFallbackJudgment,
+  selectPrototypeCookCriterion,
+} from "../src/prototype/cook-rules";
+
+describe("prototype cook rules", () => {
+  it("normalizes one short ingredient and rejects lists or unsafe input", () => {
+    expect(normalizePrototypeCookIngredient("  돼지   고기  ")).toBe("돼지 고기");
+    expect(normalizePrototypeCookIngredient("계란")).toBe("계란");
+    expect(normalizePrototypeCookIngredient("")).toBeNull();
+    expect(normalizePrototypeCookIngredient("김치\n두부")).toBeNull();
+    expect(normalizePrototypeCookIngredient("김치, 두부")).toBeNull();
+    expect(normalizePrototypeCookIngredient("https://example.com/ingredient")).toBeNull();
+    expect(normalizePrototypeCookIngredient(
+      "가".repeat(PROTOTYPE_COOK_INGREDIENT_MAX_GRAPHEMES + 1),
+    )).toBeNull();
+  });
+
+  it("draws a stable per-participant 8:1:1 criterion mix", () => {
+    const counts = { NORMAL: 0, STRICT: 0, LENIENT: 0 };
+    for (let index = 0; index < 2_000; index += 1) {
+      const input = {
+        roundId: `prototype-round-${index}`,
+        participantId: "0d04a86b-459f-4698-ab83-62f731fd58c7",
+      };
+      const first = selectPrototypeCookCriterion(input);
+      expect(selectPrototypeCookCriterion(input)).toBe(first);
+      counts[first] += 1;
+    }
+    expect(counts.NORMAL / 2_000).toBeGreaterThan(0.76);
+    expect(counts.NORMAL / 2_000).toBeLessThan(0.84);
+    expect(counts.STRICT / 2_000).toBeGreaterThan(0.07);
+    expect(counts.STRICT / 2_000).toBeLessThan(0.13);
+    expect(counts.LENIENT / 2_000).toBeGreaterThan(0.07);
+    expect(counts.LENIENT / 2_000).toBeLessThan(0.13);
+  });
+
+  it("can assign different hidden criteria within one round", () => {
+    let foundMixedRound = false;
+    for (let round = 0; round < 500 && !foundMixedRound; round += 1) {
+      const criteria = new Set(
+        Array.from({ length: 4 }, (_, seat) => selectPrototypeCookCriterion({
+          roundId: `round-${round}`,
+          participantId: `person-${seat}`,
+        })),
+      );
+      foundMixedRound = criteria.size > 1;
+    }
+    expect(foundMixedRound).toBe(true);
+  });
+
+  it("always rejects strict fallback and always accepts lenient fallback", () => {
+    for (let index = 0; index < 512; index += 1) {
+      const common = {
+        foodName: "어묵탕",
+        participantId: `cook-${index}`,
+        ingredient: `재료${index}`,
+      } as const;
+      const strict = prototypeCookFallbackJudgment({ ...common, criterion: "STRICT" });
+      const normal = prototypeCookFallbackJudgment({ ...common, criterion: "NORMAL" });
+      const lenient = prototypeCookFallbackJudgment({ ...common, criterion: "LENIENT" });
+      expect(strict).toMatchObject({ verdict: "FAIL", passed: false, stars: 0 });
+      expect(lenient).toMatchObject({ verdict: "PASS", passed: true, stars: 1 });
+      expect(prototypeCookFallbackJudgment({ ...common, criterion: "NORMAL" })).toEqual(normal);
+    }
+  });
+
+  it("always treats a missing submission as a zero-point failure", () => {
+    for (const criterion of ["NORMAL", "STRICT", "LENIENT"] as const) {
+      expect(prototypeCookFallbackJudgment({
+        foodName: "치킨",
+        participantId: "missing",
+        ingredient: null,
+        criterion,
+      })).toMatchObject({ verdict: "FAIL", passed: false, stars: 0 });
+    }
+  });
+});

@@ -21,6 +21,7 @@ final class SessionStore: ObservableObject {
     private(set) var serverClockOffsetMs: Int64 = 0
     private var bestClockRoundTripMs: Int64?
     private var photoUploadUncertainRoundId: String?
+    private var resultRevealPollRoundId: String?
 
     var isShowingError: Binding<Bool> {
         Binding(
@@ -213,6 +214,62 @@ final class SessionStore: ObservableObject {
 
     func serverNowMs() -> Int64 {
         Int64(Date().timeIntervalSince1970 * 1_000) + serverClockOffsetMs
+    }
+
+    func pollResultReveal(roundId: String) async {
+        guard resultRevealPollRoundId != roundId else { return }
+        resultRevealPollRoundId = roundId
+        defer {
+            if resultRevealPollRoundId == roundId {
+                resultRevealPollRoundId = nil
+            }
+        }
+        while !Task.isCancelled {
+            guard let current = snapshot,
+                  current.roundId == roundId,
+                  current.state == .results,
+                  current.resultRevealComplete != true,
+                  let revealAtMs = current.resultRevealAtMs,
+                  let stepMs = current.resultRevealStepMs,
+                  let totalCount = current.resultRevealTotalCount,
+                  let session else {
+                return
+            }
+            let visibleCount = min(current.results.count, totalCount)
+            let nextBoundaryMs = revealAtMs + Int64(visibleCount) * stepMs
+            let waitMs = max(0, nextBoundaryMs - serverNowMs()) + 75
+            if waitMs > 0 {
+                do {
+                    try await Task.sleep(for: .milliseconds(waitMs))
+                } catch {
+                    return
+                }
+            }
+            guard !Task.isCancelled,
+                  snapshot?.roundId == roundId,
+                  snapshot?.state == .results else {
+                return
+            }
+            do {
+                let requestStartedAtMs = localNowMs()
+                let incoming = try await apiClient.snapshot(session: session)
+                let responseReceivedAtMs = localNowMs()
+                accept(
+                    incoming,
+                    clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2,
+                    clockRoundTripMs: responseReceivedAtMs - requestStartedAtMs
+                )
+            } catch let APIClientError.server(code) where code == "UNAUTHORIZED" {
+                clearSession()
+                return
+            } catch {
+                do {
+                    try await Task.sleep(for: .milliseconds(500))
+                } catch {
+                    return
+                }
+            }
+        }
     }
 
     func returnToLobby() async {
@@ -448,6 +505,7 @@ final class SessionStore: ObservableObject {
         isPhotoUploadUncertain = false
         photoUploadUncertainRoundId = nil
         bestClockRoundTripMs = nil
+        resultRevealPollRoundId = nil
     }
 
     private func present(_ error: Error) {

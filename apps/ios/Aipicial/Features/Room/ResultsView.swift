@@ -21,7 +21,9 @@ struct ResultsView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     resultHeader
 
-                    if snapshot.gameId != .rhythm, snapshot.state == .results {
+                    if snapshot.gameId != .rhythm,
+                       snapshot.gameId != .cook,
+                       snapshot.state == .results {
                         JudgeModeBadge(mode: snapshot.judgeMode, roundOutcome: snapshot.roundOutcome)
                     }
 
@@ -91,7 +93,7 @@ struct ResultsView: View {
                 snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? .warning : .error
             )
         }
-        .task(id: resultRevealTaskKey) {
+        .task(id: resultRevealCueTaskKey) {
             revealNowMs = store.serverNowMs()
             lastRevealCue = ""
             guard isRevealableRound else { return }
@@ -129,44 +131,63 @@ struct ResultsView: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
         }
+        .task(id: resultRevealPollTaskKey) {
+            guard let roundId = snapshot.roundId, isRevealableRound else { return }
+            await store.pollResultReveal(roundId: roundId)
+        }
         .onDisappear {
             rhythmResultAudio?.stop()
             rhythmResultAudio = nil
         }
     }
 
-    private struct RevealGroup {
-        let total: Int
-        let rows: [GameResult]
-    }
-
     private var isRevealableRound: Bool {
         guard snapshot.state == .results, snapshot.resultRevealAtMs != nil else { return false }
+        if snapshot.resultRevealStepMs != nil,
+           snapshot.resultRevealTotalCount != nil,
+           snapshot.resultRevealComplete != nil {
+            return true
+        }
         if snapshot.gameId == .acting { return snapshot.roundOutcome == "SCORED" }
         if snapshot.gameId == .balance {
             return ["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE", "BAL_UNANIMOUS"]
                 .contains(snapshot.roundOutcome ?? "")
         }
+        if snapshot.gameId == .cook { return snapshot.roundOutcome == "SCORED" }
         return false
     }
 
-    private var revealGroups: [RevealGroup] {
-        let rows = snapshot.results
+    private var revealRows: [GameResult] {
+        if snapshot.resultRevealStepMs != nil {
+            return snapshot.results
+        }
+        if snapshot.gameId == .cook {
+            return snapshot.results
+        }
+        return snapshot.results
             .filter {
                 $0.total != nil && $0.submitted != false && $0.excluded != true &&
                     $0.choiceSubmitted != false
             }
-            .sorted { ($0.total ?? 0) < ($1.total ?? 0) }
-        var groups: [RevealGroup] = []
-        for row in rows {
-            let total = row.total ?? 0
-            if let last = groups.last, last.total == total {
-                groups[groups.count - 1] = RevealGroup(total: total, rows: last.rows + [row])
-            } else {
-                groups.append(RevealGroup(total: total, rows: [row]))
+            .sorted {
+                if ($0.total ?? 0) != ($1.total ?? 0) {
+                    return ($0.total ?? 0) < ($1.total ?? 0)
+                }
+                return $0.participantId < $1.participantId
             }
+    }
+
+    private var resultRevealStepMs: Int64 {
+        if let resultRevealStepMs = snapshot.resultRevealStepMs {
+            return resultRevealStepMs
         }
-        return groups
+        guard snapshot.gameId == .acting,
+              let revealAt = snapshot.resultRevealAtMs,
+              let photoDeadline = snapshot.photoRevealDeadlineMs else {
+            return 3_000
+        }
+        let available = photoDeadline - revealAt - 250
+        return max(750, min(3_000, available / Int64(max(1, revealRows.count))))
     }
 
     private var effectiveRevealNowMs: Int64 {
@@ -175,13 +196,16 @@ struct ResultsView: View {
 
     private var resultRevealIndex: Int {
         guard let revealAt = snapshot.resultRevealAtMs else { return Int.max }
-        return Int(max(0, effectiveRevealNowMs - revealAt) / 450)
+        return Int(max(0, effectiveRevealNowMs - revealAt) / resultRevealStepMs)
     }
 
     private var isResultRevealPending: Bool {
         guard isRevealableRound, let revealAt = snapshot.resultRevealAtMs else { return false }
+        if let resultRevealComplete = snapshot.resultRevealComplete {
+            return !resultRevealComplete
+        }
         if effectiveRevealNowMs < revealAt { return true }
-        return !reduceMotion && resultRevealIndex < revealGroups.count
+        return resultRevealIndex < revealRows.count
     }
 
     private var resultRevealCue: String {
@@ -189,11 +213,19 @@ struct ResultsView: View {
         if effectiveRevealNowMs < revealAt {
             return "count:\(max(1, Int(ceil(Double(revealAt - effectiveRevealNowMs) / 1_000))))"
         }
-        return resultRevealIndex < revealGroups.count ? "rank:\(resultRevealIndex)" : "done"
+        if let resultRevealComplete = snapshot.resultRevealComplete {
+            if resultRevealComplete { return "done" }
+            return revealRows.isEmpty ? "awaiting-first-row" : "rank:\(revealRows.count - 1)"
+        }
+        return resultRevealIndex < revealRows.count ? "rank:\(resultRevealIndex)" : "done"
     }
 
-    private var resultRevealTaskKey: String {
-        "\(snapshot.roundId ?? "none"):\(snapshot.resultRevealAtMs ?? 0)"
+    private var resultRevealCueTaskKey: String {
+        "\(snapshot.roundId ?? "none"):\(snapshot.resultRevealAtMs ?? 0):\(snapshot.results.count):\(snapshot.resultRevealComplete == true)"
+    }
+
+    private var resultRevealPollTaskKey: String {
+        "\(snapshot.roundId ?? "none"):\(snapshot.resultRevealAtMs ?? 0):\(snapshot.resultRevealStepMs ?? 0)"
     }
 
     @ViewBuilder
@@ -209,21 +241,55 @@ struct ResultsView: View {
                     .contentTransition(.numericText())
                 Text("모두 같은 순간에 결과를 봅니다.")
                     .foregroundStyle(.secondary)
-            } else if resultRevealIndex < revealGroups.count {
-                let group = revealGroups[resultRevealIndex]
-                Text("낮은 점수부터 공개")
+            } else if let row = currentRevealRow {
+                Text(snapshot.gameId == .cook ? "한 명씩 재료 판정 공개" : "낮은 점수부터 한 명씩 공개")
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
-                Text(group.rows.map(\.displayName).joined(separator: " · "))
+                Text(row.displayName)
                     .font(.largeTitle.bold())
                     .multilineTextAlignment(.center)
-                Text("AI 평가 \(group.total)/100")
+                if snapshot.gameId == .acting,
+                   row.photoAvailable == true,
+                   snapshot.meRoundEligible == true {
+                    PhotoResultImage(
+                        store: store,
+                        participantId: row.participantId,
+                        expiresAtMs: snapshot.photoRevealDeadlineMs
+                    )
+                    .id(row.participantId)
+                    .frame(maxHeight: 300)
+                } else if snapshot.gameId == .balance,
+                          let argument = row.argument,
+                          !argument.isEmpty {
+                    Text("“\(argument)”")
+                        .font(.title3.bold())
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 12)
+                } else if snapshot.gameId == .cook {
+                    Text(row.submitted == true ? "“\(row.ingredient ?? "")”" : "재료 미제출")
+                        .font(.title3.bold())
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 8)
+                    Text(row.reason ?? "판정 이유가 없어요.")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                Text(snapshot.gameId == .cook ? cookScoreLabel(row) : "AI 평가 \(row.total ?? 0)/100")
                     .font(.title2.bold())
                     .foregroundStyle(.yellow)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .multilineTextAlignment(.center)
+    }
+
+    private var currentRevealRow: GameResult? {
+        if snapshot.resultRevealStepMs != nil {
+            return revealRows.last
+        }
+        guard resultRevealIndex < revealRows.count else { return nil }
+        return revealRows[resultRevealIndex]
     }
 
     @ViewBuilder
@@ -258,6 +324,18 @@ struct ResultsView: View {
             Text(balanceOutcomeDescription).foregroundStyle(.secondary)
             balanceOptionsSummary
             balanceAverageSummary
+        } else if snapshot.gameId == .cook {
+            Text("오늘은 내가 요리사").font(.caption.bold()).foregroundStyle(.orange)
+            Text(isCookPracticeRound ? "혼자 연습 결과" : "재료 판정 완료")
+                .font(.largeTitle.bold())
+            Text("오늘의 음식 · \(snapshot.prompt ?? "음식")")
+                .font(.headline)
+            Text(
+                isCookPracticeRound
+                    ? "통과 여부와 이유를 확인해요. 1인 연습은 누적 0점이에요."
+                    : "통과한 재료는 1점, 탈락하거나 미제출한 재료는 0점이에요."
+            )
+            .foregroundStyle(.secondary)
         } else if snapshot.gameId == .acting {
             Text(actResultEyebrow)
                 .font(.caption.bold())
@@ -347,6 +425,40 @@ struct ResultsView: View {
                         scoreChips(result)
                     }
                     feedbackRow(result.feedback)
+                }
+                .padding(16)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+            }
+        } else if snapshot.gameId == .cook {
+            if snapshot.results.isEmpty {
+                ContentUnavailableView(
+                    "공개할 재료 판정이 없어요",
+                    systemImage: "fork.knife"
+                )
+            }
+            ForEach(snapshot.results) { result in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(result.displayName).font(.headline)
+                        Spacer()
+                        Text(cookScoreLabel(result)).bold()
+                            .foregroundStyle(result.passed == true ? .green : .secondary)
+                    }
+                    Text(result.submitted == true ? "재료 · \(result.ingredient ?? "")" : "재료 미제출")
+                        .font(.title3.bold())
+                    Label(
+                        result.passed == true ? "통과" : "탈락",
+                        systemImage: result.passed == true
+                            ? "checkmark.circle.fill"
+                            : "xmark.circle.fill"
+                    )
+                    .font(.caption.bold())
+                    .foregroundStyle(result.passed == true ? .green : .red)
+                    if let reason = result.reason, !reason.isEmpty {
+                        Text(reason)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .padding(16)
                 .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
@@ -590,7 +702,8 @@ struct ResultsView: View {
     private var isPracticeRound: Bool {
         guard snapshot.state == .results else { return false }
         return snapshot.gameId == .balance && snapshot.balanceIsPractice == true ||
-            snapshot.gameId == .acting && snapshot.requiredSubmissionCount == 1
+            snapshot.gameId == .acting && snapshot.requiredSubmissionCount == 1 ||
+            snapshot.gameId == .cook && snapshot.requiredSubmissionCount == 1
     }
 
     private var isScoredBalancePractice: Bool {
@@ -600,6 +713,18 @@ struct ResultsView: View {
     private var isScoredActPractice: Bool {
         snapshot.gameId == .acting && snapshot.requiredSubmissionCount == 1 &&
             snapshot.roundOutcome == "SCORED"
+    }
+
+    private var isCookPracticeRound: Bool {
+        snapshot.gameId == .cook && snapshot.requiredSubmissionCount == 1
+    }
+
+    private func cookScoreLabel(_ result: GameResult) -> String {
+        let verdict = result.passed == true ? "통과" : "탈락"
+        if isCookPracticeRound { return "\(verdict) · 연습판 · 누적 0점" }
+        return result.passed == true
+            ? "\(verdict) · 누적 +\(result.stars)점"
+            : "\(verdict) · 0점"
     }
 
     private var actWinner: GameResult? {

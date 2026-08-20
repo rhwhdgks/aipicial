@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const [configText, models, lobby, browser, apiClient, sessionStore, actingView, balanceView, resultsView, cameraController, infoPlist] = await Promise.all([
+const [configText, models, lobby, browser, apiClient, sessionStore, actingView, balanceView, cookView, resultsView, cameraController, infoPlist] = await Promise.all([
   readFile(new URL("backend/wrangler.playtest.jsonc", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Core/Models/PrototypeModels.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Room/LobbyView.swift", root), "utf8"),
@@ -10,6 +10,7 @@ const [configText, models, lobby, browser, apiClient, sessionStore, actingView, 
   readFile(new URL("apps/ios/Aipicial/Core/Session/SessionStore.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Games/ActingGameView.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Games/BalanceGameView.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Features/Games/CookGameView.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Room/ResultsView.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Games/CameraController.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Resources/Info.plist", root), "utf8"),
@@ -90,6 +91,20 @@ const photoParityChecks = [
   [browser.includes("balance-options balance-answer-options"), "BROWSER_BAL_ANSWER_OPTIONS_MISSING"],
   [balanceView.includes("balanceAnswerOption(side: .a") && balanceView.includes("balanceAnswerOption(side: .b"), "IOS_BAL_ANSWER_OPTIONS_MISSING"],
   [browser.includes("<em>내 선택</em>") && balanceView.includes('Text("내 선택")'), "BAL_SELECTED_OPTION_MARKER_MISSING"],
+  [browser.includes("app.snapshot.gameId==='COOK'?20000:30000") && cookView.includes("20초 안에"), "COOK_ANSWER_DURATION_COPY_DRIFT"],
+  [cookView.includes("모든 재료가 도착해 자동 판정을 시작해요."), "IOS_COOK_AUTO_JUDGE_COPY_MISSING"],
+  [browser.includes("한 명씩 재료 판정 공개") && resultsView.includes("한 명씩 재료 판정 공개"), "COOK_RESULT_REVEAL_PARITY_MISSING"],
+  [models.includes("let ingredient: String?") && models.includes("let passed: Bool?") && models.includes("let reason: String?"), "IOS_COOK_RESULT_MODEL_MISSING"],
+  [!models.includes("cookMode") && !cookView.includes("PASS_ALL") && !resultsView.includes("PASS_ALL"), "IOS_COOK_HIDDEN_MODE_EXPOSED"],
+  [models.includes("let resultRevealStepMs: Int64?") && models.includes("let resultRevealTotalCount: Int?") && models.includes("let resultRevealComplete: Bool?"), "IOS_RESULT_REVEAL_AUTHORITY_MODEL_MISSING"],
+  [browser.includes("function pollResultRevealIfDue(s)") && browser.includes("pollResultRevealIfDue(app.snapshot)"), "BROWSER_RESULT_REVEAL_POLL_MISSING"],
+  [sessionStore.includes("func pollResultReveal(roundId: String) async") && resultsView.includes("await store.pollResultReveal(roundId: roundId)"), "IOS_RESULT_REVEAL_POLL_MISSING"],
+  [browser.includes("if(Number.isFinite(s.resultRevealStepMs))return (s.results||[]).slice()") && resultsView.includes("if snapshot.resultRevealStepMs != nil {\n            return snapshot.results"), "RESULT_REVEAL_SERVER_ORDER_DRIFT"],
+  [!browser.includes("if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return {phase:'done'"), "BROWSER_REDUCED_MOTION_SKIPS_REVEAL"],
+  [resultsView.includes("return !resultRevealComplete") && !resultsView.includes("return !reduceMotion && resultRevealIndex"), "IOS_REDUCED_MOTION_SKIPS_REVEAL"],
+  [resultsView.includes(".id(row.participantId)"), "IOS_ACT_RESULT_PHOTO_IDENTITY_MISSING"],
+  [resultsView.includes(".task(id: resultRevealCueTaskKey)") && resultsView.includes("snapshot.results.count") && resultsView.includes("snapshot.resultRevealComplete == true"), "IOS_RESULT_REVEAL_CUE_TASK_STALE"],
+  [resultsView.includes(".task(id: resultRevealPollTaskKey)") && resultsView.includes('"\\(snapshot.roundId ?? "none"):\\(snapshot.resultRevealAtMs ?? 0):\\(snapshot.resultRevealStepMs ?? 0)"'), "IOS_RESULT_REVEAL_POLL_TASK_DRIFT"],
 ];
 for (const [passed, error] of photoParityChecks) {
   if (!passed) throw new Error(error);
