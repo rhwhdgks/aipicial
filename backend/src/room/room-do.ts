@@ -5826,7 +5826,33 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (message === "PING") socket.send("PONG");
+    if (message === "PING") {
+      socket.send("PONG");
+      return;
+    }
+    if (typeof message !== "string" || !message.startsWith("ACT_CAPTURE_DIAG:")) return;
+    const event = message.slice("ACT_CAPTURE_DIAG:".length);
+    const allowedEvents = new Set([
+      "SCHEDULED",
+      "STARTED",
+      "WAIT_HIDDEN",
+      "WAIT_NO_STREAM",
+      "WAIT_BUSY",
+      "WAIT_NO_FRAME",
+      "MISSED_DEADLINE",
+      "BLOB_MISSED_DEADLINE",
+      "CAPTURE_FAILED",
+      "CAMERA_START_FAILED",
+      "PLAY_FAILED",
+    ]);
+    if (!allowedEvents.has(event)) return;
+    const game = this.prototypeGame();
+    console.info("prototype_act_capture_client", {
+      event,
+      state: game.state,
+      roundNumber: game.round_number,
+      cardId: game.prompt_id,
+    });
   }
 
   async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
