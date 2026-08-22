@@ -183,7 +183,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("친구끼리 바로 붙는 AI 게임");
     expect(html).toContain("찍고 우기면 AI가 순위를 냅니다.");
     expect(html).not.toContain("사진으로 연기하고, 말로 우겨요.");
-    expect(html).toContain("깨끗한 새 방 만들기");
+    expect(html).toContain("새 방 만들기");
+    expect(html).not.toContain("깨끗한 새 방 만들기");
     expect(html).toContain("친구들은 새 코드로 다시 들어와야 해요.");
     expect(html).toContain("api('/dev/api/rooms/'+previousCode+'/end'");
     expect(html).toContain("app.snapshot.participants.filter(function(p){return !p.left})");
@@ -286,7 +287,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("유효 선택자 전원의 AI 평균 점수");
     expect(html).toContain("var max=isBalance?100:isCook?30:40");
     expect(html).toContain("창의성 '+r.novelAngle");
-    expect(html).toContain("연습판은 누적 점수에 반영되지 않아요");
+    expect(html).toContain("1인 플레이는 누적 순위에 반영되지 않아요");
+    expect(html).not.toContain("혼자 테스트 중이에요");
+    expect(html).not.toContain("연습판");
     expect(html).toContain(
       "completedBalancePractice=balancePractice&&s.roundOutcome==='BAL_UNANIMOUS'",
     );
@@ -335,7 +338,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("function rhythmGameLayout()");
     expect(html).not.toContain("게임을 시작할 때 한 번 섞이고");
     expect(html).not.toContain("function rhythmFixedLayout()");
-    expect(html).toContain("1인 연습은 감점하지 않아요");
+    expect(html).toContain("1인 플레이는 감점하지 않아요");
     expect(html).not.toContain("AI 밸런스 재판");
     expect(html).not.toContain('<button class="game-card" data-game="SAL"');
     expect(html).not.toContain('<button class="game-card" data-game="LIAR"');
