@@ -44,7 +44,7 @@ function stableHash(value: string): number {
 /**
  * Per-submission private draw. The server-issued participant UUID supplies
  * entropy and the round ID makes each round fresh, while their stable pair
- * makes reconnects and retries resolve to the same 7:2:1 draw.
+ * makes reconnects and retries resolve to the same 6:2:2 draw.
  */
 export function selectPrototypeCookCriterion(input: {
   readonly roundId: string;
@@ -54,8 +54,8 @@ export function selectPrototypeCookCriterion(input: {
     throw new Error("PROTOTYPE_COOK_CRITERION_INPUT_INVALID");
   }
   const bucket = stableHash(`${input.roundId}\u0000${input.participantId}`) % 10;
-  if (bucket < 7) return "NORMAL";
-  return bucket < 9 ? "STRICT" : "LENIENT";
+  if (bucket < 6) return "NORMAL";
+  return bucket < 8 ? "STRICT" : "LENIENT";
 }
 
 function result(verdict: PrototypeCookVerdict, reason: string): PrototypeCookJudgment {

@@ -1,4 +1,4 @@
-/* Curated playtest deck approved in HELL_BALANCE_CARD_REVIEW_v0.1.md. */
+/* Curated playtest deck: reviewed originals plus App Store-screened additions. */
 
 export const HELL_BALANCE_CARDS = [
   {
@@ -72,6 +72,48 @@ export const HELL_BALANCE_CARDS = [
     optionB: "애인의 친구들이 전부 나를 싫어하는 연애하기",
   },
   {
+    id: "HB-R18",
+    version: 1,
+    primaryCategory: "ROMANCE_DYNAMICS",
+    optionA: "싸우면 10분 안에 사과하지만 같은 실수를 반복하는 애인",
+    optionB: "사과까지 3일 걸리지만 같은 실수는 두 번 안 하는 애인",
+  },
+  {
+    id: "HB-R19",
+    version: 1,
+    primaryCategory: "ROMANCE_DYNAMICS",
+    optionA: "대화와 설렘은 완벽하지만 소비 습관이 최악인 애인",
+    optionB: "소비 습관은 완벽하지만 함께 있으면 심심한 애인",
+  },
+  {
+    id: "HB-R20",
+    version: 1,
+    primaryCategory: "ROMANCE_DYNAMICS",
+    optionA: "상처를 주더라도 모든 생각을 솔직하게 말하는 애인",
+    optionB: "분위기를 지키려고 중요한 진실도 숨기는 애인",
+  },
+  {
+    id: "HB-R21",
+    version: 1,
+    primaryCategory: "ROMANCE_DYNAMICS",
+    optionA: "내 모든 취미를 함께하지만 혼자 있을 시간을 안 주는 애인",
+    optionB: "내 취미에는 관심 없지만 혼자 있을 시간을 완벽히 보장하는 애인",
+  },
+  {
+    id: "HB-R22",
+    version: 1,
+    primaryCategory: "ROMANCE_DYNAMICS",
+    optionA: "남들 앞에서는 무조건 내 편이지만 둘만 있으면 냉정한 애인",
+    optionB: "남들 앞에서는 중립이지만 둘만 있으면 무조건 위로하는 애인",
+  },
+  {
+    id: "HB-R23",
+    version: 1,
+    primaryCategory: "ROMANCE_DYNAMICS",
+    optionA: "매일 만나지만 데이트가 항상 똑같은 연애",
+    optionB: "한 달에 한 번 만나지만 매번 완벽한 데이트",
+  },
+  {
     id: "HB-S04",
     version: 2,
     primaryCategory: "ROMANCE_PAST",
@@ -98,6 +140,13 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "PRIVACY_REPUTATION",
     optionA: "부모님이 내 최악의 취중 음성메시지 듣기",
     optionB: "직장 상사가 내 최악의 연애 하소연 듣기",
+  },
+  {
+    id: "HB-P05",
+    version: 1,
+    primaryCategory: "PRIVACY_REPUTATION",
+    optionA: "내 비밀은 완벽하게 지키지만 절대 도움을 주지 않는 친구",
+    optionB: "언제나 도와주지만 내 고민을 자기 애인과 상의하는 친구",
   },
   {
     id: "HB-F01",
@@ -135,6 +184,62 @@ export const HELL_BALANCE_CARDS = [
     optionB: "돈을 즉시 돌려받고 절친과 영원히 손절하기",
   },
   {
+    id: "HB-F10",
+    version: 1,
+    primaryCategory: "MONEY_LOYALTY",
+    optionA: "모임마다 한 시간 늦지만 항상 전액 계산하는 친구",
+    optionB: "항상 정시에 오지만 10원 단위까지 더치페이하는 친구",
+  },
+  {
+    id: "HB-F11",
+    version: 1,
+    primaryCategory: "MONEY_LOYALTY",
+    optionA: "생일은 거창하게 챙기지만 힘들 때 연락이 안 되는 친구",
+    optionB: "생일은 매번 잊지만 힘들 때 가장 먼저 달려오는 친구",
+  },
+  {
+    id: "HB-F12",
+    version: 1,
+    primaryCategory: "MONEY_LOYALTY",
+    optionA: "매주 연락하지만 자기 이야기만 하는 친구",
+    optionB: "한 달에 한 번 연락하지만 내 이야기를 끝까지 듣는 친구",
+  },
+  {
+    id: "HB-F13",
+    version: 1,
+    primaryCategory: "MONEY_LOYALTY",
+    optionA: "10억을 받지만 내가 돈 받은 사실을 모두가 알기",
+    optionB: "아무도 모르게 3억 받기",
+  },
+  {
+    id: "HB-F14",
+    version: 1,
+    primaryCategory: "MONEY_LOYALTY",
+    optionA: "부모님 집에 무료로 살지만 매일 밤 10시 통금",
+    optionB: "월급 절반을 월세로 내고 완전한 자유 누리기",
+  },
+  {
+    id: "HB-F15",
+    version: 1,
+    primaryCategory: "WORK_RELATIONSHIPS",
+    optionA: "최저임금을 받으며 평생 꿈꾸던 일 하기",
+    optionB: "연봉 세 배를 받으며 아무 관심 없는 일 하기",
+  },
+  {
+    id: "HB-F16",
+    version: 1,
+    primaryCategory: "WORK_RELATIONSHIPS",
+    optionA: "주 4일 근무하지만 퇴근 후에도 계속 연락받기",
+    optionB: "주 5일 근무하지만 퇴근 순간 완전히 연락 끊기",
+  },
+  {
+    id: "HB-F17",
+    version: 1,
+    primaryCategory: "WORK_RELATIONSHIPS",
+    optionA: "실무는 서툴지만 나를 아끼고 성장시켜 주는 상사",
+    optionB: "실무는 뛰어나지만 매일 날카롭게 피드백하는 상사",
+  },
+  {
     id: "HB-X01",
     version: 1,
     primaryCategory: "PRIVACY_REPUTATION",
@@ -161,6 +266,34 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "ABSURD_SOCIAL",
     optionA: "중요한 대화마다 재채기가 멈추지 않기",
     optionB: "키스할 때마다 딸꾹질이 멈추지 않기",
+  },
+  {
+    id: "HB-X05",
+    version: 1,
+    primaryCategory: "ABSURD_SOCIAL",
+    optionA: "휴대폰 배터리가 항상 1%지만 절대 꺼지지 않기",
+    optionB: "항상 100%지만 하루 한 번 무작위로 30분 꺼지기",
+  },
+  {
+    id: "HB-X06",
+    version: 1,
+    primaryCategory: "ABSURD_SOCIAL",
+    optionA: "모든 음식이 최고로 맛있지만 썩은 것처럼 보이기",
+    optionB: "모든 음식이 최고급으로 보이지만 아무 맛도 안 나기",
+  },
+  {
+    id: "HB-X07",
+    version: 1,
+    primaryCategory: "ABSURD_SOCIAL",
+    optionA: "진심으로 하는 칭찬이 항상 비꼬는 말투로 들리기",
+    optionB: "비꼬는 말이 항상 진심 어린 칭찬처럼 들리기",
+  },
+  {
+    id: "HB-X08",
+    version: 1,
+    primaryCategory: "ABSURD_SOCIAL",
+    optionA: "거울 속에서는 항상 완벽하지만 사진은 전부 이상하게 나오기",
+    optionB: "사진은 항상 완벽하지만 거울 속 모습은 전부 이상하기",
   },
   {
     id: "HB-C04",

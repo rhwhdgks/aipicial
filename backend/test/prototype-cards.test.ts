@@ -14,7 +14,7 @@ describe("prototype card registry", () => {
   it("contains the frozen SAL deck and curated selfie ACT/Hell Balance decks", () => {
     expect(PROTOTYPE_SAL_CARDS).toHaveLength(100);
     expect(PROTOTYPE_ACT_CARDS).toHaveLength(30);
-    expect(PROTOTYPE_BAL_CARDS).toHaveLength(24);
+    expect(PROTOTYPE_BAL_CARDS).toHaveLength(43);
     expect(PROTOTYPE_RECENT_CARD_LIMIT).toBe(20);
 
     expect(PROTOTYPE_SAL_CARDS.map((card) => card.id)).toEqual(
@@ -23,9 +23,12 @@ describe("prototype card registry", () => {
     expect(PROTOTYPE_BAL_CARDS.map((card) => card.id)).toEqual(
       [
         "HB-R01", "HB-R02", "HB-R05", "HB-R06", "HB-R07", "HB-R08", "HB-R09",
-        "HB-R10", "HB-R16", "HB-R17", "HB-S04", "HB-S10", "HB-P01", "HB-P04",
-        "HB-F01", "HB-F02", "HB-F03", "HB-F08", "HB-F09", "HB-X01", "HB-X02",
-        "HB-X03", "HB-X04", "HB-C04",
+        "HB-R10", "HB-R16", "HB-R17", "HB-R18", "HB-R19", "HB-R20", "HB-R21",
+        "HB-R22", "HB-R23", "HB-S04", "HB-S10", "HB-P01", "HB-P04", "HB-P05",
+        "HB-F01", "HB-F02", "HB-F03", "HB-F08", "HB-F09", "HB-F10", "HB-F11",
+        "HB-F12", "HB-F13", "HB-F14", "HB-F15", "HB-F16", "HB-F17", "HB-X01",
+        "HB-X02", "HB-X03", "HB-X04", "HB-X05", "HB-X06", "HB-X07", "HB-X08",
+        "HB-C04",
       ],
     );
     expect(PROTOTYPE_ACT_CARDS.map((card) => card.id)).toEqual(
@@ -67,11 +70,11 @@ describe("prototype card registry", () => {
       }, {}),
     ).toEqual({
       ROMANCE_PAST: 5,
-      ROMANCE_DYNAMICS: 7,
-      PRIVACY_REPUTATION: 3,
-      MONEY_LOYALTY: 3,
-      WORK_RELATIONSHIPS: 2,
-      ABSURD_SOCIAL: 4,
+      ROMANCE_DYNAMICS: 13,
+      PRIVACY_REPUTATION: 4,
+      MONEY_LOYALTY: 8,
+      WORK_RELATIONSHIPS: 5,
+      ABSURD_SOCIAL: 8,
     });
     const selfieRewritePrompts = new Map<string, string>([
       ["ACT-009", "닫히는 문을 두 손으로 필사적으로 붙잡은 순간"],
@@ -120,6 +123,18 @@ describe("prototype card registry", () => {
       optionA: "완벽한 일정 대신 여행 내내 생중계되는 계획 여행",
       optionB: "휴대폰 없이 떠나지만 매일 행선지가 바뀌는 무계획 여행",
     });
+    expect(PROTOTYPE_BAL_CARDS.find((card) => card.id === "HB-P05")).toMatchObject({
+      optionB: "언제나 도와주지만 내 고민을 자기 애인과 상의하는 친구",
+    });
+    expect(PROTOTYPE_BAL_CARDS.find((card) => card.id === "HB-F17")).toMatchObject({
+      optionA: "실무는 서툴지만 나를 아끼고 성장시켜 주는 상사",
+      optionB: "실무는 뛰어나지만 매일 날카롭게 피드백하는 상사",
+    });
+    expect(
+      PROTOTYPE_BAL_CARDS.some((card) =>
+        card.optionA.includes("들러리") || card.optionB.includes("들러리")
+      ),
+    ).toBe(false);
   });
 
   it("excludes recent cards and uses rejection sampling without modulo bias", () => {

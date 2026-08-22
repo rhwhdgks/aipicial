@@ -7,15 +7,22 @@ import {
 } from "../src/prototype/cook-cards";
 
 describe("prototype cook card registry", () => {
-  it("contains the fixed 50-card food-name-only deck", () => {
-    expect(PROTOTYPE_COOK_CARDS).toHaveLength(50);
+  it("contains the curated 40-card food-name-only deck with stable IDs", () => {
+    expect(PROTOTYPE_COOK_CARDS).toHaveLength(40);
     expect(PROTOTYPE_COOK_RECENT_CARD_LIMIT).toBe(20);
     expect(PROTOTYPE_COOK_CARDS.map((card) => card.id)).toEqual(
-      Array.from({ length: 50 }, (_, index) =>
-        `COOK-${String(index + 1).padStart(3, "0")}`
-      ),
+      [
+        "COOK-004", "COOK-005", "COOK-008", "COOK-009", "COOK-013",
+        "COOK-015", "COOK-016", "COOK-017", "COOK-018", "COOK-019",
+        "COOK-020", "COOK-023", "COOK-024", "COOK-027", "COOK-029",
+        "COOK-030", "COOK-031", "COOK-035", "COOK-036", "COOK-038",
+        "COOK-041", "COOK-042", "COOK-043", "COOK-044", "COOK-045",
+        "COOK-046", "COOK-047", "COOK-048", "COOK-049", "COOK-050",
+        "COOK-051", "COOK-052", "COOK-053", "COOK-054", "COOK-055",
+        "COOK-056", "COOK-057", "COOK-058", "COOK-059", "COOK-060",
+      ],
     );
-    expect(new Set(PROTOTYPE_COOK_CARDS.map((card) => card.foodName)).size).toBe(50);
+    expect(new Set(PROTOTYPE_COOK_CARDS.map((card) => card.foodName)).size).toBe(40);
     for (const card of PROTOTYPE_COOK_CARDS) {
       expect(card).toEqual({
         id: card.id,
@@ -26,29 +33,33 @@ describe("prototype cook card registry", () => {
     }
   });
 
-  it("keeps COOK-025 through COOK-040 in the requested Korean bar-food order", () => {
-    expect(PROTOTYPE_COOK_CARDS.slice(24, 40).map((card) => card.foodName)).toEqual([
-      "치킨",
-      "닭발",
+  it("keeps twenty familiar but less automatic-answer dishes", () => {
+    expect(PROTOTYPE_COOK_CARDS.slice(0, 20).map((card) => card.foodName)).toEqual([
+      "부대찌개",
+      "제육볶음",
+      "닭갈비",
+      "비빔밥",
+      "잡채",
+      "카레라이스",
+      "돈가스",
+      "칼국수",
+      "잔치국수",
+      "냉면",
+      "삼계탕",
+      "감자탕",
+      "파전",
       "골뱅이무침",
-      "두부김치",
       "오돌뼈볶음",
       "닭똥집볶음",
       "소시지야채볶음",
-      "콘치즈",
-      "먹태구이",
-      "오징어볶음",
       "순대볶음",
       "곱창볶음",
-      "어묵탕",
       "알탕",
-      "조개탕",
-      "김치전",
     ]);
   });
 
-  it("mixes ten difficult but real dishes into exactly one fifth of the deck", () => {
-    expect(PROTOTYPE_COOK_CARDS.slice(40).map((card) => card.foodName)).toEqual([
+  it("keeps ten difficult but real dishes as one quarter of the deck", () => {
+    expect(PROTOTYPE_COOK_CARDS.slice(20, 30).map((card) => card.foodName)).toEqual([
       "어복쟁반",
       "신선로",
       "부야베스",
@@ -60,6 +71,33 @@ describe("prototype cook card registry", () => {
       "푸팟퐁커리",
       "터덕컨",
     ]);
+  });
+
+  it("adds ten recognizable medium-difficulty dishes for the drinking-game base", () => {
+    expect(PROTOTYPE_COOK_CARDS.slice(30).map((card) => card.foodName)).toEqual([
+      "마라탕",
+      "감바스",
+      "라자냐",
+      "타코",
+      "팟타이",
+      "월남쌈",
+      "깐풍기",
+      "동파육",
+      "오코노미야키",
+      "나시고렝",
+    ]);
+  });
+
+  it("does not serve the twenty retired automatic-answer foods", () => {
+    const foodNames = new Set(PROTOTYPE_COOK_CARDS.map((card) => card.foodName));
+    for (const retired of [
+      "김치찌개", "된장찌개", "순두부찌개", "소불고기", "닭볶음탕",
+      "김밥", "떡볶이", "라면", "볶음밥", "미역국", "계란말이",
+      "치킨", "닭발", "두부김치", "콘치즈", "먹태구이",
+      "오징어볶음", "어묵탕", "조개탕", "김치전",
+    ]) {
+      expect(foodNames.has(retired)).toBe(false);
+    }
   });
 
   it("excludes recent foods and falls back to the whole deck only after exhaustion", () => {
