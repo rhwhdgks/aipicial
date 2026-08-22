@@ -326,14 +326,20 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain('"responseJsonSchema"');
     expect(requestBody).not.toContain("attractiveness score");
     expect(requestBody).not.toContain("Most casual photos belong here");
-    expect(requestBody).toContain("Score the three criteria independently from visible evidence");
-    expect(requestBody).toContain("Do not default to 60, a band midpoint, or multiples of five");
-    expect(requestBody).toContain("Do not choose a target total first");
+    expect(requestBody).toContain("Choose the three criterion scores independently");
+    expect(requestBody).toContain("Never default to 60, a band midpoint, or a multiple of five");
+    expect(requestBody).toContain("Do not choose a target total and reverse-engineer");
     expect(requestBody).toContain("90..100: exceptional and very rare");
-    expect(requestBody).toContain("brutally candid AI judge with dry, mischievous malice");
-    expect(requestBody).toContain("Roast only the acting attempt, never the person");
-    expect(requestBody).toContain("Never mention or rely on clothing, hats, uniforms, costumes");
-    expect(requestBody).toContain("say which permitted cue is missing or neutral");
+    expect(requestBody).toContain("Never refer to the submitted image as a photograph");
+    expect(requestBody).toContain("카메라, 렌즈, 셔터, 셀카, 증명사진");
+    expect(requestBody).toContain("Ordinary non-private text, captions, brand names");
+    expect(requestBody).toContain("Every ALLOW feedback must contain exactly one short dry punchline");
+    expect(requestBody).toContain("당첨금 수령 대신 무념무상의 경지에 도달했다");
+    expect(requestBody).toContain("Direct every judgment at the acting, expression, or scene");
+    expect(requestBody).toContain("Return exactly one result for every supplied participantId");
+    expect(requestBody).not.toContain("every supplied candidateId");
+    expect(requestBody).toContain("If safetyFlag is BLOCK");
+    expect(requestBody).toContain("Clothing, props, objects, text, background");
     const generationConfig = (JSON.parse(requestBody) as any).generationConfig;
     const schema = generationConfig.responseJsonSchema;
     const scoreSchema = schema.properties.scores.items;
@@ -374,11 +380,11 @@ describe("prototype Gemini judge adapter", () => {
               scores: [
                 {
                   participantId: "actor-2",
-                  topicClear: 0,
-                  expression: 0,
-                  creativeFun: 0,
-                  observation: "",
-                  feedback: "",
+                  topicClear: 51,
+                  expression: 32,
+                  creativeFun: 9,
+                  observation: "전화번호가 적힌 종이가 보입니다.",
+                  feedback: "차단된 내용을 자세히 설명합니다.",
                   safetyFlag: "BLOCK",
                 },
                 {
@@ -400,11 +406,20 @@ describe("prototype Gemini judge adapter", () => {
     expect(attempts).toBe(1);
     expect(scores.map((score) => score.participantId)).toEqual(["actor-1", "actor-2"]);
     expect(scores.map((score) => score.safetyFlag)).toEqual(["ALLOW", "BLOCK"]);
+    expect(scores[1]).toMatchObject({
+      topicClear: 0,
+      expression: 0,
+      creativeFun: 0,
+      feedback: "안전 기준상 판정 가능한 단일 인물 상반신 연기 단서가 확인되지 않았다. 이 제출은 연기 점수 없이 판정에서 제외된다.",
+    });
     const request = JSON.parse(requestBody) as any;
     const imageParts = request.contents[0].parts.filter((part: any) => part.inlineData);
     expect(imageParts).toHaveLength(2);
     expect(request.systemInstruction.parts[0].text).toContain(
-      "Judge every candidate independently",
+      "Evaluate every participant independently",
+    );
+    expect(request.contents[0].parts[0].text).toContain(
+      "Each participant label applies only to the image immediately after it",
     );
     expect(request.generationConfig.maxOutputTokens).toBe(1_024);
     expect(request.generationConfig.mediaResolution).toBe("MEDIA_RESOLUTION_MEDIUM");
@@ -461,7 +476,7 @@ describe("prototype Gemini judge adapter", () => {
       expression: 5,
       creativeFun: 2,
       evidenceTag: "TOPIC_CLEAR",
-    })).toBe("사진은 도착했는데 주제는 오는 길에 길을 잃었습니다.");
+    })).toBe("연기 단서는 도착했는데 주제는 오는 길에 길을 잃었습니다.");
     expect(prototypeActFeedback({
       topicClear: 53,
       expression: 34,
@@ -561,6 +576,68 @@ describe("prototype Gemini judge adapter", () => {
       creativeFun: 8,
       variantKey: fallbackVariantKey,
     }));
+  });
+
+  it("keeps harmless ACT prose while replacing participant-directed prose", async () => {
+    const cases = [
+      {
+        key: "capture-meta",
+        feedback: "이 연기는 카메라 앞 증명사진처럼 주제와 멀리 서 있습니다.",
+        shouldFallback: false,
+      },
+      {
+        key: "topic-capture-event",
+        feedback: "단체 촬영 직전의 긴박한 순간이라기엔 평온이 너무 먼저 도착했습니다.",
+        shouldFallback: false,
+      },
+      {
+        key: "participant-target",
+        feedback: "너는 연기 감각이 부족해서 이 장면을 놓쳤습니다.",
+        shouldFallback: true,
+      },
+      {
+        key: "safe-intensity",
+        feedback: "이 연기는 긴장이 너무 약해 장면보다 평온함이 먼저 읽힙니다.",
+        shouldFallback: false,
+      },
+    ] as const;
+
+    for (const testCase of cases) {
+      const fallbackVariantKey = `feedback-filter:${testCase.key}`;
+      const observation = "입꼬리는 올라갔지만 눈썹과 어깨는 움직이지 않았습니다.";
+      const result = await judgeActPhotoWithGemini({
+        apiKey: "test-only-api-key-value",
+        model: PROTOTYPE_GEMINI_MODEL,
+        participantId: "actor-1",
+        prompt: "목 뒤에 얼음이 닿은 순간",
+        jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+        fallbackVariantKey,
+        fetcher: async () => Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({
+              scores: [{
+                participantId: "actor-1",
+                topicClear: 24,
+                expression: 14,
+                creativeFun: 3,
+                observation,
+                feedback: testCase.feedback,
+                safetyFlag: "ALLOW",
+              }],
+            }) }] },
+          }],
+        }),
+      });
+      expect(result.feedback).toBe(testCase.shouldFallback
+        ? prototypeActFeedback({
+          topicClear: 24,
+          expression: 14,
+          creativeFun: 3,
+          variantKey: fallbackVariantKey,
+        })
+        : `${observation} ${testCase.feedback}`);
+    }
   });
 
   it("falls back only for broken or plainly unsafe free feedback", async () => {

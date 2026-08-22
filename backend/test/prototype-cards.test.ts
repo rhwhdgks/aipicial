@@ -13,7 +13,7 @@ import {
 describe("prototype card registry", () => {
   it("contains the frozen SAL deck and curated selfie ACT/Hell Balance decks", () => {
     expect(PROTOTYPE_SAL_CARDS).toHaveLength(100);
-    expect(PROTOTYPE_ACT_CARDS).toHaveLength(30);
+    expect(PROTOTYPE_ACT_CARDS).toHaveLength(37);
     expect(PROTOTYPE_BAL_CARDS).toHaveLength(43);
     expect(PROTOTYPE_RECENT_CARD_LIMIT).toBe(20);
 
@@ -34,10 +34,12 @@ describe("prototype card registry", () => {
     expect(PROTOTYPE_ACT_CARDS.map((card) => card.id)).toEqual(
       [
         "ACT-001", "ACT-002", "ACT-003", "ACT-004", "ACT-005", "ACT-006",
-        "ACT-007", "ACT-009", "ACT-010", "ACT-011", "ACT-013", "ACT-015",
-        "ACT-016", "ACT-017", "ACT-018", "ACT-019", "ACT-020", "ACT-022",
-        "ACT-023", "ACT-025", "ACT-027", "ACT-028", "ACT-029", "ACT-030",
-        "ACT-031", "ACT-034", "ACT-035", "ACT-036", "ACT-039", "ACT-040",
+        "ACT-007", "ACT-010", "ACT-011", "ACT-013", "ACT-015", "ACT-016",
+        "ACT-018", "ACT-019", "ACT-020", "ACT-022", "ACT-023", "ACT-025",
+        "ACT-027", "ACT-029", "ACT-030", "ACT-031", "ACT-034", "ACT-035",
+        "ACT-036", "ACT-039", "ACT-041", "ACT-042", "ACT-043", "ACT-044",
+        "ACT-045", "ACT-046", "ACT-047", "ACT-048", "ACT-049", "ACT-050",
+        "ACT-051",
       ],
     );
     expect(
@@ -46,16 +48,17 @@ describe("prototype card registry", () => {
         return counts;
       }, {}),
     ).toEqual({
-      SURPRISE_PANIC: 5,
-      PHYSICAL_REACTION: 4,
-      SOCIAL_AWKWARD: 5,
-      HIDDEN_EMOTION: 6,
-      ACTION_POSE: 5,
-      EMOTION_REVEAL: 5,
+      SURPRISE_PANIC: 7,
+      PHYSICAL_REACTION: 5,
+      SOCIAL_AWKWARD: 7,
+      HIDDEN_EMOTION: 8,
+      ACTION_POSE: 3,
+      EMOTION_REVEAL: 7,
     });
     for (const removedId of [
-      "ACT-008", "ACT-012", "ACT-014", "ACT-021", "ACT-024",
-      "ACT-026", "ACT-032", "ACT-033", "ACT-037", "ACT-038",
+      "ACT-008", "ACT-009", "ACT-012", "ACT-014", "ACT-017",
+      "ACT-021", "ACT-024", "ACT-026", "ACT-028", "ACT-032",
+      "ACT-033", "ACT-037", "ACT-038", "ACT-040",
     ]) {
       expect(PROTOTYPE_ACT_CARDS.some((card) => card.id === removedId)).toBe(false);
     }
@@ -77,25 +80,40 @@ describe("prototype card registry", () => {
       ABSURD_SOCIAL: 8,
     });
     const selfieRewritePrompts = new Map<string, string>([
-      ["ACT-009", "닫히는 문을 두 손으로 필사적으로 붙잡은 순간"],
       ["ACT-015", "앞을 보다가 어깨 너머로 급히 뒤를 돌아본 순간"],
-      ["ACT-017", "계산 직전 지갑이 없다는 걸 알고 두 손을 들어 보인 순간"],
       ["ACT-018", "가격을 보고 뻗었던 손을 슬쩍 거두는 순간"],
       ["ACT-019", "강풍에 눈을 찡그리고 한 손으로 얼굴을 가린 순간"],
       ["ACT-023", "신나게 어깨춤을 추다 누군가와 눈이 마주친 순간"],
-      ["ACT-028", "얼굴 쪽으로 날아온 무언가를 두 손으로 막으려는 순간"],
       ["ACT-039", "넘어진 직후 옷을 털며 아무렇지 않은 표정을 짓는 순간"],
-      ["ACT-040", "멀리 있는 친구를 발견해 두 팔을 크게 흔드는 순간"],
     ] as const);
-    expect(selfieRewritePrompts.size).toBe(9);
+    expect(selfieRewritePrompts.size).toBe(5);
     for (const card of PROTOTYPE_ACT_CARDS) {
       const prompt = selfieRewritePrompts.get(card.id);
       if (prompt === undefined) continue;
       expect(card.prompt).toBe(prompt);
       expect(card.version).toBe(
-        ["ACT-039", "ACT-040"].includes(card.id) ? 2 : 3,
+        card.id === "ACT-039" ? 2 : 3,
       );
     }
+    expect(
+      PROTOTYPE_ACT_CARDS.every((card) => !/(두\s*손|두\s*팔|양손|양팔)/u.test(card.prompt)),
+    ).toBe(true);
+    expect(
+      PROTOTYPE_ACT_CARDS.filter((card) => /^ACT-0(?:4[1-9]|5[01])$/u.test(card.id))
+        .map(({ id, prompt }) => [id, prompt]),
+    ).toEqual([
+      ["ACT-041", "한 사람에게 보낼 말을 단체 채팅방에 올린 걸 확인한 순간"],
+      ["ACT-042", "선물을 열었는데 취향과 정반대지만 준 사람이 반응을 기다리는 순간"],
+      ["ACT-043", "발가락을 세게 찧었지만 소리를 내면 안 돼서 참는 순간"],
+      ["ACT-044", "모두가 웃는 농담을 혼자 이해하지 못했지만 따라 웃는 순간"],
+      ["ACT-045", "우연히 들린 대화에서 갑자기 내 이름이 나온 순간"],
+      ["ACT-046", "비밀번호를 마지막 기회까지 틀린 순간"],
+      ["ACT-047", "좋아하는 사람이 갑자기 바로 옆자리에 앉은 순간"],
+      ["ACT-048", "준비한 발표 파일이 첫 화면부터 완전히 다른 파일임을 알아챈 순간"],
+      ["ACT-049", "코앞에 앉은 모기를 놓치지 않으려고 노려보는 순간"],
+      ["ACT-050", "아무것도 하지 않았는데 모두가 나를 범인으로 지목한 순간"],
+      ["ACT-051", "결정적인 말을 하다가 목소리가 갈라진 순간"],
+    ]);
     const revisedBalanceCardIds = new Set(["HB-S04", "HB-F01", "HB-C04"]);
     expect(
       PROTOTYPE_BAL_CARDS.every((card) =>
