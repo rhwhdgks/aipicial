@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  PROTOTYPE_ACT_MEDIA_RESOLUTION,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
   generateBalanceOpponentWithGemini,
@@ -339,6 +340,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(scoreSchema.properties.observation.type).toBe("string");
     expect(scoreSchema.properties.feedback.type).toBe("string");
     expect(generationConfig.maxOutputTokens).toBe(512);
+    expect(generationConfig.mediaResolution).toBe(PROTOTYPE_ACT_MEDIA_RESOLUTION);
   });
 
   it("sends multiple ACT photos in one request and restores independent candidate order", async () => {
@@ -403,6 +405,7 @@ describe("prototype Gemini judge adapter", () => {
       "Judge every candidate independently",
     );
     expect(request.generationConfig.maxOutputTokens).toBe(1_024);
+    expect(request.generationConfig.mediaResolution).toBe("MEDIA_RESOLUTION_MEDIUM");
     expect(request.generationConfig.responseJsonSchema.properties.scores).toMatchObject({
       minItems: 2,
       maxItems: 2,

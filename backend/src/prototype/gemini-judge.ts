@@ -1,4 +1,5 @@
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
+export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
 
 export interface PrototypeJudgeCandidate {
   readonly participantId: string;
@@ -981,6 +982,7 @@ async function judgeActPhotosOnce(
           generationConfig: {
             maxOutputTokens: Math.min(4_096, 512 * input.photos.length),
             thinkingConfig: { thinkingLevel: "minimal" },
+            mediaResolution: PROTOTYPE_ACT_MEDIA_RESOLUTION,
             responseMimeType: "application/json",
             responseJsonSchema: responseSchema,
           },
