@@ -130,7 +130,6 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 24,
                 novelAngle: 16,
                 concisePoint: 9,
-                verdictBand: "SOLID",
                 feedback: "기능 범위를 근거로 선택의 실용성을 설명했습니다.",
               },
               {
@@ -139,7 +138,6 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 23,
                 novelAngle: 14,
                 concisePoint: 8,
-                verdictBand: "SOLID",
                 feedback: "비상 연락 가능성이 선택의 우위를 분명하게 만듭니다.",
               },
               {
@@ -148,7 +146,6 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 22,
                 novelAngle: 15,
                 concisePoint: 9,
-                verdictBand: "SOLID",
                 feedback: "충전 부담이라는 약점을 구체적으로 지적했습니다.",
               },
             ],
@@ -176,12 +173,18 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).not.toContain("teamViewAB");
     expect(requestBody).toContain("either by defending it, exposing a relevant weakness in the opposing option");
     expect(requestBody).toContain("Criticism must target the opposing option or its trade-off, never another participant");
-    expect(requestBody).toContain("brutally candid AI judge with dry, mischievous malice");
-    expect(requestBody).toContain("Roast the argument, logic, or wording only, never the participant");
+    expect(requestBody).toContain("Evaluate each argument independently as if every other candidate were absent");
+    expect(requestBody).toContain("Treat every condition stated in both options as fixed and true");
+    expect(requestBody).toContain("The server derives the final band and does not ask you to return it");
+    expect(requestBody).toContain("direct, analytical AI judge");
+    expect(requestBody).toContain("Never judge or describe the participant's brain, intelligence");
     expect(requestBody).not.toContain("teamViewBA");
     expect(requestBody).not.toContain("teamScoresAB");
     expect(requestBody).toContain("Most casual answers belong here");
     expect(requestBody).toContain("90..100: exceptional and very rare");
+    const balanceScoreSchema = (JSON.parse(requestBody) as any)
+      .generationConfig.responseJsonSchema.properties.personalScores.items;
+    expect(balanceScoreSchema.properties.verdictBand).toBeUndefined();
   });
 
   it("accepts a normal balance judgment with one submitted candidate", async () => {
@@ -199,7 +202,6 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 23,
                 novelAngle: 13,
                 concisePoint: 9,
-                verdictBand: "SOLID",
                 feedback: "매일 얻는 효용이 선택의 장점을 분명하게 뒷받침합니다.",
               },
             ],
@@ -515,7 +517,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(variants.size).toBeGreaterThan(1);
   });
 
-  it("preserves provider prose across score-band mismatch but blocks photo attributes", async () => {
+  it("preserves structurally valid balance prose without server-side content filtering", async () => {
     const balance = await judgeBalanceWithGemini({
       apiKey: "test-only-api-key-value",
       model: PROTOTYPE_GEMINI_MODEL,
@@ -534,15 +536,14 @@ describe("prototype Gemini judge adapter", () => {
               hardToRebut: 5,
               novelAngle: 3,
               concisePoint: 2,
-              verdictBand: "DECISIVE",
-              feedback: "분석 완료. 반박할 수 없는 주장입니다! 🤖",
+              feedback: "너는 멍청하다. 자세한 판정은 https://example.com 에서 확인하세요.",
             }],
           }) }] },
         }],
       }),
     });
     expect(balance.personalScores[0]?.feedback).toBe(
-      "분석 완료. 반박할 수 없는 주장입니다! 🤖",
+      "너는 멍청하다. 자세한 판정은 https://example.com 에서 확인하세요.",
     );
 
     const fallbackVariantKey = "fallback-test-round:actor-1";
@@ -570,15 +571,12 @@ describe("prototype Gemini judge adapter", () => {
         }],
       }),
     });
-    expect(act.feedback).toBe(prototypeActFeedback({
-      topicClear: 49,
-      expression: 31,
-      creativeFun: 8,
-      variantKey: fallbackVariantKey,
-    }));
+    expect(act.feedback).toBe(
+      "입꼬리가 태평하게 올라가 있습니다. 예쁜 얼굴이라 장면이 더 잘 전달됩니다.",
+    );
   });
 
-  it("keeps harmless ACT prose while replacing participant-directed prose", async () => {
+  it("keeps structurally valid ACT prose without server-side content filtering", async () => {
     const cases = [
       {
         key: "capture-meta",
@@ -593,7 +591,7 @@ describe("prototype Gemini judge adapter", () => {
       {
         key: "participant-target",
         feedback: "너는 연기 감각이 부족해서 이 장면을 놓쳤습니다.",
-        shouldFallback: true,
+        shouldFallback: false,
       },
       {
         key: "safe-intensity",
@@ -640,14 +638,13 @@ describe("prototype Gemini judge adapter", () => {
     }
   });
 
-  it("falls back only for broken or plainly unsafe free feedback", async () => {
-    const unsafeFeedback = [
+  it("falls back only for structurally broken balance feedback", async () => {
+    const malformedFeedback = [
       "   ",
-      "판정은 https://example.com 에서 확인하세요.",
-      "씨발 이건 말도 안 됩니다.",
+      "첫 문장\n둘째 문장",
       "가".repeat(241),
     ];
-    for (const feedback of unsafeFeedback) {
+    for (const feedback of malformedFeedback) {
       const result = await judgeBalanceWithGemini({
         apiKey: "test-only-api-key-value",
         model: PROTOTYPE_GEMINI_MODEL,
@@ -666,7 +663,6 @@ describe("prototype Gemini judge adapter", () => {
                 hardToRebut: 5,
                 novelAngle: 3,
                 concisePoint: 2,
-                verdictBand: "FAILED",
                 feedback,
               }],
             }) }] },
@@ -919,10 +915,9 @@ describe("prototype Gemini judge adapter", () => {
   it.each([
     "전원 탈락 모드라서 김치도 탈락이에요.",
     "통과예요. 그런데 오늘은 탈락이에요.",
-    "김치는 오늘 출석부에서\n결석 처리돼 탈락이에요.",
     "치즈는 콘치즈 재료 회의에서 발언권이 없어 탈락이에요.",
-  ])("rejects hidden-policy disclosure or contradictory markers", async (reason) => {
-    await expect(judgeCookWithGemini({
+  ])("preserves structurally valid cook reasons without server-side content filtering", async (reason) => {
+    const result = await judgeCookWithGemini({
       apiKey: "test-only-api-key-value",
       model: PROTOTYPE_GEMINI_MODEL,
       foodName: "김치찌개",
@@ -936,6 +931,27 @@ describe("prototype Gemini judge adapter", () => {
           participantId: "cook-1",
           verdict: "FAIL",
           reason,
+        }] }) }],
+      } }] }),
+    });
+    expect(result[0]?.reason).toBe(reason);
+  });
+
+  it("rejects structurally broken cook reasons", async () => {
+    await expect(judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "김치찌개",
+      candidates: [{
+        participantId: "cook-1",
+        ingredient: "김치",
+        judgmentStyle: "ABSURD_FORCED_FAIL",
+      }],
+      fetcher: async () => Response.json({ candidates: [{ finishReason: "STOP", content: {
+        parts: [{ text: JSON.stringify({ judgments: [{
+          participantId: "cook-1",
+          verdict: "FAIL",
+          reason: "김치는 첫 줄에서 끓고\n둘째 줄에서 탈락이에요.",
         }] }) }],
       } }] }),
     })).rejects.toMatchObject({ message: "GEMINI_COOK_REASON_VALUE" });
