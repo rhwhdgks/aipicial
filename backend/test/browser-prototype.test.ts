@@ -180,7 +180,7 @@ describe("browser multiplayer prototype", () => {
     expect(() => new Function(embeddedScript!)).not.toThrow();
     expect(html).toContain("브라우저 프로토타입");
     expect(html).toContain("오늘,");
-    expect(html).toContain("술자리 판정 시작");
+    expect(html).toContain("친구끼리 바로 붙는 AI 게임");
     expect(html).toContain("찍고 우기면 AI가 순위를 냅니다.");
     expect(html).not.toContain("사진으로 연기하고, 말로 우겨요.");
     expect(html).toContain("깨끗한 새 방 만들기");
@@ -253,13 +253,16 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("전·후면 전환");
     expect(html).not.toContain("사진 보관함에서 선택");
     expect(html).toContain("facingMode:{ideal:'user'}");
-    expect(html).toContain("사진 처리 자세히");
+    expect(html).toContain("전송·삭제 자세히");
     expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
     expect(html).toContain('.feedback{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center');
     expect(html).toContain('font-size:var(--text-sm);font-weight:650');
     expect(html).toContain('.feedback:before{content:"AI 평가"');
-    expect(html).toContain('.scoreline{display:flex;align-items:center');
-    expect(html).toContain('min-height:28px');
+    expect(html).toContain('.scoreline{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))');
+    expect(html).toContain('.chip{display:flex;align-items:center;min-height:44px');
+    expect(html).toContain('function roundStatus(label,done,total,completeLabel,pendingLabel)');
+    expect(html).toContain('<details class="roster-details"><summary>참가자 현황</summary>');
+    expect(html).toContain('<summary>누적 순위 보기</summary>');
     expect(html).not.toContain("카메라 영상은 기기 안에서만 미리 봅니다");
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain("s.state==='PREPARING'");
