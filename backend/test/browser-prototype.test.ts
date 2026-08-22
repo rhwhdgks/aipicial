@@ -197,6 +197,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("if(app.hasConnectedOnce)scheduleReconnectNotice();else setConnection('connecting')");
     expect(html).toContain("socket.onerror=function(){scheduleReconnectNotice()}");
     expect(html).toContain("찍고 바로 보내기");
+    expect(html).toContain("자동 촬영까지");
+    expect(html).toContain("captureCountdownValue");
     expect(html).toContain("사진 안전 판정 제외");
     expect(html).toContain("VOID_PHOTO_SAFETY_BLOCK");
     expect(html).toContain("촬영하면 미리보기 없이 바로 전송돼요.");
@@ -206,6 +208,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("accepted.myPhotoConsentAccepted===true&&!app.cameraStream)await startCamera(el('startCamera'))");
     expect(html).toContain("facingMode:{ideal:'user'}");
     expect(html).toContain("function maybeAutoStartActCamera()");
+    expect(html).toContain("function cameraStreamLive()");
+    expect(html).toContain("autoCaptureGrace=s.gameId==='ACT'");
     expect(html).toContain("app.autoCameraStartKey=key;startCamera(el('startCamera'))");
     expect(html).toContain("bindActions();maybeAutoStartActCamera()");
     expect(html).toContain("autoCaptureWaiting=app.snapshot.gameId==='ACT'");
