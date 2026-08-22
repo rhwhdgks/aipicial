@@ -256,9 +256,13 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("facingMode:{ideal:'user'}");
     expect(html).toContain("전송·삭제 자세히");
     expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
-    expect(html).toContain('.feedback{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center');
-    expect(html).toContain('font-size:var(--text-sm);font-weight:650');
+    expect(html).toContain('.feedback{display:grid;grid-template-columns:1fr;align-items:start');
+    expect(html).toContain('font-size:var(--text-base);font-weight:650');
     expect(html).toContain('.feedback:before{content:"AI 평가"');
+    expect(html).toContain('.timer:before{content:"남은 시간"');
+    expect(html).toContain('class="panel play-panel"');
+    expect(html).toContain('class="status-count"');
+    expect(html).toContain('내 선택 · 잠금 완료');
     expect(html).toContain('.scoreline{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))');
     expect(html).toContain('.chip{display:flex;align-items:center;min-height:44px');
     expect(html).toContain('function roundStatus(label,done,total,completeLabel,pendingLabel)');
