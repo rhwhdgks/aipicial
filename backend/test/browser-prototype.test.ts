@@ -204,7 +204,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("촬영하면 미리보기 없이 바로 전송돼요.");
     expect(html).toContain("render();await uploadPhoto(button)");
     expect(html).toContain("app.snapshot.gameId==='ACT'&&remaining===0");
-    expect(html).toContain("app.autoCaptureKey=autoCaptureKey;captureCameraPhoto(el('takePhoto'),true)");
+    expect(html).toContain("function scheduleActAutoCapture()");
+    expect(html).toContain("attemptActAutoCapture(key,roundId)");
+    expect(html).toContain("captureCameraPhoto(el('takePhoto'),true,video)");
+    expect(html).toContain("cameraPreview.play().then(scheduleActAutoCapture)");
     expect(html).toContain("accepted.myPhotoConsentAccepted===true&&!app.cameraStream)await startCamera(el('startCamera'))");
     expect(html).toContain("facingMode:{ideal:'user'}");
     expect(html).toContain("function maybeAutoStartActCamera()");
