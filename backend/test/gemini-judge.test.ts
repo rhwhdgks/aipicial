@@ -177,6 +177,9 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("Treat every condition stated in both options as fixed and true");
     expect(requestBody).toContain("The server derives the final band and does not ask you to return it");
     expect(requestBody).toContain("direct, analytical AI judge");
+    expect(requestBody).toContain("measures creativity within the argument");
+    expect(requestBody).toContain("Random jokes, shock value, and unrelated absurdity are not creativity");
+    expect(requestBody).toContain("identify the exact analogy, example, causal link, or reframing");
     expect(requestBody).toContain("Never judge or describe the participant's brain, intelligence");
     expect(requestBody).not.toContain("teamViewBA");
     expect(requestBody).not.toContain("teamScoresAB");

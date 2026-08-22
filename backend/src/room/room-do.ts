@@ -3034,7 +3034,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     const gameBeforeValidation = this.prototypeGame();
     const maximumLength = gameBeforeValidation.game_id === "BAL"
-      ? 60
+      ? 100
       : gameBeforeValidation.game_id === "COOK" ? 30 : 40;
     const answer = gameBeforeValidation.game_id === "COOK"
       ? normalizePrototypeCookIngredient(input.answer)

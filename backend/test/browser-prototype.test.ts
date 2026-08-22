@@ -270,6 +270,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("AI의 주장을 반박하세요");
     expect(html).not.toContain("AI 반론전");
     expect(html).toContain("유효 선택자 전원의 AI 평균 점수");
+    expect(html).toContain("var max=isBalance?100:isCook?30:40");
+    expect(html).toContain("창의성 '+r.novelAngle");
     expect(html).toContain("연습판은 누적 점수에 반영되지 않아요");
     expect(html).toContain(
       "completedBalancePractice=balancePractice&&s.roundOutcome==='BAL_UNANIMOUS'",
@@ -324,6 +326,23 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('<button class="game-card" data-game="SAL"');
     expect(html).not.toContain('<button class="game-card" data-game="LIAR"');
     expect(html).not.toContain('capture="user"');
+  });
+
+  it("accepts 100 balance graphemes and rejects 101", async () => {
+    const acceptedHost = await create("백자변론");
+    expect((await action(acceptedHost, "start", { gameId: "BAL" })).body.state)
+      .toBe("CHOOSING");
+    expect((await action(acceptedHost, "choice", { side: "A" })).body.state)
+      .toBe("ANSWERING");
+    expect((await action(acceptedHost, "answer", { answer: "가".repeat(100) })).response.status)
+      .toBe(200);
+
+    const rejectedHost = await create("백일자변론");
+    await action(rejectedHost, "start", { gameId: "BAL" });
+    await action(rejectedHost, "choice", { side: "A" });
+    const rejected = await action(rejectedHost, "answer", { answer: "가".repeat(101) });
+    expect(rejected.response.status).toBe(400);
+    expect(rejected.body).toEqual({ error: "INVALID_ANSWER" });
   });
 
   it("resumes the same participant for repeated joins from one install", async () => {
