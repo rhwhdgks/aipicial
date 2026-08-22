@@ -6,6 +6,7 @@ import {
   generateBalanceOpponentWithGemini,
   judgeCookWithGemini,
   judgeActPhotoWithGemini,
+  judgeActPhotosWithGemini,
   judgeBalanceRebuttalsWithGemini,
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
@@ -292,13 +293,15 @@ describe("prototype Gemini judge adapter", () => {
         candidates: [{
           finishReason: "STOP",
           content: { parts: [{ text: JSON.stringify({
-            participantId: "actor-1",
-            topicClear: 49,
-            expression: 31,
-            creativeFun: 8,
-            observation: "시선이 정면에 고정되고 손이 몸 앞에서 멈춰 있습니다.",
-            feedback: "숨기다 들킨 장면의 긴장이 바로 읽혀 주제 전달력이 높습니다.",
-            safetyFlag: "ALLOW",
+            scores: [{
+              participantId: "actor-1",
+              topicClear: 49,
+              expression: 31,
+              creativeFun: 8,
+              observation: "시선이 정면에 고정되고 손이 몸 앞에서 멈춰 있습니다.",
+              feedback: "숨기다 들킨 장면의 긴장이 바로 읽혀 주제 전달력이 높습니다.",
+              safetyFlag: "ALLOW",
+            }],
           }) }] },
         }],
       });
@@ -330,11 +333,121 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("Roast only the acting attempt, never the person");
     const generationConfig = (JSON.parse(requestBody) as any).generationConfig;
     const schema = generationConfig.responseJsonSchema;
-    expect(schema.properties.evidenceTag).toBeUndefined();
-    expect(schema.properties.verdictBand).toBeUndefined();
-    expect(schema.properties.observation.type).toBe("string");
-    expect(schema.properties.feedback.type).toBe("string");
+    const scoreSchema = schema.properties.scores.items;
+    expect(scoreSchema.properties.evidenceTag).toBeUndefined();
+    expect(scoreSchema.properties.verdictBand).toBeUndefined();
+    expect(scoreSchema.properties.observation.type).toBe("string");
+    expect(scoreSchema.properties.feedback.type).toBe("string");
     expect(generationConfig.maxOutputTokens).toBe(512);
+  });
+
+  it("sends multiple ACT photos in one request and restores independent candidate order", async () => {
+    let attempts = 0;
+    let requestBody = "";
+    const scores = await judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "목 뒤에 얼음이 닿은 순간",
+      photos: [
+        {
+          participantId: "actor-1",
+          jpeg: new Uint8Array([0xff, 0xd8, 0x01, 0xff, 0xd9]),
+          fallbackVariantKey: "round-1:actor-1",
+        },
+        {
+          participantId: "actor-2",
+          jpeg: new Uint8Array([0xff, 0xd8, 0x02, 0xff, 0xd9]),
+          fallbackVariantKey: "round-1:actor-2",
+        },
+      ],
+      fetcher: async (_input, init) => {
+        attempts += 1;
+        requestBody = String(init?.body);
+        return Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({
+              scores: [
+                {
+                  participantId: "actor-2",
+                  topicClear: 0,
+                  expression: 0,
+                  creativeFun: 0,
+                  observation: "",
+                  feedback: "",
+                  safetyFlag: "BLOCK",
+                },
+                {
+                  participantId: "actor-1",
+                  topicClear: 43,
+                  expression: 29,
+                  creativeFun: 7,
+                  observation: "어깨가 올라가고 입술이 단단히 오므라들어 있습니다.",
+                  feedback: "얼음이 닿은 순간의 움찔함이 구체적으로 읽힙니다.",
+                  safetyFlag: "ALLOW",
+                },
+              ],
+            }) }] },
+          }],
+        });
+      },
+    });
+
+    expect(attempts).toBe(1);
+    expect(scores.map((score) => score.participantId)).toEqual(["actor-1", "actor-2"]);
+    expect(scores.map((score) => score.safetyFlag)).toEqual(["ALLOW", "BLOCK"]);
+    const request = JSON.parse(requestBody) as any;
+    const imageParts = request.contents[0].parts.filter((part: any) => part.inlineData);
+    expect(imageParts).toHaveLength(2);
+    expect(request.systemInstruction.parts[0].text).toContain(
+      "Judge every candidate independently",
+    );
+    expect(request.generationConfig.maxOutputTokens).toBe(1_024);
+    expect(request.generationConfig.responseJsonSchema.properties.scores).toMatchObject({
+      minItems: 2,
+      maxItems: 2,
+    });
+  });
+
+  it("rejects incomplete or duplicate ACT batch results", async () => {
+    const photos = [
+      { participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0x01, 0xff, 0xd9]) },
+      { participantId: "actor-2", jpeg: new Uint8Array([0xff, 0xd8, 0x02, 0xff, 0xd9]) },
+    ] as const;
+    const duplicate = {
+      participantId: "actor-1",
+      topicClear: 30,
+      expression: 20,
+      creativeFun: 5,
+      observation: "시선과 손이 한쪽으로 향해 있습니다.",
+      feedback: "동작은 보이지만 순간의 맥락은 흐립니다.",
+      safetyFlag: "ALLOW",
+    } as const;
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos,
+      fetcher: async () => Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({ scores: [duplicate, duplicate] }) }] },
+        }],
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_ACT_SCORE_VALUE" });
+
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos,
+      fetcher: async () => Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({ scores: [duplicate] }) }] },
+        }],
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_ACT_SCORE_SHAPE" });
   });
 
   it("maps low and high scores to score-aligned fallback roasts", () => {
@@ -424,13 +537,15 @@ describe("prototype Gemini judge adapter", () => {
         candidates: [{
           finishReason: "STOP",
           content: { parts: [{ text: JSON.stringify({
-            participantId: "actor-1",
-            topicClear: 49,
-            expression: 31,
-            creativeFun: 8,
-            observation: "입꼬리가 태평하게 올라가 있습니다.",
-            feedback: "예쁜 얼굴이라 장면이 더 잘 전달됩니다.",
-            safetyFlag: "ALLOW",
+            scores: [{
+              participantId: "actor-1",
+              topicClear: 49,
+              expression: 31,
+              creativeFun: 8,
+              observation: "입꼬리가 태평하게 올라가 있습니다.",
+              feedback: "예쁜 얼굴이라 장면이 더 잘 전달됩니다.",
+              safetyFlag: "ALLOW",
+            }],
           }) }] },
         }],
       }),
@@ -494,13 +609,15 @@ describe("prototype Gemini judge adapter", () => {
         candidates: [{
           finishReason: "STOP",
           content: { parts: [{ text: JSON.stringify({
-            participantId: "actor-1",
-            topicClear: 56,
-            expression: 20,
-            creativeFun: 5,
-            observation: "눈썹과 입의 표정이 크게 움직입니다.",
-            feedback: "표정 변화가 장면을 전달합니다.",
-            safetyFlag: "ALLOW",
+            scores: [{
+              participantId: "actor-1",
+              topicClear: 56,
+              expression: 20,
+              creativeFun: 5,
+              observation: "눈썹과 입의 표정이 크게 움직입니다.",
+              feedback: "표정 변화가 장면을 전달합니다.",
+              safetyFlag: "ALLOW",
+            }],
           }) }] },
         }],
       }),

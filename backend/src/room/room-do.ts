@@ -27,6 +27,7 @@ import {
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
   judgeActPhotoWithGemini,
+  judgeActPhotosWithGemini,
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
@@ -3520,7 +3521,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const aiReservationStartedAtMs = Date.now();
     const aiLimitReached = prepared.requestedMode === "GEMINI_PENDING" &&
       readablePhotos.length > 0 &&
-      !(await this.reservePrototypeAiCalls(prepared.roundId, readablePhotos.length));
+      !(await this.reservePrototypeAiCalls(prepared.roundId, 1));
     const aiReservationMs = Date.now() - aiReservationStartedAtMs;
     if (aiLimitReached) {
       for (const photo of readablePhotos) {
@@ -3572,44 +3573,32 @@ export class RoomDurableObject extends DurableObject<Env> {
           photoFailures.set(photo.participant_id, "GEMINI_CONFIG");
         }
         finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
-      } else {
+      } else if (readablePhotos.length > 0) {
         const geminiWallStartedAtMs = Date.now();
-        const outcomes = await Promise.allSettled(readablePhotos.map(async (photo, index) => {
-          const requestStartedAtMs = Date.now();
-          try {
-            return await judgeActPhotoWithGemini({
-              apiKey: this.env.GEMINI_API_KEY!,
-              model: PROTOTYPE_GEMINI_MODEL,
+        try {
+          const batchScores = await judgeActPhotosWithGemini({
+            apiKey: this.env.GEMINI_API_KEY,
+            model: PROTOTYPE_GEMINI_MODEL,
+            prompt: prepared.prompt,
+            photos: readablePhotos.map((photo) => ({
               participantId: photo.participant_id,
-              prompt: prepared.prompt,
               jpeg: photoBytes.get(photo.participant_id)!,
               fallbackVariantKey: `${prepared.roundId}:${photo.participant_id}`,
-            });
-          } finally {
-            geminiRequestMs[index] = Date.now() - requestStartedAtMs;
-          }
-        }));
-        geminiWallMs = Date.now() - geminiWallStartedAtMs;
-        for (let index = 0; index < outcomes.length; index += 1) {
-          const outcome = outcomes[index]!;
-          const participantId = readablePhotos[index]!.participant_id;
-          if (outcome.status === "fulfilled") {
-            if (outcome.value.safetyFlag === "BLOCK") {
-              photoFailures.set(participantId, "SAFETY_BLOCK");
+            })),
+          });
+          for (const score of batchScores) {
+            if (score.safetyFlag === "BLOCK") {
+              photoFailures.set(score.participantId, "SAFETY_BLOCK");
             } else {
-              scores.push(outcome.value);
+              scores.push(score);
             }
-          } else if (
-            outcome.reason instanceof PrototypeGeminiError &&
-            outcome.reason.code === "GEMINI_SAFETY_BLOCK"
-          ) {
-            photoFailures.set(participantId, "SAFETY_BLOCK");
-          } else {
-            const failureCode = outcome.reason instanceof PrototypeGeminiError
-              ? outcome.reason.code
-              : null;
-            const failureKind: PrototypeActPhotoFailureKind =
-              failureCode === "GEMINI_RATE_LIMITED"
+          }
+        } catch (error) {
+          const failureCode = error instanceof PrototypeGeminiError ? error.code : null;
+          const failureKind: PrototypeActPhotoFailureKind =
+            failureCode === "GEMINI_SAFETY_BLOCK"
+              ? "SAFETY_BLOCK"
+              : failureCode === "GEMINI_RATE_LIMITED"
                 ? "GEMINI_RATE_LIMIT"
                 : failureCode === "GEMINI_TIMEOUT" ||
                     failureCode === "GEMINI_NETWORK_OR_TIMEOUT"
@@ -3619,20 +3608,29 @@ export class RoomDurableObject extends DurableObject<Env> {
                     : failureCode?.startsWith("GEMINI_ACT_") ||
                         failureCode?.startsWith("GEMINI_RESPONSE_") ||
                         failureCode?.includes("SCHEMA")
-                    ? "GEMINI_RESPONSE"
-                    : "GEMINI_PROVIDER";
-            photoFailures.set(participantId, failureKind);
-            console.warn("prototype_act_judge_failed", {
-              code: failureCode ?? "UNKNOWN",
-              providerHttpStatus: outcome.reason instanceof PrototypeGeminiError
-                ? outcome.reason.providerHttpStatus
-                : null,
-              providerErrorStatus: outcome.reason instanceof PrototypeGeminiError
-                ? outcome.reason.providerErrorStatus
-                : null,
-            });
+                      ? "GEMINI_RESPONSE"
+                      : "GEMINI_PROVIDER";
+          for (const photo of readablePhotos) {
+            photoFailures.set(photo.participant_id, failureKind);
           }
+          console.warn("prototype_act_batch_judge_failed", {
+            code: failureCode ?? "UNKNOWN",
+            photoCount: readablePhotos.length,
+            providerHttpStatus: error instanceof PrototypeGeminiError
+              ? error.providerHttpStatus
+              : null,
+            providerErrorStatus: error instanceof PrototypeGeminiError
+              ? error.providerErrorStatus
+              : null,
+          });
+        } finally {
+          geminiWallMs = Date.now() - geminiWallStartedAtMs;
+          geminiRequestMs.push(geminiWallMs);
         }
+        finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
+      } else {
+        // Preserve the requested mode in diagnostics even when every R2 read
+        // failed before any private bytes could be transmitted.
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
       }
     } else if (!aiLimitReached) {
