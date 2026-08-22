@@ -353,6 +353,7 @@ struct ResultsView: View {
     private var actVoidTitle: String {
         switch snapshot.roundOutcome {
         case "VOID_MIN_PHOTOS": "사진 부족"
+        case "VOID_PHOTO_SAFETY_BLOCK": "사진 안전 판정 제외"
         case "VOID_AI_LIMIT_REACHED": "오늘의 AI 테스트 한도 소진"
         default: "사진 판정 실패"
         }
@@ -361,7 +362,9 @@ struct ResultsView: View {
     private var actVoidDescription: String {
         switch snapshot.roundOutcome {
         case "VOID_MIN_PHOTOS":
-            "필요한 사진 수를 채우지 못해 모두 0점이에요."
+            "제출된 사진이 없어 모두 0점이에요."
+        case "VOID_PHOTO_SAFETY_BLOCK":
+            "제출 사진이 안전 기준에서 제외되어 0점이에요. 원본은 공개하지 않고 삭제해요."
         case "VOID_AI_LIMIT_REACHED":
             "사진 문제가 아니라 오늘 허용된 AI 판정 횟수를 모두 사용했어요. 원본은 공개하지 않고 삭제해요."
         default:

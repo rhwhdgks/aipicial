@@ -197,6 +197,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("if(app.hasConnectedOnce)scheduleReconnectNotice();else setConnection('connecting')");
     expect(html).toContain("socket.onerror=function(){scheduleReconnectNotice()}");
     expect(html).toContain("찍고 바로 보내기");
+    expect(html).toContain("사진 안전 판정 제외");
+    expect(html).toContain("VOID_PHOTO_SAFETY_BLOCK");
     expect(html).toContain("촬영하면 미리보기 없이 바로 전송돼요.");
     expect(html).toContain("render();await uploadPhoto(button)");
     expect(html).toContain("app.snapshot.gameId==='ACT'&&remaining===0");

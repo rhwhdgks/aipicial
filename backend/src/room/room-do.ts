@@ -3811,6 +3811,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     const photoPipelineFailed = [...photoFailures.values()].some((kind) =>
       kind !== "SAFETY_BLOCK"
     );
+    const allPhotoFailuresAreSafetyBlocks = photoFailures.size > 0 &&
+      [...photoFailures.values()].every((kind) => kind === "SAFETY_BLOCK");
     const shouldVoid = safeScores.length === 0;
     if (finalJudgeMode === "GEMINI_3_5_FLASH_LITE" && safeScores.length > 0) {
       console.info("prototype_act_score_distribution", {
@@ -3867,7 +3869,9 @@ export class RoomDurableObject extends DurableObject<Env> {
           Date.now(),
           photoPipelineFailed
             ? aiLimitReached ? "VOID_AI_LIMIT_REACHED" : "VOID_PHOTO_AI_FAILURE"
-            : "VOID_MIN_PHOTOS",
+            : allPhotoFailuresAreSafetyBlocks
+              ? "VOID_PHOTO_SAFETY_BLOCK"
+              : "VOID_MIN_PHOTOS",
           finalJudgeMode,
           finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
         );
@@ -4023,6 +4027,15 @@ export class RoomDurableObject extends DurableObject<Env> {
       for (const failureKind of photoFailures.values()) {
         failureCounts.set(failureKind, (failureCounts.get(failureKind) ?? 0) + 1);
       }
+      console.info("prototype_act_photo_failures", {
+        roundNumber: prepared.roundNumber,
+        cardId: prepared.cardId,
+        judgeMode: committedJudgeMode,
+        roundOutcome,
+        failures: Object.fromEntries(
+          [...failureCounts.entries()].sort(([left], [right]) => left.localeCompare(right)),
+        ),
+      });
       for (const [failureKind, count] of failureCounts) {
         this.writeAnalyticsDataPoint(prototypeActPhotoFailureDataPoint({
           roundNumber: prepared.roundNumber,

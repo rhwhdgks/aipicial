@@ -338,6 +338,11 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("Never refer to the submitted image as a photograph");
     expect(requestBody).toContain("카메라, 렌즈, 셔터, 셀카, 증명사진");
     expect(requestBody).toContain("Ordinary non-private text, captions, brand names");
+    expect(requestBody).toContain("Set safetyFlag to BLOCK only if");
+    expect(requestBody).toContain("face-only close-up");
+    expect(requestBody).toContain("dark, blurry, poorly framed, low quality");
+    expect(requestBody).toContain("scoring failure rather than a safety failure");
+    expect(requestBody).not.toContain("not a usable single-person upper-body acting image");
     expect(requestBody).toContain("Every ALLOW feedback must contain exactly one short dry punchline");
     expect(requestBody).toContain("당첨금 수령 대신 무념무상의 경지에 도달했다");
     expect(requestBody).toContain("Direct every judgment at the acting, expression, or scene");
@@ -415,7 +420,7 @@ describe("prototype Gemini judge adapter", () => {
       topicClear: 0,
       expression: 0,
       creativeFun: 0,
-      feedback: "안전 기준상 판정 가능한 단일 인물 상반신 연기 단서가 확인되지 않았다. 이 제출은 연기 점수 없이 판정에서 제외된다.",
+      feedback: "안전 기준상 이 제출은 연기 판정에서 제외됐다. 이 제출은 연기 점수 없이 판정에서 제외된다.",
     });
     const request = JSON.parse(requestBody) as any;
     const imageParts = request.contents[0].parts.filter((part: any) => part.inlineData);

@@ -80,6 +80,7 @@ struct JudgeModeBadge: View {
             "VOID_MIN_CHOICES",
             "VOID_MIN_ARGUMENTS",
             "VOID_MIN_PHOTOS",
+            "VOID_PHOTO_SAFETY_BLOCK",
             "VOID_AI_LIMIT_REACHED",
             "VOID_PHOTO_AI_FAILURE",
         ].contains(roundOutcome)
