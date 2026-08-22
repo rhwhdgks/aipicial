@@ -148,6 +148,7 @@ export type MakeJoinVisibleResult =
   | {
       readonly status:
         | "INVALID_RECEIPT"
+        | "PROTOTYPE_IDENTITY_INVALID"
         | "ROOM_NOT_INITIALIZED"
         | "ROOM_CLOSED"
         | "ACCESS_NOT_ELIGIBLE"

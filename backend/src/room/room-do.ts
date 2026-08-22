@@ -144,6 +144,17 @@ const PROTOTYPE_LIAR_REVEAL_DURATION_MS = 15_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 1;
 const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
 
+function normalizePrototypeDisplayName(value: string): string | null {
+  const displayName = value.normalize("NFC").trim();
+  const graphemes = [
+    ...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(displayName),
+  ];
+  return displayName.length > 0 && graphemes.length <= 12 &&
+      !/[\u0000-\u001f\u007f\r\n]/u.test(displayName)
+    ? displayName
+    : null;
+}
+
 export function prototypeAiRoundQuotaKey(roomId: string, roundId: string): string {
   return `AI:round:${roomId}:${roundId}`;
 }
@@ -815,6 +826,7 @@ export class RoomDurableObject extends DurableObject<Env> {
   async makeStagedJoinVisible(input: {
     receipt: SessionActiveReceipt;
     serverNowMs: number;
+    prototypeDisplayName?: string;
   }): Promise<MakeJoinVisibleResult> {
     if (
       !Number.isSafeInteger(input.serverNowMs) ||
@@ -933,6 +945,48 @@ export class RoomDurableObject extends DurableObject<Env> {
         return { status: "ACCESS_NOT_ELIGIBLE" } as const;
       }
 
+      const prototypeDisplayName = input.prototypeDisplayName === undefined
+        ? undefined
+        : normalizePrototypeDisplayName(input.prototypeDisplayName);
+      if (input.prototypeDisplayName !== undefined) {
+        const duplicate = prototypeDisplayName === null
+          ? 1
+          : this.ctx.storage.sql
+            .exec<{ count: number }>(
+              `SELECT COUNT(*) AS count
+                 FROM session_admissions a
+                 JOIN participants p ON p.participant_id = a.participant_id
+                WHERE a.prototype_display_name = ? AND a.participant_id != ?
+                  AND p.visibility_state = 'VISIBLE'
+                  AND p.membership NOT IN ('LEFT', 'KICKED')`,
+              prototypeDisplayName,
+              participant.participant_id,
+            )
+            .toArray()[0]?.count ?? 1;
+        if (duplicate !== 0) {
+          this.ctx.storage.sql.exec(
+            `UPDATE participants
+                SET visibility_state = 'NEVER_VISIBLE_IDENTITY_INVALID'
+              WHERE participant_id = ?`,
+            participant.participant_id,
+          );
+          this.ctx.storage.sql.exec(
+            `DELETE FROM due_events
+              WHERE event_kind = 'SESSION_ACCESS_STAGE_EXPIRE'
+                AND scope_id = ? AND generation = ?`,
+            participant.participant_id,
+            participant.session_ref_version,
+          );
+          this.ctx.storage.sql.exec(
+            `UPDATE room_state
+                SET room_version = room_version + 1,
+                    server_seq = server_seq + 1
+              WHERE singleton_id = 1`,
+          );
+          return { status: "PROTOTYPE_IDENTITY_INVALID" } as const;
+        }
+      }
+
       const seatOrdinal = room.next_seat_ordinal;
       const joinOrder =
         (this.ctx.storage.sql
@@ -967,12 +1021,27 @@ export class RoomDurableObject extends DurableObject<Env> {
       );
       this.ctx.storage.sql.exec(
         `UPDATE session_admissions
-            SET active_receipt_mac = ?, activated_at_ms = ?
+            SET active_receipt_mac = ?, activated_at_ms = ?,
+                prototype_display_name = COALESCE(?, prototype_display_name)
           WHERE participant_id = ?`,
         input.receipt.receiptMac,
         input.receipt.activatedAtMs,
+        prototypeDisplayName ?? null,
         participant.participant_id,
       );
+      if (prototypeDisplayName !== undefined) {
+        this.ctx.storage.sql.exec(
+          `INSERT OR IGNORE INTO prototype_scores(participant_id, total_stars)
+           VALUES (?, 0)`,
+          participant.participant_id,
+        );
+        this.ctx.storage.sql.exec(
+          `UPDATE prototype_game
+              SET host_participant_id = COALESCE(host_participant_id, ?)
+            WHERE singleton_id = 1`,
+          participant.participant_id,
+        );
+      }
       this.ctx.storage.sql.exec(
         `UPDATE room_state
             SET room_version = ?, server_seq = ?, next_seat_ordinal = ?,
@@ -1014,13 +1083,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     if (this.env.ENVIRONMENT_MODE !== "development") {
       return { status: "INVALID" };
     }
-    const displayName = input.displayName.normalize("NFC").trim();
-    const graphemes = [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(displayName)];
-    if (
-      displayName.length === 0 ||
-      graphemes.length > 12 ||
-      /[\u0000-\u001f\u007f\r\n]/u.test(displayName)
-    ) {
+    const displayName = normalizePrototypeDisplayName(input.displayName);
+    if (displayName === null) {
       return { status: "INVALID" };
     }
 
@@ -1098,17 +1162,113 @@ export class RoomDurableObject extends DurableObject<Env> {
     const visible = await this.makeStagedJoinVisible({
       receipt: input.receipt,
       serverNowMs: input.serverNowMs,
+      prototypeDisplayName: input.displayName,
     });
     if (visible.status !== "VISIBLE") return { status: visible.status };
-    const attached = await this.attachPrototypeIdentity({
-      participantId: input.receipt.participantId,
-      displayName: input.displayName,
-    });
-    if (attached.status !== "OK") return { status: attached.status };
     const snapshot = this.prototypeSnapshot(input.receipt.participantId);
-    return snapshot === null
-      ? { status: "SNAPSHOT_UNAVAILABLE" }
-      : { status: "OK", snapshot };
+    if (snapshot === null) return { status: "SNAPSHOT_UNAVAILABLE" };
+    await this.broadcastPrototypeSnapshot();
+    return { status: "OK", snapshot };
+  }
+
+  async resumePrototypeParticipantByInstall(input: {
+    installKey: string;
+    displayName: string;
+    serverNowMs: number;
+  }): Promise<
+    | { status: "OK"; participantId: string; snapshot: PrototypeSnapshot }
+    | { status: "NOT_FOUND" | "INVALID_DISPLAY_NAME" | "ROOM_CLOSED" }
+  > {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "NOT_FOUND" };
+    const displayName = normalizePrototypeDisplayName(input.displayName);
+    if (displayName === null) return { status: "INVALID_DISPLAY_NAME" };
+
+    const participantId = this.ctx.storage.transactionSync(() => {
+      this.advanceOverdueWithinTransaction(input.serverNowMs);
+      const room = this.readRoom();
+      if (
+        room === null || room.logical_close_at_ms !== null ||
+        room.phase === "CLOSING_DELETE" || room.phase === "CLOSED" ||
+        this.prototypeGame().state === "FINAL_RESULTS"
+      ) {
+        return "ROOM_CLOSED" as const;
+      }
+      const existing = this.ctx.storage.sql
+        .exec<{
+          participant_id: string;
+          membership: string;
+          display_name: string | null;
+        }>(
+          `SELECT p.participant_id, p.membership,
+                  a.prototype_display_name AS display_name
+             FROM session_admissions a
+             JOIN participants p ON p.participant_id = a.participant_id
+            WHERE a.install_key = ? AND p.visibility_state = 'VISIBLE'
+              AND p.membership IN ('ACTIVE', 'OBSERVER', 'LEFT')
+            ORDER BY CASE WHEN a.prototype_display_name = ? THEN 0 ELSE 1 END,
+                     CASE p.membership
+                       WHEN 'ACTIVE' THEN 0 WHEN 'OBSERVER' THEN 1 ELSE 2 END,
+                     p.join_order DESC
+            LIMIT 1`,
+          input.installKey,
+          displayName,
+        )
+        .toArray()[0];
+      if (existing === undefined) return null;
+
+      const duplicateName = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count
+             FROM session_admissions a
+             JOIN participants p ON p.participant_id = a.participant_id
+            WHERE a.prototype_display_name = ? AND a.participant_id != ?
+              AND a.install_key != ?
+              AND p.visibility_state = 'VISIBLE'
+              AND p.membership NOT IN ('LEFT', 'KICKED')`,
+          displayName,
+          existing.participant_id,
+          input.installKey,
+        )
+        .toArray()[0]?.count ?? 1;
+      if (duplicateName !== 0) return "INVALID_DISPLAY_NAME" as const;
+
+      this.ctx.storage.sql.exec(
+        `UPDATE participants
+            SET membership = 'ACTIVE', presence = 'CONNECTED', ready = 0
+          WHERE participant_id = ?`,
+        existing.participant_id,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE session_admissions SET prototype_display_name = ?
+          WHERE participant_id = ?`,
+        displayName,
+        existing.participant_id,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM due_events
+          WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
+        existing.participant_id,
+      );
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_game
+            SET host_participant_id = COALESCE(host_participant_id, ?)
+          WHERE singleton_id = 1`,
+        existing.participant_id,
+      );
+      this.bumpPrototypeVersion();
+      return existing.participant_id;
+    });
+
+    if (participantId === null) return { status: "NOT_FOUND" };
+    if (participantId === "ROOM_CLOSED") return { status: "ROOM_CLOSED" };
+    if (participantId === "INVALID_DISPLAY_NAME") {
+      return { status: "INVALID_DISPLAY_NAME" };
+    }
+    const snapshot = this.prototypeSnapshot(participantId, input.serverNowMs);
+    if (snapshot === null) return { status: "NOT_FOUND" };
+    await this.rescheduleAlarm();
+    await this.broadcastPrototypeSnapshot();
+    return { status: "OK", participantId, snapshot };
   }
 
   async setPrototypeRhythmReady(input: {

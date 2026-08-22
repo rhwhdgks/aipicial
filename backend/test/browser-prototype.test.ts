@@ -13,7 +13,13 @@ interface JoinPayload {
   token: string;
   snapshot: {
     state: string;
-    participants: Array<{ participantId: string; isHost: boolean }>;
+    participants: Array<{
+      participantId: string;
+      displayName: string;
+      seatOrdinal: number;
+      isHost: boolean;
+      left: boolean;
+    }>;
   };
 }
 
@@ -177,6 +183,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("술자리 판정 시작");
     expect(html).toContain("찍고 우기면 AI가 순위를 냅니다.");
     expect(html).not.toContain("사진으로 연기하고, 말로 우겨요.");
+    expect(html).toContain("깨끗한 새 방 만들기");
+    expect(html).toContain("친구들은 새 코드로 다시 들어와야 해요.");
+    expect(html).toContain("api('/dev/api/rooms/'+previousCode+'/end'");
+    expect(html).toContain("app.snapshot.participants.filter(function(p){return !p.left})");
     expect(html).toContain(".consent-row{display:flex;align-items:flex-start;min-height:44px;");
     expect(html).toContain("WS_HEARTBEAT_INTERVAL_MS=15000");
     expect(html).toContain("WS_RECONNECT_NOTICE_DELAY_MS=1800");
@@ -314,6 +324,53 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('<button class="game-card" data-game="SAL"');
     expect(html).not.toContain('<button class="game-card" data-game="LIAR"');
     expect(html).not.toContain('capture="user"');
+  });
+
+  it("resumes the same participant for repeated joins from one install", async () => {
+    const host = await create("복구방장");
+    const installId = crypto.randomUUID();
+    const first = await join(host.roomCode, "복구참가자", installId);
+    const retried = await join(host.roomCode, "복구참가자", installId);
+
+    expect(retried.participantId).toBe(first.participantId);
+    expect(retried.snapshot.participants.filter(
+      (participant) => participant.displayName === "복구참가자",
+    )).toHaveLength(1);
+
+    expect((await action(first, "leave")).body).toEqual({ left: true });
+    const rejoined = await join(host.roomCode, "복구참가자", installId);
+    expect(rejoined.participantId).toBe(first.participantId);
+    expect(rejoined.snapshot.participants.find(
+      (participant) => participant.participantId === first.participantId,
+    )).toMatchObject({ left: false, displayName: "복구참가자" });
+  });
+
+  it("rejects a duplicate nickname before it can become a visible ghost", async () => {
+    const host = await create("원자입장방장");
+    await join(host.roomCode, "이미쓴이름");
+
+    const rejected = await api(`/dev/api/rooms/${host.roomCode}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        displayName: "이미쓴이름",
+        installId: crypto.randomUUID(),
+        ageConfirmed: true,
+        aiConsentAccepted: true,
+      }),
+    });
+    expect(rejected.response.status).toBe(400);
+    expect(rejected.body).toEqual({ error: "INVALID_DISPLAY_NAME" });
+
+    const afterFailure = await roomSnapshot(host);
+    expect(afterFailure.body.participants.map(
+      (participant: { displayName: string }) => participant.displayName,
+    )).toEqual(["원자입장방장", "이미쓴이름"]);
+
+    const next = await join(host.roomCode, "다음참가자");
+    expect(next.snapshot.participants.find(
+      (participant) => participant.participantId === next.participantId,
+    )?.seatOrdinal).toBe(3);
   });
 
   it("keeps ACT capture and post-score photo reveal bounded in the browser", async () => {
@@ -3271,7 +3328,7 @@ describe("browser multiplayer prototype", () => {
     ]);
   });
 
-  it("transfers host authority, preserves accepted input, and allows re-entry", async () => {
+  it("transfers host authority, preserves accepted input, and restores re-entry identity", async () => {
     const hostInstallId = crypto.randomUUID();
     const host = await create("이전방장", hostInstallId);
     const second = await join(host.roomCode, "새방장");
@@ -3331,13 +3388,12 @@ describe("browser multiplayer prototype", () => {
 
     expect((await action(second, "lobby")).body.state).toBe("LOBBY");
     const rejoined = await join(host.roomCode, "이전방장", hostInstallId);
-    expect(rejoined.participantId).not.toBe(host.participantId);
+    expect(rejoined.participantId).toBe(host.participantId);
     expect(rejoined.snapshot.participants.filter((participant: any) => !participant.left))
       .toHaveLength(3);
     expect(rejoined.snapshot.participants).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ participantId: host.participantId, left: true }),
-        expect.objectContaining({ participantId: rejoined.participantId, left: false }),
+        expect.objectContaining({ participantId: host.participantId, left: false }),
         expect.objectContaining({ participantId: second.participantId, isHost: true }),
       ]),
     );
@@ -3371,16 +3427,14 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "leave")).body).toEqual({ left: true });
 
     const rejoined = await join(host.roomCode, "홀로방장", installId);
-    expect(rejoined.snapshot.participants).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ participantId: host.participantId, left: true, isHost: false }),
-        expect.objectContaining({
-          participantId: rejoined.participantId,
-          left: false,
-          isHost: true,
-        }),
-      ]),
-    );
+    expect(rejoined.participantId).toBe(host.participantId);
+    expect(rejoined.snapshot.participants).toEqual([
+      expect.objectContaining({
+        participantId: host.participantId,
+        left: false,
+        isHost: true,
+      }),
+    ]);
   });
 
   it("gives a disconnected host 30 seconds before transferring authority", async () => {

@@ -18,6 +18,15 @@ function randomCode(): string {
     .join("");
 }
 
+function prototypeDisplayNameIsValid(value: string): boolean {
+  const displayName = value.normalize("NFC").trim();
+  const graphemeCount = [
+    ...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(displayName),
+  ].length;
+  return displayName.length > 0 && graphemeCount <= 12 &&
+    !/[\u0000-\u001f\u007f\r\n]/u.test(displayName);
+}
+
 export function normalizePrototypeCode(value: string): string | null {
   const code = value.trim().toUpperCase();
   return /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{6}$/u.test(code) ? code : null;
@@ -38,6 +47,9 @@ export async function createPrototypeRoom(
   displayName: string,
   installId: string,
 ): Promise<PrototypeJoinResponse> {
+  if (!prototypeDisplayNameIsValid(displayName)) {
+    throw new Error("INVALID_DISPLAY_NAME");
+  }
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const roomCode = randomCode();
     const roomId = `prototype-room:${roomCode}`;
@@ -67,6 +79,9 @@ export async function joinPrototypeRoom(
   displayName: string,
   installId: string,
 ): Promise<PrototypeJoinResponse> {
+  if (!prototypeDisplayNameIsValid(displayName)) {
+    throw new Error("INVALID_DISPLAY_NAME");
+  }
   const roomCode = normalizePrototypeCode(rawCode);
   if (roomCode === null) throw new Error("ROOM_NOT_FOUND");
   const roomId = `prototype-room:${roomCode}`;
@@ -102,6 +117,27 @@ async function completePrototypeJoin(input: {
     prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "SUBJECT", installId),
     prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "INSTALL", installId),
   ]);
+  const resumed = await room.resumePrototypeParticipantByInstall({
+    installKey,
+    displayName,
+    serverNowMs: now,
+  });
+  if (resumed.status === "OK") {
+    const token = await issuePrototypeToken(env.SESSION_RECEIPT_HMAC_KEY, {
+      version: 1,
+      roomCode,
+      roomId,
+      participantId: resumed.participantId,
+      expiresAtMs: Math.min(now + ROOM_MAX_AGE_MS, roomCreatedAtMs + ROOM_MAX_AGE_MS),
+    });
+    return {
+      roomCode,
+      participantId: resumed.participantId,
+      token,
+      snapshot: resumed.snapshot,
+    };
+  }
+  if (resumed.status !== "NOT_FOUND") throw new Error(resumed.status);
   const gate = env.ABUSE_GATE_DO.get(
     env.ABUSE_GATE_DO.idFromName("prototype-development"),
   );
@@ -177,7 +213,11 @@ async function completePrototypeJoin(input: {
     displayName,
   });
   if (!("snapshot" in visible)) {
-    throw new Error(visible.status === "INVALID" ? "INVALID_DISPLAY_NAME" : visible.status);
+    throw new Error(
+      visible.status === "INVALID" || visible.status === "PROTOTYPE_IDENTITY_INVALID"
+        ? "INVALID_DISPLAY_NAME"
+        : visible.status,
+    );
   }
   const token = await issuePrototypeToken(env.SESSION_RECEIPT_HMAC_KEY, {
     version: 1,
