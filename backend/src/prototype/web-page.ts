@@ -258,7 +258,7 @@ export function prototypePage(): string {
   <script>
     var RHYTHM_CONFIG=${rhythmConfig};
     var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_FETCH_RETRY_DELAY_MS=300,RESULT_REVEAL_MAX_STEP_MS=3000,WS_HEARTBEAT_INTERVAL_MS=15000,WS_HEARTBEAT_TIMEOUT_MS=40000,WS_RECONNECT_NOTICE_DELAY_MS=1800;
-    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,connectionNoticeTimer:null,hasConnectedOnce:false,heartbeatTimer:null,lastPongAtMs:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,autoCaptureKey:null,captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoCaptureInFlight:false,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
+    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,connectionNoticeTimer:null,hasConnectedOnce:false,heartbeatTimer:null,lastPongAtMs:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,autoCameraStartKey:null,autoCaptureKey:null,captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoCaptureInFlight:false,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
     var installId=sessionStorage.getItem('aipicial-install')||crypto.randomUUID();
     sessionStorage.setItem('aipicial-install',installId);
     var el=function(id){return document.getElementById(id)};
@@ -587,8 +587,9 @@ export function prototypePage(): string {
     async function startCamera(button){
       var roundId=app.snapshot&&app.snapshot.roundId;if(!photoCaptureContextActive(roundId)){clearPhotoPreview();if(captureDeadlinePassed())toast('DEADLINE_EXPIRED');render();return}if(app.busy||app.cameraStream)return;if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('이 브라우저에서는 전면 카메라 촬영을 사용할 수 없어요.');return}
       app.busy=true;if(button){button.disabled=true;button.textContent='카메라 연결 중…'}
-      try{var stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:'user'},width:{ideal:960},height:{ideal:1280}}});if(!photoCaptureContextActive(roundId)){stream.getTracks().forEach(function(track){track.stop()});app.busy=false;clearPhotoPreview();if(captureDeadlinePassed())toast('DEADLINE_EXPIRED');render();return}app.cameraStream=stream;app.busy=false;render()}catch(error){app.busy=false;stopCamera();toast(cameraErrorMessage(error));render()}
+      try{var stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:960},height:{ideal:1280}}});if(!photoCaptureContextActive(roundId)){stream.getTracks().forEach(function(track){track.stop()});app.busy=false;clearPhotoPreview();if(captureDeadlinePassed())toast('DEADLINE_EXPIRED');render();return}app.cameraStream=stream;app.busy=false;render()}catch(error){app.busy=false;stopCamera();toast(cameraErrorMessage(error));render()}
     }
+    function maybeAutoStartActCamera(){var s=app.snapshot,current=s&&me(),key=s&&s.roundId+':'+s.deadlineMs;if(!s||s.gameId!=='ACT'||s.state!=='CAPTURING'||s.myPhotoConsentAccepted!==true||s.meRoundEligible!==true||current&&current.submitted||app.cameraStream||app.busy||app.photoUploadUncertain||captureDeadlinePassed()||app.autoCameraStartKey===key)return;app.autoCameraStartKey=key;startCamera(el('startCamera'))}
     async function captureCameraPhoto(button,allowUploadGrace){
       var roundId=app.snapshot&&app.snapshot.roundId,initialContext=allowUploadGrace?photoUploadContextActive(roundId):photoCaptureContextActive(roundId);if(!initialContext){clearPhotoPreview();if(captureDeadlinePassed())toast('DEADLINE_EXPIRED');render();return}
       var video=el('cameraPreview');if(!video||!app.cameraStream||video.videoWidth<1||video.videoHeight<1){toast('카메라 화면을 준비 중이에요. 잠시 뒤 다시 눌러주세요.');return}
@@ -798,7 +799,7 @@ export function prototypePage(): string {
         html+='<div class="results-hero"><div class="winner-index">'+(winners.length?'#1':'—')+'</div><div class="winner-copy"><div class="winner-label">'+(winners.length>1?'최종 공동 1위':winners.length?'최종 1위':'최종 결과')+'</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div><p class="winner-summary">'+(!winners.length?'아직 지급된 점수가 없어 순위를 만들지 않았어요.':winners.length>1?'공동 1위로 게임을 마쳤어요.':'이번 게임의 최종 1위예요.')+'</p></div></div>';
         html+='<div class="panel"><div class="section-head"><div><span class="micro-label">게임 종료</span><h2>최종 순위</h2><p>종료 순간의 점수와 공동 순위가 서버에 고정됐어요.</p></div></div>'+scoreboard()+'<button id="newRoom" class="button">새 게임 시작하기</button></div>';
       }
-      el('game').innerHTML=html;if(viewChanged)window.scrollTo(0,0);bindActions();if(restoreAnswerFocus){var restoredAnswer=el('answer');if(restoredAnswer&&restoredAnswer.getAttribute('data-draft-key')===app.answerDraftKey){restoredAnswer.focus({preventScroll:true});if(Number.isInteger(restoreAnswerStart)&&Number.isInteger(restoreAnswerEnd))restoredAnswer.setSelectionRange(Math.min(restoreAnswerStart,restoredAnswer.value.length),Math.min(restoreAnswerEnd,restoredAnswer.value.length))}}loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
+      el('game').innerHTML=html;if(viewChanged)window.scrollTo(0,0);bindActions();maybeAutoStartActCamera();if(restoreAnswerFocus){var restoredAnswer=el('answer');if(restoredAnswer&&restoredAnswer.getAttribute('data-draft-key')===app.answerDraftKey){restoredAnswer.focus({preventScroll:true});if(Number.isInteger(restoreAnswerStart)&&Number.isInteger(restoreAnswerEnd))restoredAnswer.setSelectionRange(Math.min(restoreAnswerStart,restoredAnswer.value.length),Math.min(restoreAnswerEnd,restoredAnswer.value.length))}}loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
       var submit=el('submit'),judge=el('judge'),answer=el('answer'),skipCard=el('skipCard'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),rhythmReady=el('rhythmReady'),photoConsent=el('photoConsent'),cameraPreview=el('cameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),stopCameraButton=el('stopCamera'),liarGuess=el('liarGuess'),submitLiarGuess=el('submitLiarGuess');
@@ -812,7 +813,7 @@ export function prototypePage(): string {
       if(lobby)lobby.onclick=function(){action('lobby',null,lobby,'게임 목록 여는 중…')};
       if(endParty)endParty.onclick=function(){if(window.confirm('지금 게임을 끝내고 최종 순위를 확정할까요?'))action('end',null,endParty,'최종 순위 확정 중…')};
       if(newRoom)newRoom.onclick=function(){createNextRoom(newRoom)};
-      if(photoConsent)photoConsent.onclick=function(){action('photo-consent',{accepted:true},photoConsent,'동의 저장 중…')};
+      if(photoConsent)photoConsent.onclick=async function(){var accepted=await action('photo-consent',{accepted:true},photoConsent,'동의 저장 중…');if(accepted&&accepted.state==='CAPTURING'&&accepted.myPhotoConsentAccepted===true&&!app.cameraStream)await startCamera(el('startCamera'))};
       if(cameraPreview&&app.cameraStream){cameraPreview.srcObject=app.cameraStream;cameraPreview.play().catch(function(){toast('전면 카메라 화면을 재생하지 못했어요.')})}
       if(startCameraButton)startCameraButton.onclick=function(){startCamera(startCameraButton)};
       if(takePhoto)takePhoto.onclick=function(){captureCameraPhoto(takePhoto)};
@@ -823,7 +824,7 @@ export function prototypePage(): string {
     }
     async function action(name,body,button,busyText){
       prepareRevealAudio();if(app.busy)return;app.busy=true;if(button){button.disabled=true;button.textContent=busyText}
-      try{var snapshot=await api('/dev/api/rooms/'+app.code+'/'+name,{method:'POST',body:JSON.stringify(body||{})});if(name==='answer')clearAnswerDraft();applySnapshot(snapshot);render()}catch(e){app.busy=false;if(name==='judge'&&e.message==='INVALID_STATE'){await poll();return}toast(e.message);render()}
+      try{var snapshot=await api('/dev/api/rooms/'+app.code+'/'+name,{method:'POST',body:JSON.stringify(body||{})});if(name==='answer')clearAnswerDraft();applySnapshot(snapshot);render();return snapshot}catch(e){app.busy=false;if(name==='judge'&&e.message==='INVALID_STATE'){await poll();return null}toast(e.message);render();return null}
     }
     function updateTimer(){
       if(app.snapshot&&app.snapshot.state==='RESULTS'){
@@ -841,7 +842,7 @@ export function prototypePage(): string {
         if(app.cameraStream&&autoVideo&&autoVideo.videoWidth>0&&autoVideo.videoHeight>0&&app.snapshot.meRoundEligible===true&&!(autoParticipant&&autoParticipant.submitted)&&!app.busy&&!app.photoUploadUncertain&&app.autoCaptureKey!==autoCaptureKey){app.autoCaptureKey=autoCaptureKey;captureCameraPhoto(el('takePhoto'),true)}
       }
       if(remaining===0){
-        if(app.snapshot.state==='CAPTURING'){var captureKey=app.snapshot.roundId+':'+app.snapshot.deadlineMs;if(app.captureDeadlineRenderedKey!==captureKey){app.captureDeadlineRenderedKey=captureKey;if(!app.photoCaptureInFlight&&!app.photoUploadInFlight)clearPhotoPreview();render();return}}
+        if(app.snapshot.state==='CAPTURING'){var captureKey=app.snapshot.roundId+':'+app.snapshot.deadlineMs,autoParticipant=me(),autoCaptureWaiting=app.snapshot.gameId==='ACT'&&document.visibilityState==='visible'&&!!app.cameraStream&&app.snapshot.meRoundEligible===true&&!(autoParticipant&&autoParticipant.submitted)&&!app.photoUploadUncertain&&app.autoCaptureKey!==captureKey&&!photoUploadDeadlinePassed();if(autoCaptureWaiting)return;if(app.captureDeadlineRenderedKey!==captureKey){app.captureDeadlineRenderedKey=captureKey;if(!app.photoCaptureInFlight&&!app.photoUploadInFlight)clearPhotoPreview();render();return}}
         var judge=el('judge'),mine=me(),phaseKey=app.snapshot.roundId+':'+app.snapshot.state,advanceDeadline=app.snapshot.state==='CAPTURING'&&app.snapshot.gameId==='ACT'&&Number.isFinite(app.snapshot.photoUploadDeadlineMs)?app.snapshot.photoUploadDeadlineMs:app.snapshot.deadlineMs,uploadGraceComplete=rhythmServerNow()>=advanceDeadline;var canAdvance=uploadGraceComplete&&app.snapshot.state!=='PREPARING'&&(app.snapshot.gameId==='BAL'||app.snapshot.gameId==='ACT'||app.snapshot.gameId==='COOK'||app.snapshot.gameId==='LIAR'||submittedCount()>=(app.snapshot.minimumValidAnswers||1));if(canAdvance&&!app.busy&&mine&&mine.isHost&&app.autoJudgeRound!==phaseKey){app.autoJudgeRound=phaseKey;if(judge){judge.disabled=false;judge.textContent='진행 중…'}action('judge',null,judge,'진행 중…')}
       }
     }

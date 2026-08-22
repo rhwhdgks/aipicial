@@ -332,6 +332,8 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("90..100: exceptional and very rare");
     expect(requestBody).toContain("brutally candid AI judge with dry, mischievous malice");
     expect(requestBody).toContain("Roast only the acting attempt, never the person");
+    expect(requestBody).toContain("Never mention or rely on clothing, hats, uniforms, costumes");
+    expect(requestBody).toContain("say which permitted cue is missing or neutral");
     const generationConfig = (JSON.parse(requestBody) as any).generationConfig;
     const schema = generationConfig.responseJsonSchema;
     const scoreSchema = schema.properties.scores.items;

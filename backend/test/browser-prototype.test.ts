@@ -191,6 +191,13 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("render();await uploadPhoto(button)");
     expect(html).toContain("app.snapshot.gameId==='ACT'&&remaining===0");
     expect(html).toContain("app.autoCaptureKey=autoCaptureKey;captureCameraPhoto(el('takePhoto'),true)");
+    expect(html).toContain("accepted.myPhotoConsentAccepted===true&&!app.cameraStream)await startCamera(el('startCamera'))");
+    expect(html).toContain("facingMode:{ideal:'user'}");
+    expect(html).toContain("function maybeAutoStartActCamera()");
+    expect(html).toContain("app.autoCameraStartKey=key;startCamera(el('startCamera'))");
+    expect(html).toContain("bindActions();maybeAutoStartActCamera()");
+    expect(html).toContain("autoCaptureWaiting=app.snapshot.gameId==='ACT'");
+    expect(html).toContain("app.autoCaptureKey!==captureKey&&!photoUploadDeadlinePassed();if(autoCaptureWaiting)return");
     expect(html).not.toContain("이 사진으로 잠그기");
     expect(html).toContain("height:18px;min-height:18px;margin:0;padding:0;accent-color:var(--color-accent)");
     expect(html).toContain("--color-accent-text:oklch(64% .200 29)");
@@ -224,7 +231,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('id="cameraPreview"');
     expect(html).not.toContain("전·후면 전환");
     expect(html).not.toContain("사진 보관함에서 선택");
-    expect(html).toContain("facingMode:{exact:'user'}");
+    expect(html).toContain("facingMode:{ideal:'user'}");
     expect(html).toContain("사진 처리 자세히");
     expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
     expect(html).toContain('.feedback{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center');
@@ -313,7 +320,7 @@ describe("browser multiplayer prototype", () => {
     const response = await exports.default.fetch("https://prototype.test/");
     const html = await response.text();
 
-    expect(html).toContain("facingMode:{exact:'user'}");
+    expect(html).toContain("facingMode:{ideal:'user'}");
     expect(html).not.toContain('type="file"');
     expect(html).not.toContain("switchCamera");
     expect(html).not.toContain("choosePhoto");
