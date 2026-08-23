@@ -264,6 +264,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('.balance-options,.balance-verdict-options{grid-template-columns:1fr}');
     expect(html).toContain('.balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr)');
     expect(html).toContain('.camera-actions{position:fixed;z-index:var(--z-sticky)');
+    expect(html).toContain('.photo-picker:has(.camera-actions){padding-bottom:calc(var(--space-2xl) + max(var(--space-xl),env(safe-area-inset-bottom)))');
     expect(html).toContain('--z-sticky:200');
     expect(html).toContain('class="prompt-card capture-prompt"');
     const choosingMarkup = html.slice(
@@ -274,6 +275,15 @@ describe("browser multiplayer prototype", () => {
       choosingMarkup.indexOf('<details class="photo-details">'),
     );
     expect(choosingMarkup).not.toContain('<div class="action-cue"><strong>더 나은 쪽을 선택</strong>');
+    const capturingMarkup = html.slice(
+      html.indexOf("if(s.state==='CAPTURING')"),
+      html.indexOf("if(s.state==='DISCUSSING')"),
+    );
+    expect(capturingMarkup).toContain('id="captureCountdown"');
+    expect(capturingMarkup).toContain('찍고 바로 보내기');
+    expect(capturingMarkup).not.toContain('사진 1장 · 상반신');
+    expect(capturingMarkup).not.toContain('표정으로 보여주세요');
+    expect(capturingMarkup).not.toContain('안 누르면 자동 촬영');
     expect(html).toContain('class="status-count"');
     expect(html).toContain('내 선택 · 잠금 완료');
     expect(html).toContain('.scoreline{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))');
