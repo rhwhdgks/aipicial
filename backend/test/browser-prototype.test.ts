@@ -261,6 +261,19 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('.feedback:before{content:"AI 평가"');
     expect(html).toContain('.timer:before{content:"남은 시간"');
     expect(html).toContain('class="panel play-panel"');
+    expect(html).toContain('.balance-options,.balance-verdict-options{grid-template-columns:1fr}');
+    expect(html).toContain('.balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr)');
+    expect(html).toContain('.camera-actions{position:fixed;z-index:var(--z-sticky)');
+    expect(html).toContain('--z-sticky:200');
+    expect(html).toContain('class="prompt-card capture-prompt"');
+    const choosingMarkup = html.slice(
+      html.indexOf("if(s.state==='CHOOSING')"),
+      html.indexOf("if(s.state==='PREPARING')"),
+    );
+    expect(choosingMarkup.indexOf('class="balance-options"')).toBeLessThan(
+      choosingMarkup.indexOf('<details class="photo-details">'),
+    );
+    expect(choosingMarkup).not.toContain('<div class="action-cue"><strong>더 나은 쪽을 선택</strong>');
     expect(html).toContain('class="status-count"');
     expect(html).toContain('내 선택 · 잠금 완료');
     expect(html).toContain('.scoreline{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))');
