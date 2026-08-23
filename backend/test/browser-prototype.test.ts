@@ -263,8 +263,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('class="panel play-panel"');
     expect(html).toContain('.balance-options,.balance-verdict-options{grid-template-columns:1fr}');
     expect(html).toContain('.balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr)');
-    expect(html).toContain('.camera-actions{position:fixed;z-index:var(--z-sticky)');
-    expect(html).toContain('.photo-picker:has(.camera-actions){padding-bottom:calc(var(--space-2xl) + max(var(--space-xl),env(safe-area-inset-bottom)))');
+    expect(html).toContain('.camera-stage{position:relative}.camera-actions{position:absolute;z-index:var(--z-raised)');
     expect(html).toContain('--z-sticky:200');
     expect(html).toContain('class="prompt-card capture-prompt"');
     const choosingMarkup = html.slice(
@@ -280,6 +279,11 @@ describe("browser multiplayer prototype", () => {
       html.indexOf("if(s.state==='DISCUSSING')"),
     );
     expect(capturingMarkup).toContain('id="captureCountdown"');
+    expect(capturingMarkup).toContain('<div class="capture-rule-strip"><b>게임 규칙</b>');
+    expect(capturingMarkup.indexOf('class="capture-rule-strip"')).toBeLessThan(
+      capturingMarkup.indexOf('id="cameraPreview"'),
+    );
+    expect(capturingMarkup).toContain('<div class="camera-stage"><video id="cameraPreview"');
     expect(capturingMarkup).toContain('찍고 바로 보내기');
     expect(capturingMarkup).not.toContain('사진 1장 · 상반신');
     expect(capturingMarkup).not.toContain('표정으로 보여주세요');
