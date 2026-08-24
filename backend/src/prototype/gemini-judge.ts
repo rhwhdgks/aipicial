@@ -1,5 +1,6 @@
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
+export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 3 as const;
 
 export interface PrototypeJudgeCandidate {
   readonly participantId: string;
@@ -1140,6 +1141,83 @@ export async function judgeActPhotosWithGemini(
   // provider outcome. ACT therefore makes exactly one provider request and
   // fails closed; a later round requires fresh user submissions.
   return judgeActPhotosOnce(input);
+}
+
+export function prototypeActGeminiRequestCount(photoCount: number): number {
+  if (!Number.isSafeInteger(photoCount) || photoCount < 1 || photoCount > 8) return 0;
+  return Math.ceil(photoCount / PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST);
+}
+
+export interface PrototypeActGeminiChunkFailure {
+  readonly participantIds: readonly string[];
+  readonly error: unknown;
+  readonly requestMs: number;
+}
+
+export interface PrototypeActGeminiChunkResult {
+  readonly scores: readonly PrototypeActJudgeScore[];
+  readonly failures: readonly PrototypeActGeminiChunkFailure[];
+  readonly requestMs: readonly number[];
+}
+
+export async function judgeActPhotoChunksWithGemini(
+  input: ActGeminiBatchJudgeInput,
+): Promise<PrototypeActGeminiChunkResult> {
+  if (input.photos.length < 1 || input.photos.length > 8) {
+    throw new PrototypeGeminiError("GEMINI_ACT_CONFIG_INVALID");
+  }
+  const chunks: ActGeminiBatchJudgeInput[] = [];
+  for (
+    let offset = 0;
+    offset < input.photos.length;
+    offset += PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST
+  ) {
+    chunks.push({
+      ...input,
+      photos: input.photos.slice(
+        offset,
+        offset + PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST,
+      ),
+    });
+  }
+
+  // The ACT input is capped at eight photos, so this Promise.all is bounded
+  // to at most three independent provider requests (3 + 3 + 2). Each chunk
+  // still makes exactly one request; uncertain outcomes are never retried.
+  const settled = await Promise.all(chunks.map(async (chunk) => {
+    const startedAtMs = Date.now();
+    try {
+      return {
+        chunk,
+        scores: await judgeActPhotosWithGemini(chunk),
+        error: null,
+        requestMs: Math.max(0, Date.now() - startedAtMs),
+      };
+    } catch (error) {
+      return {
+        chunk,
+        scores: [] as readonly PrototypeActJudgeScore[],
+        error,
+        requestMs: Math.max(0, Date.now() - startedAtMs),
+      };
+    }
+  }));
+  const scores: PrototypeActJudgeScore[] = [];
+  const failures: PrototypeActGeminiChunkFailure[] = [];
+  const requestMs: number[] = [];
+  for (const result of settled) {
+    requestMs.push(result.requestMs);
+    if (result.error !== null) {
+      failures.push({
+        participantIds: result.chunk.photos.map((photo) => photo.participantId),
+        error: result.error,
+        requestMs: result.requestMs,
+      });
+      continue;
+    }
+    scores.push(...result.scores);
+  }
+  return { scores, failures, requestMs };
 }
 
 export async function judgeActPhotoWithGemini(

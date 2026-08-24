@@ -2814,6 +2814,107 @@ describe("browser multiplayer prototype", () => {
     await expect(env.PROTOTYPE_PHOTOS.head(failedObjectKey)).resolves.toBeNull();
   });
 
+  it("splits a five-photo ACT Gemini round into two reserved calls and preserves partial scores", async () => {
+    const host = await create("다섯장제미나이방장");
+    const players = [
+      host,
+      await join(host.roomCode, "다섯장제미나이둘"),
+      await join(host.roomCode, "다섯장제미나이셋"),
+      await join(host.roomCode, "다섯장제미나이넷"),
+      await join(host.roomCode, "다섯장제미나이다섯"),
+    ];
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let originalJudgeMode: Env["PROTOTYPE_JUDGE_MODE"];
+    let originalGeminiApiKey: Env["GEMINI_API_KEY"];
+    await runInDurableObject(room, async (instance) => {
+      const mutableInstance = instance as unknown as { env: Env };
+      const mutableEnv = mutableInstance.env;
+      expect(mutableEnv).toBeDefined();
+      originalJudgeMode = mutableEnv.PROTOTYPE_JUDGE_MODE;
+      originalGeminiApiKey = mutableEnv.GEMINI_API_KEY;
+      mutableEnv.PROTOTYPE_JUDGE_MODE = "gemini";
+      mutableEnv.GEMINI_API_KEY = "test-only-api-key-value";
+    });
+    const fetchCalls: string[][] = [];
+    const fetchStub: typeof fetch = async (_input, init) => {
+      const request = JSON.parse(String(init?.body)) as {
+        contents: Array<{ parts: Array<{ text?: string }> }>;
+      };
+      const participantIds = request.contents[0]!.parts
+        .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
+        .filter((id): id is string => id !== undefined);
+      fetchCalls.push(participantIds);
+      if (participantIds.includes(players[3]!.participantId)) {
+        throw new Error("test second ACT chunk failure");
+      }
+      return Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({ scores: participantIds.map((participantId) => ({
+            participantId,
+            topicClear: 40,
+            expression: 25,
+            creativeFun: 8,
+            observation: "시선과 자세가 주제를 향합니다.",
+            feedback: "장면의 핵심이 짧게 전달됩니다.",
+            safetyFlag: "ALLOW",
+          })) }) }] },
+        }],
+      });
+    };
+    vi.stubGlobal("fetch", fetchStub);
+    try {
+      expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
+      await advanceActPreparation(host);
+      for (const participant of players) {
+        expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+          .toBe(200);
+        expect((await uploadPhoto(participant)).response.status).toBe(200);
+      }
+      const judged = await completeResultReveal(host);
+      expect(judged.body).toMatchObject({
+        state: "RESULTS",
+        gameId: "ACT",
+        roundOutcome: "SCORED",
+      });
+      expect(fetchCalls).toHaveLength(2);
+      expect(fetchCalls[0]).toHaveLength(3);
+      expect(fetchCalls[1]).toHaveLength(2);
+      expect(judged.body.results.filter((row: any) => row.submitted && !row.excluded))
+        .toHaveLength(3);
+      expect(judged.body.results.filter((row: any) => row.submitted && row.excluded))
+        .toHaveLength(2);
+
+      const quotaKey = prototypeAiRoundQuotaKey(
+        `prototype-room:${host.roomCode}`,
+        "prototype-round-1",
+      );
+      const costGate = env.COST_GATE_DO.get(
+        env.COST_GATE_DO.idFromName("prototype-global-v1"),
+      );
+      await runInDurableObject(costGate, async (_instance, state) => {
+        const windowStartMs = Math.floor(Date.now() / (24 * 60 * 60 * 1_000)) *
+          (24 * 60 * 60 * 1_000);
+        const used = state.storage.sql
+          .exec<{ used: number }>(
+            `SELECT used FROM prototype_quota_buckets
+              WHERE quota_key = ? AND window_start_ms = ?`,
+            quotaKey,
+            windowStartMs,
+          )
+          .toArray()[0]?.used;
+        expect(used).toBe(2);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      await runInDurableObject(room, async (instance) => {
+        const mutableEnv = (instance as unknown as { env: Env }).env;
+        mutableEnv.PROTOTYPE_JUDGE_MODE = originalJudgeMode!;
+        mutableEnv.GEMINI_API_KEY = originalGeminiApiKey;
+      });
+    }
+  });
+
   it("lets an ACT upload that started before the deadline finish during its grace window", async () => {
     const host = await create("느린연기업로드");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);

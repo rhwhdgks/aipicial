@@ -2,17 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   PROTOTYPE_ACT_MEDIA_RESOLUTION,
+  PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
   generateBalanceOpponentWithGemini,
   judgeCookWithGemini,
   judgeActPhotoWithGemini,
+  judgeActPhotoChunksWithGemini,
   judgeActPhotosWithGemini,
   judgeBalanceRebuttalsWithGemini,
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
   prototypeActFeedback,
+  prototypeActGeminiRequestCount,
   prototypeBalanceFeedback,
 } from "../src/prototype/gemini-judge";
 
@@ -437,6 +440,143 @@ describe("prototype Gemini judge adapter", () => {
       minItems: 2,
       maxItems: 2,
     });
+  });
+
+  it("splits five ACT photos into two concurrent requests and merges them in participant order", async () => {
+    const photos = Array.from({ length: 5 }, (_, index) => ({
+      participantId: `actor-${index + 1}`,
+      jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
+      fallbackVariantKey: `round-5:actor-${index + 1}`,
+    }));
+    const requestIds: string[][] = [];
+    let startedRequests = 0;
+    let firstRequestResolved = false;
+    let secondStartedBeforeFirstResolved = false;
+    let releaseBothRequests!: () => void;
+    const bothRequestsStarted = new Promise<void>((resolve) => {
+      releaseBothRequests = resolve;
+    });
+    const result = await judgeActPhotoChunksWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "목 뒤에 얼음이 닿은 순간",
+      photos,
+      fetcher: async (_input, init) => {
+        startedRequests += 1;
+        if (startedRequests === 2) {
+          secondStartedBeforeFirstResolved = !firstRequestResolved;
+          releaseBothRequests();
+        }
+        const isFirstRequest = startedRequests === 1;
+        // Keep the first provider response pending until the second fetch has
+        // started. A sequential implementation times out this barrier and
+        // fails the assertion below instead of passing as a false positive.
+        await Promise.race([
+          bothRequestsStarted,
+          new Promise<void>((resolve) => setTimeout(resolve, 100)),
+        ]);
+        const request = JSON.parse(String(init?.body)) as {
+          contents: Array<{ parts: Array<{ text?: string }> }>;
+        };
+        const ids = request.contents[0]!.parts
+          .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
+          .filter((id): id is string => id !== undefined);
+        requestIds.push(ids);
+        if (isFirstRequest) firstRequestResolved = true;
+        return Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({ scores: ids.slice().reverse().map((participantId) => ({
+              participantId,
+              topicClear: 30,
+              expression: 20,
+              creativeFun: 5,
+              observation: "시선과 자세가 주제를 향합니다.",
+              feedback: "장면의 핵심이 짧게 전달됩니다.",
+              safetyFlag: "ALLOW",
+            })) }) }] },
+          }],
+        });
+      },
+    });
+
+    expect(startedRequests).toBe(2);
+    expect(secondStartedBeforeFirstResolved).toBe(true);
+    expect(prototypeActGeminiRequestCount(5)).toBe(2);
+    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(3);
+    expect(requestIds).toEqual([
+      ["actor-1", "actor-2", "actor-3"],
+      ["actor-4", "actor-5"],
+    ]);
+    expect(result.failures).toEqual([]);
+    expect(result.scores.map((score) => score.participantId)).toEqual([
+      "actor-1",
+      "actor-2",
+      "actor-3",
+      "actor-4",
+      "actor-5",
+    ]);
+    expect(result.requestMs).toHaveLength(2);
+  });
+
+  it("keeps successful ACT chunks when one chunk fails without retrying it", async () => {
+    const photos = Array.from({ length: 5 }, (_, index) => ({
+      participantId: `actor-${index + 1}`,
+      jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
+    }));
+    let attempts = 0;
+    const result = await judgeActPhotoChunksWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "목 뒤에 얼음이 닿은 순간",
+      photos,
+      fetcher: async (_input, init) => {
+        attempts += 1;
+        const request = JSON.parse(String(init?.body)) as {
+          contents: Array<{ parts: Array<{ text?: string }> }>;
+        };
+        const ids = request.contents[0]!.parts
+          .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
+          .filter((id): id is string => id !== undefined);
+        if (ids.includes("actor-4")) throw new Error("connection outcome unknown");
+        return Response.json({
+          candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({ scores: ids.map((participantId) => ({
+              participantId,
+              topicClear: 30,
+              expression: 20,
+              creativeFun: 5,
+              observation: "시선과 자세가 주제를 향합니다.",
+              feedback: "장면의 핵심이 짧게 전달됩니다.",
+              safetyFlag: "ALLOW",
+            })) }) }] },
+          }],
+        });
+      },
+    });
+
+    expect(attempts).toBe(2);
+    expect(result.scores.map((score) => score.participantId)).toEqual([
+      "actor-1",
+      "actor-2",
+      "actor-3",
+    ]);
+    expect(result.failures).toHaveLength(1);
+    expect(result.failures[0]!.participantIds).toEqual(["actor-4", "actor-5"]);
+  });
+
+  it("counts ACT Gemini requests at every batch boundary and rejects invalid sizes", () => {
+    expect(prototypeActGeminiRequestCount(1)).toBe(1);
+    expect(prototypeActGeminiRequestCount(3)).toBe(1);
+    expect(prototypeActGeminiRequestCount(4)).toBe(2);
+    expect(prototypeActGeminiRequestCount(6)).toBe(2);
+    expect(prototypeActGeminiRequestCount(7)).toBe(3);
+    expect(prototypeActGeminiRequestCount(8)).toBe(3);
+    expect(prototypeActGeminiRequestCount(0)).toBe(0);
+    expect(prototypeActGeminiRequestCount(-1)).toBe(0);
+    expect(prototypeActGeminiRequestCount(1.5)).toBe(0);
+    expect(prototypeActGeminiRequestCount(9)).toBe(0);
   });
 
   it("rejects incomplete or duplicate ACT batch results", async () => {
