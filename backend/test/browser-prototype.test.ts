@@ -3,6 +3,7 @@ import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 
 import { prototypeRoomHandle } from "../src/prototype/orchestrator";
+import { prototypeStrictLimit } from "../src/prototype/router";
 import { PROTOTYPE_BAL_CARDS } from "../src/prototype/cards";
 import { initializeRoomSchema } from "../src/room/schema";
 import { prototypeAiRoundQuotaKey } from "../src/room/room-do";
@@ -921,6 +922,15 @@ describe("browser multiplayer prototype", () => {
       retryAfterMs: 40_000,
     });
     warn.mockRestore();
+  });
+
+  it("allows the playtest PHOTO gate to use 1000 uploads per IP and room per hour", () => {
+    expect(prototypeStrictLimit("PHOTO")).toEqual({
+      ip: 1_000,
+      room: 1_000,
+      global: 1_000,
+      windowMs: 60 * 60 * 1_000,
+    });
   });
 
   it("isolates the per-round AI quota by room", async () => {

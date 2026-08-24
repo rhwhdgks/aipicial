@@ -101,7 +101,7 @@ async function boundedBody(
 
 type PrototypeGateKind = "REQUEST" | "CREATE" | "JOIN" | "PHOTO" | "JUDGE";
 
-function prototypeStrictLimit(kind: PrototypeGateKind): {
+export function prototypeStrictLimit(kind: PrototypeGateKind): {
   readonly ip: number;
   readonly room?: number;
   readonly install?: number;
@@ -112,7 +112,7 @@ function prototypeStrictLimit(kind: PrototypeGateKind): {
     case "REQUEST": return { ip: 240, global: 10_000, windowMs: 60_000 };
     case "CREATE": return { ip: 12, install: 6, global: 400, windowMs: 60 * 60 * 1_000 };
     case "JOIN": return { ip: 120, install: 40, global: 4_000, windowMs: 60 * 60 * 1_000 };
-    case "PHOTO": return { ip: 60, room: 100, global: 1_000, windowMs: 60 * 60 * 1_000 };
+    case "PHOTO": return { ip: 1_000, room: 1_000, global: 1_000, windowMs: 60 * 60 * 1_000 };
     case "JUDGE": return { ip: 60, room: 120, global: 1_000, windowMs: 60 * 60 * 1_000 };
   }
 }
