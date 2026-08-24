@@ -2814,7 +2814,7 @@ describe("browser multiplayer prototype", () => {
     await expect(env.PROTOTYPE_PHOTOS.head(failedObjectKey)).resolves.toBeNull();
   });
 
-  it("splits a five-photo ACT Gemini round into two reserved calls and preserves partial scores", async () => {
+  it("splits a five-photo ACT Gemini round into three reserved calls and preserves partial scores", async () => {
     const host = await create("다섯장제미나이방장");
     const players = [
       host,
@@ -2877,9 +2877,10 @@ describe("browser multiplayer prototype", () => {
         gameId: "ACT",
         roundOutcome: "SCORED",
       });
-      expect(fetchCalls).toHaveLength(2);
-      expect(fetchCalls[0]).toHaveLength(3);
+      expect(fetchCalls).toHaveLength(3);
+      expect(fetchCalls[0]).toHaveLength(2);
       expect(fetchCalls[1]).toHaveLength(2);
+      expect(fetchCalls[2]).toHaveLength(1);
       expect(judged.body.results.filter((row: any) => row.submitted && !row.excluded))
         .toHaveLength(3);
       expect(judged.body.results.filter((row: any) => row.submitted && row.excluded))
@@ -2903,7 +2904,7 @@ describe("browser multiplayer prototype", () => {
             windowStartMs,
           )
           .toArray()[0]?.used;
-        expect(used).toBe(2);
+        expect(used).toBe(3);
       });
     } finally {
       vi.unstubAllGlobals();

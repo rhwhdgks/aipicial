@@ -442,7 +442,7 @@ describe("prototype Gemini judge adapter", () => {
     });
   });
 
-  it("splits five ACT photos into two concurrent requests and merges them in participant order", async () => {
+  it("splits five ACT photos into three concurrent requests and merges them in participant order", async () => {
     const photos = Array.from({ length: 5 }, (_, index) => ({
       participantId: `actor-${index + 1}`,
       jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
@@ -450,11 +450,15 @@ describe("prototype Gemini judge adapter", () => {
     }));
     const requestIds: string[][] = [];
     let startedRequests = 0;
-    let firstRequestResolved = false;
-    let secondStartedBeforeFirstResolved = false;
-    let releaseBothRequests!: () => void;
-    const bothRequestsStarted = new Promise<void>((resolve) => {
-      releaseBothRequests = resolve;
+    let releaseAllRequests!: () => void;
+    const allRequestsStarted = new Promise<void>((resolve) => {
+      releaseAllRequests = resolve;
+    });
+    const concurrentStartDeadline = new Promise<never>((_resolve, reject) => {
+      setTimeout(
+        () => reject(new Error("all ACT chunk requests did not start concurrently")),
+        100,
+      );
     });
     const result = await judgeActPhotoChunksWithGemini({
       apiKey: "test-only-api-key-value",
@@ -463,17 +467,15 @@ describe("prototype Gemini judge adapter", () => {
       photos,
       fetcher: async (_input, init) => {
         startedRequests += 1;
-        if (startedRequests === 2) {
-          secondStartedBeforeFirstResolved = !firstRequestResolved;
-          releaseBothRequests();
+        if (startedRequests === 3) {
+          releaseAllRequests();
         }
-        const isFirstRequest = startedRequests === 1;
-        // Keep the first provider response pending until the second fetch has
-        // started. A sequential implementation times out this barrier and
-        // fails the assertion below instead of passing as a false positive.
+        // No provider response may finish until all three chunk fetches have
+        // started. A sequential or concurrency-two implementation therefore
+        // fails instead of advancing after a timeout fallback.
         await Promise.race([
-          bothRequestsStarted,
-          new Promise<void>((resolve) => setTimeout(resolve, 100)),
+          allRequestsStarted,
+          concurrentStartDeadline,
         ]);
         const request = JSON.parse(String(init?.body)) as {
           contents: Array<{ parts: Array<{ text?: string }> }>;
@@ -482,7 +484,6 @@ describe("prototype Gemini judge adapter", () => {
           .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
           .filter((id): id is string => id !== undefined);
         requestIds.push(ids);
-        if (isFirstRequest) firstRequestResolved = true;
         return Response.json({
           candidates: [{
             finishReason: "STOP",
@@ -500,13 +501,13 @@ describe("prototype Gemini judge adapter", () => {
       },
     });
 
-    expect(startedRequests).toBe(2);
-    expect(secondStartedBeforeFirstResolved).toBe(true);
-    expect(prototypeActGeminiRequestCount(5)).toBe(2);
-    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(3);
+    expect(startedRequests).toBe(3);
+    expect(prototypeActGeminiRequestCount(5)).toBe(3);
+    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(2);
     expect(requestIds).toEqual([
-      ["actor-1", "actor-2", "actor-3"],
-      ["actor-4", "actor-5"],
+      ["actor-1", "actor-2"],
+      ["actor-3", "actor-4"],
+      ["actor-5"],
     ]);
     expect(result.failures).toEqual([]);
     expect(result.scores.map((score) => score.participantId)).toEqual([
@@ -516,7 +517,7 @@ describe("prototype Gemini judge adapter", () => {
       "actor-4",
       "actor-5",
     ]);
-    expect(result.requestMs).toHaveLength(2);
+    expect(result.requestMs).toHaveLength(3);
   });
 
   it("keeps successful ACT chunks when one chunk fails without retrying it", async () => {
@@ -556,23 +557,25 @@ describe("prototype Gemini judge adapter", () => {
       },
     });
 
-    expect(attempts).toBe(2);
+    expect(attempts).toBe(3);
     expect(result.scores.map((score) => score.participantId)).toEqual([
       "actor-1",
       "actor-2",
-      "actor-3",
+      "actor-5",
     ]);
     expect(result.failures).toHaveLength(1);
-    expect(result.failures[0]!.participantIds).toEqual(["actor-4", "actor-5"]);
+    expect(result.failures[0]!.participantIds).toEqual(["actor-3", "actor-4"]);
   });
 
   it("counts ACT Gemini requests at every batch boundary and rejects invalid sizes", () => {
     expect(prototypeActGeminiRequestCount(1)).toBe(1);
-    expect(prototypeActGeminiRequestCount(3)).toBe(1);
+    expect(prototypeActGeminiRequestCount(2)).toBe(1);
+    expect(prototypeActGeminiRequestCount(3)).toBe(2);
     expect(prototypeActGeminiRequestCount(4)).toBe(2);
-    expect(prototypeActGeminiRequestCount(6)).toBe(2);
-    expect(prototypeActGeminiRequestCount(7)).toBe(3);
-    expect(prototypeActGeminiRequestCount(8)).toBe(3);
+    expect(prototypeActGeminiRequestCount(5)).toBe(3);
+    expect(prototypeActGeminiRequestCount(6)).toBe(3);
+    expect(prototypeActGeminiRequestCount(7)).toBe(4);
+    expect(prototypeActGeminiRequestCount(8)).toBe(4);
     expect(prototypeActGeminiRequestCount(0)).toBe(0);
     expect(prototypeActGeminiRequestCount(-1)).toBe(0);
     expect(prototypeActGeminiRequestCount(1.5)).toBe(0);

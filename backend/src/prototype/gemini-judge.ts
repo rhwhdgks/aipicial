@@ -1,6 +1,6 @@
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
-export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 3 as const;
+export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 
 export interface PrototypeJudgeCandidate {
   readonly participantId: string;
@@ -1182,7 +1182,7 @@ export async function judgeActPhotoChunksWithGemini(
   }
 
   // The ACT input is capped at eight photos, so this Promise.all is bounded
-  // to at most three independent provider requests (3 + 3 + 2). Each chunk
+  // to at most four independent provider requests (2 + 2 + 2 + 2). Each chunk
   // still makes exactly one request; uncertain outcomes are never retried.
   const settled = await Promise.all(chunks.map(async (chunk) => {
     const startedAtMs = Date.now();
