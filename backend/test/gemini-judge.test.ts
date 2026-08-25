@@ -392,6 +392,12 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).not.toContain("every supplied candidateId");
     expect(requestBody).toContain("If safetyFlag is BLOCK");
     expect(requestBody).toContain("Clothing, props, objects, text, background");
+    expect(requestBody).toContain("same criterion bands and nearby criterion scores");
+    expect(requestBody).toContain("normally within 2 points for each criterion");
+    expect(requestBody).toContain("participantId, participant label, call order, request partition, or batch size");
+    expect(requestBody).toContain("Keep feedback wording and metaphors varied");
+    expect(requestBody).toContain("When two adjacent integer scores are equally supported, choose the lower one");
+    expect(requestBody).toContain("Variation belongs in feedback wording and punchlines, not score calibration");
     const generationConfig = (JSON.parse(requestBody) as any).generationConfig;
     const schema = generationConfig.responseJsonSchema;
     const scoreSchema = schema.properties.scores.items;
@@ -401,6 +407,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(scoreSchema.properties.feedback.type).toBe("string");
     expect(generationConfig.maxOutputTokens).toBe(512);
     expect(generationConfig.mediaResolution).toBe(PROTOTYPE_ACT_MEDIA_RESOLUTION);
+    expect(generationConfig.temperature).toBeUndefined();
   });
 
   it("sends multiple ACT photos in one request and restores independent candidate order", async () => {
