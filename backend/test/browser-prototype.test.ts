@@ -198,6 +198,13 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("6자리");
     expect(html).toContain("localStorage.getItem('aipicial-install')");
     expect(html).toContain("sessionStorage.getItem('aipicial-install')");
+    expect(html).not.toContain("만 19세 이상입니다.");
+    expect(html).not.toContain("닉네임·게임 답변의 Gemini 전송에 동의합니다.");
+    expect(html).not.toContain('id="ageConsent"');
+    expect(html).not.toContain('id="aiConsent"');
+    expect(html).toContain("플레이테스트·데이터 안내");
+    expect(html).toContain("ageConfirmed:true");
+    expect(html).toContain("aiConsentAccepted:true");
   });
 
   it("serves the single-page playtest only in development mode", async () => {
@@ -220,7 +227,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("친구들은 새 코드로 다시 들어와야 해요.");
     expect(html).toContain("api('/dev/api/rooms/'+previousCode+'/end'");
     expect(html).toContain("app.snapshot.participants.filter(function(p){return !p.left})");
-    expect(html).toContain(".consent-row{display:flex;align-items:flex-start;min-height:44px;");
+    expect(html).not.toContain(".consent-row");
     expect(html).toContain("WS_HEARTBEAT_INTERVAL_MS=15000");
     expect(html).toContain("WS_RECONNECT_NOTICE_DELAY_MS=1800");
     expect(html).toContain("PHOTO_AUTO_CAPTURE_LEAD_MS=750");
@@ -253,7 +260,6 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("autoCaptureWaiting=app.snapshot.gameId==='ACT'");
     expect(html).toContain("app.autoCaptureKey!==captureKey&&!photoUploadDeadlinePassed();if(autoCaptureWaiting)return");
     expect(html).not.toContain("이 사진으로 잠그기");
-    expect(html).toContain("height:18px;min-height:18px;margin:0;padding:0;accent-color:var(--color-accent)");
     expect(html).toContain("--color-accent-text:oklch(64% .200 29)");
     expect(html).toContain("body.round-active .brand{display:none}");
     expect(html).toContain("document.body.classList.toggle('round-active',s.state!=='LOBBY')");

@@ -92,8 +92,6 @@ export function prototypePage(): string {
     .join-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-xs);align-items:stretch}
     .join-row .button{width:auto;margin:0}
     .consent-box{display:grid;gap:var(--space-xs);margin-top:var(--space-lg);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)}
-    .consent-row{display:flex;align-items:flex-start;min-height:44px;gap:var(--space-sm);color:var(--color-muted);font-size:var(--text-xs);line-height:1.55}
-    .consent-row input{flex:none;width:18px;height:18px;min-height:18px;margin:0;padding:0;accent-color:var(--color-accent)}
     .consent-box a{color:var(--color-ink-2);text-decoration:underline;text-underline-offset:3px}.consent-details{border-top:var(--rule-hair) solid var(--color-rule)}.consent-details summary{min-height:44px;color:var(--color-muted);font-size:var(--text-xs);font-weight:800;line-height:44px;cursor:pointer}.consent-details p{margin:0 0 var(--space-sm);color:var(--color-muted);font-size:var(--text-xs);line-height:1.55}
     .button{display:inline-flex;justify-content:center;align-items:center;gap:var(--space-xs);width:100%;min-height:50px;margin-top:var(--space-sm);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-accent);border-radius:var(--radius-input);background:var(--color-accent);color:var(--color-accent-ink);font-weight:850;line-height:1;white-space:nowrap;transition:background var(--dur-micro) var(--ease-out),border-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
     .button:active:not(:disabled){transform:translateY(1px)}
@@ -245,8 +243,6 @@ export function prototypePage(): string {
             <button id="join" class="button violet">코드로 입장</button>
           </div>
           <div class="consent-box">
-            <label class="consent-row"><input id="ageConsent" type="checkbox"><span>만 19세 이상입니다.</span></label>
-            <label class="consent-row"><input id="aiConsent" type="checkbox"><span>닉네임·게임 답변의 Gemini 전송에 동의합니다.</span></label>
             <details class="consent-details"><summary>플레이테스트·데이터 안내</summary><p>비공개 개발 플레이테스트입니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
           </div>
         </div>
@@ -343,7 +339,6 @@ export function prototypePage(): string {
     function identity(){
       var name=el('name').value.trim();
       if(!name){toast('닉네임을 먼저 입력해주세요.');el('name').focus();return null}
-      if(!el('ageConsent').checked||!el('aiConsent').checked){toast('PLAYTEST_CONSENT_REQUIRED');return null}
       sessionStorage.setItem('aipicial-name',name);
       return {displayName:name,installId:installId,ageConfirmed:true,aiConsentAccepted:true};
     }
