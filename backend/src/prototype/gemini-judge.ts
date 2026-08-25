@@ -2,6 +2,7 @@ export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
+export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 50_000 as const;
 
 export interface PrototypeJudgeCandidate {
   readonly participantId: string;
@@ -1059,7 +1060,7 @@ async function judgeActPhotosOnce(
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort("prototype-gemini-act-timeout"),
-    input.timeoutMs ?? 35_000,
+    input.timeoutMs ?? PROTOTYPE_ACT_REQUEST_TIMEOUT_MS,
   );
   let response: Response;
   try {

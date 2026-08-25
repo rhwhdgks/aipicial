@@ -4,6 +4,7 @@ import {
   PROTOTYPE_ACT_MEDIA_RESOLUTION,
   PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS,
   PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST,
+  PROTOTYPE_ACT_REQUEST_TIMEOUT_MS,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
   generateBalanceOpponentWithGemini,
@@ -37,6 +38,10 @@ function geminiResponse(scores: unknown): Response {
 }
 
 describe("prototype Gemini judge adapter", () => {
+  it("pins the default ACT provider timeout", () => {
+    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(50_000);
+  });
+
   it("accepts an exact structured response and restores canonical candidate order", async () => {
     let capturedRequest: RequestInit | undefined;
     const fetcher: typeof fetch = async (_input, init) => {

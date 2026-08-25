@@ -164,7 +164,8 @@ const PROTOTYPE_LIAR_CAPTURE_DURATION_MS = 45_000;
 const PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS = 30_000;
 const PROTOTYPE_LIAR_REVEAL_DURATION_MS = 15_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 1;
-const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
+// Leave five seconds after the provider budget for the durable result commit.
+const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 55_000;
 
 function normalizePrototypeDisplayName(value: string): string | null {
   const displayName = value.normalize("NFC").trim();
