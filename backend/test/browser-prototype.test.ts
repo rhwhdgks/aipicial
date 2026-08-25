@@ -3188,7 +3188,7 @@ describe("browser multiplayer prototype", () => {
     await expect(env.PROTOTYPE_PHOTOS.head(failedObjectKey)).resolves.toBeNull();
   });
 
-  it("judges a five-photo ACT Gemini round with one reserved call per photo", async () => {
+  it("judges a five-photo ACT Gemini round with one reserved call per chunk", async () => {
     const host = await create("다섯장제미나이방장");
     const players = [
       host,
@@ -3218,8 +3218,8 @@ describe("browser multiplayer prototype", () => {
         .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
         .filter((id): id is string => id !== undefined);
       fetchCalls.push(participantIds);
-      if (participantIds.includes(players[3]!.participantId)) {
-        throw new Error("test fourth ACT photo failure");
+      if (participantIds.includes(players[4]!.participantId)) {
+        throw new Error("test fifth ACT photo failure");
       }
       return Response.json({
         candidates: [{
@@ -3251,8 +3251,9 @@ describe("browser multiplayer prototype", () => {
         gameId: "ACT",
         roundOutcome: "SCORED",
       });
-      expect(fetchCalls).toHaveLength(5);
-      expect(fetchCalls.every((participantIds) => participantIds.length === 1)).toBe(true);
+      expect(fetchCalls).toHaveLength(3);
+      expect(fetchCalls.every((participantIds) => participantIds.length >= 1 && participantIds.length <= 2))
+        .toBe(true);
       expect(fetchCalls.flat().sort()).toEqual(
         players.map((participant) => participant.participantId).sort(),
       );
@@ -3279,7 +3280,7 @@ describe("browser multiplayer prototype", () => {
             windowStartMs,
           )
           .toArray()[0]?.used;
-        expect(used).toBe(5);
+        expect(used).toBe(3);
       });
     } finally {
       vi.unstubAllGlobals();

@@ -488,7 +488,7 @@ describe("prototype Gemini judge adapter", () => {
     });
   });
 
-  it("judges five ACT photos with singleton requests and at most four concurrent workers", async () => {
+  it("judges five ACT photos in chunks and keeps at most four requests concurrent", async () => {
     const photos = Array.from({ length: 5 }, (_, index) => ({
       participantId: `actor-${index + 1}`,
       jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
@@ -504,7 +504,7 @@ describe("prototype Gemini judge adapter", () => {
     });
     const concurrentStartDeadline = new Promise<never>((_resolve, reject) => {
       setTimeout(
-        () => reject(new Error("four ACT photo requests did not start concurrently")),
+        () => reject(new Error("three ACT photo chunks did not start concurrently")),
         100,
       );
     });
@@ -517,12 +517,12 @@ describe("prototype Gemini judge adapter", () => {
         startedRequests += 1;
         inFlight += 1;
         peakInFlight = Math.max(peakInFlight, inFlight);
-        if (startedRequests === 4) {
+        if (startedRequests === 3) {
           releaseAllRequests();
         }
-        // No provider response may finish until all four worker requests have
-        // started. A sequential or lower-concurrency implementation therefore
-        // fails instead of advancing after a timeout fallback.
+        // No provider response may finish until every chunk has started. A
+        // sequential or lower-concurrency implementation therefore fails
+        // instead of advancing after a timeout fallback.
         await Promise.race([
           allRequestsStarted,
           concurrentStartDeadline,
@@ -552,15 +552,13 @@ describe("prototype Gemini judge adapter", () => {
       },
     });
 
-    expect(startedRequests).toBe(5);
-    expect(peakInFlight).toBe(PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS);
-    expect(prototypeActGeminiRequestCount(5)).toBe(5);
-    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(1);
+    expect(startedRequests).toBe(3);
+    expect(peakInFlight).toBe(3);
+    expect(prototypeActGeminiRequestCount(5)).toBe(3);
+    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(2);
     expect(requestIds).toEqual([
-      ["actor-1"],
-      ["actor-2"],
-      ["actor-3"],
-      ["actor-4"],
+      ["actor-1", "actor-2"],
+      ["actor-3", "actor-4"],
       ["actor-5"],
     ]);
     expect(result.failures).toEqual([]);
@@ -571,10 +569,10 @@ describe("prototype Gemini judge adapter", () => {
       "actor-4",
       "actor-5",
     ]);
-    expect(result.requestMs).toHaveLength(5);
+    expect(result.requestMs).toHaveLength(3);
   });
 
-  it("keeps successful ACT photos when one singleton request fails without retrying it", async () => {
+  it("keeps successful ACT photos when one chunk request fails without retrying it", async () => {
     const photos = Array.from({ length: 5 }, (_, index) => ({
       participantId: `actor-${index + 1}`,
       jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
@@ -611,26 +609,25 @@ describe("prototype Gemini judge adapter", () => {
       },
     });
 
-    expect(attempts).toBe(5);
+    expect(attempts).toBe(3);
     expect(result.scores.map((score) => score.participantId)).toEqual([
       "actor-1",
       "actor-2",
-      "actor-3",
       "actor-5",
     ]);
     expect(result.failures).toHaveLength(1);
-    expect(result.failures[0]!.participantIds).toEqual(["actor-4"]);
+    expect(result.failures[0]!.participantIds).toEqual(["actor-3", "actor-4"]);
   });
 
-  it("counts one ACT Gemini request per photo and rejects invalid sizes", () => {
+  it("counts one ACT Gemini request per chunk and rejects invalid sizes", () => {
     expect(prototypeActGeminiRequestCount(1)).toBe(1);
-    expect(prototypeActGeminiRequestCount(2)).toBe(2);
-    expect(prototypeActGeminiRequestCount(3)).toBe(3);
-    expect(prototypeActGeminiRequestCount(4)).toBe(4);
-    expect(prototypeActGeminiRequestCount(5)).toBe(5);
-    expect(prototypeActGeminiRequestCount(6)).toBe(6);
-    expect(prototypeActGeminiRequestCount(7)).toBe(7);
-    expect(prototypeActGeminiRequestCount(8)).toBe(8);
+    expect(prototypeActGeminiRequestCount(2)).toBe(1);
+    expect(prototypeActGeminiRequestCount(3)).toBe(2);
+    expect(prototypeActGeminiRequestCount(4)).toBe(2);
+    expect(prototypeActGeminiRequestCount(5)).toBe(3);
+    expect(prototypeActGeminiRequestCount(6)).toBe(3);
+    expect(prototypeActGeminiRequestCount(7)).toBe(4);
+    expect(prototypeActGeminiRequestCount(8)).toBe(4);
     expect(prototypeActGeminiRequestCount(0)).toBe(0);
     expect(prototypeActGeminiRequestCount(-1)).toBe(0);
     expect(prototypeActGeminiRequestCount(1.5)).toBe(0);

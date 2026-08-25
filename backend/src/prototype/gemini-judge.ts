@@ -1,6 +1,6 @@
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
-export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 1 as const;
+export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
 
 export interface PrototypeJudgeCandidate {
@@ -1198,21 +1198,11 @@ export async function judgeActPhotoChunksWithGemini(
       const chunkIndex = nextChunkIndex++;
       const chunk = chunks[chunkIndex];
       if (chunk === undefined) return;
-      const photo = chunk.photos[0]!;
       const startedAtMs = Date.now();
       try {
         settled[chunkIndex] = {
           chunk,
-          scores: [await judgeActPhotoWithGemini({
-            apiKey: chunk.apiKey,
-            model: chunk.model,
-            participantId: photo.participantId,
-            prompt: chunk.prompt,
-            jpeg: photo.jpeg,
-            fallbackVariantKey: photo.fallbackVariantKey,
-            timeoutMs: chunk.timeoutMs,
-            fetcher: chunk.fetcher,
-          })],
+          scores: await judgeActPhotosWithGemini(chunk),
           error: null,
           requestMs: Math.max(0, Date.now() - startedAtMs),
         };
@@ -1227,8 +1217,8 @@ export async function judgeActPhotoChunksWithGemini(
     }
   };
 
-  // ACT is capped at eight photos. Keep at most four singleton provider
-  // requests in flight, and never retry an uncertain provider outcome.
+  // ACT is capped at eight photos. Keep at most four chunk provider requests
+  // in flight, and never retry an uncertain provider outcome.
   await Promise.all(
     Array.from(
       { length: Math.min(PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS, chunks.length) },
