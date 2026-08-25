@@ -3188,7 +3188,7 @@ describe("browser multiplayer prototype", () => {
     await expect(env.PROTOTYPE_PHOTOS.head(failedObjectKey)).resolves.toBeNull();
   });
 
-  it("judges a five-photo ACT Gemini round with one reserved call per chunk", async () => {
+  it("judges a five-photo ACT Gemini round with one reserved call", async () => {
     const host = await create("다섯장제미나이방장");
     const players = [
       host,
@@ -3218,9 +3218,6 @@ describe("browser multiplayer prototype", () => {
         .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
         .filter((id): id is string => id !== undefined);
       fetchCalls.push(participantIds);
-      if (participantIds.includes(players[4]!.participantId)) {
-        throw new Error("test fifth ACT photo failure");
-      }
       return Response.json({
         candidates: [{
           finishReason: "STOP",
@@ -3251,16 +3248,15 @@ describe("browser multiplayer prototype", () => {
         gameId: "ACT",
         roundOutcome: "SCORED",
       });
-      expect(fetchCalls).toHaveLength(3);
-      expect(fetchCalls.every((participantIds) => participantIds.length >= 1 && participantIds.length <= 2))
-        .toBe(true);
-      expect(fetchCalls.flat().sort()).toEqual(
+      expect(fetchCalls).toHaveLength(1);
+      expect(fetchCalls[0]).toHaveLength(5);
+      expect(fetchCalls[0]!.sort()).toEqual(
         players.map((participant) => participant.participantId).sort(),
       );
       expect(judged.body.results.filter((row: any) => row.submitted && !row.excluded))
-        .toHaveLength(4);
+        .toHaveLength(5);
       expect(judged.body.results.filter((row: any) => row.submitted && row.excluded))
-        .toHaveLength(1);
+        .toHaveLength(0);
 
       const quotaKey = prototypeAiRoundQuotaKey(
         `prototype-room:${host.roomCode}`,
@@ -3280,7 +3276,7 @@ describe("browser multiplayer prototype", () => {
             windowStartMs,
           )
           .toArray()[0]?.used;
-        expect(used).toBe(3);
+        expect(used).toBe(1);
       });
     } finally {
       vi.unstubAllGlobals();

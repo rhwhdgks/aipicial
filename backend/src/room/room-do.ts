@@ -24,7 +24,7 @@ import {
 } from "../prototype/cook-rules";
 import { normalizePrototypeAnswer } from "../prototype/answer-normalization";
 import {
-  judgeActPhotoChunksWithGemini,
+  judgeActPhotosWithGemini,
   prototypeActGeminiRequestCount,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
@@ -3896,7 +3896,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       } else if (readablePhotos.length > 0) {
         const geminiWallStartedAtMs = Date.now();
         try {
-          const batchResult = await judgeActPhotoChunksWithGemini({
+          const judgedScores = await judgeActPhotosWithGemini({
             apiKey: this.env.GEMINI_API_KEY,
             model: PROTOTYPE_GEMINI_MODEL,
             prompt: prepared.prompt,
@@ -3909,38 +3909,19 @@ export class RoomDurableObject extends DurableObject<Env> {
               this.writeAnalyticsDataPoint(prototypeActGeminiAttemptTimingDataPoint(timing));
             },
           });
-          for (const score of batchResult.scores) {
+          for (const score of judgedScores) {
             if (score.safetyFlag === "BLOCK") {
               photoFailures.set(score.participantId, "SAFETY_BLOCK");
             } else {
               scores.push(score);
             }
           }
-          for (const failure of batchResult.failures) {
-            const failureKind = classifyPrototypeActGeminiFailure(failure.error);
-            for (const participantId of failure.participantIds) {
-              photoFailures.set(participantId, failureKind);
-            }
-            console.warn("prototype_act_batch_judge_chunk_failed", {
-              code: failure.error instanceof PrototypeGeminiError
-                ? failure.error.code
-                : "UNKNOWN",
-              photoCount: failure.participantIds.length,
-              providerHttpStatus: failure.error instanceof PrototypeGeminiError
-                ? failure.error.providerHttpStatus
-                : null,
-              providerErrorStatus: failure.error instanceof PrototypeGeminiError
-                ? failure.error.providerErrorStatus
-                : null,
-            });
-          }
-          geminiRequestMs.push(...batchResult.requestMs);
         } catch (error) {
           const failureKind = classifyPrototypeActGeminiFailure(error);
           for (const photo of readablePhotos) {
             photoFailures.set(photo.participant_id, failureKind);
           }
-          console.warn("prototype_act_batch_judge_failed", {
+          console.warn("prototype_act_judge_failed", {
             code: error instanceof PrototypeGeminiError ? error.code : "UNKNOWN",
             photoCount: readablePhotos.length,
             providerHttpStatus: error instanceof PrototypeGeminiError
@@ -3952,7 +3933,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           });
         } finally {
           geminiWallMs = Date.now() - geminiWallStartedAtMs;
-          if (geminiRequestMs.length === 0) geminiRequestMs.push(geminiWallMs);
+          geminiRequestMs.push(geminiWallMs);
         }
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
       } else {

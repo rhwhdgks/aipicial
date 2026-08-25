@@ -4,6 +4,7 @@ import {
   PROTOTYPE_ACT_MEDIA_RESOLUTION,
   PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS,
   PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST,
+  PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST,
   PROTOTYPE_ACT_REQUEST_TIMEOUT_MS,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
@@ -806,7 +807,6 @@ describe("prototype Gemini judge adapter", () => {
 
     expect(startedRequests).toBe(3);
     expect(peakInFlight).toBe(3);
-    expect(prototypeActGeminiRequestCount(5)).toBe(3);
     expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(2);
     expect(requestIds).toEqual([
       ["actor-1", "actor-2"],
@@ -871,15 +871,16 @@ describe("prototype Gemini judge adapter", () => {
     expect(result.failures[0]!.participantIds).toEqual(["actor-3", "actor-4"]);
   });
 
-  it("counts one ACT Gemini request per chunk and rejects invalid sizes", () => {
+  it("reserves one ACT Gemini request for every valid 1-to-8-photo batch", () => {
+    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST).toBe(8);
     expect(prototypeActGeminiRequestCount(1)).toBe(1);
     expect(prototypeActGeminiRequestCount(2)).toBe(1);
-    expect(prototypeActGeminiRequestCount(3)).toBe(2);
-    expect(prototypeActGeminiRequestCount(4)).toBe(2);
-    expect(prototypeActGeminiRequestCount(5)).toBe(3);
-    expect(prototypeActGeminiRequestCount(6)).toBe(3);
-    expect(prototypeActGeminiRequestCount(7)).toBe(4);
-    expect(prototypeActGeminiRequestCount(8)).toBe(4);
+    expect(prototypeActGeminiRequestCount(3)).toBe(1);
+    expect(prototypeActGeminiRequestCount(4)).toBe(1);
+    expect(prototypeActGeminiRequestCount(5)).toBe(1);
+    expect(prototypeActGeminiRequestCount(6)).toBe(1);
+    expect(prototypeActGeminiRequestCount(7)).toBe(1);
+    expect(prototypeActGeminiRequestCount(8)).toBe(1);
     expect(prototypeActGeminiRequestCount(0)).toBe(0);
     expect(prototypeActGeminiRequestCount(-1)).toBe(0);
     expect(prototypeActGeminiRequestCount(1.5)).toBe(0);

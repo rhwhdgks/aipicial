@@ -6,6 +6,10 @@ import type {
 
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
+// The production ACT path sends the complete round in one request (up to the
+// eight-player room limit). Keep the two-photo limit below for the legacy
+// chunk helper and its focused failure-isolation tests.
+export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = 8 as const;
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
 export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 50_000 as const;
@@ -1025,7 +1029,7 @@ async function judgeActPhotosOnce(
     input.apiKey.length < 12 ||
     input.prompt.length < 1 ||
     input.photos.length < 1 ||
-    input.photos.length > 8 ||
+    input.photos.length > PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST ||
     new Set(participantIds).size !== participantIds.length ||
     input.photos.some((photo) =>
       photo.participantId.length < 1 ||
@@ -1280,8 +1284,12 @@ export async function judgeActPhotosWithGemini(
 }
 
 export function prototypeActGeminiRequestCount(photoCount: number): number {
-  if (!Number.isSafeInteger(photoCount) || photoCount < 1 || photoCount > 8) return 0;
-  return Math.ceil(photoCount / PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST);
+  if (
+    !Number.isSafeInteger(photoCount) ||
+    photoCount < 1 ||
+    photoCount > PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST
+  ) return 0;
+  return 1;
 }
 
 export interface PrototypeActGeminiChunkFailure {
@@ -1299,7 +1307,10 @@ export interface PrototypeActGeminiChunkResult {
 export async function judgeActPhotoChunksWithGemini(
   input: ActGeminiBatchJudgeInput,
 ): Promise<PrototypeActGeminiChunkResult> {
-  if (input.photos.length < 1 || input.photos.length > 8) {
+  if (
+    input.photos.length < 1 ||
+    input.photos.length > PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST
+  ) {
     throw new PrototypeGeminiError("GEMINI_ACT_CONFIG_INVALID");
   }
   const chunks: ActGeminiBatchJudgeInput[] = [];
