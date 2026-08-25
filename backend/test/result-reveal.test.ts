@@ -25,6 +25,7 @@ function act(
     submitted: true,
     photoAvailable: true,
     excluded: false,
+    resultReason: "SCORED",
   };
 }
 
@@ -157,8 +158,20 @@ describe("server-authoritative prototype result reveal", () => {
   it("dwells only on valid ACT/BAL submissions but keeps missing rows in the full summary", () => {
     const actRows: PrototypeResultView[] = [
       act("visible-act", 50),
-      { ...act("missing-act", 0), submitted: false, photoAvailable: false, stars: 0 },
-      { ...act("excluded-act", 0), excluded: true, photoAvailable: false, stars: 0 },
+      {
+        ...act("missing-act", 0),
+        submitted: false,
+        photoAvailable: false,
+        stars: 0,
+        resultReason: "MISSING",
+      },
+      {
+        ...act("excluded-act", 0),
+        excluded: true,
+        photoAvailable: false,
+        stars: 0,
+        resultReason: "SAFETY_EXCLUDED",
+      },
     ];
     const balanceRows: PrototypeResultView[] = [
       balance("visible-balance", 50),

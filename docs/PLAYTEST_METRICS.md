@@ -34,9 +34,9 @@
 ## v2 ACT 판정 지연 계약
 
 `ACT_JUDGE_TIMING`은 Gemini 판정을 시도한 ACT 라운드마다 한 번 기록한다. 읽기에 성공한
-사진은 한 번의 다중 이미지 Gemini 요청으로 판정하므로 `gemini wall`은 그 배치 요청의
-실제 대기시간이다. 기존 컬럼 계약을 유지하기 위해 요청 최소·평균·최대에는 같은 배치
-시간이 기록된다.
+사진은 참가자당 정확히 한 번의 단일 이미지 Gemini 요청으로 판정하고, 서버는 동시에
+최대 4개만 실행한다. `gemini wall`은 첫 요청 시작부터 모든 단건 요청이 종료될 때까지의
+실제 대기시간이다. 요청 최소·평균·최대는 사진별 단건 요청 시간을 기록한다.
 
 | Analytics Engine 컬럼 | 의미 |
 | --- | --- |
@@ -53,10 +53,10 @@
 | `double4` | 판정 진입부터 후처리 완료까지 서버 총 ms |
 | `double5` | CostGate AI 예약 ms |
 | `double6` | R2 사진 읽기 전체 ms |
-| `double7` | 다중 이미지 Gemini 배치 wall ms |
-| `double8` | Gemini 배치 요청 ms; 현재 `double7`과 동일 |
-| `double9` | Gemini 배치 요청 ms; 현재 `double7`과 동일 |
-| `double10` | Gemini 배치 요청 ms; 현재 `double7`과 동일 |
+| `double7` | 최대 4개 동시 단건 Gemini 풀의 wall ms |
+| `double8` | 사진별 Gemini 단건 요청 최소 ms |
+| `double9` | 사진별 Gemini 단건 요청 평균 ms |
+| `double10` | 사진별 Gemini 단건 요청 최대 ms |
 | `double11` | 결과 SQLite transaction ms |
 | `double12` | 사진 정리·alarm 재예약·snapshot broadcast ms |
 | `double13` | AI 일일 한도 도달이면 `1` |
@@ -67,9 +67,8 @@
 
 `ACT_PHOTO_FAILURE`는 한 사진의 R2 읽기·Gemini 판정·안전 판정 실패를 종류별로
 합산해 기록한다. R2 읽기 실패와 응답 안의 사진별 안전 차단은 다른 사진의 정상 판정을
-막지 않지만, 다중 이미지 Gemini 요청 자체가 실패하면 그 요청에 포함된 모든 사진에
-같은 실패 종류를 기록한다. 방·참가자·업로드·오브젝트 식별자와 제공자 원문은 기록하지
-않는다.
+막지 않는다. Gemini 요청 자체가 실패해도 해당 사진만 실패로 기록하며 다른 참가자에게
+전파하지 않는다. 방·참가자·업로드·오브젝트 식별자와 제공자 원문은 기록하지 않는다.
 
 | Analytics Engine 컬럼 | 의미 |
 | --- | --- |

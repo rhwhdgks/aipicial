@@ -126,6 +126,7 @@ export interface PrototypeActResultView {
   readonly submitted: boolean;
   readonly photoAvailable: boolean;
   readonly excluded: boolean;
+  readonly resultReason: "SCORED" | "SAFETY_EXCLUDED" | "JUDGE_FAILED" | "MISSING";
 }
 
 export interface PrototypeLiarResultView {

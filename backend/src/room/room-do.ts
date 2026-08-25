@@ -1315,6 +1315,111 @@ export class RoomDurableObject extends DurableObject<Env> {
     return result;
   }
 
+  private terminalizePendingPrototypeTextInputForLeave(input: {
+    participantId: string;
+    serverNowMs: number;
+  }): void {
+    const game = this.prototypeGame();
+    if (game.round_id === null) return;
+    const rostered = this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM prototype_round_roster
+          WHERE round_id = ? AND participant_id = ?`,
+        game.round_id,
+        input.participantId,
+      )
+      .toArray()[0]?.count ?? 0;
+    if (rostered !== 1) return;
+    if (game.game_id === "BAL" && (game.state === "CHOOSING" || game.state === "ANSWERING")) {
+      if (game.state === "CHOOSING") {
+        this.ctx.storage.sql.exec(
+          `INSERT OR IGNORE INTO prototype_input_terminals(
+            round_id, participant_id, input_kind, terminal_reason, terminal_at_ms
+          ) VALUES (?, ?, 'BAL_CHOICE', 'LEFT', ?)`,
+          game.round_id,
+          input.participantId,
+          input.serverNowMs,
+        );
+      }
+      this.ctx.storage.sql.exec(
+        `INSERT OR IGNORE INTO prototype_input_terminals(
+          round_id, participant_id, input_kind, terminal_reason, terminal_at_ms
+        ) VALUES (?, ?, 'BAL_ARGUMENT', 'LEFT', ?)`,
+        game.round_id,
+        input.participantId,
+        input.serverNowMs,
+      );
+
+      if (game.state === "CHOOSING" && this.prototypeBalancePendingChoiceCount(game.round_id) === 0) {
+        const choiceCount = this.prototypeBalanceChoiceCount(game.round_id);
+        const eligibleChoiceCount = choiceCount +
+          this.prototypeBalancePendingChoiceCount(game.round_id);
+        const minimumValidChoices = Math.min(
+          PROTOTYPE_BAL_MIN_VALID_CHOICES,
+          eligibleChoiceCount,
+        );
+        if (choiceCount < 1 || choiceCount < minimumValidChoices) {
+          this.ctx.storage.sql.exec(
+            `UPDATE prototype_game
+                SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
+                    round_outcome = 'VOID_MIN_CHOICES',
+                    judge_mode = 'DETERMINISTIC_MOCK', judge_model = NULL
+              WHERE singleton_id = 1 AND round_id = ? AND state = 'CHOOSING'`,
+            input.serverNowMs,
+            game.round_id,
+          );
+          this.ctx.storage.sql.exec(
+            `DELETE FROM due_events
+              WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
+            game.round_id,
+          );
+        } else {
+          this.enterPrototypeBalanceAnsweringWithinTransaction({
+            roundId: game.round_id,
+            roundNumber: game.round_number,
+            serverNowMs: input.serverNowMs,
+            judgeMode: "DETERMINISTIC_MOCK",
+          });
+          if (this.prototypeBalancePendingArgumentCount(game.round_id) === 0) {
+            this.armPrototypeImmediateRoundDeadline(
+              game.round_id,
+              game.round_number,
+              input.serverNowMs,
+            );
+          }
+        }
+      } else if (
+        game.state === "ANSWERING" &&
+        this.prototypeBalancePendingArgumentCount(game.round_id) === 0
+      ) {
+        this.armPrototypeImmediateRoundDeadline(
+          game.round_id,
+          game.round_number,
+          input.serverNowMs,
+        );
+      }
+      return;
+    }
+
+    if (game.game_id === "COOK" && game.state === "ANSWERING") {
+      this.ctx.storage.sql.exec(
+        `INSERT OR IGNORE INTO prototype_input_terminals(
+          round_id, participant_id, input_kind, terminal_reason, terminal_at_ms
+        ) VALUES (?, ?, 'COOK_INGREDIENT', 'LEFT', ?)`,
+        game.round_id,
+        input.participantId,
+        input.serverNowMs,
+      );
+      if (this.prototypeCookPendingIngredientCount(game.round_id) === 0) {
+        this.armPrototypeImmediateRoundDeadline(
+          game.round_id,
+          game.round_number,
+          input.serverNowMs,
+        );
+      }
+    }
+  }
+
   async leavePrototypeRoom(input: {
     participantId: string;
   }): Promise<PrototypeActionResult> {
@@ -1355,6 +1460,10 @@ export class RoomDurableObject extends DurableObject<Env> {
           serverNowMs,
         });
       }
+      this.terminalizePendingPrototypeTextInputForLeave({
+        participantId: input.participantId,
+        serverNowMs,
+      });
       this.ctx.storage.sql.exec(
         `UPDATE prototype_photos SET state = 'DELETE_PENDING'
           WHERE participant_id = ? AND state IN ('CLAIMED', 'STORED')`,
@@ -1557,6 +1666,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         : null;
       this.ctx.storage.sql.exec("DELETE FROM prototype_round_roster");
       this.ctx.storage.sql.exec("DELETE FROM prototype_answers");
+      this.ctx.storage.sql.exec("DELETE FROM prototype_input_terminals");
       this.ctx.storage.sql.exec("DELETE FROM prototype_results");
       this.ctx.storage.sql.exec("DELETE FROM prototype_balance_choices");
       this.ctx.storage.sql.exec("DELETE FROM prototype_balance_results");
@@ -2669,6 +2779,9 @@ export class RoomDurableObject extends DurableObject<Env> {
         )
         .toArray()[0]?.count ?? 0;
       if (inRoster !== 1) return { status: "INVALID_STATE" };
+      if (this.prototypeInputIsTerminal(game.round_id, input.participantId, "BAL_CHOICE")) {
+        return { status: "INVALID_STATE" };
+      }
       const already = this.ctx.storage.sql
         .exec<{ count: number }>(
           `SELECT COUNT(*) AS count FROM prototype_balance_choices
@@ -2694,9 +2807,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     await this.broadcastPrototypeSnapshot();
     const game = this.prototypeGame();
     if (game.state === "CHOOSING" && game.round_id !== null) {
-      const rosterCount = this.prototypeRosterCount(game.round_id);
-      const choiceCount = this.prototypeBalanceChoiceCount(game.round_id);
-      if (rosterCount === choiceCount) {
+      if (this.prototypeBalancePendingChoiceCount(game.round_id) === 0) {
         return this.advancePrototypeBalanceChoices(input.participantId, input.serverNowMs);
       }
     }
@@ -2957,9 +3068,9 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray();
     const minimumValidChoices = Math.min(
       PROTOTYPE_BAL_MIN_VALID_CHOICES,
-      this.prototypeRosterCount(input.roundId),
+      choices.length + this.prototypeBalancePendingChoiceCount(input.roundId),
     );
-    if (choices.length < minimumValidChoices) {
+    if (choices.length < 1 || choices.length < minimumValidChoices) {
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
             SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
@@ -2995,7 +3106,6 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (game.state !== "CHOOSING" || game.game_id !== "BAL" || game.round_id === null) {
           return { terminal: { status: "INVALID_STATE" } };
         }
-        const rosterCount = this.prototypeRosterCount(game.round_id);
         const choices = this.ctx.storage.sql
           .exec<{ participant_id: string; side: PrototypeBalanceSide }>(
             `SELECT c.participant_id, c.side
@@ -3006,7 +3116,10 @@ export class RoomDurableObject extends DurableObject<Env> {
             game.round_id,
           )
           .toArray();
-        if (choices.length < rosterCount && serverNowMs < (game.deadline_ms ?? 0)) {
+        if (
+          this.prototypeBalancePendingChoiceCount(game.round_id) > 0 &&
+          serverNowMs < (game.deadline_ms ?? 0)
+        ) {
           return { terminal: { status: "WAITING_FOR_ANSWERS" } };
         }
         this.ctx.storage.sql.exec(
@@ -3014,8 +3127,13 @@ export class RoomDurableObject extends DurableObject<Env> {
             WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?`,
           game.round_id,
         );
-        const minimumValidChoices = Math.min(PROTOTYPE_BAL_MIN_VALID_CHOICES, rosterCount);
-        if (choices.length < minimumValidChoices) {
+        const eligibleChoiceCount = choices.length +
+          this.prototypeBalancePendingChoiceCount(game.round_id);
+        const minimumValidChoices = Math.min(
+          PROTOTYPE_BAL_MIN_VALID_CHOICES,
+          eligibleChoiceCount,
+        );
+        if (choices.length < 1 || choices.length < minimumValidChoices) {
           this.ctx.storage.sql.exec(
             `UPDATE prototype_game
                 SET state = 'RESULTS', deadline_ms = NULL, judged_at_ms = ?,
@@ -3093,6 +3211,9 @@ export class RoomDurableObject extends DurableObject<Env> {
         .toArray()[0]?.count;
       if (rostered !== 1) return { status: "NOT_VISIBLE" };
       if (game.game_id === "BAL") {
+        if (this.prototypeInputIsTerminal(game.round_id, input.participantId, "BAL_ARGUMENT")) {
+          return { status: "INVALID_STATE" };
+        }
         const hasChoice = this.ctx.storage.sql
           .exec<{ count: number }>(
             `SELECT COUNT(*) AS count FROM prototype_balance_choices
@@ -3102,6 +3223,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           )
           .toArray()[0]?.count ?? 0;
         if (hasChoice !== 1) return { status: "INVALID_STATE" };
+      } else if (
+        game.game_id === "COOK" &&
+        this.prototypeInputIsTerminal(game.round_id, input.participantId, "COOK_INGREDIENT")
+      ) {
+        return { status: "INVALID_STATE" };
       }
       const existing = this.ctx.storage.sql
         .exec<{ count: number }>(
@@ -3123,8 +3249,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       );
       if (
         game.game_id === "BAL" &&
-        this.prototypeBalanceAnswerCount(game.round_id) ===
-          this.prototypeBalanceChoiceCount(game.round_id)
+        this.prototypeBalancePendingArgumentCount(game.round_id) === 0
       ) {
         this.armPrototypeImmediateRoundDeadline(
           game.round_id,
@@ -3134,7 +3259,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       if (
         game.game_id === "COOK" &&
-        this.prototypeAnswerCount(game.round_id) === this.prototypeRosterCount(game.round_id)
+        this.prototypeCookPendingIngredientCount(game.round_id) === 0
       ) {
         this.armPrototypeImmediateRoundDeadline(
           game.round_id,
@@ -5035,7 +5160,6 @@ export class RoomDurableObject extends DurableObject<Env> {
             game.round_id,
           )
           .toArray();
-        const choiceCount = choicesForRound.length;
         const choiceSides = [...new Set(choicesForRound.map((choice) => choice.side))];
         const unanimousSide = choiceSides.length === 1 ? choiceSides[0]! : null;
         const argumentsForRound = this.ctx.storage.sql
@@ -5050,7 +5174,10 @@ export class RoomDurableObject extends DurableObject<Env> {
             game.round_id,
           )
           .toArray();
-        if (argumentsForRound.length < choiceCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
+        if (
+          this.prototypeBalancePendingArgumentCount(game.round_id) > 0 &&
+          input.serverNowMs < (game.deadline_ms ?? 0)
+        ) {
           return { status: "WAITING_FOR_ANSWERS" };
         }
         if (argumentsForRound.length < PROTOTYPE_MIN_VALID_ANSWERS) {
@@ -5508,7 +5635,6 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (card === undefined) {
           throw new Error("PROTOTYPE_COOK_ROUND_INVALID");
         }
-        const rosterCount = this.prototypeRosterCount(game.round_id);
         const answers = this.ctx.storage.sql
           .exec<{ participant_id: string; answer_text: string }>(
             `SELECT a.participant_id, a.answer_text
@@ -5519,7 +5645,10 @@ export class RoomDurableObject extends DurableObject<Env> {
             game.round_id,
           )
           .toArray();
-        if (answers.length < rosterCount && input.serverNowMs < (game.deadline_ms ?? 0)) {
+        if (
+          this.prototypeCookPendingIngredientCount(game.round_id) > 0 &&
+          input.serverNowMs < (game.deadline_ms ?? 0)
+        ) {
           return { status: "WAITING_FOR_ANSWERS" };
         }
         const requestedMode = this.prototypeRequestedJudgeMode();
@@ -6088,6 +6217,70 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray()[0]?.count ?? 0;
   }
 
+  private prototypeBalancePendingChoiceCount(roundId: string): number {
+    return this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count
+           FROM prototype_round_roster r
+           LEFT JOIN prototype_balance_choices c
+             ON c.round_id = r.round_id AND c.participant_id = r.participant_id
+           LEFT JOIN prototype_input_terminals t
+             ON t.round_id = r.round_id AND t.participant_id = r.participant_id
+            AND t.input_kind = 'BAL_CHOICE'
+          WHERE r.round_id = ? AND c.participant_id IS NULL AND t.participant_id IS NULL`,
+        roundId,
+      )
+      .toArray()[0]?.count ?? 0;
+  }
+
+  private prototypeBalancePendingArgumentCount(roundId: string): number {
+    return this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count
+           FROM prototype_balance_choices c
+           LEFT JOIN prototype_answers a
+             ON a.round_id = c.round_id AND a.participant_id = c.participant_id
+           LEFT JOIN prototype_input_terminals t
+             ON t.round_id = c.round_id AND t.participant_id = c.participant_id
+            AND t.input_kind = 'BAL_ARGUMENT'
+          WHERE c.round_id = ? AND a.participant_id IS NULL AND t.participant_id IS NULL`,
+        roundId,
+      )
+      .toArray()[0]?.count ?? 0;
+  }
+
+  private prototypeCookPendingIngredientCount(roundId: string): number {
+    return this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count
+           FROM prototype_round_roster r
+           LEFT JOIN prototype_answers a
+             ON a.round_id = r.round_id AND a.participant_id = r.participant_id
+           LEFT JOIN prototype_input_terminals t
+             ON t.round_id = r.round_id AND t.participant_id = r.participant_id
+            AND t.input_kind = 'COOK_INGREDIENT'
+          WHERE r.round_id = ? AND a.participant_id IS NULL AND t.participant_id IS NULL`,
+        roundId,
+      )
+      .toArray()[0]?.count ?? 0;
+  }
+
+  private prototypeInputIsTerminal(
+    roundId: string,
+    participantId: string,
+    inputKind: "BAL_CHOICE" | "BAL_ARGUMENT" | "COOK_INGREDIENT",
+  ): boolean {
+    return (this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM prototype_input_terminals
+          WHERE round_id = ? AND participant_id = ? AND input_kind = ?`,
+        roundId,
+        participantId,
+        inputKind,
+      )
+      .toArray()[0]?.count ?? 0) === 1;
+  }
+
   private prototypeStoredActPhotoCount(roundId: string): number {
     return this.ctx.storage.sql
       .exec<{ count: number }>(
@@ -6522,8 +6715,27 @@ export class RoomDurableObject extends DurableObject<Env> {
           )
           .toArray()
           .map((row) => row.participant_id));
-    const meRoundEligible = currentRoundRosterIds === null ||
-      currentRoundRosterIds.has(participantId);
+    const currentInputKind = game.game_id === "BAL" && game.state === "CHOOSING"
+      ? "BAL_CHOICE"
+      : game.game_id === "BAL" && game.state === "ANSWERING"
+        ? "BAL_ARGUMENT"
+        : game.game_id === "COOK" && game.state === "ANSWERING"
+          ? "COOK_INGREDIENT"
+          : null;
+    const terminalCurrentInputIds = game.round_id === null || currentInputKind === null
+      ? new Set<string>()
+      : new Set(this.ctx.storage.sql
+          .exec<{ participant_id: string }>(
+            `SELECT participant_id FROM prototype_input_terminals
+              WHERE round_id = ? AND input_kind = ?`,
+            game.round_id,
+            currentInputKind,
+          )
+          .toArray()
+          .map((row) => row.participant_id));
+    const meRoundEligible = currentRoundRosterIds === null || (
+      currentRoundRosterIds.has(participantId) && !terminalCurrentInputIds.has(participantId)
+    );
     const canSkipCard = game.host_participant_id === participantId &&
       game.card_skip_used === 0 && game.deadline_ms !== null &&
       Date.now() < game.deadline_ms && (
@@ -6727,6 +6939,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           stars: row.stars,
           feedback: row.feedback,
           submitted: row.result_reason !== "MISSING",
+          resultReason: row.result_reason,
           excluded:
             row.result_reason === "SAFETY_EXCLUDED" || row.result_reason === "JUDGE_FAILED",
           photoAvailable:
@@ -7020,7 +7233,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const requiredSubmissionCount = game.round_id === null
       ? 0
       : game.state === "CHOOSING"
-        ? balanceRosterCount
+        ? balanceChoiceCount + this.prototypeBalancePendingChoiceCount(game.round_id)
         : game.state === "VOTING"
           ? this.prototypeRosterCount(game.round_id)
           : game.state === "RUNOFF"
@@ -7032,13 +7245,19 @@ export class RoomDurableObject extends DurableObject<Env> {
                 .toArray()[0]?.count ?? 0
             : game.state === "GUESSING"
               ? 1
-        : game.game_id === "BAL"
-          ? balanceChoiceCount
-          : this.prototypeRosterCount(game.round_id);
+        : game.game_id === "BAL" && game.state === "ANSWERING"
+          ? this.prototypeBalanceAnswerCount(game.round_id) +
+            this.prototypeBalancePendingArgumentCount(game.round_id)
+          : game.game_id === "BAL"
+            ? balanceChoiceCount
+          : game.game_id === "COOK" && game.state === "ANSWERING"
+            ? this.prototypeAnswerCount(game.round_id) +
+              this.prototypeCookPendingIngredientCount(game.round_id)
+            : this.prototypeRosterCount(game.round_id);
     const minimumValidAnswers = game.game_id !== "BAL"
       ? PROTOTYPE_MIN_VALID_ANSWERS
       : game.state === "CHOOSING"
-        ? Math.min(PROTOTYPE_BAL_MIN_VALID_CHOICES, balanceRosterCount)
+        ? Math.min(PROTOTYPE_BAL_MIN_VALID_CHOICES, requiredSubmissionCount)
         : game.state === "ANSWERING" || game.state === "JUDGING" || game.state === "RESULTS"
           ? PROTOTYPE_MIN_VALID_ANSWERS
           : PROTOTYPE_MIN_VALID_ANSWERS;
@@ -7174,7 +7393,8 @@ export class RoomDurableObject extends DurableObject<Env> {
           ? Math.max(0, (row.total_stars ?? 0) - (currentRoundStars.get(row.participant_id) ?? 0))
           : row.total_stars ?? 0,
         roundEligible: currentRoundRosterIds === null ||
-          currentRoundRosterIds.has(row.participant_id),
+          currentRoundRosterIds.has(row.participant_id) &&
+            !terminalCurrentInputIds.has(row.participant_id),
         submitted: game.state === "CHOOSING"
           ? row.choice_submitted === 1
           : game.state === "VOTING" || game.state === "RUNOFF"

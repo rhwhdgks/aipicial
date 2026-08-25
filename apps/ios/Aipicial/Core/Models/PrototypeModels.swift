@@ -125,6 +125,7 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
     let feedback: String?
     let photoAvailable: Bool?
     let excluded: Bool?
+    let resultReason: String?
     let isRepresentative: Bool?
     let ingredient: String?
     let passed: Bool?

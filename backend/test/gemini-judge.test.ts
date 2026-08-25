@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   PROTOTYPE_ACT_MEDIA_RESOLUTION,
+  PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS,
   PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
@@ -235,6 +236,41 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain('"maxItems":1');
   });
 
+  it("accepts and restores all eight balance candidates from one provider response", async () => {
+    const candidates = Array.from({ length: 8 }, (_, index) => ({
+      participantId: `balance-${index + 1}`,
+      selectedOption: index % 2 === 0 ? "A" : "B",
+      argument: `핵심 근거 ${index + 1}`,
+    }));
+    let requestBody = "";
+    const result = await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "선택 A",
+      optionB: "선택 B",
+      candidates,
+      fetcher: async (_input, init) => {
+        requestBody = String(init?.body);
+        return Response.json({ candidates: [{ finishReason: "STOP", content: {
+          parts: [{ text: JSON.stringify({ personalScores: [...candidates].reverse().map(
+            (candidate, index) => ({
+              participantId: candidate.participantId,
+              persuasive: 20 + index,
+              hardToRebut: 15,
+              novelAngle: 10,
+              concisePoint: 8,
+              feedback: `근거 ${index + 1}의 장단점이 분명합니다.`,
+            }),
+          ) }) }],
+        } }] });
+      },
+    });
+    expect(result.personalScores.map((score) => score.participantId))
+      .toEqual(candidates.map((candidate) => candidate.participantId));
+    expect(requestBody).toContain('"minItems":8');
+    expect(requestBody).toContain('"maxItems":8');
+  });
+
   it("generates an opposing balance argument and judges unanimous rebuttals", async () => {
     let opponentRequest = "";
     const opponent = await generateBalanceOpponentWithGemini({
@@ -445,7 +481,7 @@ describe("prototype Gemini judge adapter", () => {
     });
   });
 
-  it("splits five ACT photos into three concurrent requests and merges them in participant order", async () => {
+  it("judges five ACT photos with singleton requests and at most four concurrent workers", async () => {
     const photos = Array.from({ length: 5 }, (_, index) => ({
       participantId: `actor-${index + 1}`,
       jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
@@ -453,13 +489,15 @@ describe("prototype Gemini judge adapter", () => {
     }));
     const requestIds: string[][] = [];
     let startedRequests = 0;
+    let inFlight = 0;
+    let peakInFlight = 0;
     let releaseAllRequests!: () => void;
     const allRequestsStarted = new Promise<void>((resolve) => {
       releaseAllRequests = resolve;
     });
     const concurrentStartDeadline = new Promise<never>((_resolve, reject) => {
       setTimeout(
-        () => reject(new Error("all ACT chunk requests did not start concurrently")),
+        () => reject(new Error("four ACT photo requests did not start concurrently")),
         100,
       );
     });
@@ -470,11 +508,13 @@ describe("prototype Gemini judge adapter", () => {
       photos,
       fetcher: async (_input, init) => {
         startedRequests += 1;
-        if (startedRequests === 3) {
+        inFlight += 1;
+        peakInFlight = Math.max(peakInFlight, inFlight);
+        if (startedRequests === 4) {
           releaseAllRequests();
         }
-        // No provider response may finish until all three chunk fetches have
-        // started. A sequential or concurrency-two implementation therefore
+        // No provider response may finish until all four worker requests have
+        // started. A sequential or lower-concurrency implementation therefore
         // fails instead of advancing after a timeout fallback.
         await Promise.race([
           allRequestsStarted,
@@ -487,6 +527,7 @@ describe("prototype Gemini judge adapter", () => {
           .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
           .filter((id): id is string => id !== undefined);
         requestIds.push(ids);
+        inFlight -= 1;
         return Response.json({
           candidates: [{
             finishReason: "STOP",
@@ -504,12 +545,15 @@ describe("prototype Gemini judge adapter", () => {
       },
     });
 
-    expect(startedRequests).toBe(3);
-    expect(prototypeActGeminiRequestCount(5)).toBe(3);
-    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(2);
+    expect(startedRequests).toBe(5);
+    expect(peakInFlight).toBe(PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS);
+    expect(prototypeActGeminiRequestCount(5)).toBe(5);
+    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(1);
     expect(requestIds).toEqual([
-      ["actor-1", "actor-2"],
-      ["actor-3", "actor-4"],
+      ["actor-1"],
+      ["actor-2"],
+      ["actor-3"],
+      ["actor-4"],
       ["actor-5"],
     ]);
     expect(result.failures).toEqual([]);
@@ -520,10 +564,10 @@ describe("prototype Gemini judge adapter", () => {
       "actor-4",
       "actor-5",
     ]);
-    expect(result.requestMs).toHaveLength(3);
+    expect(result.requestMs).toHaveLength(5);
   });
 
-  it("keeps successful ACT chunks when one chunk fails without retrying it", async () => {
+  it("keeps successful ACT photos when one singleton request fails without retrying it", async () => {
     const photos = Array.from({ length: 5 }, (_, index) => ({
       participantId: `actor-${index + 1}`,
       jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
@@ -560,25 +604,26 @@ describe("prototype Gemini judge adapter", () => {
       },
     });
 
-    expect(attempts).toBe(3);
+    expect(attempts).toBe(5);
     expect(result.scores.map((score) => score.participantId)).toEqual([
       "actor-1",
       "actor-2",
+      "actor-3",
       "actor-5",
     ]);
     expect(result.failures).toHaveLength(1);
-    expect(result.failures[0]!.participantIds).toEqual(["actor-3", "actor-4"]);
+    expect(result.failures[0]!.participantIds).toEqual(["actor-4"]);
   });
 
-  it("counts ACT Gemini requests at every batch boundary and rejects invalid sizes", () => {
+  it("counts one ACT Gemini request per photo and rejects invalid sizes", () => {
     expect(prototypeActGeminiRequestCount(1)).toBe(1);
-    expect(prototypeActGeminiRequestCount(2)).toBe(1);
-    expect(prototypeActGeminiRequestCount(3)).toBe(2);
-    expect(prototypeActGeminiRequestCount(4)).toBe(2);
-    expect(prototypeActGeminiRequestCount(5)).toBe(3);
-    expect(prototypeActGeminiRequestCount(6)).toBe(3);
-    expect(prototypeActGeminiRequestCount(7)).toBe(4);
-    expect(prototypeActGeminiRequestCount(8)).toBe(4);
+    expect(prototypeActGeminiRequestCount(2)).toBe(2);
+    expect(prototypeActGeminiRequestCount(3)).toBe(3);
+    expect(prototypeActGeminiRequestCount(4)).toBe(4);
+    expect(prototypeActGeminiRequestCount(5)).toBe(5);
+    expect(prototypeActGeminiRequestCount(6)).toBe(6);
+    expect(prototypeActGeminiRequestCount(7)).toBe(7);
+    expect(prototypeActGeminiRequestCount(8)).toBe(8);
     expect(prototypeActGeminiRequestCount(0)).toBe(0);
     expect(prototypeActGeminiRequestCount(-1)).toBe(0);
     expect(prototypeActGeminiRequestCount(1.5)).toBe(0);
@@ -1003,6 +1048,37 @@ describe("prototype Gemini judge adapter", () => {
     }).contents[0]!.parts[0]!.text;
     expect(userText).toContain('"judgmentStyle":"CONVENTIONAL_NORMAL"');
     expect(userText).toContain('"judgmentStyle":"ABSURD_FORCED_FAIL"');
+  });
+
+  it("accepts and restores all eight cook candidates from one provider response", async () => {
+    const candidates = Array.from({ length: 8 }, (_, index) => ({
+      participantId: `cook-eight-${index + 1}`,
+      ingredient: `재료${index + 1}`,
+      judgmentStyle: "CONVENTIONAL_NORMAL" as const,
+    }));
+    let requestBody = "";
+    const result = await judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "신선로",
+      candidates,
+      fetcher: async (_input, init) => {
+        requestBody = String(init?.body);
+        return Response.json({ candidates: [{ finishReason: "STOP", content: {
+          parts: [{ text: JSON.stringify({ judgments: [...candidates].reverse().map(
+            (candidate) => ({
+              participantId: candidate.participantId,
+              verdict: "PASS",
+              reason: `${candidate.ingredient}는 조합에 어울려 통과예요.`,
+            }),
+          ) }) }],
+        } }] });
+      },
+    });
+    expect(result.map((row) => row.participantId))
+      .toEqual(candidates.map((candidate) => candidate.participantId));
+    expect(requestBody).toContain('"minItems":8');
+    expect(requestBody).toContain('"maxItems":8');
   });
 
   it("rejects a PASS verdict for an absurd forced-fail candidate", async () => {

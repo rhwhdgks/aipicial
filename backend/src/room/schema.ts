@@ -123,6 +123,16 @@ const SCHEMA_STATEMENTS = [
     submitted_at_ms INTEGER NOT NULL,
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_input_terminals (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    input_kind TEXT NOT NULL CHECK (
+      input_kind IN ('BAL_CHOICE', 'BAL_ARGUMENT', 'COOK_INGREDIENT')
+    ),
+    terminal_reason TEXT NOT NULL CHECK (terminal_reason = 'LEFT'),
+    terminal_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (round_id, participant_id, input_kind)
+  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_balance_choices (
     round_id TEXT NOT NULL,
     participant_id TEXT NOT NULL,
@@ -442,8 +452,8 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     .toArray();
   let schemaVersion = rows[0]?.schema_version;
   if (rows.length === 0) {
-    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (15)");
-    schemaVersion = 15;
+    sql.exec("INSERT INTO schema_meta(schema_version) VALUES (16)");
+    schemaVersion = 16;
   } else if (rows.length !== 1) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   } else if (
@@ -632,7 +642,23 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 15");
     schemaVersion = 15;
   }
-  if (schemaVersion !== 15) {
+  if (schemaVersion === 15) {
+    sql.exec(
+      `CREATE TABLE IF NOT EXISTS prototype_input_terminals (
+        round_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        input_kind TEXT NOT NULL CHECK (
+          input_kind IN ('BAL_CHOICE', 'BAL_ARGUMENT', 'COOK_INGREDIENT')
+        ),
+        terminal_reason TEXT NOT NULL CHECK (terminal_reason = 'LEFT'),
+        terminal_at_ms INTEGER NOT NULL,
+        PRIMARY KEY (round_id, participant_id, input_kind)
+      ) STRICT`,
+    );
+    sql.exec("UPDATE schema_meta SET schema_version = 16");
+    schemaVersion = 16;
+  }
+  if (schemaVersion !== 16) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

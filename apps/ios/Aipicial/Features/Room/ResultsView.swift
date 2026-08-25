@@ -483,7 +483,9 @@ struct ResultsView: View {
                             result.submitted == false
                                 ? "미제출 · 0"
                                 : result.excluded == true
-                                    ? "사진 판정 제외 · 공개하지 않음"
+                                    ? result.resultReason == "JUDGE_FAILED"
+                                        ? "AI 판정 오류"
+                                        : "안전 기준 제외"
                                     : isScoredActPractice ? "연습판" : "누적 +\(result.stars)점"
                         )
                         .bold()
@@ -500,9 +502,15 @@ struct ResultsView: View {
                         Text("사진 미제출")
                             .font(.title3)
                     } else if result.excluded == true {
-                        Text("사진 판정 제외 · 공개하지 않음")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        if result.resultReason == "JUDGE_FAILED" {
+                            Text("AI 판정을 끝내지 못했어요. 사진은 바로 삭제하고 이번 판만 0점 처리했어요.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("안전 기준상 제외했어요. 사진은 공개하지 않고 바로 삭제해요.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     } else {
                         scoreChips(result)
                         feedbackRow(result.feedback)

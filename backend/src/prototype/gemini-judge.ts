@@ -1,6 +1,7 @@
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
-export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
+export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 1 as const;
+export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
 
 export interface PrototypeJudgeCandidate {
   readonly participantId: string;
@@ -1182,31 +1183,61 @@ export async function judgeActPhotoChunksWithGemini(
     });
   }
 
-  // The ACT input is capped at eight photos, so this Promise.all is bounded
-  // to at most four independent provider requests (2 + 2 + 2 + 2). Each chunk
-  // still makes exactly one request; uncertain outcomes are never retried.
-  const settled = await Promise.all(chunks.map(async (chunk) => {
-    const startedAtMs = Date.now();
-    try {
-      return {
-        chunk,
-        scores: await judgeActPhotosWithGemini(chunk),
-        error: null,
-        requestMs: Math.max(0, Date.now() - startedAtMs),
-      };
-    } catch (error) {
-      return {
-        chunk,
-        scores: [] as readonly PrototypeActJudgeScore[],
-        error,
-        requestMs: Math.max(0, Date.now() - startedAtMs),
-      };
+  type SettledChunk = {
+    readonly chunk: ActGeminiBatchJudgeInput;
+    readonly scores: readonly PrototypeActJudgeScore[];
+    readonly error: unknown | null;
+    readonly requestMs: number;
+  };
+  const settled: Array<SettledChunk | undefined> = Array.from({ length: chunks.length });
+  let nextChunkIndex = 0;
+  const worker = async (): Promise<void> => {
+    while (true) {
+      const chunkIndex = nextChunkIndex++;
+      const chunk = chunks[chunkIndex];
+      if (chunk === undefined) return;
+      const photo = chunk.photos[0]!;
+      const startedAtMs = Date.now();
+      try {
+        settled[chunkIndex] = {
+          chunk,
+          scores: [await judgeActPhotoWithGemini({
+            apiKey: chunk.apiKey,
+            model: chunk.model,
+            participantId: photo.participantId,
+            prompt: chunk.prompt,
+            jpeg: photo.jpeg,
+            fallbackVariantKey: photo.fallbackVariantKey,
+            timeoutMs: chunk.timeoutMs,
+            fetcher: chunk.fetcher,
+          })],
+          error: null,
+          requestMs: Math.max(0, Date.now() - startedAtMs),
+        };
+      } catch (error) {
+        settled[chunkIndex] = {
+          chunk,
+          scores: [],
+          error,
+          requestMs: Math.max(0, Date.now() - startedAtMs),
+        };
+      }
     }
-  }));
+  };
+
+  // ACT is capped at eight photos. Keep at most four singleton provider
+  // requests in flight, and never retry an uncertain provider outcome.
+  await Promise.all(
+    Array.from(
+      { length: Math.min(PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS, chunks.length) },
+      () => worker(),
+    ),
+  );
   const scores: PrototypeActJudgeScore[] = [];
   const failures: PrototypeActGeminiChunkFailure[] = [];
   const requestMs: number[] = [];
   for (const result of settled) {
+    if (result === undefined) throw new PrototypeGeminiError("GEMINI_ACT_SCORE_VALUE");
     requestMs.push(result.requestMs);
     if (result.error !== null) {
       failures.push({
