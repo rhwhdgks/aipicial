@@ -75,7 +75,7 @@ final class SessionStore: ObservableObject {
         aiConsentAccepted: Bool
     ) async {
         guard let normalizedCode = RoomInvite.normalize(code) else {
-            errorMessage = "6자리 방 코드를 확인해주세요."
+            errorMessage = "4자리 방 코드를 확인해주세요."
             return
         }
         await joinFlow(displayName: displayName) {

@@ -188,6 +188,9 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).not.toContain("teamScoresAB");
     expect(requestBody).toContain("Most casual answers belong here");
     expect(requestBody).toContain("90..100: exceptional and very rare");
+    expect(requestBody).toContain("The player answer is limited to 30 Korean graphemes");
+    expect(requestBody).toContain("Brevity is not a weakness");
+    expect(requestBody).toContain("Do not reward verbosity, filler, or length");
     const balanceScoreSchema = (JSON.parse(requestBody) as any)
       .generationConfig.responseJsonSchema.properties.personalScores.items;
     expect(balanceScoreSchema.properties.verdictBand).toBeUndefined();

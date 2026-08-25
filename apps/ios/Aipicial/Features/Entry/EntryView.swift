@@ -34,7 +34,15 @@ struct EntryView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                Button("새 방 만들기") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("내가 방을 열어요")
+                        .font(.headline)
+                    Text("방을 만든 뒤 친구에게 코드를 공유해요.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button("내 방 만들기") {
                     Task {
                         await store.createRoom(
                             displayName: displayName,
@@ -47,9 +55,13 @@ struct EntryView: View {
                 .tint(.pink)
                 .disabled(store.isBusy || !consentComplete)
 
-                Divider().overlay(.white.opacity(0.25))
+                HStack {
+                    Rectangle().frame(height: 1).foregroundStyle(.white.opacity(0.25))
+                    Text("초대받았다면").font(.caption.bold()).foregroundStyle(.secondary)
+                    Rectangle().frame(height: 1).foregroundStyle(.white.opacity(0.25))
+                }
 
-                TextField("6자리 방 코드", text: $roomCode)
+                TextField("친구에게 받은 4자리 코드", text: $roomCode)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .textFieldStyle(.roundedBorder)
@@ -57,7 +69,7 @@ struct EntryView: View {
                         roomCode = String(
                             value.uppercased()
                                 .filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
-                                .prefix(6)
+                                .prefix(4)
                         )
                     }
                     .submitLabel(.join)

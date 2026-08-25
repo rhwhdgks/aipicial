@@ -5,8 +5,7 @@ import type {
   PreparedSessionAccessReceipt,
   StageJoinCommand,
 } from "./contracts";
-
-const CROCKFORD_BASE32 = /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{6}$/;
+import { isPrototypeRoomCode } from "../prototype/room-code";
 const UINT64_MAX = 18_446_744_073_709_551_615n;
 
 function isOpaqueId(value: unknown): value is string {
@@ -22,7 +21,7 @@ function isUintVersion(value: unknown): value is number {
 }
 
 export function isCanonicalRoomCode(value: unknown): value is string {
-  return typeof value === "string" && CROCKFORD_BASE32.test(value);
+  return typeof value === "string" && isPrototypeRoomCode(value);
 }
 
 export function isInitializeRoomCommand(

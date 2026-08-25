@@ -6,6 +6,7 @@ import type {
   InitializeRoomCommand,
   StageJoinCommand,
 } from "../src/room/contracts";
+import { isCanonicalRoomCode } from "../src/room/validation";
 import { preparedReceiptFields } from "../src/shared/session-receipt-fields";
 import { signSessionReceipt } from "../src/shared/receipt-signing";
 
@@ -24,7 +25,7 @@ function initializeCommand(
 ): InitializeRoomCommand {
   return {
     roomId: `room-${suffix}`,
-    roomCode: "7K3M9Q",
+    roomCode: "7K3M",
     partyId: `party-${suffix}`,
     serverNowMs,
   };
@@ -88,6 +89,13 @@ async function joinCommand(input: {
 }
 
 describe("RoomDurableObject room creation and staged JOIN", () => {
+  it("accepts four-character room codes only", () => {
+    expect(isCanonicalRoomCode("7K3M")).toBe(true);
+    expect(isCanonicalRoomCode("7K3M9Q")).toBe(false);
+    expect(isCanonicalRoomCode("7K3I")).toBe(false);
+    expect(isCanonicalRoomCode("7K3")).toBe(false);
+  });
+
   it("matches the frozen initial-stage fixture without making the participant visible", async () => {
     const room = uniqueRoom();
     const initialize = fixture.events[0] as {

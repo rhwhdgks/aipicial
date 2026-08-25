@@ -40,6 +40,7 @@ import {
   type PrototypeJudgeScore,
   type PrototypeCookJudgeStyle,
 } from "../prototype/gemini-judge";
+import { PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES } from "../prototype/contracts";
 import type {
   PrototypeActionResult,
   PrototypeBalanceSide,
@@ -571,10 +572,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           session_ref_version, connection_attempt_id,
           session_lease_expires_at_ms, created_at_ms, visible_at_ms
         ) VALUES (?, ?, 'PENDING_ABUSE_FINALIZE', NULL, NULL, NULL, NULL, 0,
-          CASE WHEN EXISTS (
-            SELECT 1 FROM prototype_scoring_roster sr
-             WHERE sr.score_epoch = (SELECT score_epoch FROM room_state WHERE singleton_id = 1)
-          ) THEN 1 ELSE 0 END,
+          0,
           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         command.session.participantId,
         command.session.candidateId,
@@ -1450,19 +1448,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         .exec<{ participant_id: string; seat_ordinal: number }>(
           `SELECT participant_id, seat_ordinal FROM participants
             WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
-              AND presence = 'CONNECTED' AND score_spectator_locked = 0
-              AND (
-                NOT EXISTS (
-                  SELECT 1 FROM prototype_scoring_roster sr
-                   WHERE sr.score_epoch = ?
-                ) OR EXISTS (
-                  SELECT 1 FROM prototype_scoring_roster sr
-                   WHERE sr.score_epoch = ? AND sr.participant_id = participants.participant_id
-                )
-              )
+              AND presence = 'CONNECTED'
             ORDER BY seat_ordinal`,
-          this.readRoom()?.score_epoch ?? 1,
-          this.readRoom()?.score_epoch ?? 1,
         )
         .toArray();
       const gameId = input.gameId ?? game.game_id ?? "SAL";
@@ -1484,6 +1471,28 @@ export class RoomDurableObject extends DurableObject<Env> {
           .toArray()[0]?.count !== 0
       ) {
         return { status: "NOT_READY" };
+      }
+      const scoringRoom = this.readRoom();
+      const scoreEpoch = scoringRoom?.score_epoch ?? 1;
+      const scoringRosterCount = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM prototype_scoring_roster WHERE score_epoch = ?",
+          scoreEpoch,
+        )
+        .toArray()[0]?.count ?? 0;
+      if (scoringRosterCount > 0) {
+        // The current round roster is immutable. Once cumulative scoring has
+        // started, admit active players who joined afterward to the next
+        // cumulative roster only after this start request is fully valid.
+        this.ctx.storage.sql.exec(
+          `INSERT OR IGNORE INTO prototype_scoring_roster(
+            score_epoch, participant_id, seat_ordinal
+          )
+          SELECT ?, participant_id, seat_ordinal FROM participants
+           WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
+             AND presence = 'CONNECTED'`,
+          scoreEpoch,
+        );
       }
       const roundNumber = game.round_number + 1;
       const roundId = `prototype-round-${roundNumber}`;
@@ -3055,7 +3064,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     const gameBeforeValidation = this.prototypeGame();
     const maximumLength = gameBeforeValidation.game_id === "BAL"
-      ? 100
+      ? PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES
       : gameBeforeValidation.game_id === "COOK" ? 30 : 40;
     const answer = gameBeforeValidation.game_id === "COOK"
       ? normalizePrototypeCookIngredient(input.answer)
@@ -6014,25 +6023,15 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * The first positive award freezes the exact current-round population for
-   * this room's score epoch. This method is called only inside the same SQLite
-   * transaction that writes that first award, so a concurrent JOIN is ordered
-   * either entirely before or entirely after the lock.
+   * Add the current round's participants to the cumulative scoring roster.
+   * This runs in the same transaction as the first positive award for a round;
+   * later starts extend the roster for newly active participants.
    */
   private lockPrototypeScoringRoster(roundId: string): void {
     const room = this.readRoom();
     if (room === null) throw new Error("ROOM_NOT_INITIALIZED");
-    const alreadyLocked = this.ctx.storage.sql
-      .exec<{ count: number }>(
-        `SELECT COUNT(*) AS count FROM prototype_scoring_roster
-          WHERE score_epoch = ?`,
-        room.score_epoch,
-      )
-      .toArray()[0]?.count ?? 0;
-    if (alreadyLocked > 0) return;
-
     this.ctx.storage.sql.exec(
-      `INSERT INTO prototype_scoring_roster(score_epoch, participant_id, seat_ordinal)
+      `INSERT OR IGNORE INTO prototype_scoring_roster(score_epoch, participant_id, seat_ordinal)
        SELECT ?, participant_id, seat_ordinal
          FROM prototype_round_roster
         WHERE round_id = ?
@@ -6048,15 +6047,6 @@ export class RoomDurableObject extends DurableObject<Env> {
       )
       .toArray()[0]?.count ?? 0;
     if (lockedCount === 0) throw new Error("PROTOTYPE_SCORING_ROSTER_EMPTY");
-    this.ctx.storage.sql.exec(
-      `UPDATE participants
-          SET score_spectator_locked = CASE WHEN EXISTS (
-            SELECT 1 FROM prototype_scoring_roster sr
-             WHERE sr.score_epoch = ?
-               AND sr.participant_id = participants.participant_id
-          ) THEN 0 ELSE 1 END`,
-      room.score_epoch,
-    );
   }
 
   private prototypeRosterCount(roundId: string): number {

@@ -87,7 +87,7 @@ describe("three-authority session admission saga", () => {
     await expect(
       room.initializeRoom({
         roomId: prepared.roomId,
-        roomCode: "8M4N6R",
+        roomCode: "8M4N",
         partyId: "party-happy",
         serverNowMs: BASE_MS,
       }),
@@ -169,7 +169,7 @@ describe("three-authority session admission saga", () => {
     const prepared = await prepareVerified(gate, "replay");
     await room.initializeRoom({
       roomId: prepared.roomId,
-      roomCode: "9N5P7S",
+        roomCode: "9N5P",
       partyId: "party-replay",
       serverNowMs: BASE_MS,
     });
@@ -263,7 +263,7 @@ describe("three-authority session admission saga", () => {
     const prepared = await prepareVerified(gate, "late-active");
     await room.initializeRoom({
       roomId: prepared.roomId,
-      roomCode: "6R2T8V",
+      roomCode: "6R2T",
       partyId: "party-late-active",
       serverNowMs: BASE_MS,
     });
@@ -303,7 +303,7 @@ describe("three-authority session admission saga", () => {
     const prepared = await prepareVerified(gate, "tamper");
     await room.initializeRoom({
       roomId: prepared.roomId,
-      roomCode: "5S2V8X",
+      roomCode: "5S2V",
       partyId: "party-tamper",
       serverNowMs: BASE_MS,
     });

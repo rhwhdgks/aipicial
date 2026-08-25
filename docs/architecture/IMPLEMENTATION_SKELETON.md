@@ -102,7 +102,7 @@ Cloudflare runtime test에는 Workers Vitest integration을 사용한다. produc
 첫 구현은 다음까지만 포함한다.
 
 - room create/join의 내부 contract
-- 6자 room code 형식과 generic error
+- 4자 Crockford room code 형식과 generic error
 - participant membership/presence 분리
 - single active binding과 reconnect epoch
 - server-authoritative phase/deadline

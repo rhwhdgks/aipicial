@@ -2,7 +2,10 @@ import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 
-import { prototypeRoomHandle } from "../src/prototype/orchestrator";
+import {
+  normalizePrototypeCode,
+  prototypeRoomHandle,
+} from "../src/prototype/orchestrator";
 import { prototypeStrictLimit } from "../src/prototype/router";
 import { PROTOTYPE_BAL_CARDS } from "../src/prototype/cards";
 import { initializeRoomSchema } from "../src/room/schema";
@@ -170,6 +173,33 @@ async function completeResultReveal(participant: JoinPayload) {
 }
 
 describe("browser multiplayer prototype", () => {
+  it("uses four-character Crockford room codes only", async () => {
+    expect(normalizePrototypeCode(" ab12 ")).toBe("AB12");
+    expect(normalizePrototypeCode("ABC1")).toBe("ABC1");
+    expect(normalizePrototypeCode("ab12c3")).toBeNull();
+    expect(normalizePrototypeCode("ABC12")).toBeNull();
+
+    const created = await create("네자리방");
+    expect(created.roomCode).toMatch(/^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{4}$/u);
+
+    const response = await exports.default.fetch("https://prototype.test/");
+    const html = await response.text();
+    expect(html).toContain("어떻게 시작할까요?");
+    expect(html).toContain("내가 방을 열어요");
+    expect(html).toContain("방을 만든 뒤 친구에게 코드를 공유해요.");
+    expect(html).toContain("내 방 만들기");
+    expect(html).toContain("초대받았다면");
+    expect(html).toContain('for="joinCode">친구에게 받은 4자리 코드</label>');
+    expect(html).toContain("코드로 입장");
+    expect(html).not.toContain("또는 4자리 코드");
+    expect(html).toContain('id="joinCode" class="code-input" maxlength="4"');
+    expect(html).toContain("if(code.length!==4)");
+    expect(html).toContain("if(requested.length===4)");
+    expect(html).not.toContain("6자리");
+    expect(html).toContain("localStorage.getItem('aipicial-install')");
+    expect(html).toContain("sessionStorage.getItem('aipicial-install')");
+  });
+
   it("serves the single-page playtest only in development mode", async () => {
     const response = await exports.default.fetch("https://prototype.test/");
     expect(response.status).toBe(200);
@@ -185,6 +215,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("찍고 우기면 AI가 순위를 냅니다.");
     expect(html).not.toContain("사진으로 연기하고, 말로 우겨요.");
     expect(html).toContain("새 방 만들기");
+    expect(html).toContain("내 방 만들기");
     expect(html).not.toContain("깨끗한 새 방 만들기");
     expect(html).toContain("친구들은 새 코드로 다시 들어와야 해요.");
     expect(html).toContain("api('/dev/api/rooms/'+previousCode+'/end'");
@@ -317,8 +348,28 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("AI의 주장을 반박하세요");
     expect(html).not.toContain("AI 반론전");
     expect(html).toContain("유효 선택자 전원의 AI 평균 점수");
-    expect(html).toContain("var max=isBalance?100:isCook?30:40");
-    expect(html).toContain("창의성 '+r.novelAngle");
+    expect(html).toContain('class="balance-average" aria-label="진영 평균 점수"');
+    expect(html).toContain('<span>AI 평가 총점</span><strong>');
+    expect(html).toContain('class="scoreline balance-scoreline"');
+    expect(html).toContain('.balance-verdict-option span{display:block;min-width:0');
+    expect(html).toContain('overflow-wrap:anywhere;word-break:keep-all');
+    expect(html).toContain('.balance-scoreline{grid-template-columns:repeat(4,minmax(0,1fr))}');
+    expect(html).toContain('.balance-scoreline{grid-template-columns:repeat(2,minmax(0,1fr))}');
+    expect(html).toContain("'+averageText+'<div class=\"balance-verdict-options\">'");
+    const balanceResultMarkupStart = html.indexOf("var scoreSummary=choiceMissing");
+    const balanceResultMarkup = html.slice(
+      balanceResultMarkupStart,
+      html.indexOf("}).join('');", balanceResultMarkupStart),
+    );
+    expect(balanceResultMarkup).not.toContain(
+      "<span class=\"chip total\">AI 평가 '+r.total+'/100</span>",
+    );
+    expect(html).toContain("var max=isBalance?30:isCook?30:40");
+    expect(html).toContain("30자 안에 핵심만.");
+    expect(html).not.toContain('<textarea id="answer" maxlength=');
+    expect(html).toContain("new Intl.Segmenter('ko',{granularity:'grapheme'})");
+    expect(html).toContain("trimAnswerGraphemes(answer.value,maximum)");
+    expect(html).toContain("창의성 <b>'+r.novelAngle");
     expect(html).toContain("1인 플레이는 누적 순위에 반영되지 않아요");
     expect(html).not.toContain("혼자 테스트 중이에요");
     expect(html).not.toContain("연습판");
@@ -377,19 +428,45 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('capture="user"');
   });
 
-  it("accepts 100 balance graphemes and rejects 101", async () => {
+  it("counts, trims, accepts 30 combined balance graphemes and rejects 31", async () => {
+    const page = await exports.default.fetch("https://prototype.test/");
+    const html = await page.text();
+    const helperStart = html.indexOf("var answerGraphemeSegmenter=");
+    const helperEnd = html.indexOf("var labels=", helperStart);
+    expect(helperStart).toBeGreaterThan(-1);
+    expect(helperEnd).toBeGreaterThan(helperStart);
+    const helperSource = html.slice(helperStart, helperEnd);
+    const loadHelpers = new Function(
+      "Intl",
+      `${helperSource};return {count:function(value){return answerGraphemes(value).length},trim:trimAnswerGraphemes}`,
+    ) as (intl: typeof Intl | Record<string, never>) => {
+      count(value: string): number;
+      trim(value: string, maximum: number): string;
+    };
+    const combinedGrapheme = "e\u0301";
+    for (const helpers of [loadHelpers(Intl), loadHelpers({})]) {
+      expect(helpers.count(combinedGrapheme.repeat(30))).toBe(30);
+      expect(helpers.count(combinedGrapheme.repeat(31))).toBe(31);
+      expect(helpers.trim(combinedGrapheme.repeat(31), 30))
+        .toBe(combinedGrapheme.repeat(30));
+    }
+
     const acceptedHost = await create("백자변론");
     expect((await action(acceptedHost, "start", { gameId: "BAL" })).body.state)
       .toBe("CHOOSING");
     expect((await action(acceptedHost, "choice", { side: "A" })).body.state)
       .toBe("ANSWERING");
-    expect((await action(acceptedHost, "answer", { answer: "가".repeat(100) })).response.status)
+    expect((await action(acceptedHost, "answer", {
+      answer: combinedGrapheme.repeat(30),
+    })).response.status)
       .toBe(200);
 
     const rejectedHost = await create("백일자변론");
     await action(rejectedHost, "start", { gameId: "BAL" });
     await action(rejectedHost, "choice", { side: "A" });
-    const rejected = await action(rejectedHost, "answer", { answer: "가".repeat(101) });
+    const rejected = await action(rejectedHost, "answer", {
+      answer: combinedGrapheme.repeat(31),
+    });
     expect(rejected.response.status).toBe(400);
     expect(rejected.body).toEqual({ error: "INVALID_ANSWER" });
   });
@@ -1427,7 +1504,7 @@ describe("browser multiplayer prototype", () => {
     ]));
   });
 
-  it("locks the scoring roster on the first positive award and keeps later joiners out", async () => {
+  it("admits later joiners from the next round without changing the current roster", async () => {
     const host = await create("점수잠금방장");
     const second = await join(host.roomCode, "점수잠금둘째");
 
@@ -1449,10 +1526,8 @@ describe("browser multiplayer prototype", () => {
     const next = await action(host, "start", { gameId: "BAL" });
     expect(next.body.participants.find(
       (participant: any) => participant.participantId === late.participantId,
-    )).toMatchObject({ roundEligible: false });
-    expect((await action(late, "choice", { side: "A" })).body).toEqual({
-      error: "INVALID_STATE",
-    });
+    )).toMatchObject({ roundEligible: true });
+    expect((await action(late, "choice", { side: "A" })).response.status).toBe(200);
 
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     await runInDurableObject(room, async (_instance, state) => {
@@ -1464,14 +1539,77 @@ describe("browser multiplayer prototype", () => {
       expect(locked.map((row) => row.participant_id)).toEqual([
         host.participantId,
         second.participantId,
+        late.participantId,
       ]);
       expect(state.storage.sql
         .exec<{ score_spectator_locked: number }>(
           "SELECT score_spectator_locked FROM participants WHERE participant_id = ?",
           late.participantId,
         )
-        .toArray()[0]?.score_spectator_locked).toBe(1);
+        .toArray()[0]?.score_spectator_locked).toBe(0);
     });
+  });
+
+  it("preserves scoring eligibility for same-install leave and rejoin after the first award", async () => {
+    const hostInstallId = crypto.randomUUID();
+    const host = await create("재입장방장", hostInstallId);
+    const second = await join(host.roomCode, "재입장둘째");
+
+    expect((await action(host, "start", { gameId: "BAL" })).body.state).toBe("CHOOSING");
+    await action(host, "choice", { side: "A" });
+    expect((await action(second, "choice", { side: "B" })).body.state).toBe("ANSWERING");
+    await action(host, "answer", { answer: "A는 매일 바로 쓸 수 있어서 좋다" });
+    await action(second, "answer", { answer: "B는 오래 쓸수록 이득이 더 커진다" });
+    const awarded = await completeResultReveal(host);
+    expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(awarded.body.roundOutcome);
+
+    expect((await action(host, "leave")).body).toEqual({ left: true });
+    const late = await join(host.roomCode, "새입장관전자");
+    const rejoined = await join(host.roomCode, "재입장방장", hostInstallId);
+    expect(rejoined.participantId).toBe(host.participantId);
+    expect(rejoined.snapshot.participants.find(
+      (participant) => participant.participantId === host.participantId,
+    )).toMatchObject({ left: false });
+
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      expect(state.storage.sql
+        .exec<{ score_spectator_locked: number }>(
+          "SELECT score_spectator_locked FROM participants WHERE participant_id = ?",
+          host.participantId,
+        )
+        .toArray()[0]?.score_spectator_locked).toBe(0);
+      expect(state.storage.sql
+        .exec<{ score_spectator_locked: number }>(
+          "SELECT score_spectator_locked FROM participants WHERE participant_id = ?",
+          late.participantId,
+        )
+        .toArray()[0]?.score_spectator_locked).toBe(0);
+    });
+
+    await action(second, "lobby");
+    const next = await action(second, "start", { gameId: "BAL" });
+    expect(next.body.participants.find(
+      (participant: any) => participant.participantId === host.participantId,
+    )).toMatchObject({ roundEligible: true });
+    expect(next.body.participants.find(
+      (participant: any) => participant.participantId === late.participantId,
+    )).toMatchObject({ roundEligible: true });
+
+    await action(second, "choice", { side: "A" });
+    await action(rejoined, "choice", { side: "B" });
+    await action(late, "choice", { side: "A" });
+    await action(second, "answer", { answer: "A는 실용적" });
+    await action(rejoined, "answer", { answer: "B는 오래 쓴다" });
+    await action(late, "answer", { answer: "A는 편하다" });
+    const scoredAgain = await completeResultReveal(second);
+    expect(scoredAgain.body.standings.map((row: any) => row.participantId)).toEqual(
+      expect.arrayContaining([
+        second.participantId,
+        rejoined.participantId,
+        late.participantId,
+      ]),
+    );
   });
 
   it("keeps a split balance trial valid when only one participant argues", async () => {
@@ -1528,7 +1666,7 @@ describe("browser multiplayer prototype", () => {
     await action(host, "start", { gameId: "BAL" });
     await action(host, "choice", { side: "A" });
     await action(second, "choice", { side: "B" });
-    const sameArgument = "매일의 작은 이득도 일 년의 큰 이득도 결국 확실성이 중요하다";
+    const sameArgument = "확실한 이득은 크기보다 반복 가능성이 중요하다";
     await action(host, "answer", { answer: sameArgument });
     await action(second, "answer", { answer: sameArgument });
     const judged = await completeResultReveal(host);

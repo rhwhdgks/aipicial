@@ -1,7 +1,11 @@
 import type { PrototypeSnapshot } from "./contracts";
 import { issuePrototypeToken, prototypeOpaqueKey } from "./auth";
+import {
+  isPrototypeRoomCode,
+  PROTOTYPE_ROOM_CODE_ALPHABET,
+  PROTOTYPE_ROOM_CODE_LENGTH,
+} from "./room-code";
 
-const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const ROOM_MAX_AGE_MS = 6 * 60 * 60 * 1_000;
 
 export interface PrototypeJoinResponse {
@@ -12,9 +16,9 @@ export interface PrototypeJoinResponse {
 }
 
 function randomCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const bytes = crypto.getRandomValues(new Uint8Array(PROTOTYPE_ROOM_CODE_LENGTH));
   return [...bytes]
-    .map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length])
+    .map((byte) => PROTOTYPE_ROOM_CODE_ALPHABET[byte % PROTOTYPE_ROOM_CODE_ALPHABET.length])
     .join("");
 }
 
@@ -29,7 +33,7 @@ function prototypeDisplayNameIsValid(value: string): boolean {
 
 export function normalizePrototypeCode(value: string): string | null {
   const code = value.trim().toUpperCase();
-  return /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{6}$/u.test(code) ? code : null;
+  return isPrototypeRoomCode(code) ? code : null;
 }
 
 function roomHandle(env: Env, code: string) {

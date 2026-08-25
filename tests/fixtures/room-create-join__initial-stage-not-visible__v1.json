@@ -8,7 +8,7 @@
     {
       "type": "INITIALIZE_ROOM",
       "roomId": "room-fixture-001",
-      "roomCode": "7K3M9Q",
+      "roomCode": "7K3M",
       "partyId": "party-fixture-001",
       "serverNowMs": 1000000
     },

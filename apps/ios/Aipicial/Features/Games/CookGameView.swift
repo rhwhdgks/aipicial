@@ -32,7 +32,7 @@ struct CookGameView: View {
 
                 if snapshot.meRoundEligible != true {
                     ContentUnavailableView(
-                        "이번 판은 관전해요",
+                        "다음 판부터 참가해요",
                         systemImage: "eye",
                         description: Text("진행 중 들어와 현재 라운드에는 참여하지 않아요. 다음 판부터 재료를 낼 수 있어요.")
                     )

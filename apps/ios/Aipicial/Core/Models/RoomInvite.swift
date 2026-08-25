@@ -1,14 +1,15 @@
 import Foundation
 
 enum RoomInvite {
+    private static let alphabet = Set("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+
     static func normalize(_ value: String) -> String? {
         let code = String(
             value
                 .uppercased()
-                .filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
-                .prefix(6)
+                .filter { alphabet.contains($0) }
         )
-        return code.count == 6 ? code : nil
+        return code.count == 4 ? code : nil
     }
 
     static func code(from url: URL) -> String? {

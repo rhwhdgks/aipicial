@@ -7,7 +7,7 @@ final class RoomSnapshotDecodingTests: XCTestCase {
         {
           "prototype": true,
           "judgeMode": "DETERMINISTIC_MOCK",
-          "roomCode": "ABC123",
+          "roomCode": "AB12",
           "serverSeq": 4,
           "serverNowMs": 1786286000000,
           "meParticipantId": "p1",
@@ -44,7 +44,7 @@ final class RoomSnapshotDecodingTests: XCTestCase {
         """#.data(using: .utf8)!
 
         let snapshot = try JSONDecoder().decode(RoomSnapshot.self, from: json)
-        XCTAssertEqual(snapshot.roomCode, "ABC123")
+        XCTAssertEqual(snapshot.roomCode, "AB12")
         XCTAssertEqual(snapshot.state, .lobby)
         XCTAssertTrue(snapshot.me?.isHost == true)
         XCTAssertNil(snapshot.balanceAverageScoreA)

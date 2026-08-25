@@ -8,24 +8,25 @@ final class ActiveGameParityTests: XCTestCase {
     }
 
     func testNormalizesAndParsesBrowserInviteLinks() throws {
-        XCTAssertEqual(RoomInvite.normalize(" ab-12 c3 "), "AB12C3")
+        XCTAssertEqual(RoomInvite.normalize(" ab-12 "), "AB12")
+        XCTAssertNil(RoomInvite.normalize(" ab-12 c3 "))
         XCTAssertNil(RoomInvite.normalize("ABC12"))
 
         let browserURL = try XCTUnwrap(
-            URL(string: "https://llmgame.aipicial.workers.dev/?room=abc123")
+            URL(string: "https://llmgame.aipicial.workers.dev/?room=ab12")
         )
-        XCTAssertEqual(RoomInvite.code(from: browserURL), "ABC123")
+        XCTAssertEqual(RoomInvite.code(from: browserURL), "AB12")
 
-        let appURL = try XCTUnwrap(URL(string: "aipicial://join?room=ZX90QW"))
-        XCTAssertEqual(RoomInvite.code(from: appURL), "ZX90QW")
+        let appURL = try XCTUnwrap(URL(string: "aipicial://join?room=ZX90"))
+        XCTAssertEqual(RoomInvite.code(from: appURL), "ZX90")
 
         let generated = try XCTUnwrap(
             RoomInvite.url(
                 baseURL: URL(string: "https://llmgame.aipicial.workers.dev/dev")!,
-                roomCode: "abc123"
+                roomCode: "ab12"
             )
         )
-        XCTAssertEqual(generated.absoluteString, "https://llmgame.aipicial.workers.dev/?room=ABC123")
+        XCTAssertEqual(generated.absoluteString, "https://llmgame.aipicial.workers.dev/?room=AB12")
     }
 
     func testDecodesActCaptureSnapshot() throws {
@@ -251,7 +252,7 @@ final class ActiveGameParityTests: XCTestCase {
         {
           "prototype":true,
           "judgeMode":"GEMINI_PENDING",
-          "roomCode":"ABC123",
+          "roomCode":"AB12",
           "serverSeq":8,
           "serverNowMs":1786286000000,
           "meParticipantId":"p1",

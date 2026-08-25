@@ -22,7 +22,7 @@ struct BalanceGameView: View {
 
                 if snapshot.meRoundEligible != true {
                     ContentUnavailableView(
-                        "이번 판은 관전해요",
+                        "다음 판부터 참가해요",
                         systemImage: "eye",
                         description: Text("진행 중 들어와 현재 라운드에는 참여하지 않아요. 다음 판부터 선택할 수 있어요.")
                     )
@@ -110,18 +110,18 @@ struct BalanceGameView: View {
                     .foregroundStyle(.secondary)
             } else {
                 TextField(
-                    "내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.",
+                    "내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요. 30자 안에 핵심만.",
                     text: $answer,
                     axis: .vertical
                 )
                 .lineLimit(3...6)
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: answer) { _, value in
-                    answer = String(value.prefix(60))
+                    answer = String(value.prefix(30))
                 }
 
                 HStack {
-                    Text("\(answer.count) / 60")
+                    Text("\(answer.count) / 30")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -139,7 +139,7 @@ struct BalanceGameView: View {
             }
         } else {
             ContentUnavailableView(
-                "이번 판은 관전해요",
+                "다음 판부터 참가해요",
                 systemImage: "eye",
                 description: Text("선택 시간이 지나 다음 판부터 다시 참여할 수 있어요.")
             )

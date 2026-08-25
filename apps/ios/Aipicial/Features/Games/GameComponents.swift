@@ -33,7 +33,7 @@ struct SubmissionProgress: View {
             ProgressView(value: Double(submitted), total: Double(max(1, requiredCount)))
                 .tint(.pink)
             if observerCount > 0 {
-                Text("진행 중 입장한 관전자 \(observerCount)명은 다음 판부터 참여해요.")
+                Text("진행 중 입장한 참가자 \(observerCount)명은 다음 판부터 참여해요.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

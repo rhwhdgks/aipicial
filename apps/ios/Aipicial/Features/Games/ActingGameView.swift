@@ -52,7 +52,7 @@ struct ActingGameView: View {
                     preparationContent
                 } else if snapshot.meRoundEligible != true {
                     ContentUnavailableView(
-                        "이번 판은 관전해요",
+                        "다음 판부터 참가해요",
                         systemImage: "eye",
                         description: Text("진행 중 들어와 현재 라운드 사진은 만들거나 볼 수 없어요. 다음 판부터 참여할 수 있어요.")
                     )
