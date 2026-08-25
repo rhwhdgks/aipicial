@@ -303,9 +303,24 @@ describe("browser multiplayer prototype", () => {
       html.indexOf("if(s.state==='PREPARING')"),
     );
     expect(choosingMarkup.indexOf('class="balance-options"')).toBeLessThan(
-      choosingMarkup.indexOf('<details class="photo-details">'),
+      choosingMarkup.indexOf('<div class="capture-rule-strip"><b>진행 규칙</b>'),
     );
+    expect(choosingMarkup).toContain('같은 쪽을 골라도 괜찮아요.');
+    expect(choosingMarkup).not.toContain('<summary>진행 규칙</summary>');
     expect(choosingMarkup).not.toContain('<div class="action-cue"><strong>더 나은 쪽을 선택</strong>');
+    const preparingMarkup = html.slice(
+      html.indexOf("if(s.state==='PREPARING')"),
+      html.indexOf("if(s.state==='CAPTURING')"),
+    );
+    expect(preparingMarkup).toContain('<div class="capture-rule-strip"><b>진행 규칙</b>');
+    expect(preparingMarkup).not.toContain('<summary>진행 규칙</summary>');
+    const answeringMarkup = html.slice(
+      html.indexOf("if(s.state==='ANSWERING')"),
+      html.indexOf("if(s.state==='JUDGING')"),
+    );
+    expect(answeringMarkup).toContain('<div class="capture-rule-strip"><b>진행 규칙</b>');
+    expect(answeringMarkup).toContain('이 음식에 들어간다고 생각하는 재료를 딱 하나만 내세요.');
+    expect(answeringMarkup).not.toContain('<summary>진행 규칙</summary>');
     const capturingMarkup = html.slice(
       html.indexOf("if(s.state==='CAPTURING')"),
       html.indexOf("if(s.state==='DISCUSSING')"),
@@ -331,7 +346,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain("s.state==='PREPARING'");
     expect(html).toContain("5초 동안 표정과 포즈를 정하세요");
-    expect(html).toContain("app.snapshot.gameId==='ACT'?15000:45000");
+    expect(html).toContain("다음 20초 촬영");
+    expect(html).toContain("촬영은 다음 화면에서 20초 동안 진행돼요.");
+    expect(html).toContain("app.snapshot.gameId==='ACT'?20000:45000");
     expect(html).toContain('<button class="game-card" data-game="ACT"');
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
     expect(html).toContain('<button class="game-card" data-game="COOK"');
@@ -2087,8 +2104,8 @@ describe("browser multiplayer prototype", () => {
     const capturing = await advanceActPreparation(host);
     const afterCaptureMs = Date.now();
     expect(capturing.body.state).toBe("CAPTURING");
-    expect(capturing.body.deadlineMs).toBeGreaterThanOrEqual(beforeCaptureMs + 14_000);
-    expect(capturing.body.deadlineMs).toBeLessThanOrEqual(afterCaptureMs + 15_000);
+    expect(capturing.body.deadlineMs).toBeGreaterThanOrEqual(beforeCaptureMs + 19_000);
+    expect(capturing.body.deadlineMs).toBeLessThanOrEqual(afterCaptureMs + 20_000);
     expect(capturing.body.photoUploadDeadlineMs - capturing.body.deadlineMs).toBe(3_000);
 
     const withoutConsent = await uploadPhoto(host);
