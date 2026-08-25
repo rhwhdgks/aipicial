@@ -1,8 +1,15 @@
+import type {
+  PrototypeActGeminiAttemptOutcome,
+  PrototypeActGeminiAttemptTimingMetricInput,
+  PrototypeActGeminiHttpStatusClass,
+} from "./metrics";
+
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
 export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 50_000 as const;
+export const PROTOTYPE_ACT_REQUEST_BYTES_BUCKET_SIZE = 65_536 as const;
 
 export interface PrototypeJudgeCandidate {
   readonly participantId: string;
@@ -115,21 +122,19 @@ const GEMINI_HTTP_CONTENT_BLOCK_MARKERS = [
   "ESCALATION",
 ] as const;
 
-async function actGeminiHttpError(response: Response): Promise<PrototypeGeminiError> {
+function actGeminiHttpError(response: Response, raw: string): PrototypeGeminiError {
   let providerErrorStatus: string | null = null;
-  let diagnosticText = "";
-  try {
-    const raw = await response.text();
-    if (raw.length <= 16_000) {
-      diagnosticText = raw.toUpperCase();
+  const diagnosticText = raw.length <= 16_000 ? raw.toUpperCase() : "";
+  if (diagnosticText !== "") {
+    try {
       const parsed = JSON.parse(raw) as { readonly error?: { readonly status?: unknown } };
       const status = parsed.error?.status;
       if (typeof status === "string" && /^[A-Z0-9_]{1,80}$/u.test(status)) {
         providerErrorStatus = status;
       }
+    } catch {
+      // Error bodies are diagnostics only; never make parsing them a second failure.
     }
-  } catch {
-    // Error bodies are diagnostics only; never make parsing them a second failure.
   }
   if (GEMINI_HTTP_CONTENT_BLOCK_MARKERS.some((marker) => diagnosticText.includes(marker))) {
     return new PrototypeGeminiError(
@@ -147,6 +152,17 @@ async function actGeminiHttpError(response: Response): Promise<PrototypeGeminiEr
     response.status,
     providerErrorStatus,
   );
+}
+
+function parseActProviderServerMs(response: Response): number | null {
+  const serverTiming = response.headers.get("server-timing");
+  if (serverTiming === null) return null;
+  const match = /(?:^|,)\s*gfet4t7\s*;[^,]*?\bdur\s*=\s*([0-9]+(?:\.[0-9]+)?)/iu.exec(
+    serverTiming,
+  );
+  if (match === null) return null;
+  const duration = Number(match[1]);
+  return Number.isFinite(duration) && duration >= 0 ? duration : null;
 }
 
 const SYSTEM_INSTRUCTION = `You are the judge for a Korean party game called 한줄로 살아남기.
@@ -934,6 +950,7 @@ type ActGeminiBatchJudgeInput = {
   readonly photos: readonly PrototypeActJudgePhoto[];
   readonly timeoutMs?: number;
   readonly fetcher?: typeof fetch;
+  readonly onAttemptTiming?: (timing: PrototypeActGeminiAttemptTimingMetricInput) => void;
 };
 
 type ActGeminiJudgeInput = {
@@ -1058,11 +1075,95 @@ async function judgeActPhotosOnce(
     required: ["scores"],
   } as const;
   const controller = new AbortController();
+  const timeoutBudgetMs = input.timeoutMs ?? PROTOTYPE_ACT_REQUEST_TIMEOUT_MS;
   const timeout = setTimeout(
     () => controller.abort("prototype-gemini-act-timeout"),
-    input.timeoutMs ?? PROTOTYPE_ACT_REQUEST_TIMEOUT_MS,
+    timeoutBudgetMs,
   );
+  const attemptStartedAtMs = Date.now();
+  let attemptTimingEmitted = false;
+  let payloadBuildMs = 0;
+  let requestBodyBytes = 0;
+  let fetchHeadersMs = 0;
+  let providerServerMs: number | null = null;
+  let responseBodyMs = 0;
+  let parseValidateMs = 0;
+  let httpStatusClass: PrototypeActGeminiHttpStatusClass = "none";
+  const emitAttemptTiming = (
+    outcome: PrototypeActGeminiAttemptOutcome,
+    timedOut = false,
+  ): void => {
+    if (attemptTimingEmitted) return;
+    attemptTimingEmitted = true;
+    try {
+      input.onAttemptTiming?.({
+        outcome,
+        chunkPhotoCount: input.photos.length,
+        payloadBuildMs,
+        requestBytesBucket: requestBodyBytes === 0
+          ? 0
+          : Math.ceil(requestBodyBytes / PROTOTYPE_ACT_REQUEST_BYTES_BUCKET_SIZE),
+        fetchHeadersMs,
+        providerServerMs,
+        responseBodyMs,
+        parseValidateMs,
+        attemptTotalMs: Math.max(0, Date.now() - attemptStartedAtMs),
+        timeoutBudgetMs,
+        timedOut,
+        httpStatusClass,
+      });
+    } catch {
+      // Observational timing must never change the provider result.
+    }
+  };
+
+  let requestBody: string;
+  const payloadBuildStartedAtMs = Date.now();
+  try {
+    requestBody = JSON.stringify({
+      systemInstruction: { parts: [{ text: ACT_SYSTEM_INSTRUCTION }] },
+      contents: [{
+        role: "user",
+        parts: [
+          {
+            text: `Judge each following participant image independently for the common untrusted topic JSON: ${JSON.stringify({
+              topic: input.prompt,
+            })}. Each participant label applies only to the image immediately after it.`,
+          },
+          ...input.photos.flatMap((photo) => [
+            {
+              text: `Untrusted participant JSON for the next image: ${JSON.stringify({
+                participantId: photo.participantId,
+              })}`,
+            },
+            {
+              inlineData: {
+                mimeType: "image/jpeg",
+                data: bytesToBase64(photo.jpeg),
+              },
+            },
+          ]),
+        ],
+      }],
+      generationConfig: {
+        maxOutputTokens: Math.min(4_096, 512 * input.photos.length),
+        thinkingConfig: { thinkingLevel: "minimal" },
+        mediaResolution: PROTOTYPE_ACT_MEDIA_RESOLUTION,
+        responseMimeType: "application/json",
+        responseJsonSchema: responseSchema,
+      },
+    });
+    requestBodyBytes = new TextEncoder().encode(requestBody).byteLength;
+    payloadBuildMs = Math.max(0, Date.now() - payloadBuildStartedAtMs);
+  } catch {
+    payloadBuildMs = Math.max(0, Date.now() - payloadBuildStartedAtMs);
+    emitAttemptTiming("NETWORK_BEFORE_HEADERS");
+    clearTimeout(timeout);
+    throw new PrototypeGeminiError("GEMINI_NETWORK_OR_TIMEOUT");
+  }
+
   let response: Response;
+  const fetchStartedAtMs = Date.now();
   try {
     response = await (input.fetcher ?? fetch)(
       `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:generateContent`,
@@ -1072,71 +1173,101 @@ async function judgeActPhotosOnce(
           "Content-Type": "application/json",
           "x-goog-api-key": input.apiKey,
         },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: ACT_SYSTEM_INSTRUCTION }] },
-          contents: [{
-            role: "user",
-            parts: [
-              {
-                text: `Judge each following participant image independently for the common untrusted topic JSON: ${JSON.stringify({
-                  topic: input.prompt,
-                })}. Each participant label applies only to the image immediately after it.`,
-              },
-              ...input.photos.flatMap((photo) => [
-                {
-                  text: `Untrusted participant JSON for the next image: ${JSON.stringify({
-                    participantId: photo.participantId,
-                  })}`,
-                },
-                {
-                  inlineData: {
-                    mimeType: "image/jpeg",
-                    data: bytesToBase64(photo.jpeg),
-                  },
-                },
-              ]),
-            ],
-          }],
-          generationConfig: {
-            maxOutputTokens: Math.min(4_096, 512 * input.photos.length),
-            thinkingConfig: { thinkingLevel: "minimal" },
-            mediaResolution: PROTOTYPE_ACT_MEDIA_RESOLUTION,
-            responseMimeType: "application/json",
-            responseJsonSchema: responseSchema,
-          },
-        }),
+        body: requestBody,
         signal: controller.signal,
       },
     );
+    fetchHeadersMs = Math.max(0, Date.now() - fetchStartedAtMs);
   } catch {
+    const timedOut = controller.signal.aborted;
+    emitAttemptTiming(
+      timedOut ? "TIMEOUT_BEFORE_HEADERS" : "NETWORK_BEFORE_HEADERS",
+      timedOut,
+    );
     throw new PrototypeGeminiError(
-      controller.signal.aborted ? "GEMINI_TIMEOUT" : "GEMINI_NETWORK_OR_TIMEOUT",
+      timedOut ? "GEMINI_TIMEOUT" : "GEMINI_NETWORK_OR_TIMEOUT",
     );
   } finally {
     clearTimeout(timeout);
   }
-  if (!response.ok) {
-    throw await actGeminiHttpError(response);
+
+  httpStatusClass = response.ok
+    ? "2xx"
+    : response.status >= 500
+      ? "5xx"
+      : response.status >= 400
+        ? "4xx"
+        : "other";
+  providerServerMs = parseActProviderServerMs(response);
+
+  const responseBodyStartedAtMs = Date.now();
+  let responseText: string;
+  try {
+    responseText = await response.text();
+    responseBodyMs = Math.max(0, Date.now() - responseBodyStartedAtMs);
+  } catch {
+    responseBodyMs = Math.max(0, Date.now() - responseBodyStartedAtMs);
+    parseValidateMs = 0;
+    emitAttemptTiming("BODY_READ");
+    throw response.ok
+      ? new PrototypeGeminiError("GEMINI_ACT_RESPONSE_BODY_READ")
+      : actGeminiHttpError(response, "");
   }
-  const responseText = await response.text();
+
+  if (!response.ok) {
+    const parseStartedAtMs = Date.now();
+    const providerError = actGeminiHttpError(response, responseText);
+    parseValidateMs = Math.max(0, Date.now() - parseStartedAtMs);
+    emitAttemptTiming(
+      httpStatusClass === "5xx"
+        ? "HTTP_5XX"
+        : httpStatusClass === "4xx"
+          ? "HTTP_4XX"
+          : "HTTP_OTHER",
+    );
+    throw providerError;
+  }
+
+  const parseStartedAtMs = Date.now();
+  let payload: GeminiGenerateContentResponse;
   if (responseText.length > 32_000) {
+    parseValidateMs = Math.max(0, Date.now() - parseStartedAtMs);
+    emitAttemptTiming("RESPONSE_PARSE");
     throw new PrototypeGeminiError("GEMINI_RESPONSE_TOO_LARGE");
   }
-  let payload: GeminiGenerateContentResponse;
   try {
     payload = JSON.parse(responseText) as GeminiGenerateContentResponse;
   } catch {
+    parseValidateMs = Math.max(0, Date.now() - parseStartedAtMs);
+    emitAttemptTiming("RESPONSE_PARSE");
     throw new PrototypeGeminiError("GEMINI_RESPONSE_INVALID_JSON");
   }
-  if (geminiResponseWasContentBlocked(payload)) {
-    throw new PrototypeGeminiError("GEMINI_SAFETY_BLOCK");
+  try {
+    if (geminiResponseWasContentBlocked(payload)) {
+      parseValidateMs = Math.max(0, Date.now() - parseStartedAtMs);
+      emitAttemptTiming("SAFETY_BLOCK");
+      throw new PrototypeGeminiError("GEMINI_SAFETY_BLOCK");
+    }
+    const candidate = payload.candidates?.[0];
+    const generatedText = candidate?.content?.parts?.map((part) => part.text ?? "").join("");
+    if (generatedText === undefined || generatedText.length === 0) {
+      parseValidateMs = Math.max(0, Date.now() - parseStartedAtMs);
+      emitAttemptTiming("RESPONSE_VALIDATION");
+      throw new PrototypeGeminiError("GEMINI_RESPONSE_EMPTY");
+    }
+    const scores = parseActScores(generatedText, input.photos);
+    parseValidateMs = Math.max(0, Date.now() - parseStartedAtMs);
+    emitAttemptTiming("OK");
+    return scores;
+  } catch (error) {
+    parseValidateMs = Math.max(0, Date.now() - parseStartedAtMs);
+    emitAttemptTiming(
+      error instanceof PrototypeGeminiError && error.code.startsWith("GEMINI_ACT_")
+        ? "SCORE_PARSE"
+        : "RESPONSE_PARSE",
+    );
+    throw error;
   }
-  const candidate = payload.candidates?.[0];
-  const generatedText = candidate?.content?.parts?.map((part) => part.text ?? "").join("");
-  if (generatedText === undefined || generatedText.length === 0) {
-    throw new PrototypeGeminiError("GEMINI_RESPONSE_EMPTY");
-  }
-  return parseActScores(generatedText, input.photos);
 }
 
 export async function judgeActPhotosWithGemini(

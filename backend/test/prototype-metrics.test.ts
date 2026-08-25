@@ -1,12 +1,46 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  prototypeActGeminiAttemptTimingDataPoint,
   prototypeActPhotoFailureDataPoint,
   prototypeActJudgeTimingDataPoint,
   prototypeConnectionDataPoint,
 } from "../src/prototype/metrics";
 
 describe("prototype operational metrics", () => {
+  it("stores anonymous v3 ACT Gemini attempt phases without request or provider data", () => {
+    const point = prototypeActGeminiAttemptTimingDataPoint({
+      outcome: "OK",
+      chunkPhotoCount: 2,
+      payloadBuildMs: 4,
+      requestBytesBucket: 2,
+      fetchHeadersMs: 1_620,
+      providerServerMs: 1_470,
+      responseBodyMs: 4,
+      parseValidateMs: 2,
+      attemptTotalMs: 1_630,
+      timeoutBudgetMs: 50_000,
+      timedOut: false,
+      httpStatusClass: "2xx",
+    });
+
+    expect(point.blobs).toEqual([
+      "v3",
+      "ACT_GEMINI_ATTEMPT_TIMING",
+      "OK",
+      "2xx",
+    ]);
+    expect(point.doubles).toEqual([
+      1, 2, 4, 2, 1_620, 1_470, 4, 2, 1_630, 50_000, 0,
+    ]);
+    expect(point.indexes).toEqual(["v3:ACT_GEMINI_ATTEMPT_TIMING:ACT"]);
+    expect(JSON.stringify(point)).not.toContain("room");
+    expect(JSON.stringify(point)).not.toContain("participant");
+    expect(JSON.stringify(point)).not.toContain("provider");
+    expect(JSON.stringify(point)).not.toContain("photo");
+    expect(JSON.stringify(point)).not.toContain("request");
+  });
+
   it("stores ACT stages without a room or participant identifier", () => {
     const point = prototypeActJudgeTimingDataPoint({
       roundNumber: 2,

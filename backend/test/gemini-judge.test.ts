@@ -42,6 +42,253 @@ describe("prototype Gemini judge adapter", () => {
     expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(50_000);
   });
 
+  it("reports anonymous ACT Gemini phase timing for a successful request", async () => {
+    const timings: Array<Record<string, unknown>> = [];
+    await judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "목 뒤에 얼음이 닿은 순간",
+      photos: [{
+        participantId: "actor-1",
+        jpeg: new Uint8Array([0xff, 0xd8, 0x01, 0xff, 0xd9]),
+      }],
+      onAttemptTiming: (timing) => timings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({ scores: [{
+            participantId: "actor-1",
+            topicClear: 40,
+            expression: 25,
+            creativeFun: 8,
+            observation: "눈썹과 입꼬리가 동시에 움직입니다.",
+            feedback: "얼음이 닿은 순간의 긴장이 읽힙니다.",
+            safetyFlag: "ALLOW",
+          }] }) }] },
+        }],
+      }, { headers: { "Server-Timing": "gfet4t7; dur=12.5" } }),
+    });
+
+    expect(timings).toHaveLength(1);
+    expect(timings[0]).toMatchObject({
+      outcome: "OK",
+      chunkPhotoCount: 1,
+      providerServerMs: 12.5,
+      timeoutBudgetMs: PROTOTYPE_ACT_REQUEST_TIMEOUT_MS,
+      timedOut: false,
+      httpStatusClass: "2xx",
+    });
+    expect(timings[0]!.requestBytesBucket).toEqual(expect.any(Number));
+    expect(timings[0]!.requestBytes).toBeUndefined();
+    expect(timings[0]!.attemptTotalMs).toEqual(expect.any(Number));
+  });
+
+  it("reports timeout and network failures before Gemini headers", async () => {
+    const timeoutTimings: Array<Record<string, unknown>> = [];
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      timeoutMs: 5,
+      onAttemptTiming: (timing) => timeoutTimings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async (_input, init) => new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+    expect(timeoutTimings[0]).toMatchObject({
+      outcome: "TIMEOUT_BEFORE_HEADERS",
+      timedOut: true,
+      fetchHeadersMs: 0,
+      timeoutBudgetMs: 5,
+      httpStatusClass: "none",
+    });
+
+    const networkTimings: Array<Record<string, unknown>> = [];
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      onAttemptTiming: (timing) => networkTimings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => { throw new Error("connection failed"); },
+    })).rejects.toMatchObject({ message: "GEMINI_NETWORK_OR_TIMEOUT" });
+    expect(networkTimings[0]).toMatchObject({
+      outcome: "NETWORK_BEFORE_HEADERS",
+      timedOut: false,
+      fetchHeadersMs: 0,
+      httpStatusClass: "none",
+    });
+  });
+
+  it("reports HTTP status and response body read failures without storing provider body", async () => {
+    const httpTimings: Array<Record<string, unknown>> = [];
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      onAttemptTiming: (timing) => httpTimings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => new Response(JSON.stringify({ error: { status: "RESOURCE_EXHAUSTED" } }), {
+        status: 429,
+        headers: { "Server-Timing": "gfet4t7; dur=9" },
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_RATE_LIMITED" });
+    expect(httpTimings[0]).toMatchObject({
+      outcome: "HTTP_4XX",
+      httpStatusClass: "4xx",
+      providerServerMs: 9,
+    });
+
+    const bodyTimings: Array<Record<string, unknown>> = [];
+    const bodyFailure = new Response(null, { status: 429 });
+    Object.defineProperty(bodyFailure, "text", {
+      value: async () => { throw new Error("body read failed"); },
+    });
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      onAttemptTiming: (timing) => bodyTimings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => bodyFailure,
+    })).rejects.toMatchObject({ message: "GEMINI_RATE_LIMITED" });
+    expect(bodyTimings[0]).toMatchObject({
+      outcome: "BODY_READ",
+      httpStatusClass: "4xx",
+    });
+  });
+
+  it("separates provider envelope parsing from generated score parsing", async () => {
+    const responseTimings: Array<Record<string, unknown>> = [];
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      onAttemptTiming: (timing) => responseTimings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => new Response("not-json", { status: 200 }),
+    })).rejects.toMatchObject({ message: "GEMINI_RESPONSE_INVALID_JSON" });
+    expect(responseTimings[0]).toMatchObject({ outcome: "RESPONSE_PARSE" });
+
+    const scoreTimings: Array<Record<string, unknown>> = [];
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      onAttemptTiming: (timing) => scoreTimings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => Response.json({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: "not-score-json" }] },
+        }],
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_ACT_INVALID_JSON" });
+    expect(scoreTimings[0]).toMatchObject({ outcome: "SCORE_PARSE" });
+  });
+
+  it("records valid safety blocks and empty responses as distinct outcomes", async () => {
+    const safetyTimings: Array<Record<string, unknown>> = [];
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      onAttemptTiming: (timing) => safetyTimings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => Response.json({
+        promptFeedback: { blockReason: "SAFETY" },
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_SAFETY_BLOCK" });
+    expect(safetyTimings[0]).toMatchObject({
+      outcome: "SAFETY_BLOCK",
+      httpStatusClass: "2xx",
+    });
+
+    const emptyTimings: Array<Record<string, unknown>> = [];
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      onAttemptTiming: (timing) => emptyTimings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => Response.json({ candidates: [{ finishReason: "STOP" }] }),
+    })).rejects.toMatchObject({ message: "GEMINI_RESPONSE_EMPTY" });
+    expect(emptyTimings[0]).toMatchObject({ outcome: "RESPONSE_VALIDATION" });
+  });
+
+  it("classifies non-4xx/5xx HTTP responses as HTTP_OTHER", async () => {
+    const timings: Array<Record<string, unknown>> = [];
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      onAttemptTiming: (timing) => timings.push(timing as unknown as Record<string, unknown>),
+      fetcher: async () => new Response("redirect", {
+        status: 302,
+        headers: { "Server-Timing": "gfet4t7; dur=not-a-number" },
+      }),
+    })).rejects.toMatchObject({ message: "GEMINI_REQUEST_REJECTED" });
+    expect(timings[0]).toMatchObject({
+      outcome: "HTTP_OTHER",
+      httpStatusClass: "other",
+      providerServerMs: null,
+    });
+  });
+
+  it("clears the timeout at headers, tolerates a slow body, and isolates timing callbacks", async () => {
+    let observedTiming: Record<string, unknown> | undefined;
+    const responseBody = JSON.stringify({
+      candidates: [{
+        finishReason: "STOP",
+        content: { parts: [{ text: JSON.stringify({ scores: [{
+          participantId: "actor-1",
+          topicClear: 40,
+          expression: 25,
+          creativeFun: 8,
+          observation: "눈썹과 입꼬리가 동시에 움직입니다.",
+          feedback: "장면의 긴장이 읽힙니다.",
+          safetyFlag: "ALLOW",
+        }] }) }] },
+      }],
+    });
+    const delayedResponse = new Response(responseBody, {
+      status: 200,
+      headers: { "Server-Timing": "gfet4t7; dur=garbled" },
+    });
+    Object.defineProperty(delayedResponse, "text", {
+      value: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return responseBody;
+      },
+    });
+
+    const result = await judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      timeoutMs: 5,
+      onAttemptTiming: (timing) => {
+        observedTiming = timing as unknown as Record<string, unknown>;
+        throw new Error("metrics callback must be isolated");
+      },
+      fetcher: async () => delayedResponse,
+    });
+
+    expect(result[0]?.participantId).toBe("actor-1");
+    expect(observedTiming).toMatchObject({
+      outcome: "OK",
+      timedOut: false,
+      timeoutBudgetMs: 5,
+      providerServerMs: null,
+      httpStatusClass: "2xx",
+    });
+    expect(observedTiming?.attemptTotalMs).toEqual(expect.any(Number));
+    expect(observedTiming?.attemptTotalMs as number).toBeGreaterThanOrEqual(20);
+  });
+
   it("accepts an exact structured response and restores canonical candidate order", async () => {
     let capturedRequest: RequestInit | undefined;
     const fetcher: typeof fetch = async (_input, init) => {

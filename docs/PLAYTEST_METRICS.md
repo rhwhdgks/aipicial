@@ -6,8 +6,9 @@
 
 - v1 라운드 이벤트: `ROUND_STARTED`, `CARD_SKIPPED`, `JUDGE_FINISHED`, `ROUND_COMPLETED`.
 - v2 진단 이벤트: `ACT_JUDGE_TIMING`, `ACT_PHOTO_FAILURE`, `WS_OPENED`, `WS_CLOSED`, `WS_ERROR`.
+- v3 ACT 제공자 시도 이벤트: `ACT_GEMINI_ATTEMPT_TIMING`.
 - 저장하지 않는 값: 방 ID·방 코드, 참가자·설치·세션 ID, 닉네임, 사진, 답변·변론 원문, IP, 재접속 토큰.
-- 추가 인덱스는 `v1:<event>:<game>` 하나뿐이며 방이나 사용자를 역추적할 수 없다.
+- v1·v2·v3 인덱스는 이벤트·게임·상태 분류만 포함하며 방이나 사용자를 역추적할 수 없다.
 - Analytics Engine write는 비동기·non-blocking이다. 메트릭 실패나 binding 부재로 라운드 결과를 되돌리지 않는다.
 - `ROUND_COMPLETED`는 방 SQLite의 `metrics_result_emitted` 플래그로 라운드당 한 번만 시도한다. Analytics Engine은 exact-once 저장소가 아니므로 운영 집계는 근사치로 다룬다.
 
@@ -103,6 +104,47 @@
 | `double6` | 최신 활성 연결을 닫은 이벤트면 `1` |
 | `index1` | `v2:<event>:CONNECTION` |
 
+## v3 ACT Gemini 시도 단계별 지연 계약
+
+`ACT_GEMINI_ATTEMPT_TIMING`은 ACT 사진 chunk의 Gemini 제공자 시도마다 한 번
+기록한다. 요청의 단계별 지연만 기록하며, room·참가자·사진·요청
+식별자와 제공자 응답 본문은 기록하지 않는다. 기존 v2 `ACT_JUDGE_TIMING` positional
+contract는 유지되며, v3는 이를 대체하지 않고 제공자 대기 구간을 세분화한다.
+
+### blob 계약
+
+| Analytics Engine 컬럼 | 의미 |
+| --- | --- |
+| `blob1` | 계약 버전, 항상 `v3` |
+| `blob2` | 항상 `ACT_GEMINI_ATTEMPT_TIMING` |
+| `blob3` | `OK`, `TIMEOUT_BEFORE_HEADERS`, `NETWORK_BEFORE_HEADERS`, `HTTP_4XX`, `HTTP_5XX`, `HTTP_OTHER`, `BODY_READ`, `RESPONSE_PARSE`, `RESPONSE_VALIDATION`, `SAFETY_BLOCK`, `SCORE_PARSE` |
+| `blob4` | HTTP 상태 분류: `2xx`, `4xx`, `5xx`, `other`, `none` |
+| `index1` | 항상 `v3:ACT_GEMINI_ATTEMPT_TIMING:ACT` |
+
+### double 계약
+
+| Analytics Engine 컬럼 | 의미 |
+| --- | --- |
+| `double1` | event count, 항상 `1` |
+| `double2` | 이번 Gemini 요청에 포함된 사진 수 (`chunkPhotoCount`) |
+| `double3` | 요청 payload 구성 및 UTF-8 byte count 계산 ms (`payloadBuildMs`) |
+| `double4` | 요청 body 크기의 64KiB 단위 상한 bucket 번호 (`requestBytesBucket`); `1`은 1~64KiB, `2`는 64~128KiB이며 원시 byte 수와 내용은 저장하지 않음 |
+| `double5` | fetch 시작부터 HTTP 응답 헤더 도착까지 ms (`fetchHeadersMs`); 헤더 전에 종료되면 `0`이고 실제 대기시간은 `double9`로 확인 |
+| `double6` | `Server-Timing`의 `gfet4t7 dur` ms; 헤더가 없거나 파싱 불가하면 `0` (`providerServerMs`) |
+| `double7` | 응답 body 읽기 ms (`responseBodyMs`) |
+| `double8` | body 수신 후 JSON·schema·점수 검증 ms (`parseValidateMs`) |
+| `double9` | ACT Gemini 시도 시작부터 최종 단계 종료까지 ms (`attemptTotalMs`) |
+| `double10` | ACT Gemini 요청 timeout budget ms (`timeoutBudgetMs`) |
+| `double11` | 로컬 abort timeout이면 `1`, 아니면 `0` (`timedOut`) |
+
+`TIMEOUT_BEFORE_HEADERS`와 `NETWORK_BEFORE_HEADERS`는 HTTP 헤더를 받기 전에 종료된
+시도다. `BODY_READ`는 헤더는 받았지만 body를 읽지 못한 경우이며, 이 경우에도 HTTP
+상태에서 파생한 기존 오류 분류를 유지한다. `RESPONSE_PARSE`는 제공자 envelope JSON
+파싱 실패, `RESPONSE_VALIDATION`은 envelope 안의 후보·본문이 비어 있거나 검증 불가한
+경우, `SAFETY_BLOCK`은 유효한 제공자 safety 차단 응답, `SCORE_PARSE`는 생성된 점수
+JSON 검증 실패다. `HTTP_OTHER`는 3xx 또는 4xx·5xx 외 HTTP 상태다. provider body,
+provider error text, API key, URL query, participant label은 모두 이벤트에 포함하지 않는다.
+
 ## 기본 쿼리
 
 Cloudflare Dashboard의 Analytics Engine SQL에서 실행한다. 기간은 쿼리할 때 `timestamp` 조건으로 제한한다.
@@ -158,6 +200,19 @@ WHERE blob1 = 'v2' AND blob2 = 'ACT_JUDGE_TIMING'
   AND timestamp > NOW() - INTERVAL '1' HOUR
 ORDER BY timestamp DESC
 LIMIT 20;
+
+-- 최근 ACT Gemini 제공자 시도 단계별 시간
+SELECT timestamp, blob3 AS outcome, blob4 AS http_status_class,
+       double2 AS chunk_photo_count, double3 AS payload_build_ms,
+       double4 AS request_bytes_bucket, double5 AS fetch_headers_ms,
+       double6 AS provider_server_ms, double7 AS response_body_ms,
+       double8 AS parse_validate_ms, double9 AS attempt_total_ms,
+       double10 AS timeout_budget_ms, double11 AS timed_out
+FROM aipicial_playtest_round_metrics_v1
+WHERE blob1 = 'v3' AND blob2 = 'ACT_GEMINI_ATTEMPT_TIMING'
+  AND timestamp > NOW() - INTERVAL '1' HOUR
+ORDER BY timestamp DESC
+LIMIT 50;
 
 -- 최근 ACT 사진 실패 종류별 건수
 SELECT blob5 AS failure_kind,

@@ -45,6 +45,61 @@ export interface PrototypeActPhotoFailureMetricInput {
   readonly count: number;
 }
 
+export type PrototypeActGeminiAttemptOutcome =
+  | "OK"
+  | "TIMEOUT_BEFORE_HEADERS"
+  | "NETWORK_BEFORE_HEADERS"
+  | "HTTP_4XX"
+  | "HTTP_5XX"
+  | "HTTP_OTHER"
+  | "BODY_READ"
+  | "RESPONSE_PARSE"
+  | "RESPONSE_VALIDATION"
+  | "SAFETY_BLOCK"
+  | "SCORE_PARSE";
+
+export type PrototypeActGeminiHttpStatusClass = "2xx" | "4xx" | "5xx" | "other" | "none";
+
+export interface PrototypeActGeminiAttemptTimingMetricInput {
+  readonly outcome: PrototypeActGeminiAttemptOutcome;
+  readonly chunkPhotoCount: number;
+  readonly payloadBuildMs: number;
+  readonly requestBytesBucket: number;
+  readonly fetchHeadersMs: number;
+  readonly providerServerMs: number | null;
+  readonly responseBodyMs: number;
+  readonly parseValidateMs: number;
+  readonly attemptTotalMs: number;
+  readonly timeoutBudgetMs: number;
+  readonly timedOut: boolean;
+  readonly httpStatusClass: PrototypeActGeminiHttpStatusClass;
+}
+
+export function prototypeActGeminiAttemptTimingDataPoint(
+  input: PrototypeActGeminiAttemptTimingMetricInput,
+): AnalyticsEngineDataPoint {
+  return {
+    // v3 deliberately contains only coarse phase dimensions and durations.
+    // Never add room, participant, install, request, photo, provider-body, or
+    // other stable identifiers to this per-attempt diagnostic event.
+    blobs: ["v3", "ACT_GEMINI_ATTEMPT_TIMING", input.outcome, input.httpStatusClass],
+    doubles: [
+      1,
+      nonNegative(input.chunkPhotoCount),
+      nonNegative(input.payloadBuildMs),
+      nonNegative(input.requestBytesBucket),
+      nonNegative(input.fetchHeadersMs),
+      nonNegative(input.providerServerMs ?? 0),
+      nonNegative(input.responseBodyMs),
+      nonNegative(input.parseValidateMs),
+      nonNegative(input.attemptTotalMs),
+      nonNegative(input.timeoutBudgetMs),
+      input.timedOut ? 1 : 0,
+    ],
+    indexes: ["v3:ACT_GEMINI_ATTEMPT_TIMING:ACT"],
+  };
+}
+
 export function prototypeActJudgeTimingDataPoint(
   input: PrototypeActJudgeTimingMetricInput,
 ): AnalyticsEngineDataPoint {

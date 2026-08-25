@@ -66,6 +66,7 @@ import {
   prototypeRoundUsesSequentialReveal,
 } from "../prototype/result-reveal";
 import {
+  prototypeActGeminiAttemptTimingDataPoint,
   prototypeActPhotoFailureDataPoint,
   prototypeActJudgeTimingDataPoint,
   prototypeConnectionDataPoint,
@@ -3904,6 +3905,9 @@ export class RoomDurableObject extends DurableObject<Env> {
               jpeg: photoBytes.get(photo.participant_id)!,
               fallbackVariantKey: `${prepared.roundId}:${photo.participant_id}`,
             })),
+            onAttemptTiming: (timing) => {
+              this.writeAnalyticsDataPoint(prototypeActGeminiAttemptTimingDataPoint(timing));
+            },
           });
           for (const score of batchResult.scores) {
             if (score.safetyFlag === "BLOCK") {
