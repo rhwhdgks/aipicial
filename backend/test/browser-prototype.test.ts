@@ -326,6 +326,9 @@ describe("browser multiplayer prototype", () => {
     );
     expect(answeringMarkup).toContain('<div class="capture-rule-strip"><b>진행 규칙</b>');
     expect(answeringMarkup).toContain('이 음식에 들어간다고 생각하는 재료를 딱 하나만 내세요.');
+    expect(answeringMarkup).toContain("s.cookForbiddenIngredient");
+    expect(answeringMarkup).toContain("제출은 되지만 무조건 탈락");
+    expect(answeringMarkup).toContain("중복 제출은 가능하고");
     expect(answeringMarkup).not.toContain('<summary>진행 규칙</summary>');
     const capturingMarkup = html.slice(
       html.indexOf("if(s.state==='CAPTURING')"),
@@ -359,7 +362,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
     expect(html).toContain('<button class="game-card" data-game="COOK"');
     expect(html).toContain("오늘은 내가 요리사");
-    expect(html).toContain("판정 기준은 끝까지 비밀이에요");
+    expect(html).toContain("금지 재료가 있다면 결과에서 탈락해요");
     expect(html).toContain("한 명씩 재료 판정 공개");
     expect(html).toContain("재료를 판정하고 이유를 만들고 있어요");
     expect(html).toContain("app.snapshot.gameId==='COOK'?20000:30000");
@@ -1331,6 +1334,36 @@ describe("browser multiplayer prototype", () => {
       "cookCriterion",
     ]) {
       expect(publicJson).not.toContain(secret);
+    }
+  });
+
+  it("accepts duplicate forbidden COOK ingredients but makes every one fail", async () => {
+    const host = await create("금지재료방장");
+    const guest = await join(host.roomCode, "금지재료둘");
+    expect((await action(host, "start", { gameId: "COOK" })).body.state)
+      .toBe("ANSWERING");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        `UPDATE prototype_game
+            SET prompt_id = 'COOK-008', prompt_text = '닭갈비'
+          WHERE singleton_id = 1`,
+      );
+    });
+    expect((await roomSnapshot(host)).body).toMatchObject({
+      state: "ANSWERING",
+      prompt: "닭갈비",
+      cookForbiddenIngredient: "닭",
+    });
+    expect((await action(host, "answer", { answer: "닭" })).response.status).toBe(200);
+    expect((await action(guest, "answer", { answer: "닭" })).response.status).toBe(200);
+
+    const completed = await completeResultReveal(host);
+    expect(completed.body.results).toHaveLength(2);
+    expect(completed.body.results.map((row: any) => row.ingredient)).toEqual(["닭", "닭"]);
+    for (const row of completed.body.results) {
+      expect(row).toMatchObject({ submitted: true, passed: false, stars: 0 });
+      expect(row.reason).toMatch(/닭.*닭갈비.*탈락이에요\.$/u);
     }
   });
 

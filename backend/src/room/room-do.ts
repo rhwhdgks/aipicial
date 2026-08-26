@@ -17,6 +17,7 @@ import {
 } from "../prototype/cook-cards";
 import {
   prototypeCookFallbackJudgment,
+  matchesPrototypeCookForbiddenIngredient,
   normalizePrototypeCookIngredient,
   selectPrototypeCookCriterion,
   type PrototypeCookJudgment,
@@ -5563,6 +5564,20 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray();
     if (roster.length < 1) throw new Error("PROTOTYPE_COOK_ROSTER_EMPTY");
     const evaluated = roster.map((entry) => {
+      const forbiddenIngredientMatched = matchesPrototypeCookForbiddenIngredient({
+        ingredient: entry.answer_text,
+        aliases: card.forbiddenIngredient?.aliases,
+      });
+      const forbiddenFallback = forbiddenIngredientMatched
+        ? prototypeCookFallbackJudgment({
+            foodName: card.foodName,
+            criterion: "STRICT",
+            participantId: entry.participant_id,
+            ingredient: entry.answer_text,
+            forbiddenIngredientLabel: card.forbiddenIngredient?.label,
+          })
+        : null;
+      const generatedJudgment = input.judgmentsByParticipant?.get(entry.participant_id);
       const judgment = entry.answer_text === null
         ? prototypeCookFallbackJudgment({
             foodName: card.foodName,
@@ -5573,16 +5588,17 @@ export class RoomDurableObject extends DurableObject<Env> {
             participantId: entry.participant_id,
             ingredient: null,
           })
-        : input.judgmentsByParticipant?.get(entry.participant_id) ??
-          prototypeCookFallbackJudgment({
-            foodName: card.foodName,
-            criterion: selectPrototypeCookCriterion({
-              roundId: input.roundId,
+        : forbiddenFallback !== null
+          ? generatedJudgment?.verdict === "FAIL" ? generatedJudgment : forbiddenFallback
+          : generatedJudgment ?? prototypeCookFallbackJudgment({
+              foodName: card.foodName,
+              criterion: selectPrototypeCookCriterion({
+                roundId: input.roundId,
+                participantId: entry.participant_id,
+              }),
               participantId: entry.participant_id,
-            }),
-            participantId: entry.participant_id,
-            ingredient: entry.answer_text,
-          });
+              ingredient: entry.answer_text,
+            });
       return { ...entry, judgment };
     });
     const soloPractice = roster.length === 1;
@@ -5732,6 +5748,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     );
     if ("status" in prepared) return prepared;
 
+    const preparedCard = PROTOTYPE_COOK_CARDS.find((card) => card.id === prepared.cardId);
+    if (preparedCard === undefined) throw new Error("PROTOTYPE_COOK_ROUND_INVALID");
+
     await this.rescheduleAlarm();
     await this.broadcastPrototypeSnapshot();
     const fallbackJudgmentsByParticipant = new Map<string, PrototypeCookJudgment>(
@@ -5745,6 +5764,10 @@ export class RoomDurableObject extends DurableObject<Env> {
           }),
           participantId: answer.participant_id,
           ingredient: answer.answer_text,
+          forbiddenIngredientLabel: matchesPrototypeCookForbiddenIngredient({
+            ingredient: answer.answer_text,
+            aliases: preparedCard.forbiddenIngredient?.aliases,
+          }) ? preparedCard.forbiddenIngredient?.label : null,
         }),
       ] as const),
     );
@@ -5767,16 +5790,25 @@ export class RoomDurableObject extends DurableObject<Env> {
           apiKey: this.env.GEMINI_API_KEY,
           model: PROTOTYPE_GEMINI_MODEL,
           foodName: prepared.foodName,
-          candidates: prepared.answers.map((answer) => ({
-            participantId: answer.participant_id,
-            ingredient: answer.answer_text,
-            judgmentStyle: this.prototypeCookJudgeStyle(
-              selectPrototypeCookCriterion({
-                roundId: prepared.roundId,
-                participantId: answer.participant_id,
-              }),
-            ),
-          })),
+          candidates: prepared.answers.map((answer) => {
+            const forbiddenIngredientMatched = matchesPrototypeCookForbiddenIngredient({
+              ingredient: answer.answer_text,
+              aliases: preparedCard.forbiddenIngredient?.aliases,
+            });
+            return {
+              participantId: answer.participant_id,
+              ingredient: answer.answer_text,
+              judgmentStyle: forbiddenIngredientMatched
+                ? "ABSURD_FORCED_FAIL"
+                : this.prototypeCookJudgeStyle(selectPrototypeCookCriterion({
+                    roundId: prepared.roundId,
+                    participantId: answer.participant_id,
+                  })),
+              forbiddenIngredient: forbiddenIngredientMatched
+                ? preparedCard.forbiddenIngredient?.label
+                : null,
+            };
+          }),
         });
         judgmentsByParticipant = new Map(
           generated.map((entry) => [entry.participantId, {
@@ -7412,6 +7444,10 @@ export class RoomDurableObject extends DurableObject<Env> {
       roundNumber: game.round_number,
       roundId: game.round_id,
       prompt: game.prompt_text,
+      cookForbiddenIngredient: game.game_id === "COOK" && game.prompt_id !== null
+        ? PROTOTYPE_COOK_CARDS.find((card) => card.id === game.prompt_id)
+          ?.forbiddenIngredient?.label ?? null
+        : null,
       optionA: game.game_id === "LIAR" && !liarRolesRevealed ? null : game.option_a,
       optionB: game.game_id === "LIAR" && !liarRolesRevealed ? null : game.option_b,
       myLiarJob: liarRole === null || !liarRosterIds.includes(participantId)

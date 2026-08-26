@@ -26,6 +26,14 @@ struct CookGameView: View {
                         .foregroundStyle(.secondary)
                     Text(snapshot.prompt ?? "음식")
                         .font(.largeTitle.bold())
+                    if let forbiddenIngredient = snapshot.cookForbiddenIngredient {
+                        Label("금지 재료 · \(forbiddenIngredient)", systemImage: "nosign")
+                            .font(.headline)
+                            .foregroundStyle(.red)
+                        Text("제출은 되지만 결과에서 무조건 탈락해요.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Text("20초 안에 이 음식에 들어간다고 생각하는 재료를 딱 하나만 내세요.")
                         .foregroundStyle(.secondary)
                 }

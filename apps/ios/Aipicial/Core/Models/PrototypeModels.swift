@@ -148,6 +148,7 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     // Optional only while an older playtest Worker drains. New snapshots always emit it.
     let meRoundEligible: Bool?
     let prompt: String?
+    let cookForbiddenIngredient: String?
     let optionA: String?
     let optionB: String?
     let myChoice: BalanceSide?

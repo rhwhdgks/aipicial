@@ -194,6 +194,8 @@ export interface PrototypeSnapshot {
   readonly roundNumber: number;
   readonly roundId: string | null;
   readonly prompt: string | null;
+  /** COOK-only public twist. Submitting it is allowed but always receives FAIL. */
+  readonly cookForbiddenIngredient: string | null;
   readonly optionA: string | null;
   readonly optionB: string | null;
   readonly myLiarJob: string | null;

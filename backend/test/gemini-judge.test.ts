@@ -1339,6 +1339,7 @@ describe("prototype Gemini judge adapter", () => {
   });
 
   it("rejects a PASS verdict for an absurd forced-fail candidate", async () => {
+    let requestBody = "";
     await expect(judgeCookWithGemini({
       apiKey: "test-only-api-key-value",
       model: PROTOTYPE_GEMINI_MODEL,
@@ -1347,15 +1348,23 @@ describe("prototype Gemini judge adapter", () => {
         participantId: "cook-1",
         ingredient: "김치",
         judgmentStyle: "ABSURD_FORCED_FAIL",
+        forbiddenIngredient: "김치",
       }],
-      fetcher: async () => Response.json({ candidates: [{ finishReason: "STOP", content: {
+      fetcher: async (_input, init) => {
+        requestBody = String(init?.body);
+        return Response.json({ candidates: [{ finishReason: "STOP", content: {
         parts: [{ text: JSON.stringify({ judgments: [{
           participantId: "cook-1",
           verdict: "PASS",
           reason: "김치는 이름에도 들어가 있으니 통과예요.",
         }] }) }],
-      } }] }),
+        } }] });
+      },
     })).rejects.toMatchObject({ message: "GEMINI_COOK_REASON_VALUE" });
+    const userText = (JSON.parse(requestBody) as {
+      contents: Array<{ parts: Array<{ text: string }> }>;
+    }).contents[0]!.parts[0]!.text;
+    expect(userText).toContain('"forbiddenIngredient":"김치"');
   });
 
   it("accepts the required PASS from an absurd forced-pass candidate", async () => {

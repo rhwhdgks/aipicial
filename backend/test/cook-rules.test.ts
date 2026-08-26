@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   PROTOTYPE_COOK_INGREDIENT_MAX_GRAPHEMES,
+  matchesPrototypeCookForbiddenIngredient,
   normalizePrototypeCookIngredient,
   prototypeCookFallbackJudgment,
   selectPrototypeCookCriterion,
@@ -81,6 +82,29 @@ describe("prototype cook rules", () => {
         ingredient: null,
         criterion,
       })).toMatchObject({ verdict: "FAIL", passed: false, stars: 0 });
+    }
+  });
+
+  it("matches only normalized forbidden aliases and forces every criterion to fail", () => {
+    const aliases = ["닭", "닭고기"] as const;
+    expect(matchesPrototypeCookForbiddenIngredient({
+      ingredient: " 닭 고기 ",
+      aliases,
+    })).toBe(true);
+    expect(matchesPrototypeCookForbiddenIngredient({
+      ingredient: "닭가슴살",
+      aliases,
+    })).toBe(false);
+    for (const criterion of ["NORMAL", "STRICT", "LENIENT"] as const) {
+      const judgment = prototypeCookFallbackJudgment({
+        foodName: "닭갈비",
+        participantId: `forbidden-${criterion}`,
+        ingredient: "닭고기",
+        forbiddenIngredientLabel: "닭",
+        criterion,
+      });
+      expect(judgment).toMatchObject({ verdict: "FAIL", passed: false, stars: 0 });
+      expect(judgment.reason).toMatch(/닭고기.*닭갈비.*탈락이에요\.$/u);
     }
   });
 });

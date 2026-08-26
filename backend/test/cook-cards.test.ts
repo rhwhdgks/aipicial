@@ -24,14 +24,52 @@ describe("prototype cook card registry", () => {
       ],
     );
     expect(new Set(PROTOTYPE_COOK_CARDS.map((card) => card.foodName)).size).toBe(44);
+    const versionTwoIds = new Set([
+      "COOK-004", "COOK-005", "COOK-008", "COOK-009", "COOK-013",
+      "COOK-015", "COOK-017", "COOK-019", "COOK-023", "COOK-024",
+      "COOK-027", "COOK-030", "COOK-035", "COOK-038", "COOK-042",
+      "COOK-043", "COOK-052", "COOK-061", "COOK-063", "COOK-067",
+      "COOK-068", "COOK-069", "COOK-071", "COOK-072",
+    ]);
     for (const card of PROTOTYPE_COOK_CARDS) {
       expect(card).toEqual({
         id: card.id,
-        version: card.id === "COOK-042" || card.id === "COOK-043" ? 2 : 1,
+        version: versionTwoIds.has(card.id) ? 2 : 1,
         foodName: card.foodName,
         prompt: `${card.foodName}에 들어가는 재료 한 가지를 입력하세요.`,
+        ...(card.forbiddenIngredient === undefined
+          ? {}
+          : { forbiddenIngredient: card.forbiddenIngredient }),
       });
     }
+  });
+
+  it("publishes one narrow forbidden-ingredient twist on twenty-two obvious cards", () => {
+    expect(PROTOTYPE_COOK_CARDS.filter((card) => card.forbiddenIngredient !== undefined)
+      .map((card) => [card.id, card.forbiddenIngredient?.label])).toEqual([
+        ["COOK-004", "햄·소시지"],
+        ["COOK-005", "돼지고기"],
+        ["COOK-008", "닭"],
+        ["COOK-009", "밥"],
+        ["COOK-013", "당면"],
+        ["COOK-015", "카레"],
+        ["COOK-017", "면"],
+        ["COOK-019", "면"],
+        ["COOK-023", "감자"],
+        ["COOK-024", "파"],
+        ["COOK-027", "골뱅이"],
+        ["COOK-030", "닭똥집"],
+        ["COOK-035", "순대"],
+        ["COOK-038", "생선알"],
+        ["COOK-052", "새우"],
+        ["COOK-061", "돼지고기"],
+        ["COOK-063", "아귀"],
+        ["COOK-067", "소고기"],
+        ["COOK-068", "두부"],
+        ["COOK-069", "돼지고기"],
+        ["COOK-071", "피망·고추"],
+        ["COOK-072", "갈비"],
+      ]);
   });
 
   it("applies the audited ten-card replacement set and explains retained hard dishes", () => {

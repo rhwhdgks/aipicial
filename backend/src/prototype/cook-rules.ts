@@ -25,6 +25,20 @@ export function normalizePrototypeCookIngredient(value: string): string | null {
   return normalized;
 }
 
+function forbiddenIngredientKey(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase("ko-KR").replace(/\s+/gu, "");
+}
+
+/** Exact alias matching only; duplicate submissions remain valid and unrestricted. */
+export function matchesPrototypeCookForbiddenIngredient(input: {
+  readonly ingredient: string | null;
+  readonly aliases: readonly string[] | undefined;
+}): boolean {
+  if (input.ingredient === null || input.aliases === undefined) return false;
+  const ingredientKey = forbiddenIngredientKey(input.ingredient);
+  return input.aliases.some((alias) => forbiddenIngredientKey(alias) === ingredientKey);
+}
+
 function stableHash(value: string): number {
   let hash = 0x811c9dc5;
   for (const codePoint of value) {
@@ -83,6 +97,13 @@ const FAIL_FALLBACK_REASONS: readonly CookFallbackReasonBuilder[] = [
   (food, ingredient) => `${ingredient} 때문에 ${food}의 단맛과 짠맛 순서가 뒤집혀 끝맛부터 나므로 탈락이에요.`,
 ];
 
+const FORBIDDEN_FALLBACK_REASONS: readonly CookFallbackReasonBuilder[] = [
+  (food, ingredient) => `${ingredient}가 ${food}의 첫맛부터 끝맛까지 독점해 한 숟갈째 결말이 나버리므로 탈락이에요.`,
+  (food, ingredient) => `${ingredient}를 넣는 순간 ${food}의 향이 너무 일찍 완성돼 불이 할 일을 잃으므로 탈락이에요.`,
+  (food, ingredient) => `${ingredient}가 ${food}의 중심을 너무 빨리 차지해 나머지 맛이 익을 순서를 잃으므로 탈락이에요.`,
+  (food, ingredient) => `${ingredient} 때문에 ${food}의 간이 시작부터 정답인 척 굳어버리므로 탈락이에요.`,
+];
+
 function fallbackReason(input: {
   readonly foodName: string;
   readonly ingredient: string;
@@ -102,12 +123,18 @@ export function prototypeCookFallbackJudgment(input: {
   readonly criterion: PrototypeCookCriterion;
   readonly participantId: string;
   readonly ingredient: string | null;
+  readonly forbiddenIngredientLabel?: string | null;
 }): PrototypeCookJudgment {
   if (input.ingredient === null) {
     return result("FAIL", "제한 시간 안에 유효한 재료 한 가지를 제출하지 않아 탈락이에요.");
   }
   const ingredient = input.ingredient;
   const key = `${input.foodName}\u0000${input.participantId}\u0000${ingredient}`;
+  if (input.forbiddenIngredientLabel != null) {
+    const reason = FORBIDDEN_FALLBACK_REASONS[stableHash(`${key}\u0000forbidden`) %
+      FORBIDDEN_FALLBACK_REASONS.length]!(input.foodName, ingredient);
+    return result("FAIL", reason);
+  }
   if (input.criterion === "STRICT") {
     return result("FAIL", fallbackReason({
       foodName: input.foodName,
