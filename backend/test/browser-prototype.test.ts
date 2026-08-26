@@ -247,7 +247,12 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("function scheduleActAutoCapture()");
     expect(html).toContain("attemptActAutoCapture(key,roundId)");
     expect(html).toContain("captureCameraPhoto(el('takePhoto'),true,video)");
-    expect(html).toContain("cameraPreview.play().then(scheduleActAutoCapture)");
+    expect(html).toContain("function cameraPreviewCurrent(video)");
+    expect(html).toContain("function playCameraPreview(video,attempt)");
+    expect(html).toContain("if(attempt<2){setTimeout(function(){playCameraPreview(video,attempt+1)},120)");
+    expect(html).toContain('id="resumeCameraPreview" class="button dark" hidden');
+    expect(html).toContain("카메라 화면을 한 번 눌러 켜주세요.");
+    expect(html).toContain("playCameraPreview(cameraPreview,0)");
     expect(html).toContain("reportActCaptureDiagnostic('STARTED')");
     expect(html).toContain("ACT_CAPTURE_DIAG:");
     expect(html).toContain("accepted.myPhotoConsentAccepted===true&&!app.cameraStream)await startCamera(el('startCamera'))");
@@ -327,6 +332,7 @@ describe("browser multiplayer prototype", () => {
     expect(answeringMarkup).toContain('<div class="capture-rule-strip"><b>진행 규칙</b>');
     expect(answeringMarkup).toContain('이 음식에 들어간다고 생각하는 재료를 딱 하나만 내세요.');
     expect(answeringMarkup).toContain("s.cookForbiddenIngredient");
+    expect(answeringMarkup).toContain('class="cook-forbidden" role="note"');
     expect(answeringMarkup).toContain("제출은 되지만 무조건 탈락");
     expect(answeringMarkup).toContain("중복 제출은 가능하고");
     expect(answeringMarkup).not.toContain('<summary>진행 규칙</summary>');
@@ -362,6 +368,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
     expect(html).toContain('<button class="game-card" data-game="COOK"');
     expect(html).toContain("오늘은 내가 요리사");
+    expect(html).toContain(".cook-forbidden{display:grid");
+    expect(html).toContain("border:var(--rule-fine) solid var(--color-accent)");
+    expect(html).toContain(".cook-forbidden strong{min-width:0;color:var(--color-accent-text)");
     expect(html).toContain("금지 재료가 있다면 결과에서 탈락해요");
     expect(html).toContain("한 명씩 재료 판정 공개");
     expect(html).toContain("재료를 판정하고 이유를 만들고 있어요");
