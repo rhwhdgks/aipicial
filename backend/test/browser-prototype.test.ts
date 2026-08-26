@@ -347,6 +347,12 @@ describe("browser multiplayer prototype", () => {
     );
     expect(capturingMarkup).toContain('<div class="camera-stage"><video id="cameraPreview"');
     expect(capturingMarkup).toContain('찍고 바로 보내기');
+    expect(capturingMarkup.indexOf('id="takePhoto"')).toBeLessThan(
+      capturingMarkup.indexOf('id="stopCamera"'),
+    );
+    expect(capturingMarkup.indexOf('id="stopCamera"')).toBeLessThan(
+      capturingMarkup.indexOf('id="resumeCameraPreview"'),
+    );
     expect(capturingMarkup).not.toContain('사진 1장 · 상반신');
     expect(capturingMarkup).not.toContain('표정으로 보여주세요');
     expect(capturingMarkup).not.toContain('안 누르면 자동 촬영');
