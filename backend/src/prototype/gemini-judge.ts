@@ -12,7 +12,7 @@ export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = 8 as const;
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
-export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 50_000 as const;
+export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 35_000 as const;
 export const PROTOTYPE_ACT_REQUEST_BYTES_BUCKET_SIZE = 65_536 as const;
 
 export interface PrototypeJudgeCandidate {
@@ -1080,6 +1080,7 @@ async function judgeActPhotosOnce(
   } as const;
   const controller = new AbortController();
   const timeoutBudgetMs = input.timeoutMs ?? PROTOTYPE_ACT_REQUEST_TIMEOUT_MS;
+  const deadlineAtMs = Date.now() + timeoutBudgetMs;
   const timeout = setTimeout(
     () => controller.abort("prototype-gemini-act-timeout"),
     timeoutBudgetMs,
@@ -1099,6 +1100,7 @@ async function judgeActPhotosOnce(
   ): void => {
     if (attemptTimingEmitted) return;
     attemptTimingEmitted = true;
+    clearTimeout(timeout);
     try {
       input.onAttemptTiming?.({
         outcome,
@@ -1162,7 +1164,6 @@ async function judgeActPhotosOnce(
   } catch {
     payloadBuildMs = Math.max(0, Date.now() - payloadBuildStartedAtMs);
     emitAttemptTiming("NETWORK_BEFORE_HEADERS");
-    clearTimeout(timeout);
     throw new PrototypeGeminiError("GEMINI_NETWORK_OR_TIMEOUT");
   }
 
@@ -1191,8 +1192,6 @@ async function judgeActPhotosOnce(
     throw new PrototypeGeminiError(
       timedOut ? "GEMINI_TIMEOUT" : "GEMINI_NETWORK_OR_TIMEOUT",
     );
-  } finally {
-    clearTimeout(timeout);
   }
 
   httpStatusClass = response.ok
@@ -1207,15 +1206,41 @@ async function judgeActPhotosOnce(
   const responseBodyStartedAtMs = Date.now();
   let responseText: string;
   try {
-    responseText = await response.text();
+    responseText = await new Promise<string>((resolve, reject) => {
+      const onAbort = (): void => reject(new Error("prototype-gemini-act-timeout"));
+      if (controller.signal.aborted) {
+        onAbort();
+        return;
+      }
+      controller.signal.addEventListener("abort", onAbort, { once: true });
+      response.text().then(
+        (value) => {
+          controller.signal.removeEventListener("abort", onAbort);
+          resolve(value);
+        },
+        (error: unknown) => {
+          controller.signal.removeEventListener("abort", onAbort);
+          reject(error);
+        },
+      );
+    });
     responseBodyMs = Math.max(0, Date.now() - responseBodyStartedAtMs);
   } catch {
     responseBodyMs = Math.max(0, Date.now() - responseBodyStartedAtMs);
     parseValidateMs = 0;
-    emitAttemptTiming("BODY_READ");
+    const timedOut = controller.signal.aborted || Date.now() >= deadlineAtMs;
+    emitAttemptTiming(timedOut ? "TIMEOUT_DURING_BODY" : "BODY_READ", timedOut);
+    if (timedOut) {
+      throw new PrototypeGeminiError("GEMINI_TIMEOUT");
+    }
     throw response.ok
       ? new PrototypeGeminiError("GEMINI_ACT_RESPONSE_BODY_READ")
       : actGeminiHttpError(response, "");
+  }
+
+  if (controller.signal.aborted || Date.now() >= deadlineAtMs) {
+    emitAttemptTiming("TIMEOUT_DURING_BODY", true);
+    throw new PrototypeGeminiError("GEMINI_TIMEOUT");
   }
 
   if (!response.ok) {

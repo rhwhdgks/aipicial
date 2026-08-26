@@ -1015,8 +1015,10 @@ export class RoomDurableObject extends DurableObject<Env> {
             "SELECT MAX(join_order) AS maximum FROM participants",
           )
           .toArray()[0]?.maximum ?? 0) + 1;
+      const isPrototypeJoin =
+        this.env.ENVIRONMENT_MODE === "development" && prototypeDisplayName !== undefined;
       const membership =
-        room.phase === "LOBBY" && participant.ai_consent_valid === 1
+        participant.ai_consent_valid === 1 && (room.phase === "LOBBY" || isPrototypeJoin)
           ? "ACTIVE"
           : "OBSERVER";
       const connectedCount =
@@ -1033,11 +1035,12 @@ export class RoomDurableObject extends DurableObject<Env> {
         `UPDATE participants
             SET visibility_state = 'VISIBLE', membership = ?,
                 presence = 'CONNECTED', seat_ordinal = ?, join_order = ?,
-                ready = 0
+                ready = 0, visible_at_ms = ?
           WHERE participant_id = ?`,
         membership,
         seatOrdinal,
         joinOrder,
+        input.serverNowMs,
         participant.participant_id,
       );
       this.ctx.storage.sql.exec(
@@ -1062,6 +1065,13 @@ export class RoomDurableObject extends DurableObject<Env> {
             WHERE singleton_id = 1`,
           participant.participant_id,
         );
+        if (membership === "ACTIVE") {
+          this.admitPrototypeJoinToOpenRoundWithinTransaction({
+            participantId: participant.participant_id,
+            seatOrdinal,
+            serverNowMs: input.serverNowMs,
+          });
+        }
       }
       this.ctx.storage.sql.exec(
         `UPDATE room_state
@@ -1095,6 +1105,34 @@ export class RoomDurableObject extends DurableObject<Env> {
 
     await this.rescheduleAlarm();
     return result;
+  }
+
+  private admitPrototypeJoinToOpenRoundWithinTransaction(input: {
+    participantId: string;
+    seatOrdinal: number;
+    serverNowMs: number;
+  }): void {
+    const game = this.prototypeGame();
+    if (
+      game.round_id === null ||
+      game.deadline_ms === null ||
+      input.serverNowMs >= game.deadline_ms
+    ) {
+      return;
+    }
+    const acceptsCurrentInput =
+      game.game_id === "ACT" && (game.state === "PREPARING" || game.state === "CAPTURING") ||
+      game.game_id === "BAL" && (game.state === "CHOOSING" || game.state === "ANSWERING") ||
+      game.game_id === "COOK" && game.state === "ANSWERING";
+    if (!acceptsCurrentInput) return;
+    this.ctx.storage.sql.exec(
+      `INSERT OR IGNORE INTO prototype_round_roster(
+        round_id, participant_id, seat_ordinal
+      ) VALUES (?, ?, ?)`,
+      game.round_id,
+      input.participantId,
+      input.seatOrdinal,
+    );
   }
 
   async attachPrototypeIdentity(input: {
@@ -1333,7 +1371,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       .toArray()[0]?.count ?? 0;
     if (rostered !== 1) return;
     if (game.game_id === "BAL" && (game.state === "CHOOSING" || game.state === "ANSWERING")) {
-      if (game.state === "CHOOSING") {
+      if (game.state === "CHOOSING" || game.state === "ANSWERING") {
         this.ctx.storage.sql.exec(
           `INSERT OR IGNORE INTO prototype_input_terminals(
             round_id, participant_id, input_kind, terminal_reason, terminal_at_ms
@@ -1592,9 +1630,9 @@ export class RoomDurableObject extends DurableObject<Env> {
         )
         .toArray()[0]?.count ?? 0;
       if (scoringRosterCount > 0) {
-        // The current round roster is immutable. Once cumulative scoring has
-        // started, admit active players who joined afterward to the next
-        // cumulative roster only after this start request is fully valid.
+        // Round start extends the cumulative roster after the request is fully
+        // valid. Open-input mid-round joins are added to the round roster by
+        // makeStagedJoinVisible and are locked here or with that round's award.
         this.ctx.storage.sql.exec(
           `INSERT OR IGNORE INTO prototype_scoring_roster(
             score_epoch, participant_id, seat_ordinal
@@ -2768,7 +2806,11 @@ export class RoomDurableObject extends DurableObject<Env> {
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" };
       const game = this.prototypeGame();
-      if (game.state !== "CHOOSING" || game.game_id !== "BAL" || game.round_id === null) {
+      if (
+        (game.state !== "CHOOSING" && game.state !== "ANSWERING") ||
+        game.game_id !== "BAL" ||
+        game.round_id === null
+      ) {
         return { status: "INVALID_STATE" };
       }
       if (input.serverNowMs >= (game.deadline_ms ?? 0)) return { status: "DEADLINE_EXPIRED" };
@@ -2781,6 +2823,17 @@ export class RoomDurableObject extends DurableObject<Env> {
         )
         .toArray()[0]?.count ?? 0;
       if (inRoster !== 1) return { status: "INVALID_STATE" };
+      if (game.state === "ANSWERING") {
+        const joinedDuringAnswering = this.ctx.storage.sql
+          .exec<{ count: number }>(
+            `SELECT COUNT(*) AS count FROM participants
+              WHERE participant_id = ? AND visible_at_ms >= ?`,
+            input.participantId,
+            game.started_at_ms ?? Number.MAX_SAFE_INTEGER,
+          )
+          .toArray()[0]?.count ?? 0;
+        if (joinedDuringAnswering !== 1) return { status: "INVALID_STATE" };
+      }
       if (this.prototypeInputIsTerminal(game.round_id, input.participantId, "BAL_CHOICE")) {
         return { status: "INVALID_STATE" };
       }
@@ -6223,13 +6276,23 @@ export class RoomDurableObject extends DurableObject<Env> {
     return this.ctx.storage.sql
       .exec<{ count: number }>(
         `SELECT COUNT(*) AS count
-           FROM prototype_balance_choices c
+           FROM prototype_round_roster r
+           JOIN participants p ON p.participant_id = r.participant_id
+           LEFT JOIN prototype_balance_choices c
+             ON c.round_id = r.round_id AND c.participant_id = r.participant_id
            LEFT JOIN prototype_answers a
-             ON a.round_id = c.round_id AND a.participant_id = c.participant_id
+             ON a.round_id = r.round_id AND a.participant_id = r.participant_id
            LEFT JOIN prototype_input_terminals t
-             ON t.round_id = c.round_id AND t.participant_id = c.participant_id
+             ON t.round_id = r.round_id AND t.participant_id = r.participant_id
             AND t.input_kind = 'BAL_ARGUMENT'
-          WHERE c.round_id = ? AND a.participant_id IS NULL AND t.participant_id IS NULL`,
+          WHERE r.round_id = ? AND a.participant_id IS NULL AND t.participant_id IS NULL
+            AND (
+              c.participant_id IS NOT NULL OR
+              p.visible_at_ms >= (
+                SELECT started_at_ms FROM prototype_game
+                 WHERE singleton_id = 1 AND round_id = r.round_id AND state = 'ANSWERING'
+              )
+            )`,
         roundId,
       )
       .toArray()[0]?.count ?? 0;
@@ -6719,8 +6782,27 @@ export class RoomDurableObject extends DurableObject<Env> {
           )
           .toArray()
           .map((row) => row.participant_id));
+    const balanceAnsweringInputEligible =
+      game.game_id !== "BAL" || game.state !== "ANSWERING" || game.round_id === null
+        ? true
+        : (this.ctx.storage.sql
+            .exec<{ count: number }>(
+              `SELECT COUNT(*) AS count
+                 FROM prototype_round_roster r
+                 JOIN participants p ON p.participant_id = r.participant_id
+                 LEFT JOIN prototype_balance_choices c
+                   ON c.round_id = r.round_id AND c.participant_id = r.participant_id
+                WHERE r.round_id = ? AND r.participant_id = ?
+                  AND (c.participant_id IS NOT NULL OR p.visible_at_ms >= ?)`,
+              game.round_id,
+              participantId,
+              game.started_at_ms ?? Number.MAX_SAFE_INTEGER,
+            )
+            .toArray()[0]?.count ?? 0) === 1;
     const meRoundEligible = currentRoundRosterIds === null || (
-      currentRoundRosterIds.has(participantId) && !terminalCurrentInputIds.has(participantId)
+      currentRoundRosterIds.has(participantId) &&
+      !terminalCurrentInputIds.has(participantId) &&
+      balanceAnsweringInputEligible
     );
     const canSkipCard = game.host_participant_id === participantId &&
       game.card_skip_used === 0 && game.deadline_ms !== null &&

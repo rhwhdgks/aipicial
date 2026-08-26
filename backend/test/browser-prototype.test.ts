@@ -1334,6 +1334,26 @@ describe("browser multiplayer prototype", () => {
     }
   });
 
+  it("admits a mid-round COOK joiner and waits for their ingredient", async () => {
+    const host = await create("요리중간입장방장");
+    expect((await action(host, "start", { gameId: "COOK" })).body)
+      .toMatchObject({ state: "ANSWERING", requiredSubmissionCount: 1 });
+    const late = await join(host.roomCode, "요리중간입장둘");
+    expect(late.snapshot).toMatchObject({
+      state: "ANSWERING",
+      gameId: "COOK",
+      meRoundEligible: true,
+      requiredSubmissionCount: 2,
+    });
+    expect((await action(host, "answer", { answer: "대파" })).body.state).toBe("ANSWERING");
+    expect((await action(late, "answer", { answer: "마늘" })).response.status).toBe(200);
+    const completed = await completeResultReveal(host);
+    expect(completed.body.results).toHaveLength(2);
+    expect(completed.body.results.map((row: any) => row.participantId)).toEqual(
+      expect.arrayContaining([host.participantId, late.participantId]),
+    );
+  });
+
   it("runs BAL and COOK end to end with every roster size from one to eight", async () => {
     const balancePlayers = [await create("인원행렬밸런스1")];
     for (let playerCount = 1; playerCount <= 8; playerCount += 1) {
@@ -1980,6 +2000,10 @@ describe("browser multiplayer prototype", () => {
       minimumValidAnswers: 1,
       prompt: null,
     });
+    const missedChoice = await roomSnapshot(fourth);
+    expect(missedChoice.body.meRoundEligible).toBe(false);
+    expect((await action(fourth, "choice", { side: "A" })).body)
+      .toEqual({ error: "INVALID_STATE" });
     await action(host, "answer", { answer: "A의 손해는 매일 줄일 수 있어 더 현실적이다" });
     await runInDurableObject(room, async (_instance, state) => {
       state.storage.sql.exec(
@@ -2042,17 +2066,43 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
-  it("marks mid-round BAL joiners ineligible and rejects their choice", async () => {
+  it("admits mid-round BAL joiners to the open choice phase", async () => {
     const host = await create("중간입장밸런스방장");
     expect((await action(host, "start", { gameId: "BAL" })).body.meRoundEligible).toBe(true);
-    const late = await join(host.roomCode, "중간입장밸런스관전자");
+    const late = await join(host.roomCode, "중간입장밸런스참가자");
     expect(late.snapshot).toMatchObject({
       state: "CHOOSING",
       gameId: "BAL",
-      meRoundEligible: false,
+      meRoundEligible: true,
+      requiredSubmissionCount: 2,
     });
     expect((await action(late, "choice", { side: "A" })).body)
-      .toEqual({ error: "INVALID_STATE" });
+      .toMatchObject({ state: "CHOOSING", myChoice: "A" });
+  });
+
+  it("lets a BAL joiner choose then argue during the open answer phase", async () => {
+    const host = await create("변론중입장방장");
+    const second = await join(host.roomCode, "변론중입장둘");
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    expect((await action(second, "choice", { side: "B" })).body.state).toBe("ANSWERING");
+
+    const late = await join(host.roomCode, "변론중입장셋");
+    expect(late.snapshot).toMatchObject({
+      state: "ANSWERING",
+      gameId: "BAL",
+      meRoundEligible: true,
+      myChoice: null,
+      requiredSubmissionCount: 3,
+    });
+    await action(host, "answer", { answer: "A는 지금 바로 쓸 수 있다" });
+    expect((await action(second, "answer", { answer: "B는 오래 갈수록 이득이다" })).body.state)
+      .toBe("ANSWERING");
+    expect((await action(late, "choice", { side: "A" })).body)
+      .toMatchObject({ state: "ANSWERING", myChoice: "A" });
+    expect((await action(late, "answer", { answer: "A는 고민할 시간이 아깝다" })).response.status)
+      .toBe(200);
+    expect((await completeResultReveal(host)).body.results).toHaveLength(3);
   });
 
   it("uses an active roster member as BAL system authority when host is null", async () => {
@@ -3025,27 +3075,22 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
-  it("keeps mid-round ACT joiners out of claims and private result photos", async () => {
+  it("admits mid-round ACT joiners to capture and private result photos", async () => {
     const host = await create("중간입장연기방장");
     const second = await join(host.roomCode, "중간입장연기둘");
     const third = await join(host.roomCode, "중간입장연기셋");
     expect((await action(host, "start", { gameId: "ACT" })).body.meRoundEligible).toBe(true);
     await advanceActPreparation(host);
-    const late = await join(host.roomCode, "중간입장연기관전자");
+    const late = await join(host.roomCode, "중간입장연기참가자");
     expect(late.snapshot).toMatchObject({
       state: "CAPTURING",
       gameId: "ACT",
-      meRoundEligible: false,
+      meRoundEligible: true,
+      requiredSubmissionCount: 4,
     });
 
     const room = prototypeRoomHandle(env as Env, host.roomCode);
-    expect(await room.claimPrototypePhotoUpload({
-      participantId: late.participantId,
-      byteSize: tinyJpeg.length,
-      serverNowMs: Date.now(),
-    })).toEqual({ status: "INVALID_STATE" });
-
-    for (const participant of [host, second, third]) {
+    for (const participant of [host, second, third, late]) {
       expect((await action(participant, "photo-consent", { accepted: true })).response.status)
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
@@ -3058,13 +3103,14 @@ describe("browser multiplayer prototype", () => {
     const lateSnapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
       headers: { Authorization: `Bearer ${late.token}` },
     });
-    expect(lateSnapshot.body.meRoundEligible).toBe(false);
-    expect(lateSnapshot.body.results.every((row: any) => row.photoAvailable === false)).toBe(true);
+    expect(lateSnapshot.body.meRoundEligible).toBe(true);
+    expect(lateSnapshot.body.results).toHaveLength(4);
+    expect(lateSnapshot.body.results.every((row: any) => row.photoAvailable === true)).toBe(true);
     const latePhoto = await exports.default.fetch(
       `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
       { headers: { Authorization: `Bearer ${late.token}` } },
     );
-    expect(latePhoto.status).toBe(404);
+    expect(latePhoto.status).toBe(200);
     const rosterPhoto = await exports.default.fetch(
       `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
       { headers: { Authorization: `Bearer ${host.token}` } },

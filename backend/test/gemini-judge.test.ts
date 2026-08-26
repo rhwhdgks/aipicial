@@ -40,7 +40,7 @@ function geminiResponse(scores: unknown): Response {
 
 describe("prototype Gemini judge adapter", () => {
   it("pins the default ACT provider timeout", () => {
-    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(50_000);
+    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(35_000);
   });
 
   it("reports anonymous ACT Gemini phase timing for a successful request", async () => {
@@ -238,7 +238,7 @@ describe("prototype Gemini judge adapter", () => {
     });
   });
 
-  it("clears the timeout at headers, tolerates a slow body, and isolates timing callbacks", async () => {
+  it("keeps the absolute timeout through the response body and isolates timing callbacks", async () => {
     let observedTiming: Record<string, unknown> | undefined;
     const responseBody = JSON.stringify({
       candidates: [{
@@ -265,7 +265,7 @@ describe("prototype Gemini judge adapter", () => {
       },
     });
 
-    const result = await judgeActPhotosWithGemini({
+    await expect(judgeActPhotosWithGemini({
       apiKey: "test-only-api-key-value",
       model: PROTOTYPE_GEMINI_MODEL,
       prompt: "주제",
@@ -276,18 +276,18 @@ describe("prototype Gemini judge adapter", () => {
         throw new Error("metrics callback must be isolated");
       },
       fetcher: async () => delayedResponse,
-    });
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
 
-    expect(result[0]?.participantId).toBe("actor-1");
     expect(observedTiming).toMatchObject({
-      outcome: "OK",
-      timedOut: false,
+      outcome: "TIMEOUT_DURING_BODY",
+      timedOut: true,
       timeoutBudgetMs: 5,
       providerServerMs: null,
       httpStatusClass: "2xx",
     });
     expect(observedTiming?.attemptTotalMs).toEqual(expect.any(Number));
-    expect(observedTiming?.attemptTotalMs as number).toBeGreaterThanOrEqual(20);
+    expect(observedTiming?.attemptTotalMs as number).toBeGreaterThanOrEqual(5);
+    expect(observedTiming?.attemptTotalMs as number).toBeLessThan(20);
   });
 
   it("accepts an exact structured response and restores canonical candidate order", async () => {

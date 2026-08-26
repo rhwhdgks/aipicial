@@ -48,6 +48,7 @@ export interface PrototypeActPhotoFailureMetricInput {
 export type PrototypeActGeminiAttemptOutcome =
   | "OK"
   | "TIMEOUT_BEFORE_HEADERS"
+  | "TIMEOUT_DURING_BODY"
   | "NETWORK_BEFORE_HEADERS"
   | "HTTP_4XX"
   | "HTTP_5XX"

@@ -35,9 +35,9 @@
 ## v2 ACT 판정 지연 계약
 
 `ACT_JUDGE_TIMING`은 Gemini 판정을 시도한 ACT 라운드마다 한 번 기록한다. 읽기에 성공한
-사진은 참가자당 정확히 한 번의 단일 이미지 Gemini 요청으로 판정하고, 서버는 동시에
-최대 4개만 실행한다. `gemini wall`은 첫 요청 시작부터 모든 단건 요청이 종료될 때까지의
-실제 대기시간이다. 요청 최소·평균·최대는 사진별 단건 요청 시간을 기록한다.
+1~8장의 사진은 라운드당 한 번의 batch 요청으로 판정한다. `gemini wall`은 그 한 요청의
+전체 대기시간이다. 기존 v2 positional schema 호환을 위해 요청 최소·평균·최대 필드는
+유지하며, 현재 단일 요청 구조에서는 세 필드에 같은 batch 시간이 기록된다.
 
 | Analytics Engine 컬럼 | 의미 |
 | --- | --- |
@@ -54,10 +54,10 @@
 | `double4` | 판정 진입부터 후처리 완료까지 서버 총 ms |
 | `double5` | CostGate AI 예약 ms |
 | `double6` | R2 사진 읽기 전체 ms |
-| `double7` | 최대 4개 동시 단건 Gemini 풀의 wall ms |
-| `double8` | 사진별 Gemini 단건 요청 최소 ms |
-| `double9` | 사진별 Gemini 단건 요청 평균 ms |
-| `double10` | 사진별 Gemini 단건 요청 최대 ms |
+| `double7` | 단일 Gemini batch 요청의 wall ms |
+| `double8` | 호환 필드: 단일 batch 요청 ms |
+| `double9` | 호환 필드: 단일 batch 요청 ms |
+| `double10` | 호환 필드: 단일 batch 요청 ms |
 | `double11` | 결과 SQLite transaction ms |
 | `double12` | 사진 정리·alarm 재예약·snapshot broadcast ms |
 | `double13` | AI 일일 한도 도달이면 `1` |
@@ -66,10 +66,11 @@
 
 ## v2 ACT 사진별 실패 계약
 
-`ACT_PHOTO_FAILURE`는 한 사진의 R2 읽기·Gemini 판정·안전 판정 실패를 종류별로
-합산해 기록한다. R2 읽기 실패와 응답 안의 사진별 안전 차단은 다른 사진의 정상 판정을
-막지 않는다. Gemini 요청 자체가 실패해도 해당 사진만 실패로 기록하며 다른 참가자에게
-전파하지 않는다. 방·참가자·업로드·오브젝트 식별자와 제공자 원문은 기록하지 않는다.
+`ACT_PHOTO_FAILURE`는 R2 읽기·Gemini batch 판정·안전 판정 실패의 영향 사진 수를
+종류별로 합산해 기록한다. R2 읽기 실패와 응답 안의 참가자별 안전 차단은 다른 사진의
+정상 판정을 막지 않는다. Gemini 요청 자체나 응답 구조가 실패하면 같은 batch에서 읽힌
+사진 전부에 같은 실패 종류를 기록한다. 방·참가자·업로드·오브젝트 식별자와 제공자 원문은
+기록하지 않는다.
 
 | Analytics Engine 컬럼 | 의미 |
 | --- | --- |
@@ -106,7 +107,7 @@
 
 ## v3 ACT Gemini 시도 단계별 지연 계약
 
-`ACT_GEMINI_ATTEMPT_TIMING`은 ACT 사진 chunk의 Gemini 제공자 시도마다 한 번
+`ACT_GEMINI_ATTEMPT_TIMING`은 ACT 라운드의 단일 사진 batch Gemini 시도마다 한 번
 기록한다. 요청의 단계별 지연만 기록하며, room·참가자·사진·요청
 식별자와 제공자 응답 본문은 기록하지 않는다. 기존 v2 `ACT_JUDGE_TIMING` positional
 contract는 유지되며, v3는 이를 대체하지 않고 제공자 대기 구간을 세분화한다.
@@ -117,7 +118,7 @@ contract는 유지되며, v3는 이를 대체하지 않고 제공자 대기 구�
 | --- | --- |
 | `blob1` | 계약 버전, 항상 `v3` |
 | `blob2` | 항상 `ACT_GEMINI_ATTEMPT_TIMING` |
-| `blob3` | `OK`, `TIMEOUT_BEFORE_HEADERS`, `NETWORK_BEFORE_HEADERS`, `HTTP_4XX`, `HTTP_5XX`, `HTTP_OTHER`, `BODY_READ`, `RESPONSE_PARSE`, `RESPONSE_VALIDATION`, `SAFETY_BLOCK`, `SCORE_PARSE` |
+| `blob3` | `OK`, `TIMEOUT_BEFORE_HEADERS`, `TIMEOUT_DURING_BODY`, `NETWORK_BEFORE_HEADERS`, `HTTP_4XX`, `HTTP_5XX`, `HTTP_OTHER`, `BODY_READ`, `RESPONSE_PARSE`, `RESPONSE_VALIDATION`, `SAFETY_BLOCK`, `SCORE_PARSE` |
 | `blob4` | HTTP 상태 분류: `2xx`, `4xx`, `5xx`, `other`, `none` |
 | `index1` | 항상 `v3:ACT_GEMINI_ATTEMPT_TIMING:ACT` |
 
@@ -126,7 +127,7 @@ contract는 유지되며, v3는 이를 대체하지 않고 제공자 대기 구�
 | Analytics Engine 컬럼 | 의미 |
 | --- | --- |
 | `double1` | event count, 항상 `1` |
-| `double2` | 이번 Gemini 요청에 포함된 사진 수 (`chunkPhotoCount`) |
+| `double2` | 이번 단일 batch 요청에 포함된 사진 수. 구현 필드명 `chunkPhotoCount`는 v3 호환을 위해 유지 |
 | `double3` | 요청 payload 구성 및 UTF-8 byte count 계산 ms (`payloadBuildMs`) |
 | `double4` | 요청 body 크기의 64KiB 단위 상한 bucket 번호 (`requestBytesBucket`); `1`은 1~64KiB, `2`는 64~128KiB이며 원시 byte 수와 내용은 저장하지 않음 |
 | `double5` | fetch 시작부터 HTTP 응답 헤더 도착까지 ms (`fetchHeadersMs`); 헤더 전에 종료되면 `0`이고 실제 대기시간은 `double9`로 확인 |
@@ -138,7 +139,8 @@ contract는 유지되며, v3는 이를 대체하지 않고 제공자 대기 구�
 | `double11` | 로컬 abort timeout이면 `1`, 아니면 `0` (`timedOut`) |
 
 `TIMEOUT_BEFORE_HEADERS`와 `NETWORK_BEFORE_HEADERS`는 HTTP 헤더를 받기 전에 종료된
-시도다. `BODY_READ`는 헤더는 받았지만 body를 읽지 못한 경우이며, 이 경우에도 HTTP
+시도다. `TIMEOUT_DURING_BODY`는 헤더 뒤 body 수신까지 포함한 절대 제한을 넘긴 경우다.
+`BODY_READ`는 제한 초과가 아닌 이유로 body를 읽지 못한 경우이며, 이 경우에도 HTTP
 상태에서 파생한 기존 오류 분류를 유지한다. `RESPONSE_PARSE`는 제공자 envelope JSON
 파싱 실패, `RESPONSE_VALIDATION`은 envelope 안의 후보·본문이 비어 있거나 검증 불가한
 경우, `SAFETY_BLOCK`은 유효한 제공자 safety 차단 응답, `SCORE_PARSE`는 생성된 점수
@@ -203,7 +205,7 @@ LIMIT 20;
 
 -- 최근 ACT Gemini 제공자 시도 단계별 시간
 SELECT timestamp, blob3 AS outcome, blob4 AS http_status_class,
-       double2 AS chunk_photo_count, double3 AS payload_build_ms,
+       double2 AS batch_photo_count, double3 AS payload_build_ms,
        double4 AS request_bytes_bucket, double5 AS fetch_headers_ms,
        double6 AS provider_server_ms, double7 AS response_body_ms,
        double8 AS parse_validate_ms, double9 AS attempt_total_ms,
