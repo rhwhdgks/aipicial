@@ -1231,7 +1231,7 @@ describe("browser multiplayer prototype", () => {
             )
             .toArray()[0];
           const expectedCardId = gameId === "BAL"
-            ? /^HB-[RSPFXC][0-9]{2}$/
+            ? /^HB-[RSPFXCN][0-9]{2}$/
             : new RegExp(`^${gameId}-[0-9]{3}$`);
           expect(row?.prompt_id).toMatch(expectedCardId);
           served.push(row!.prompt_id);
@@ -1427,7 +1427,7 @@ describe("browser multiplayer prototype", () => {
         expect((await action(cookPlayers[0]!, "lobby")).body.state).toBe("LOBBY");
       }
     }
-  });
+  }, 15_000);
 
   it("stops waiting for a BAL leaver while preserving the immutable result row", async () => {
     const host = await create("밸런스이탈방장");

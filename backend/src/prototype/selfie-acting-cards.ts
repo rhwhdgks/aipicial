@@ -26,6 +26,16 @@ const EXCLUDED_ACT_CARD_IDS = new Set<string>([
   "ACT-037", // near-duplicate of ACT-023
   "ACT-038", // public-awkwardness overlap
   "ACT-040", // requires both arms while one hand holds the selfie camera
+  "ACT-004", // replaced by ACT-052
+  "ACT-010", // replaced by ACT-053
+  "ACT-013", // replaced by ACT-054
+  "ACT-015", // replaced by ACT-055
+  "ACT-018", // replaced by ACT-056
+  "ACT-025", // replaced by ACT-057
+  "ACT-031", // replaced by ACT-058
+  "ACT-034", // replaced by ACT-059
+  "ACT-048", // replaced by ACT-060
+  "ACT-051", // replaced by ACT-061
 ]);
 
 const ACT_CARD_CATEGORY: Readonly<Record<string, PrototypeActCardCategory>> = {
@@ -69,13 +79,9 @@ const SELFIE_ACTING_REWRITES: Readonly<Record<
   string,
   { readonly version: number; readonly prompt: string }
 >> = {
-  "ACT-015": {
-    version: 3,
-    prompt: "앞을 보다가 어깨 너머로 급히 뒤를 돌아본 순간",
-  },
-  "ACT-018": {
-    version: 3,
-    prompt: "가격을 보고 뻗었던 손을 슬쩍 거두는 순간",
+  "ACT-016": {
+    version: 2,
+    prompt: "기다리던 음식 냄새를 맡고 참지 못해 입맛을 다시는 순간",
   },
   "ACT-019": {
     version: 3,
@@ -92,6 +98,10 @@ const SELFIE_ACTING_REWRITES: Readonly<Record<
   "ACT-039": {
     version: 2,
     prompt: "넘어진 직후 옷을 털며 아무렇지 않은 표정을 짓는 순간",
+  },
+  "ACT-029": {
+    version: 3,
+    prompt: "승리 세리머니를 하다 아직 한 문제가 남았다는 걸 알고 그대로 얼어붙은 순간",
   },
 };
 
@@ -119,8 +129,8 @@ const SELFIE_ACTING_ADDITIONS = [
   },
   {
     id: "ACT-042",
-    version: 1,
-    prompt: "선물을 열었는데 취향과 정반대지만 준 사람이 반응을 기다리는 순간",
+    version: 2,
+    prompt: "취향과 정반대인 선물을 받고, 준 사람 앞에서 억지로 활짝 웃는 순간",
     primaryCategory: "HIDDEN_EMOTION",
   },
   {
@@ -177,6 +187,72 @@ const SELFIE_ACTING_ADDITIONS = [
     prompt: "결정적인 말을 하다가 목소리가 갈라진 순간",
     primaryCategory: "SOCIAL_AWKWARD",
   },
+  {
+    id: "ACT-052",
+    version: 1,
+    prompt: "무서운 이야기를 비웃다가 바로 뒤에서 소리가 난 순간",
+    primaryCategory: "SURPRISE_PANIC",
+  },
+  {
+    id: "ACT-053",
+    version: 1,
+    prompt: "모르는 사람을 아는 척했는데 상대가 내 이름을 물은 순간",
+    primaryCategory: "SOCIAL_AWKWARD",
+  },
+  {
+    id: "ACT-054",
+    version: 1,
+    prompt: "내 실수 때문에 다른 사람이 혼나고 있어 말할지 고민하는 순간",
+    primaryCategory: "EMOTION_REVEAL",
+  },
+  {
+    id: "ACT-055",
+    version: 1,
+    prompt: "승부에서 졌는데 상대가 너무 신나서 쿨한 척 엄지척하는 순간",
+    primaryCategory: "ACTION_POSE",
+  },
+  {
+    id: "ACT-056",
+    version: 1,
+    prompt: "상대의 뻔한 거짓말을 이미 알고 모르는 척 듣는 순간",
+    primaryCategory: "HIDDEN_EMOTION",
+  },
+  {
+    id: "ACT-057",
+    version: 1,
+    prompt: "축하해야 하지만 내가 원하던 상을 친구가 받은 순간",
+    primaryCategory: "HIDDEN_EMOTION",
+  },
+  {
+    id: "ACT-058",
+    version: 1,
+    prompt: "나를 험담하던 사람이 내가 옆에 있음을 알아챈 뒤 아무 말 없이 빤히 보는 순간",
+    primaryCategory: "SOCIAL_AWKWARD",
+  },
+  {
+    id: "ACT-059",
+    version: 1,
+    prompt: "절대 안 울겠다고 버티는데 마지막 인사를 듣는 순간",
+    primaryCategory: "HIDDEN_EMOTION",
+  },
+  {
+    id: "ACT-060",
+    version: 1,
+    prompt: "기다리던 답장 알림인 줄 알았는데 광고였던 순간",
+    primaryCategory: "EMOTION_REVEAL",
+  },
+  {
+    id: "ACT-061",
+    version: 1,
+    prompt: "이어폰이 연결된 줄 알고 크게 노래했는데 아니었던 순간",
+    primaryCategory: "SOCIAL_AWKWARD",
+  },
+  {
+    id: "ACT-062",
+    version: 1,
+    prompt: "친구가 내 아이디어를 자기 것처럼 자랑하는데 화난 티를 못 내고 웃는 순간",
+    primaryCategory: "HIDDEN_EMOTION",
+  },
 ] as const satisfies readonly {
   readonly id: string;
   readonly version: number;
@@ -186,5 +262,5 @@ const SELFIE_ACTING_ADDITIONS = [
 
 export const SELFIE_ACTING_CARDS = [
   ...GENERATED_SELFIE_ACTING_CARDS,
-  ...SELFIE_ACTING_ADDITIONS,
+  ...SELFIE_ACTING_ADDITIONS.filter((card) => !EXCLUDED_ACT_CARD_IDS.has(card.id)),
 ] as const;

@@ -7,84 +7,75 @@ import {
 } from "../src/prototype/cook-cards";
 
 describe("prototype cook card registry", () => {
-  it("contains the curated 40-card food-name-only deck with stable IDs", () => {
-    expect(PROTOTYPE_COOK_CARDS).toHaveLength(40);
+  it("contains the curated 44-card food-name-only deck with stable IDs", () => {
+    expect(PROTOTYPE_COOK_CARDS).toHaveLength(44);
     expect(PROTOTYPE_COOK_RECENT_CARD_LIMIT).toBe(20);
     expect(PROTOTYPE_COOK_CARDS.map((card) => card.id)).toEqual(
       [
         "COOK-004", "COOK-005", "COOK-008", "COOK-009", "COOK-013",
-        "COOK-015", "COOK-016", "COOK-017", "COOK-018", "COOK-019",
-        "COOK-020", "COOK-023", "COOK-024", "COOK-027", "COOK-029",
-        "COOK-030", "COOK-031", "COOK-035", "COOK-036", "COOK-038",
-        "COOK-041", "COOK-042", "COOK-043", "COOK-044", "COOK-045",
-        "COOK-046", "COOK-047", "COOK-048", "COOK-049", "COOK-050",
+        "COOK-015", "COOK-017", "COOK-019", "COOK-023", "COOK-024",
+        "COOK-027", "COOK-030", "COOK-035", "COOK-038", "COOK-042",
+        "COOK-043", "COOK-044", "COOK-046", "COOK-047", "COOK-049",
         "COOK-051", "COOK-052", "COOK-053", "COOK-054", "COOK-055",
         "COOK-056", "COOK-057", "COOK-058", "COOK-059", "COOK-060",
+        "COOK-061", "COOK-062", "COOK-063", "COOK-064", "COOK-065",
+        "COOK-066", "COOK-067", "COOK-068", "COOK-069", "COOK-070",
+        "COOK-071", "COOK-072", "COOK-073", "COOK-074",
       ],
     );
-    expect(new Set(PROTOTYPE_COOK_CARDS.map((card) => card.foodName)).size).toBe(40);
+    expect(new Set(PROTOTYPE_COOK_CARDS.map((card) => card.foodName)).size).toBe(44);
     for (const card of PROTOTYPE_COOK_CARDS) {
       expect(card).toEqual({
         id: card.id,
-        version: 1,
+        version: card.id === "COOK-042" || card.id === "COOK-043" ? 2 : 1,
         foodName: card.foodName,
         prompt: `${card.foodName}에 들어가는 재료 한 가지를 입력하세요.`,
       });
     }
   });
 
-  it("keeps twenty familiar but less automatic-answer dishes", () => {
-    expect(PROTOTYPE_COOK_CARDS.slice(0, 20).map((card) => card.foodName)).toEqual([
-      "부대찌개",
-      "제육볶음",
-      "닭갈비",
-      "비빔밥",
-      "잡채",
-      "카레라이스",
-      "돈가스",
-      "칼국수",
-      "잔치국수",
-      "냉면",
-      "삼계탕",
-      "감자탕",
-      "파전",
-      "골뱅이무침",
-      "오돌뼈볶음",
-      "닭똥집볶음",
-      "소시지야채볶음",
-      "순대볶음",
-      "곱창볶음",
-      "알탕",
+  it("applies the audited ten-card replacement set and explains retained hard dishes", () => {
+    expect(PROTOTYPE_COOK_CARDS.filter((card) => {
+      const number = Number(card.id.slice("COOK-".length));
+      return number >= 61 && number <= 70;
+    }).map((card) => card.foodName)).toEqual([
+      "탕수육",
+      "포케",
+      "아귀찜",
+      "곱도리탕",
+      "모둠전",
+      "해물누룽지탕",
+      "육회",
+      "마파두부",
+      "보쌈",
+      "밀푀유나베",
     ]);
+    expect(PROTOTYPE_COOK_CARDS.find((card) => card.id === "COOK-042")).toEqual({
+      id: "COOK-042",
+      version: 2,
+      foodName: "신선로(궁중식 전골)",
+      prompt: "신선로(궁중식 전골)에 들어가는 재료 한 가지를 입력하세요.",
+    });
+    expect(PROTOTYPE_COOK_CARDS.find((card) => card.id === "COOK-043")).toEqual({
+      id: "COOK-043",
+      version: 2,
+      foodName: "부야베스(프랑스식 해산물 스튜)",
+      prompt: "부야베스(프랑스식 해산물 스튜)에 들어가는 재료 한 가지를 입력하세요.",
+    });
+    for (const removedId of [
+      "COOK-016", "COOK-018", "COOK-020", "COOK-029", "COOK-031",
+      "COOK-036", "COOK-041", "COOK-045", "COOK-048", "COOK-050",
+    ]) {
+      expect(PROTOTYPE_COOK_CARDS.some((card) => card.id === removedId)).toBe(false);
+    }
   });
 
-  it("keeps ten difficult but real dishes as one quarter of the deck", () => {
-    expect(PROTOTYPE_COOK_CARDS.slice(20, 30).map((card) => card.foodName)).toEqual([
-      "어복쟁반",
-      "신선로",
-      "부야베스",
-      "비프 웰링턴",
-      "뵈프 부르기뇽",
-      "세비체",
-      "샥슈카",
-      "바바가누쉬",
-      "푸팟퐁커리",
-      "터덕컨",
-    ]);
-  });
-
-  it("adds ten recognizable medium-difficulty dishes for the drinking-game base", () => {
-    expect(PROTOTYPE_COOK_CARDS.slice(30).map((card) => card.foodName)).toEqual([
-      "마라탕",
-      "감바스",
-      "라자냐",
-      "타코",
-      "팟타이",
-      "월남쌈",
-      "깐풍기",
-      "동파육",
-      "오코노미야키",
-      "나시고렝",
+  it("adds the recovered high-variety foods without replacing audited cards", () => {
+    expect(PROTOTYPE_COOK_CARDS.slice(-4).map((card) => [card.id, card.foodName])).toEqual([
+      ["COOK-071", "고추잡채"],
+      ["COOK-072", "갈비찜"],
+      ["COOK-073", "파에야"],
+      ["COOK-074", "분짜"],
     ]);
   });
 
