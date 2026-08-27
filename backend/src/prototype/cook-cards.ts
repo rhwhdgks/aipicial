@@ -68,30 +68,50 @@ export const PROTOTYPE_COOK_CARDS: readonly PrototypeCookFoodCard[] = [
   ])),
   foodCard("COOK-042", "신선로(궁중식 전골)", 2),
   foodCard("COOK-043", "부야베스(프랑스식 해산물 스튜)", 2),
-  foodCard("COOK-044", "비프 웰링턴"),
+  foodCard("COOK-044", "비프 웰링턴", 2, forbiddenIngredient("소고기", [
+    "소고기", "쇠고기", "한우", "비프",
+  ])),
   foodCard("COOK-046", "세비체"),
-  foodCard("COOK-047", "샥슈카"),
-  foodCard("COOK-049", "푸팟퐁커리"),
+  foodCard("COOK-047", "샥슈카", 2, forbiddenIngredient("계란", [
+    "계란", "달걀",
+  ])),
+  foodCard("COOK-049", "푸팟퐁커리", 2, forbiddenIngredient("게", [
+    "게", "꽃게", "게살", "크랩",
+  ])),
   foodCard("COOK-051", "마라탕"),
   foodCard("COOK-052", "감바스", 2, forbiddenIngredient("새우", [
     "새우", "대하", "칵테일새우",
   ])),
-  foodCard("COOK-053", "라자냐"),
+  foodCard("COOK-053", "라자냐", 2, forbiddenIngredient("라자냐면", [
+    "라자냐면", "라자냐시트", "파스타면",
+  ])),
   foodCard("COOK-054", "타코"),
   foodCard("COOK-055", "팟타이"),
-  foodCard("COOK-056", "월남쌈"),
-  foodCard("COOK-057", "깐풍기"),
-  foodCard("COOK-058", "동파육"),
+  foodCard("COOK-056", "월남쌈", 2, forbiddenIngredient("라이스페이퍼", [
+    "라이스페이퍼", "월남쌈피",
+  ])),
+  foodCard("COOK-057", "깐풍기", 2, forbiddenIngredient("닭고기", [
+    "닭", "닭고기",
+  ])),
+  foodCard("COOK-058", "동파육", 2, forbiddenIngredient("돼지고기", [
+    "돼지고기", "돼지", "삼겹살", "오겹살",
+  ])),
   foodCard("COOK-059", "오코노미야키"),
-  foodCard("COOK-060", "나시고렝"),
+  foodCard("COOK-060", "나시고렝", 2, forbiddenIngredient("밥", [
+    "밥", "쌀", "쌀밥",
+  ])),
   foodCard("COOK-061", "탕수육", 2, forbiddenIngredient("돼지고기", [
     "돼지고기", "돼지",
   ])),
   foodCard("COOK-062", "포케"),
   foodCard("COOK-063", "아귀찜", 2, forbiddenIngredient("아귀", ["아귀", "아구"])),
-  foodCard("COOK-064", "곱도리탕"),
+  foodCard("COOK-064", "곱도리탕", 2, forbiddenIngredient("곱창", [
+    "곱창", "소곱창", "한우곱창",
+  ])),
   foodCard("COOK-065", "모둠전"),
-  foodCard("COOK-066", "해물누룽지탕"),
+  foodCard("COOK-066", "해물누룽지탕", 2, forbiddenIngredient("누룽지", [
+    "누룽지", "찹쌀누룽지",
+  ])),
   foodCard("COOK-067", "육회", 2, forbiddenIngredient("소고기", [
     "소고기", "쇠고기", "한우",
   ])),
@@ -101,14 +121,18 @@ export const PROTOTYPE_COOK_CARDS: readonly PrototypeCookFoodCard[] = [
   foodCard("COOK-069", "보쌈", 2, forbiddenIngredient("돼지고기", [
     "돼지고기", "돼지", "삼겹살",
   ])),
-  foodCard("COOK-070", "밀푀유나베"),
+  foodCard("COOK-070", "밀푀유나베", 2, forbiddenIngredient("배추", [
+    "배추", "알배추", "쌈배추",
+  ])),
   foodCard("COOK-071", "고추잡채", 2, forbiddenIngredient("피망·고추", [
     "피망", "고추", "풋고추", "파프리카", "청피망",
   ])),
   foodCard("COOK-072", "갈비찜", 2, forbiddenIngredient("갈비", [
     "갈비", "갈빗살", "소갈비", "돼지갈비",
   ])),
-  foodCard("COOK-073", "파에야"),
+  foodCard("COOK-073", "파에야", 2, forbiddenIngredient("쌀", [
+    "쌀", "밥", "쌀밥",
+  ])),
   foodCard("COOK-074", "분짜"),
 ];
 
