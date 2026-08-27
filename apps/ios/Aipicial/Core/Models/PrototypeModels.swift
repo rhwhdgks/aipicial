@@ -129,6 +129,7 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
     let isRepresentative: Bool?
     let ingredient: String?
     let passed: Bool?
+    let forbiddenIngredientRejected: Bool?
     let reason: String?
 
     var id: String { "\(gameId.rawValue):\(participantId)" }

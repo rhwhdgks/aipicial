@@ -439,7 +439,9 @@ struct ResultsView: View {
                     Text(result.submitted == true ? "재료 · \(result.ingredient ?? "")" : "재료 미제출")
                         .font(.title3.bold())
                     Label(
-                        result.passed == true ? "통과" : "탈락",
+                        result.forbiddenIngredientRejected == true
+                            ? "금지 재료 탈락"
+                            : result.passed == true ? "통과" : "탈락",
                         systemImage: result.passed == true
                             ? "checkmark.circle.fill"
                             : "xmark.circle.fill"
@@ -721,7 +723,9 @@ struct ResultsView: View {
     }
 
     private func cookScoreLabel(_ result: GameResult) -> String {
-        let verdict = result.passed == true ? "통과" : "탈락"
+        let verdict = result.forbiddenIngredientRejected == true
+            ? "금지 재료 탈락"
+            : result.passed == true ? "통과" : "탈락"
         if isCookPracticeRound { return "\(verdict) · 연습판 · 누적 0점" }
         return result.passed == true
             ? "\(verdict) · 누적 +\(result.stars)점"

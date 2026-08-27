@@ -385,6 +385,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain(".cook-forbidden strong{min-width:0;color:var(--color-accent-text)");
     expect(html).toContain("금지 재료가 있다면 결과에서 탈락해요");
     expect(html).toContain("한 명씩 재료 판정 공개");
+    expect(html).toContain("금지 재료 탈락 · 0점");
     expect(html).toContain("재료를 판정하고 이유를 만들고 있어요");
     expect(html).toContain("app.snapshot.gameId==='COOK'?20000:30000");
     expect(html).toContain("지옥의 밸런스게임");
@@ -1342,7 +1343,11 @@ describe("browser multiplayer prototype", () => {
     const completed = await completeResultReveal(host);
     expect(completed.body.results).toHaveLength(4);
     for (const row of completed.body.results) {
-      expect(row).toMatchObject({ submitted: true, passed: expect.any(Boolean) });
+      expect(row).toMatchObject({
+        submitted: true,
+        passed: expect.any(Boolean),
+        forbiddenIngredientRejected: expect.any(Boolean),
+      });
       expect([0, 1]).toContain(row.stars);
       expect(row.reason).toMatch(/(?:통과예요|탈락이에요)\.$/u);
     }
@@ -1383,7 +1388,12 @@ describe("browser multiplayer prototype", () => {
     expect(completed.body.results).toHaveLength(2);
     expect(completed.body.results.map((row: any) => row.ingredient)).toEqual(["닭", "닭"]);
     for (const row of completed.body.results) {
-      expect(row).toMatchObject({ submitted: true, passed: false, stars: 0 });
+      expect(row).toMatchObject({
+        submitted: true,
+        passed: false,
+        forbiddenIngredientRejected: true,
+        stars: 0,
+      });
       expect(row.reason).toMatch(/닭.*닭갈비.*탈락이에요\.$/u);
     }
   });

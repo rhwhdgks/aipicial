@@ -201,7 +201,7 @@ final class ActiveGameParityTests: XCTestCase {
     }
 
     func testDecodesCookResultWithoutExposingHiddenJudgePersonality() throws {
-        let results = #"[{"gameId":"COOK","participantId":"p1","displayName":"테스터","ingredient":"김치","submitted":true,"passed":false,"stars":0,"reason":"오늘 냄비가 김치와 낯을 가려서 탈락이에요."}]"#
+        let results = #"[{"gameId":"COOK","participantId":"p1","displayName":"테스터","ingredient":"김치","submitted":true,"passed":false,"forbiddenIngredientRejected":true,"stars":0,"reason":"오늘 냄비가 김치와 낯을 가려서 탈락이에요."}]"#
         let snapshot = try decode(
             gameId: "COOK",
             state: "RESULTS",
@@ -217,6 +217,7 @@ final class ActiveGameParityTests: XCTestCase {
         let result = try XCTUnwrap(snapshot.results.first)
         XCTAssertEqual(result.ingredient, "김치")
         XCTAssertEqual(result.passed, false)
+        XCTAssertEqual(result.forbiddenIngredientRejected, true)
         XCTAssertEqual(result.stars, 0)
         XCTAssertEqual(result.reason, "오늘 냄비가 김치와 낯을 가려서 탈락이에요.")
         XCTAssertFalse(Mirror(reflecting: result).children.contains { child in

@@ -148,6 +148,7 @@ export interface PrototypeCookResultView {
   readonly ingredient: string;
   readonly submitted: boolean;
   readonly passed: boolean;
+  readonly forbiddenIngredientRejected: boolean;
   readonly stars: number;
   readonly reason: string;
 }

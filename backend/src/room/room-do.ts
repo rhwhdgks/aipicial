@@ -7328,6 +7328,9 @@ export class RoomDurableObject extends DurableObject<Env> {
         });
       }
     } else if (game.state === "RESULTS" && game.game_id === "COOK") {
+      const cookCard = game.prompt_id === null
+        ? undefined
+        : PROTOTYPE_COOK_CARDS.find((card) => card.id === game.prompt_id);
       results = this.ctx.storage.sql
         .exec<{
           participant_id: string;
@@ -7359,6 +7362,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           ingredient: row.ingredient,
           submitted: row.submitted === 1,
           passed: row.passed === 1,
+          forbiddenIngredientRejected: row.submitted === 1 &&
+            matchesPrototypeCookForbiddenIngredient({
+              ingredient: row.ingredient,
+              aliases: cookCard?.forbiddenIngredient?.aliases,
+            }),
           stars: row.stars,
           reason: row.reason,
         }));

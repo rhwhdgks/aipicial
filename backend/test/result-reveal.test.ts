@@ -64,6 +64,7 @@ function cook(
     ingredient: participantId,
     submitted: true,
     passed,
+    forbiddenIngredientRejected: false,
     stars: passed ? 1 : 0,
     reason: "판정",
   };
