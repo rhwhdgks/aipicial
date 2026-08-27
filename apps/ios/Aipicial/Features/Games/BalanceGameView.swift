@@ -110,18 +110,18 @@ struct BalanceGameView: View {
                     .foregroundStyle(.secondary)
             } else {
                 TextField(
-                    "내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요. 30자 안에 핵심만.",
+                    "내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요. 50자 안에 핵심만.",
                     text: $answer,
                     axis: .vertical
                 )
                 .lineLimit(3...6)
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: answer) { _, value in
-                    answer = String(value.prefix(30))
+                    answer = String(value.prefix(50))
                 }
 
                 HStack {
-                    Text("\(answer.count) / 30")
+                    Text("\(answer.count) / 50")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()

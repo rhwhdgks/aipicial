@@ -411,8 +411,8 @@ describe("browser multiplayer prototype", () => {
     expect(balanceResultMarkup).not.toContain(
       "<span class=\"chip total\">AI 평가 '+r.total+'/100</span>",
     );
-    expect(html).toContain("var max=isBalance?30:isCook?30:40");
-    expect(html).toContain("30자 안에 핵심만.");
+    expect(html).toContain("var max=isBalance?50:isCook?30:40");
+    expect(html).toContain("50자 안에 핵심만.");
     expect(html).not.toContain('<textarea id="answer" maxlength=');
     expect(html).toContain("new Intl.Segmenter('ko',{granularity:'grapheme'})");
     expect(html).toContain("trimAnswerGraphemes(answer.value,maximum)");
@@ -475,7 +475,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('capture="user"');
   });
 
-  it("counts, trims, accepts 30 combined balance graphemes and rejects 31", async () => {
+  it("counts, trims, accepts 50 combined balance graphemes and rejects 51", async () => {
     const page = await exports.default.fetch("https://prototype.test/");
     const html = await page.text();
     const helperStart = html.indexOf("var answerGraphemeSegmenter=");
@@ -492,10 +492,10 @@ describe("browser multiplayer prototype", () => {
     };
     const combinedGrapheme = "e\u0301";
     for (const helpers of [loadHelpers(Intl), loadHelpers({})]) {
-      expect(helpers.count(combinedGrapheme.repeat(30))).toBe(30);
-      expect(helpers.count(combinedGrapheme.repeat(31))).toBe(31);
-      expect(helpers.trim(combinedGrapheme.repeat(31), 30))
-        .toBe(combinedGrapheme.repeat(30));
+      expect(helpers.count(combinedGrapheme.repeat(50))).toBe(50);
+      expect(helpers.count(combinedGrapheme.repeat(51))).toBe(51);
+      expect(helpers.trim(combinedGrapheme.repeat(51), 50))
+        .toBe(combinedGrapheme.repeat(50));
     }
 
     const acceptedHost = await create("백자변론");
@@ -504,7 +504,7 @@ describe("browser multiplayer prototype", () => {
     expect((await action(acceptedHost, "choice", { side: "A" })).body.state)
       .toBe("ANSWERING");
     expect((await action(acceptedHost, "answer", {
-      answer: combinedGrapheme.repeat(30),
+      answer: combinedGrapheme.repeat(50),
     })).response.status)
       .toBe(200);
 
@@ -512,7 +512,7 @@ describe("browser multiplayer prototype", () => {
     await action(rejectedHost, "start", { gameId: "BAL" });
     await action(rejectedHost, "choice", { side: "A" });
     const rejected = await action(rejectedHost, "answer", {
-      answer: combinedGrapheme.repeat(31),
+      answer: combinedGrapheme.repeat(51),
     });
     expect(rejected.response.status).toBe(400);
     expect(rejected.body).toEqual({ error: "INVALID_ANSWER" });
