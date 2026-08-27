@@ -1515,6 +1515,33 @@ export class RoomDurableObject extends DurableObject<Env> {
           WHERE participant_id = ? AND membership = 'ACTIVE'`,
         input.participantId,
       );
+      const remainingActiveCount = this.ctx.storage.sql
+        .exec<{ count: number }>(
+          `SELECT COUNT(*) AS count FROM participants
+            WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'`,
+        )
+        .toArray()[0]?.count ?? 0;
+      if (remainingActiveCount === 0) {
+        this.ctx.storage.sql.exec(
+          `UPDATE room_state
+              SET logical_close_at_ms = COALESCE(logical_close_at_ms, ?),
+                  close_reason = COALESCE(close_reason, 'EMPTY_AFTER_EXPLICIT_LEAVE'),
+                  phase = CASE WHEN logical_close_at_ms IS NULL
+                               THEN 'CLOSING_DELETE' ELSE phase END,
+                  phase_entered_at_ms = CASE WHEN logical_close_at_ms IS NULL
+                                             THEN ? ELSE phase_entered_at_ms END,
+                  empty_since_ms = COALESCE(empty_since_ms, ?)
+            WHERE singleton_id = 1`,
+          serverNowMs,
+          serverNowMs,
+          serverNowMs,
+        );
+        this.ctx.storage.sql.exec(
+          `DELETE FROM due_events
+            WHERE event_kind NOT IN ('PROTOTYPE_PHOTO_TOMBSTONE_DELETE',
+                                     'SESSION_ACCESS_STAGE_EXPIRE')`,
+        );
+      }
       if (game.state === "FINAL_RESULTS") {
         this.ctx.storage.sql.exec(
           "UPDATE prototype_final_standings SET left = 1 WHERE participant_id = ?",

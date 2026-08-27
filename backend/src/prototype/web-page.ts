@@ -350,6 +350,9 @@ export function prototypePage(): string {
       sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearAnswerDraft();clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.code=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);clearConnectionNotice();app.hasConnectedOnce=false;stopHeartbeat();
       var socket=app.socket;app.socket=null;if(socket)socket.close();
       el('room').classList.add('hidden');el('landing').classList.remove('hidden');
+      el('create').disabled=false;el('create').textContent='내 방 만들기';
+      el('join').disabled=false;el('join').textContent='코드로 입장';
+      el('leave').disabled=false;el('leave').textContent='나가기';
       el('joinCode').value=prefillRoomCode!==false&&previousCode?previousCode:'';setConnection('connecting');
     }
     async function enter(data){

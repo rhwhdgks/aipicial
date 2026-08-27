@@ -293,6 +293,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("keepalive:true");
     expect(html).toContain("expireSession(false)");
     expect(html).toContain("새 방을 만들거나 코드로 입장하세요.");
+    expect(html).toContain("el('create').disabled=false;el('create').textContent='내 방 만들기'");
+    expect(html).toContain("el('join').disabled=false;el('join').textContent='코드로 입장'");
     expect(html).not.toContain("if(app.snapshot.state==='FINAL_RESULTS')");
     expect(html).not.toContain("async function decodePhoto(file)");
     expect(html).not.toContain("photo-capture");
@@ -4056,16 +4058,41 @@ describe("browser multiplayer prototype", () => {
     );
   });
 
-  it("restores a null host when the first eligible participant re-enters", async () => {
+  it("closes a solo room after explicit leave and allows the install to create again", async () => {
     const installId = crypto.randomUUID();
     const host = await create("홀로방장", installId);
     expect((await action(host, "leave")).body).toEqual({ left: true });
 
-    const rejoined = await join(host.roomCode, "홀로방장", installId);
-    expect(rejoined.participantId).toBe(host.participantId);
-    expect(rejoined.snapshot.participants).toEqual([
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const closed = await room.getDebugSnapshot();
+    expect(closed.room).toMatchObject({
+      phase: "CLOSING_DELETE",
+      logicalCloseAtMs: expect.any(Number),
+      closeReason: "EMPTY_AFTER_EXPLICIT_LEAVE",
+      hostParticipantId: null,
+    });
+    expect(closed.participants.find(
+      (participant) => participant.participantId === host.participantId,
+    )).toMatchObject({ membership: "LEFT", presence: "OFFLINE_EXPIRED" });
+
+    const oldRoom = await api(`/dev/api/rooms/${host.roomCode}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        displayName: "홀로방장",
+        installId,
+        ageConfirmed: true,
+        aiConsentAccepted: true,
+      }),
+    });
+    expect(oldRoom.response.status).toBe(404);
+    expect(oldRoom.body).toEqual({ error: "ROOM_NOT_FOUND" });
+
+    const nextRoom = await create("홀로방장", installId);
+    expect(nextRoom.roomCode).not.toBe(host.roomCode);
+    expect(nextRoom.snapshot.participants).toEqual([
       expect.objectContaining({
-        participantId: host.participantId,
+        participantId: nextRoom.participantId,
         left: false,
         isHost: true,
       }),
