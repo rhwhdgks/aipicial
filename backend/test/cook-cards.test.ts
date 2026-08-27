@@ -27,17 +27,19 @@ describe("prototype cook card registry", () => {
     const versionTwoIds = new Set([
       "COOK-004", "COOK-005", "COOK-008", "COOK-009", "COOK-013",
       "COOK-015", "COOK-017", "COOK-019", "COOK-023", "COOK-024",
-      "COOK-027", "COOK-030", "COOK-035", "COOK-038", "COOK-042",
-      "COOK-043", "COOK-044", "COOK-047", "COOK-049", "COOK-052",
-      "COOK-053", "COOK-056", "COOK-057", "COOK-058", "COOK-060",
-      "COOK-061", "COOK-063", "COOK-064", "COOK-066", "COOK-067",
-      "COOK-068", "COOK-069", "COOK-070", "COOK-071", "COOK-072",
-      "COOK-073",
+      "COOK-027", "COOK-035", "COOK-042", "COOK-043", "COOK-051",
+      "COOK-052", "COOK-053", "COOK-056", "COOK-061", "COOK-063",
+      "COOK-064", "COOK-067", "COOK-068", "COOK-069", "COOK-072",
+    ]);
+    const versionThreeIds = new Set([
+      "COOK-030", "COOK-038", "COOK-044", "COOK-047", "COOK-049",
+      "COOK-057", "COOK-058", "COOK-060", "COOK-066", "COOK-070",
+      "COOK-071", "COOK-073",
     ]);
     for (const card of PROTOTYPE_COOK_CARDS) {
       expect(card).toEqual({
         id: card.id,
-        version: versionTwoIds.has(card.id) ? 2 : 1,
+        version: versionThreeIds.has(card.id) ? 3 : versionTwoIds.has(card.id) ? 2 : 1,
         foodName: card.foodName,
         prompt: `${card.foodName}에 들어가는 재료 한 가지를 입력하세요.`,
         ...(card.forbiddenIngredient === undefined
@@ -47,7 +49,7 @@ describe("prototype cook card registry", () => {
     }
   });
 
-  it("publishes one narrow forbidden-ingredient twist on thirty-four obvious cards", () => {
+  it("publishes one narrow forbidden-ingredient twist on twenty-three easy cards", () => {
     expect(PROTOTYPE_COOK_CARDS.filter((card) => card.forbiddenIngredient !== undefined)
       .map((card) => [card.id, card.forbiddenIngredient?.label])).toEqual([
         ["COOK-004", "햄·소시지"],
@@ -61,30 +63,31 @@ describe("prototype cook card registry", () => {
         ["COOK-023", "감자"],
         ["COOK-024", "파"],
         ["COOK-027", "골뱅이"],
-        ["COOK-030", "닭똥집"],
         ["COOK-035", "순대"],
-        ["COOK-038", "생선알"],
-        ["COOK-044", "소고기"],
-        ["COOK-047", "계란"],
-        ["COOK-049", "게"],
+        ["COOK-051", "마라"],
         ["COOK-052", "새우"],
         ["COOK-053", "라자냐면"],
         ["COOK-056", "라이스페이퍼"],
-        ["COOK-057", "닭고기"],
-        ["COOK-058", "돼지고기"],
-        ["COOK-060", "밥"],
         ["COOK-061", "돼지고기"],
         ["COOK-063", "아귀"],
         ["COOK-064", "곱창"],
-        ["COOK-066", "누룽지"],
         ["COOK-067", "소고기"],
         ["COOK-068", "두부"],
         ["COOK-069", "돼지고기"],
-        ["COOK-070", "배추"],
-        ["COOK-071", "피망·고추"],
         ["COOK-072", "갈비"],
-        ["COOK-073", "쌀"],
       ]);
+  });
+
+  it("keeps forbidden ingredients off the twelve harder food cards", () => {
+    const relaxedIds = [
+      "COOK-030", "COOK-038", "COOK-044", "COOK-047", "COOK-049",
+      "COOK-057", "COOK-058", "COOK-060", "COOK-066", "COOK-070",
+      "COOK-071", "COOK-073",
+    ];
+    for (const id of relaxedIds) {
+      expect(PROTOTYPE_COOK_CARDS.find((card) => card.id === id))
+        .not.toHaveProperty("forbiddenIngredient");
+    }
   });
 
   it("forbids the obvious gopchang answers on the gopdoritang card", () => {
@@ -94,6 +97,17 @@ describe("prototype cook card registry", () => {
         forbiddenIngredient: {
           label: "곱창",
           aliases: ["곱창", "소곱창", "한우곱창"],
+        },
+      });
+  });
+
+  it("forbids only direct mala forms on the malatang card", () => {
+    expect(PROTOTYPE_COOK_CARDS.find((card) => card.id === "COOK-051"))
+      .toMatchObject({
+        version: 2,
+        forbiddenIngredient: {
+          label: "마라",
+          aliases: ["마라", "마라소스", "마라장", "마라베이스"],
         },
       });
   });
