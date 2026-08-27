@@ -308,6 +308,16 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('.feedback{display:grid;grid-template-columns:1fr;align-items:start');
     expect(html).toContain('font-size:var(--text-base);font-weight:650');
     expect(html).toContain('.feedback:before{content:"AI 평가"');
+    expect(html).toContain(
+      "function scoreTone(total){return !Number.isFinite(total)||total<50?'score-low':total<65?'score-mid':total<80?'score-high':'score-top'}",
+    );
+    expect(html).toContain(".score-low,.cook-fail{");
+    expect(html).toContain(".score-top,.cook-pass{");
+    expect(html).toContain("results-hero '+scoreTone(actWinner.total)");
+    expect(html).toContain("result '+scoreTone(r.total)+' ");
+    expect(html).toContain("r.passed?'cook-pass ':'cook-fail '");
+    expect(html).toContain("balance-average-item '+scoreTone(s.balanceAverageScoreA)");
+    expect(html).toContain("reveal-stage '+tone+'");
     expect(html).toContain('.timer:before{content:"남은 시간"');
     expect(html).toContain('class="panel play-panel"');
     expect(html).toContain('.balance-options,.balance-verdict-options{grid-template-columns:1fr}');

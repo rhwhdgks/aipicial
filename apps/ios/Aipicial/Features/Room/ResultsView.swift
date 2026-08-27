@@ -266,7 +266,11 @@ struct ResultsView: View {
                 }
                 Text(snapshot.gameId == .cook ? cookScoreLabel(row) : "AI 평가 \(row.total ?? 0)/100")
                     .font(.title2.bold())
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(
+                        snapshot.gameId == .cook
+                            ? cookResultColor(row)
+                            : scoreColor(row.total)
+                    )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -338,7 +342,7 @@ struct ResultsView: View {
                     "AI 평가 \(winner.total ?? 0)/100 · " +
                         (isScoredActPractice ? "연습판" : "누적 +\(winner.stars)점")
                 )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(scoreColor(winner.total))
             } else {
                 Text(actVoidTitle)
                     .font(.largeTitle.bold())
@@ -419,7 +423,11 @@ struct ResultsView: View {
                     feedbackRow(result.feedback)
                 }
                 .padding(16)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                .background(scoreColor(result.total).opacity(0.10), in: RoundedRectangle(cornerRadius: 18))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(scoreColor(result.total).opacity(0.60))
+                }
             }
         } else if snapshot.gameId == .cook {
             if snapshot.results.isEmpty {
@@ -434,7 +442,7 @@ struct ResultsView: View {
                         Text(result.displayName).font(.headline)
                         Spacer()
                         Text(cookScoreLabel(result)).bold()
-                            .foregroundStyle(result.passed == true ? .green : .secondary)
+                            .foregroundStyle(cookResultColor(result))
                     }
                     Text(result.submitted == true ? "재료 · \(result.ingredient ?? "")" : "재료 미제출")
                         .font(.title3.bold())
@@ -455,7 +463,11 @@ struct ResultsView: View {
                     }
                 }
                 .padding(16)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                .background(cookResultColor(result).opacity(0.11), in: RoundedRectangle(cornerRadius: 18))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(cookResultColor(result).opacity(0.65))
+                }
             }
         } else if snapshot.gameId == .acting {
             if let expiry = snapshot.photoRevealDeadlineMs {
@@ -519,7 +531,11 @@ struct ResultsView: View {
                     }
                 }
                 .padding(16)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                .background(scoreColor(result.total).opacity(0.10), in: RoundedRectangle(cornerRadius: 18))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(scoreColor(result.total).opacity(0.60))
+                }
             }
         }
     }
@@ -554,21 +570,26 @@ struct ResultsView: View {
                     chip("반박", result.hardToRebut)
                     chip("새 관점", result.novelAngle)
                     chip("간결", result.concisePoint)
-                    chip("AI 평가", result.total, emphasized: true)
+                    chip("AI 평가", result.total, emphasized: true, tone: scoreColor(result.total))
                 } else {
                     chip("전달", result.topicClear)
                     chip("표현", result.expression)
                     chip("재미", result.creativeFun)
-                    chip("AI 평가", result.total, emphasized: true)
+                    chip("AI 평가", result.total, emphasized: true, tone: scoreColor(result.total))
                 }
             }
         }
     }
 
-    private func chip(_ label: String, _ value: Int?, emphasized: Bool = false) -> some View {
+    private func chip(
+        _ label: String,
+        _ value: Int?,
+        emphasized: Bool = false,
+        tone: Color? = nil
+    ) -> some View {
         Text("\(label) \(value ?? 0)")
             .font(.caption.bold())
-            .foregroundStyle(emphasized ? Color.primary : Color.secondary)
+            .foregroundStyle(tone ?? (emphasized ? Color.primary : Color.secondary))
             .padding(.horizontal, 8)
             .frame(minHeight: 28)
             .background(.white.opacity(0.10), in: Capsule())
@@ -640,10 +661,13 @@ struct ResultsView: View {
            let averageB = snapshot.balanceAverageScoreB {
             VStack(alignment: .leading, spacing: 6) {
                 Text("진영 평균").font(.caption.bold()).foregroundStyle(.secondary)
-                Text(
-                    "A \(formattedBalanceAverage(averageA))/100 · " +
-                        "B \(formattedBalanceAverage(averageB))/100"
-                )
+                HStack(spacing: 8) {
+                    Text("A \(formattedBalanceAverage(averageA))/100")
+                        .foregroundStyle(scoreColor(Int(averageA.rounded())))
+                    Text("·").foregroundStyle(.secondary)
+                    Text("B \(formattedBalanceAverage(averageB))/100")
+                        .foregroundStyle(scoreColor(Int(averageB.rounded())))
+                }
                 .font(.title3.bold())
             }
             .padding(14)
@@ -730,6 +754,18 @@ struct ResultsView: View {
         return result.passed == true
             ? "\(verdict) · 누적 +\(result.stars)점"
             : "\(verdict) · 0점"
+    }
+
+    private func scoreColor(_ score: Int?) -> Color {
+        guard let score else { return .secondary }
+        if score < 50 { return .red }
+        if score < 65 { return .secondary }
+        if score < 80 { return .yellow }
+        return .green
+    }
+
+    private func cookResultColor(_ result: GameResult) -> Color {
+        result.passed == true ? .green : .red
     }
 
     private var actWinner: GameResult? {
