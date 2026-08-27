@@ -184,6 +184,8 @@ export function prototypeAiRoundQuotaKey(roomId: string, roundId: string): strin
   return `AI:round:${roomId}:${roundId}`;
 }
 
+// The provider hedges finish within about 12s for BAL and 10s for COOK. Keep
+// the 15s Room lease so quota RPCs and the durable result commit have headroom.
 const PROTOTYPE_BAL_VERDICT_JUDGE_TIMEOUT_MS = 15_000;
 const PROTOTYPE_COOK_JUDGE_TIMEOUT_MS = 15_000;
 const PROTOTYPE_LIAR_DISCUSSION_DURATION_MS = 30_000;
@@ -5445,6 +5447,34 @@ export class RoomDurableObject extends DurableObject<Env> {
           optionA: prepared.optionA,
           optionB: prepared.optionB,
           candidates,
+          beforeHedge: async () => {
+            const statusBeforeReservation = this.ctx.storage.transactionSync(() =>
+              this.prototypeTextJudgeTransmissionStatusWithinTransaction({
+                gameId: "BAL",
+                roundId: prepared.roundId,
+                roundNumber: prepared.roundNumber,
+                judgeDeadlineMs: prepared.judgeDeadlineMs,
+                serverNowMs: Date.now(),
+              })
+            );
+            if (statusBeforeReservation !== "ACTIVE") return false;
+            // Reserve before the second text batch is transmitted. If the
+            // lease changes while the cross-DO quota call is in flight, the
+            // reservation is conservatively consumed but no second request
+            // is sent.
+            const reserved = await this.reservePrototypeAiCalls(prepared.roundId, 1);
+            if (!reserved) return false;
+            const statusAfterReservation = this.ctx.storage.transactionSync(() =>
+              this.prototypeTextJudgeTransmissionStatusWithinTransaction({
+                gameId: "BAL",
+                roundId: prepared.roundId,
+                roundNumber: prepared.roundNumber,
+                judgeDeadlineMs: prepared.judgeDeadlineMs,
+                serverNowMs: Date.now(),
+              })
+            );
+            return statusAfterReservation === "ACTIVE";
+          },
         });
         personalScores = judged.personalScores;
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
@@ -5891,6 +5921,30 @@ export class RoomDurableObject extends DurableObject<Env> {
                 : null,
             };
           }),
+          beforeHedge: async () => {
+            const statusBeforeReservation = this.ctx.storage.transactionSync(() =>
+              this.prototypeTextJudgeTransmissionStatusWithinTransaction({
+                gameId: "COOK",
+                roundId: prepared.roundId,
+                roundNumber: prepared.roundNumber,
+                judgeDeadlineMs: prepared.judgeDeadlineMs,
+                serverNowMs: Date.now(),
+              })
+            );
+            if (statusBeforeReservation !== "ACTIVE") return false;
+            const reserved = await this.reservePrototypeAiCalls(prepared.roundId, 1);
+            if (!reserved) return false;
+            const statusAfterReservation = this.ctx.storage.transactionSync(() =>
+              this.prototypeTextJudgeTransmissionStatusWithinTransaction({
+                gameId: "COOK",
+                roundId: prepared.roundId,
+                roundNumber: prepared.roundNumber,
+                judgeDeadlineMs: prepared.judgeDeadlineMs,
+                serverNowMs: Date.now(),
+              })
+            );
+            return statusAfterReservation === "ACTIVE";
+          },
         });
         judgmentsByParticipant = new Map(
           generated.map((entry) => [entry.participantId, {
@@ -7614,6 +7668,49 @@ export class RoomDurableObject extends DurableObject<Env> {
     return this.env.PROTOTYPE_JUDGE_MODE === "gemini"
       ? "GEMINI_PENDING"
       : "DETERMINISTIC_MOCK";
+  }
+
+  /**
+   * Pure lease check for the text judge hedge. Provider I/O and quota
+   * reservation happen outside the Room transaction; this check is repeated
+   * immediately before and after the second reservation so a stale round can
+   * never start another request.
+   */
+  private prototypeTextJudgeTransmissionStatusWithinTransaction(input: {
+    readonly gameId: "BAL" | "COOK";
+    readonly roundId: string;
+    readonly roundNumber: number;
+    readonly judgeDeadlineMs: number;
+    readonly serverNowMs: number;
+  }): "ACTIVE" | "INVALID" | "EXPIRED" {
+    const game = this.prototypeGame();
+    if (
+      game.state !== "JUDGING" ||
+      game.game_id !== input.gameId ||
+      game.round_id !== input.roundId ||
+      game.round_number !== input.roundNumber ||
+      game.deadline_ms !== input.judgeDeadlineMs
+    ) {
+      return "INVALID";
+    }
+    if (input.serverNowMs >= input.judgeDeadlineMs) return "EXPIRED";
+    const eventKind = input.gameId === "BAL"
+      ? "PROTOTYPE_BAL_JUDGE_DEADLINE"
+      : "PROTOTYPE_COOK_JUDGE_DEADLINE";
+    const ordinal = input.gameId === "BAL" ? 2 : 0;
+    const dueEventCount = this.ctx.storage.sql
+      .exec<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM due_events
+          WHERE event_kind = ? AND scope_id = ? AND generation = ?
+            AND ordinal = ? AND due_at_ms = ?`,
+        eventKind,
+        input.roundId,
+        input.roundNumber,
+        ordinal,
+        input.judgeDeadlineMs,
+      )
+      .toArray()[0]?.count ?? 0;
+    return dueEventCount === 1 ? "ACTIVE" : "INVALID";
   }
 
   private async reservePrototypeAiCalls(roundId: string, amount: number): Promise<boolean> {

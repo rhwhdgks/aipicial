@@ -15,9 +15,17 @@ export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
 export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 10_000 as const;
 export const PROTOTYPE_ACT_HEDGE_DELAY_MS = 5_000 as const;
 export const PROTOTYPE_ACT_REQUEST_BYTES_BUCKET_SIZE = 65_536 as const;
+// Text-only judges can hedge the same batch when a provider attempt is slow.
+// The second attempt starts after the short delay and gets its own absolute
+// provider budget.
+export const PROTOTYPE_BAL_HEDGE_DELAY_MS = 3_500 as const;
+export const PROTOTYPE_BAL_REQUEST_TIMEOUT_MS = 8_500 as const;
+export const PROTOTYPE_COOK_HEDGE_DELAY_MS = 3_500 as const;
+export const PROTOTYPE_COOK_REQUEST_TIMEOUT_MS = 6_500 as const;
 
 const PROTOTYPE_ACT_TIMEOUT_ABORT_REASON = "prototype-gemini-act-timeout";
 const PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON = "prototype-gemini-act-hedge-loser";
+const PROTOTYPE_TEXT_HEDGE_LOSER_ABORT_REASON = "prototype-gemini-text-hedge-loser";
 
 export interface PrototypeJudgeCandidate {
   readonly participantId: string;
@@ -1778,6 +1786,187 @@ function parseBalanceResult(
   };
 }
 
+type PrototypeTextGeminiAttemptResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: unknown };
+
+function prototypeTextGeminiSafetyError(error: unknown): boolean {
+  return error instanceof PrototypeGeminiError && error.code === "GEMINI_SAFETY_BLOCK";
+}
+
+function prototypeTextGeminiHedgeLoserWasCancelled(controller: AbortController): boolean {
+  return controller.signal.aborted &&
+    controller.signal.reason === PROTOTYPE_TEXT_HEDGE_LOSER_ABORT_REASON;
+}
+
+async function fetchGeminiWithAbort(
+  fetcher: typeof fetch,
+  request: string,
+  init: RequestInit,
+  controller: AbortController,
+): Promise<Response> {
+  return new Promise<Response>((resolve, reject) => {
+    const onAbort = (): void => reject(new Error("prototype-gemini-text-aborted"));
+    if (controller.signal.aborted) {
+      onAbort();
+      return;
+    }
+    controller.signal.addEventListener("abort", onAbort, { once: true });
+    fetcher(request, { ...init, signal: controller.signal }).then(
+      (response) => {
+        controller.signal.removeEventListener("abort", onAbort);
+        resolve(response);
+      },
+      (error: unknown) => {
+        controller.signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function readGeminiTextWithAbort(
+  response: Response,
+  controller: AbortController,
+): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const onAbort = (): void => reject(new Error("prototype-gemini-text-aborted"));
+    if (controller.signal.aborted) {
+      onAbort();
+      return;
+    }
+    controller.signal.addEventListener("abort", onAbort, { once: true });
+    response.text().then(
+      (value) => {
+        controller.signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        controller.signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+/**
+ * Run the two-attempt race used by the text-only BAL and COOK judges.
+ * The callback owns Room state/quota checks and is called exactly once, only
+ * after the first attempt remains unsettled at the hedge delay.
+ */
+async function runPrototypeTextGeminiHedge<T>(input: {
+  readonly startAttempt: (controller: AbortController) => Promise<T>;
+  readonly beforeHedge?: () => boolean | Promise<boolean>;
+  readonly hedgeDelayMs: number;
+}): Promise<T> {
+  const start = (controller: AbortController): Promise<PrototypeTextGeminiAttemptResult<T>> =>
+    input.startAttempt(controller).then(
+      (value) => ({ ok: true, value }),
+      (error: unknown) => ({ ok: false, error }),
+    );
+  const firstController = new AbortController();
+  const firstResult = start(firstController);
+  if (input.beforeHedge === undefined) {
+    const result = await firstResult;
+    if (result.ok) return result.value;
+    throw result.error;
+  }
+
+  let firstSettled = false;
+  const observedFirst = firstResult.then((result) => {
+    firstSettled = true;
+    return result;
+  });
+  let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+  const hedgeDelay = new Promise<"HEDGE">((resolve) => {
+    hedgeTimer = setTimeout(() => resolve("HEDGE"), input.hedgeDelayMs);
+  });
+  const firstOrHedge = await Promise.race([
+    observedFirst.then((result) => ({ kind: "FIRST" as const, result })),
+    hedgeDelay.then(() => ({ kind: "HEDGE" as const })),
+  ]);
+  if (hedgeTimer !== undefined) clearTimeout(hedgeTimer);
+  if (firstOrHedge.kind === "FIRST") {
+    if (firstOrHedge.result.ok) return firstOrHedge.result.value;
+    throw firstOrHedge.result.error;
+  }
+  // Preserve the no-hedge boundary when the timer and the first completion
+  // are queued in the same turn of the event loop.
+  if (firstSettled) {
+    const result = await observedFirst;
+    if (result.ok) return result.value;
+    throw result.error;
+  }
+
+  const hedgePermission = Promise.resolve()
+    .then(() => input.beforeHedge!())
+    .then(
+      (allowed) => ({ kind: "PERMISSION" as const, allowed }),
+      () => ({ kind: "PERMISSION" as const, allowed: false }),
+    );
+  const permissionOrFirst = await Promise.race([
+    observedFirst.then((result) => ({ kind: "FIRST" as const, result })),
+    hedgePermission,
+  ]);
+  if (permissionOrFirst.kind === "FIRST") {
+    if (permissionOrFirst.result.ok) return permissionOrFirst.result.value;
+    throw permissionOrFirst.result.error;
+  }
+  const hedgeAllowed = permissionOrFirst.allowed;
+  if (!hedgeAllowed || firstSettled) {
+    const result = await observedFirst;
+    if (result.ok) return result.value;
+    throw result.error;
+  }
+
+  const secondController = new AbortController();
+  const secondResult = start(secondController);
+  const pending = new Set<"first" | "second">(["first", "second"]);
+  let settledFirst: PrototypeTextGeminiAttemptResult<T> | null = null;
+  let settledSecond: PrototypeTextGeminiAttemptResult<T> | null = null;
+  while (pending.size > 0) {
+    const races: Array<Promise<{
+      readonly label: "first" | "second";
+      readonly result: PrototypeTextGeminiAttemptResult<T>;
+    }>> = [];
+    if (pending.has("first")) {
+      races.push(observedFirst.then((result) => ({ label: "first", result })));
+    }
+    if (pending.has("second")) {
+      races.push(secondResult.then((result) => ({ label: "second", result })));
+    }
+    const settled = await Promise.race(races);
+    pending.delete(settled.label);
+    if (settled.label === "first") settledFirst = settled.result;
+    else settledSecond = settled.result;
+
+    if (settled.result.ok) {
+      if (settled.label === "first") {
+        secondController.abort(PROTOTYPE_TEXT_HEDGE_LOSER_ABORT_REASON);
+      } else {
+        firstController.abort(PROTOTYPE_TEXT_HEDGE_LOSER_ABORT_REASON);
+      }
+      return settled.result.value;
+    }
+    if (prototypeTextGeminiSafetyError(settled.result.error)) {
+      if (settled.label === "first") {
+        secondController.abort(PROTOTYPE_TEXT_HEDGE_LOSER_ABORT_REASON);
+      } else {
+        firstController.abort(PROTOTYPE_TEXT_HEDGE_LOSER_ABORT_REASON);
+      }
+      throw settled.result.error;
+    }
+    // A non-safety failure is not terminal while the other attempt remains in
+    // flight. If both fail, the caller keeps its existing fallback behavior.
+  }
+  const finalFailure = settledFirst !== null && !settledFirst.ok
+    ? settledFirst.error
+    : settledSecond !== null && !settledSecond.ok
+      ? settledSecond.error
+      : new PrototypeGeminiError("GEMINI_NETWORK_OR_TIMEOUT");
+  throw finalFailure;
+}
+
 function parseBalancePersonalResult(
   rawText: string,
   candidates: readonly PrototypeBalanceJudgeCandidate[],
@@ -1884,7 +2073,7 @@ function balancePersonalScoreSchema(candidateIds: readonly string[]) {
   } as const;
 }
 
-export async function judgeBalanceWithGemini(input: {
+type PrototypeBalanceGeminiInput = {
   readonly apiKey: string;
   readonly model: typeof PROTOTYPE_GEMINI_MODEL;
   readonly optionA: string;
@@ -1892,7 +2081,12 @@ export async function judgeBalanceWithGemini(input: {
   readonly candidates: readonly PrototypeBalanceJudgeCandidate[];
   readonly timeoutMs?: number;
   readonly fetcher?: typeof fetch;
-}): Promise<PrototypeBalanceJudgeResult> {
+};
+
+async function judgeBalanceWithGeminiOnce(
+  input: PrototypeBalanceGeminiInput,
+  controller = new AbortController(),
+): Promise<PrototypeBalanceJudgeResult> {
   if (
     input.apiKey.length < 12 ||
     input.candidates.length < 1 ||
@@ -1941,11 +2135,14 @@ export async function judgeBalanceWithGemini(input: {
     question: { optionA: input.optionA, optionB: input.optionB },
     personalCandidates: input.candidates,
   });
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort("prototype-gemini-bal-timeout"), input.timeoutMs ?? 12_000);
+  const timeout = setTimeout(
+    () => controller.abort("prototype-gemini-bal-timeout"),
+    input.timeoutMs ?? PROTOTYPE_BAL_REQUEST_TIMEOUT_MS,
+  );
   let response: Response;
   try {
-    response = await (input.fetcher ?? fetch)(
+    response = await fetchGeminiWithAbort(
+      input.fetcher ?? fetch,
       `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:generateContent`,
       {
         method: "POST",
@@ -1968,15 +2165,20 @@ export async function judgeBalanceWithGemini(input: {
             responseJsonSchema: responseSchema,
           },
         }),
-        signal: controller.signal,
       },
+      controller,
     );
   } catch {
-    throw new PrototypeGeminiError("GEMINI_NETWORK_OR_TIMEOUT");
-  } finally {
     clearTimeout(timeout);
+    if (prototypeTextGeminiHedgeLoserWasCancelled(controller)) {
+      throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+    }
+    throw new PrototypeGeminiError(
+      controller.signal.aborted ? "GEMINI_TIMEOUT" : "GEMINI_NETWORK_OR_TIMEOUT",
+    );
   }
   if (!response.ok) {
+    clearTimeout(timeout);
     throw new PrototypeGeminiError(
       response.status === 429
         ? "GEMINI_RATE_LIMITED"
@@ -1985,7 +2187,23 @@ export async function judgeBalanceWithGemini(input: {
           : "GEMINI_REQUEST_REJECTED",
     );
   }
-  const responseText = await response.text();
+  let responseText: string;
+  try {
+    responseText = await readGeminiTextWithAbort(response, controller);
+  } catch {
+    clearTimeout(timeout);
+    if (prototypeTextGeminiHedgeLoserWasCancelled(controller)) {
+      throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+    }
+    throw new PrototypeGeminiError(
+      controller.signal.aborted ? "GEMINI_TIMEOUT" : "GEMINI_NETWORK_OR_TIMEOUT",
+    );
+  }
+  clearTimeout(timeout);
+  if (prototypeTextGeminiHedgeLoserWasCancelled(controller)) {
+    throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+  }
+  if (controller.signal.aborted) throw new PrototypeGeminiError("GEMINI_TIMEOUT");
   if (responseText.length > 96_000) throw new PrototypeGeminiError("GEMINI_RESPONSE_TOO_LARGE");
   let payload: GeminiGenerateContentResponse;
   try {
@@ -1993,13 +2211,28 @@ export async function judgeBalanceWithGemini(input: {
   } catch {
     throw new PrototypeGeminiError("GEMINI_RESPONSE_INVALID_JSON");
   }
+  if (geminiResponseWasContentBlocked(payload)) {
+    throw new PrototypeGeminiError("GEMINI_SAFETY_BLOCK");
+  }
   const candidate = payload.candidates?.[0];
-  if (candidate?.finishReason === "SAFETY") throw new PrototypeGeminiError("GEMINI_SAFETY_BLOCK");
   const generatedText = candidate?.content?.parts?.map((part) => part.text ?? "").join("");
   if (generatedText === undefined || generatedText.length === 0) {
     throw new PrototypeGeminiError("GEMINI_RESPONSE_EMPTY");
   }
   return parseBalanceResult(generatedText, input.candidates);
+}
+
+export async function judgeBalanceWithGemini(input: PrototypeBalanceGeminiInput & {
+  /** Called once at the hedge delay after the first request remains pending. */
+  readonly beforeHedge?: () => boolean | Promise<boolean>;
+  /** Test seam; production uses PROTOTYPE_BAL_HEDGE_DELAY_MS. */
+  readonly hedgeDelayMs?: number;
+}): Promise<PrototypeBalanceJudgeResult> {
+  return runPrototypeTextGeminiHedge({
+    hedgeDelayMs: input.hedgeDelayMs ?? PROTOTYPE_BAL_HEDGE_DELAY_MS,
+    beforeHedge: input.beforeHedge,
+    startAttempt: (controller) => judgeBalanceWithGeminiOnce(input, controller),
+  });
 }
 
 export async function generateBalanceOpponentWithGemini(input: {
@@ -2326,14 +2559,19 @@ function parseCookJudgments(
   });
 }
 
-export async function judgeCookWithGemini(input: {
+type PrototypeCookGeminiInput = {
   readonly apiKey: string;
   readonly model: typeof PROTOTYPE_GEMINI_MODEL;
   readonly foodName: string;
   readonly candidates: readonly PrototypeCookJudgeCandidate[];
   readonly timeoutMs?: number;
   readonly fetcher?: typeof fetch;
-}): Promise<readonly PrototypeCookJudgeResult[]> {
+};
+
+async function judgeCookWithGeminiOnce(
+  input: PrototypeCookGeminiInput,
+  controller = new AbortController(),
+): Promise<readonly PrototypeCookJudgeResult[]> {
   const allowedStyles: readonly PrototypeCookJudgeStyle[] = [
     "CONVENTIONAL_NORMAL",
     "ABSURD_FORCED_FAIL",
@@ -2394,14 +2632,14 @@ export async function judgeCookWithGemini(input: {
       forbiddenIngredient: candidate.forbiddenIngredient ?? null,
     })),
   });
-  const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort("prototype-gemini-cook-timeout"),
-    input.timeoutMs ?? 10_000,
+    input.timeoutMs ?? PROTOTYPE_COOK_REQUEST_TIMEOUT_MS,
   );
   let response: Response;
   try {
-    response = await (input.fetcher ?? fetch)(
+    response = await fetchGeminiWithAbort(
+      input.fetcher ?? fetch,
       `https://generativelanguage.googleapis.com/v1beta/models/${input.model}:generateContent`,
       {
         method: "POST",
@@ -2424,15 +2662,20 @@ export async function judgeCookWithGemini(input: {
             responseJsonSchema: responseSchema,
           },
         }),
-        signal: controller.signal,
       },
+      controller,
     );
   } catch {
-    throw new PrototypeGeminiError("GEMINI_NETWORK_OR_TIMEOUT");
-  } finally {
     clearTimeout(timeout);
+    if (prototypeTextGeminiHedgeLoserWasCancelled(controller)) {
+      throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+    }
+    throw new PrototypeGeminiError(
+      controller.signal.aborted ? "GEMINI_TIMEOUT" : "GEMINI_NETWORK_OR_TIMEOUT",
+    );
   }
   if (!response.ok) {
+    clearTimeout(timeout);
     throw new PrototypeGeminiError(
       response.status === 429
         ? "GEMINI_RATE_LIMITED"
@@ -2442,7 +2685,23 @@ export async function judgeCookWithGemini(input: {
       response.status,
     );
   }
-  const responseText = await response.text();
+  let responseText: string;
+  try {
+    responseText = await readGeminiTextWithAbort(response, controller);
+  } catch {
+    clearTimeout(timeout);
+    if (prototypeTextGeminiHedgeLoserWasCancelled(controller)) {
+      throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+    }
+    throw new PrototypeGeminiError(
+      controller.signal.aborted ? "GEMINI_TIMEOUT" : "GEMINI_NETWORK_OR_TIMEOUT",
+    );
+  }
+  clearTimeout(timeout);
+  if (prototypeTextGeminiHedgeLoserWasCancelled(controller)) {
+    throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+  }
+  if (controller.signal.aborted) throw new PrototypeGeminiError("GEMINI_TIMEOUT");
   if (responseText.length > 64_000) {
     throw new PrototypeGeminiError("GEMINI_RESPONSE_TOO_LARGE");
   }
@@ -2462,4 +2721,17 @@ export async function judgeCookWithGemini(input: {
     throw new PrototypeGeminiError("GEMINI_RESPONSE_EMPTY");
   }
   return parseCookJudgments(generatedText, input.candidates);
+}
+
+export async function judgeCookWithGemini(input: PrototypeCookGeminiInput & {
+  /** Called once at the hedge delay after the first request remains pending. */
+  readonly beforeHedge?: () => boolean | Promise<boolean>;
+  /** Test seam; production uses PROTOTYPE_COOK_HEDGE_DELAY_MS. */
+  readonly hedgeDelayMs?: number;
+}): Promise<readonly PrototypeCookJudgeResult[]> {
+  return runPrototypeTextGeminiHedge({
+    hedgeDelayMs: input.hedgeDelayMs ?? PROTOTYPE_COOK_HEDGE_DELAY_MS,
+    beforeHedge: input.beforeHedge,
+    startAttempt: (controller) => judgeCookWithGeminiOnce(input, controller),
+  });
 }

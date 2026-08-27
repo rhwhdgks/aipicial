@@ -7,6 +7,10 @@ import {
   PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST,
   PROTOTYPE_ACT_HEDGE_DELAY_MS,
   PROTOTYPE_ACT_REQUEST_TIMEOUT_MS,
+  PROTOTYPE_BAL_HEDGE_DELAY_MS,
+  PROTOTYPE_BAL_REQUEST_TIMEOUT_MS,
+  PROTOTYPE_COOK_HEDGE_DELAY_MS,
+  PROTOTYPE_COOK_REQUEST_TIMEOUT_MS,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
   generateBalanceOpponentWithGemini,
@@ -36,6 +40,35 @@ function geminiResponse(scores: unknown): Response {
         content: { parts: [{ text: JSON.stringify({ scores }) }] },
       },
     ],
+  });
+}
+
+function balanceGeminiResponse(participantId = "p1"): Response {
+  return Response.json({
+    candidates: [{
+      finishReason: "STOP",
+      content: { parts: [{ text: JSON.stringify({ personalScores: [{
+        participantId,
+        persuasive: 32,
+        hardToRebut: 23,
+        novelAngle: 13,
+        concisePoint: 9,
+        feedback: "핵심 근거가 선택의 장점을 분명하게 만듭니다.",
+      }] }) }] },
+    }],
+  });
+}
+
+function cookGeminiResponse(participantId = "p1"): Response {
+  return Response.json({
+    candidates: [{
+      finishReason: "STOP",
+      content: { parts: [{ text: JSON.stringify({ judgments: [{
+        participantId,
+        verdict: "PASS",
+        reason: "열이 재료의 향을 살려 음식의 균형을 맞추니 통과예요.",
+      }] }) }] },
+    }],
   });
 }
 
@@ -259,6 +292,250 @@ describe("prototype Gemini judge adapter", () => {
 
     expect(calls).toBe(2);
     expect(outcomes.sort()).toEqual(["CANCELLED_HEDGE_LOSER", "SAFETY_BLOCK"]);
+  });
+
+  it("pins the text-game hedge budgets and does not hedge a fast BAL or COOK result", async () => {
+    expect(PROTOTYPE_BAL_HEDGE_DELAY_MS).toBe(3_500);
+    expect(PROTOTYPE_BAL_REQUEST_TIMEOUT_MS).toBe(8_500);
+    expect(PROTOTYPE_COOK_HEDGE_DELAY_MS).toBe(3_500);
+    expect(PROTOTYPE_COOK_REQUEST_TIMEOUT_MS).toBe(6_500);
+
+    let balanceCalls = 0;
+    let balanceChecks = 0;
+    await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      hedgeDelayMs: 20,
+      beforeHedge: () => { balanceChecks += 1; return true; },
+      fetcher: async () => {
+        balanceCalls += 1;
+        return balanceGeminiResponse();
+      },
+    });
+    expect(balanceCalls).toBe(1);
+    expect(balanceChecks).toBe(0);
+
+    let cookCalls = 0;
+    let cookChecks = 0;
+    await judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "김치찌개",
+      candidates: [{
+        participantId: "p1",
+        ingredient: "두부",
+        judgmentStyle: "CONVENTIONAL_NORMAL",
+      }],
+      hedgeDelayMs: 20,
+      beforeHedge: () => { cookChecks += 1; return true; },
+      fetcher: async () => {
+        cookCalls += 1;
+        return cookGeminiResponse();
+      },
+    });
+    expect(cookCalls).toBe(1);
+    expect(cookChecks).toBe(0);
+  });
+
+  it("hedges the same BAL batch and aborts the slow loser", async () => {
+    let calls = 0;
+    let loserAborted = false;
+    const bodies: string[] = [];
+    const result = await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      hedgeDelayMs: 2,
+      timeoutMs: 40,
+      beforeHedge: () => true,
+      fetcher: async (_request, init) => {
+        calls += 1;
+        bodies.push(String(init?.body));
+        if (calls === 2) return balanceGeminiResponse();
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            loserAborted = true;
+            reject(new Error("loser aborted"));
+          }, { once: true });
+        });
+      },
+    });
+    expect(result.personalScores[0]?.participantId).toBe("p1");
+    expect(calls).toBe(2);
+    expect(bodies[0]).toBe(bodies[1]);
+    expect(loserAborted).toBe(true);
+  });
+
+  it("hedges the same COOK batch and aborts the slow loser", async () => {
+    let calls = 0;
+    let loserAborted = false;
+    const bodies: string[] = [];
+    const result = await judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "김치찌개",
+      candidates: [{
+        participantId: "p1",
+        ingredient: "두부",
+        judgmentStyle: "CONVENTIONAL_NORMAL",
+      }],
+      hedgeDelayMs: 2,
+      timeoutMs: 40,
+      beforeHedge: () => true,
+      fetcher: async (_request, init) => {
+        calls += 1;
+        bodies.push(String(init?.body));
+        if (calls === 2) return cookGeminiResponse();
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            loserAborted = true;
+            reject(new Error("loser aborted"));
+          }, { once: true });
+        });
+      },
+    });
+
+    expect(result[0]?.participantId).toBe("p1");
+    expect(calls).toBe(2);
+    expect(bodies[0]).toBe(bodies[1]);
+    expect(loserAborted).toBe(true);
+  });
+
+  it("keeps the COOK timeout active while reading the response body", async () => {
+    const delayed = cookGeminiResponse();
+    const originalText = delayed.text.bind(delayed);
+    Object.defineProperty(delayed, "text", {
+      value: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return originalText();
+      },
+    });
+
+    await expect(judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "김치찌개",
+      candidates: [{
+        participantId: "p1",
+        ingredient: "두부",
+        judgmentStyle: "CONVENTIONAL_NORMAL",
+      }],
+      timeoutMs: 5,
+      fetcher: async () => delayed,
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+  });
+
+  it("keeps one text request when the Room denies the hedge", async () => {
+    let calls = 0;
+    let checks = 0;
+    await expect(judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      hedgeDelayMs: 2,
+      timeoutMs: 12,
+      beforeHedge: () => { checks += 1; return false; },
+      fetcher: async (_request, init) => {
+        calls += 1;
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("timeout")), {
+            once: true,
+          });
+        });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+    expect(calls).toBe(1);
+    expect(checks).toBe(1);
+  });
+
+  it("returns the first BAL result even if the hedge quota check never settles", async () => {
+    let calls = 0;
+    const result = await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      hedgeDelayMs: 2,
+      timeoutMs: 40,
+      beforeHedge: () => new Promise<boolean>(() => {}),
+      fetcher: async () => {
+        calls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return balanceGeminiResponse();
+      },
+    });
+
+    expect(result.personalScores[0]?.participantId).toBe("p1");
+    expect(calls).toBe(1);
+  });
+
+  it("enforces the BAL no-header timeout even when a fetcher ignores AbortSignal", async () => {
+    await expect(judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      timeoutMs: 5,
+      fetcher: async () => new Promise<Response>(() => {}),
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+  });
+
+  it("treats the first observed BAL safety block as terminal and stops at two attempts", async () => {
+    let safetyCalls = 0;
+    let safetyLoserAborted = false;
+    await expect(judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      hedgeDelayMs: 2,
+      timeoutMs: 40,
+      beforeHedge: () => true,
+      fetcher: async (_request, init) => {
+        safetyCalls += 1;
+        if (safetyCalls === 2) return Response.json({ promptFeedback: { blockReason: "SAFETY" } });
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            safetyLoserAborted = true;
+            reject(new Error("safety loser aborted"));
+          }, { once: true });
+        });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_SAFETY_BLOCK" });
+    expect(safetyCalls).toBe(2);
+    expect(safetyLoserAborted).toBe(true);
+
+    let failedCalls = 0;
+    await expect(judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      hedgeDelayMs: 2,
+      timeoutMs: 18,
+      beforeHedge: () => true,
+      fetcher: async (_request, init) => {
+        failedCalls += 1;
+        if (failedCalls === 2) throw new Error("second attempt failed");
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("first timeout")), {
+            once: true,
+          });
+        });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+    expect(failedCalls).toBe(2);
   });
 
   it("stops after two failed ACT hedge attempts", async () => {
