@@ -9,6 +9,10 @@
     {
       "pattern": "aips.kr",
       "custom_domain": true
+    },
+    {
+      "pattern": "www.aips.kr/*",
+      "zone_name": "aips.kr"
     }
   ],
   "observability": {

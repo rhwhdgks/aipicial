@@ -2,6 +2,18 @@ import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
 describe("fail-closed backend scaffold", () => {
+  it.each([
+    ["http://aips.kr/방?room=AB12", "https://aips.kr/%EB%B0%A9?room=AB12"],
+    ["http://www.aips.kr/play?room=CD34", "https://aips.kr/play?room=CD34"],
+    ["https://www.aips.kr/play?room=EF56", "https://aips.kr/play?room=EF56"],
+  ])("redirects %s to the canonical HTTPS host", async (source, target) => {
+    const response = await exports.default.fetch(source, { redirect: "manual" });
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get("Location")).toBe(target);
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
+  });
+
   it("exposes only a content-free health response", async () => {
     const response = await exports.default.fetch("https://example.com/healthz");
 
