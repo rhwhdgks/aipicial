@@ -3696,7 +3696,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     });
   }
 
-  private gatePrototypeActTransmissionWithinTransaction(input: {
+  private prototypeActTransmissionStatusWithinTransaction(input: {
     roundId: string;
     roundNumber: number;
     judgeDeadlineMs: number;
@@ -3717,7 +3717,27 @@ export class RoomDurableObject extends DurableObject<Env> {
     ) {
       return "INVALID";
     }
-    if (input.serverNowMs >= input.judgeDeadlineMs) {
+    if (input.serverNowMs >= input.judgeDeadlineMs) return "EXPIRED";
+    if (!this.prototypeActPhotoLeaseIsEligible(input.roundId, input.photos)) {
+      return "PHOTO_LEASE_CHANGED";
+    }
+    return "ACTIVE";
+  }
+
+  private gatePrototypeActTransmissionWithinTransaction(input: {
+    roundId: string;
+    roundNumber: number;
+    judgeDeadlineMs: number;
+    serverNowMs: number;
+    photos: ReadonlyArray<{
+      readonly participant_id: string;
+      readonly object_key: string;
+      readonly upload_id: string;
+    }>;
+  }): "ACTIVE" | "INVALID" | "EXPIRED" | "PHOTO_LEASE_CHANGED" {
+    const status = this.prototypeActTransmissionStatusWithinTransaction(input);
+    if (status === "INVALID") return status;
+    if (status === "EXPIRED") {
       this.expirePrototypeActJudgeWithinTransaction({
         roundId: input.roundId,
         roundNumber: input.roundNumber,
@@ -3727,7 +3747,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.bumpPrototypeVersion();
       return "EXPIRED";
     }
-    if (!this.prototypeActPhotoLeaseIsEligible(input.roundId, input.photos)) {
+    if (status === "PHOTO_LEASE_CHANGED") {
       this.failPrototypeActJudgeWithinTransaction({
         roundId: input.roundId,
         roundNumber: input.roundNumber,
@@ -3928,7 +3948,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const aiLimitReached = prepared.requestedMode === "GEMINI_PENDING" &&
       requestedAiCallCount > 0 &&
       !(await this.reservePrototypeAiCalls(prepared.roundId, requestedAiCallCount));
-    const aiReservationMs = Date.now() - aiReservationStartedAtMs;
+    let aiReservationMs = Date.now() - aiReservationStartedAtMs;
     if (aiLimitReached) {
       for (const photo of readablePhotos) {
         photoFailures.set(photo.participant_id, "AI_LIMIT");
@@ -3993,6 +4013,37 @@ export class RoomDurableObject extends DurableObject<Env> {
             })),
             onAttemptTiming: (timing) => {
               this.writeAnalyticsDataPoint(prototypeActGeminiAttemptTimingDataPoint(timing));
+              geminiRequestMs.push(timing.attemptTotalMs);
+            },
+            beforeHedge: async () => {
+              const statusBeforeReservation = this.ctx.storage.transactionSync(() =>
+                this.prototypeActTransmissionStatusWithinTransaction({
+                  roundId: prepared.roundId,
+                  roundNumber: prepared.roundNumber,
+                  judgeDeadlineMs: prepared.judgeDeadlineMs,
+                  serverNowMs: Date.now(),
+                  photos: prepared.photos,
+                })
+              );
+              if (statusBeforeReservation !== "ACTIVE") return false;
+              // Quota is deliberately reserved before any second private-photo
+              // transmission. A first attempt that completes during this short
+              // cross-DO reservation can conservatively consume one unused
+              // quota unit, but an uncounted provider request is never sent.
+              const hedgeReservationStartedAtMs = Date.now();
+              const reserved = await this.reservePrototypeAiCalls(prepared.roundId, 1);
+              aiReservationMs += Date.now() - hedgeReservationStartedAtMs;
+              if (!reserved) return false;
+              const statusAfterReservation = this.ctx.storage.transactionSync(() =>
+                this.prototypeActTransmissionStatusWithinTransaction({
+                  roundId: prepared.roundId,
+                  roundNumber: prepared.roundNumber,
+                  judgeDeadlineMs: prepared.judgeDeadlineMs,
+                  serverNowMs: Date.now(),
+                  photos: prepared.photos,
+                })
+              );
+              return statusAfterReservation === "ACTIVE";
             },
           });
           for (const score of judgedScores) {
@@ -4019,7 +4070,6 @@ export class RoomDurableObject extends DurableObject<Env> {
           });
         } finally {
           geminiWallMs = Date.now() - geminiWallStartedAtMs;
-          geminiRequestMs.push(geminiWallMs);
         }
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
       } else {

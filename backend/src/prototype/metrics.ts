@@ -49,6 +49,7 @@ export type PrototypeActGeminiAttemptOutcome =
   | "OK"
   | "TIMEOUT_BEFORE_HEADERS"
   | "TIMEOUT_DURING_BODY"
+  | "CANCELLED_HEDGE_LOSER"
   | "NETWORK_BEFORE_HEADERS"
   | "HTTP_4XX"
   | "HTTP_5XX"

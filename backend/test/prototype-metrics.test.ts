@@ -19,7 +19,7 @@ describe("prototype operational metrics", () => {
       responseBodyMs: 4,
       parseValidateMs: 2,
       attemptTotalMs: 1_630,
-      timeoutBudgetMs: 50_000,
+      timeoutBudgetMs: 10_000,
       timedOut: false,
       httpStatusClass: "2xx",
     });
@@ -31,7 +31,7 @@ describe("prototype operational metrics", () => {
       "2xx",
     ]);
     expect(point.doubles).toEqual([
-      1, 2, 4, 2, 1_620, 1_470, 4, 2, 1_630, 50_000, 0,
+      1, 2, 4, 2, 1_620, 1_470, 4, 2, 1_630, 10_000, 0,
     ]);
     expect(point.indexes).toEqual(["v3:ACT_GEMINI_ATTEMPT_TIMING:ACT"]);
     expect(JSON.stringify(point)).not.toContain("room");

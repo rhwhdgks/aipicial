@@ -5,6 +5,7 @@ import {
   PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS,
   PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST,
   PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST,
+  PROTOTYPE_ACT_HEDGE_DELAY_MS,
   PROTOTYPE_ACT_REQUEST_TIMEOUT_MS,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
@@ -40,7 +41,8 @@ function geminiResponse(scores: unknown): Response {
 
 describe("prototype Gemini judge adapter", () => {
   it("pins the default ACT provider timeout", () => {
-    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(35_000);
+    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(10_000);
+    expect(PROTOTYPE_ACT_HEDGE_DELAY_MS).toBe(5_000);
   });
 
   it("reports anonymous ACT Gemini phase timing for a successful request", async () => {
@@ -120,6 +122,168 @@ describe("prototype Gemini judge adapter", () => {
       fetchHeadersMs: 0,
       httpStatusClass: "none",
     });
+  });
+
+  it("hedges one slow ACT request and keeps the first valid result", async () => {
+    let calls = 0;
+    let hedgeChecks = 0;
+    const outcomes: string[] = [];
+    const scores = [{
+      participantId: "actor-1",
+      topicClear: 42,
+      expression: 27,
+      creativeFun: 8,
+      observation: "표정과 자세가 동시에 굳어 있습니다.",
+      feedback: "당황한 순간이 사진 안에서 바로 읽힙니다.",
+      safetyFlag: "ALLOW",
+    }];
+
+    const result = await judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "갑자기 발표자로 지목된 순간",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      timeoutMs: 50,
+      hedgeDelayMs: 2,
+      beforeHedge: () => {
+        hedgeChecks += 1;
+        return true;
+      },
+      onAttemptTiming: (timing) => outcomes.push(timing.outcome),
+      fetcher: async (_request, init) => {
+        calls += 1;
+        if (calls === 2) return geminiResponse(scores);
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => reject(new Error("hedge loser aborted")),
+            { once: true },
+          );
+        });
+      },
+    });
+
+    expect(result[0]).toMatchObject({ participantId: "actor-1", topicClear: 42 });
+    expect(calls).toBe(2);
+    expect(hedgeChecks).toBe(1);
+    expect(outcomes.sort()).toEqual(["CANCELLED_HEDGE_LOSER", "OK"]);
+  });
+
+  it("does not hedge when the first ACT request settles before the delay", async () => {
+    let calls = 0;
+    let hedgeChecks = 0;
+    const scores = [{
+      participantId: "actor-1",
+      topicClear: 35,
+      expression: 24,
+      creativeFun: 7,
+      observation: "시선이 한쪽으로 멈춰 있습니다.",
+      feedback: "상황은 분명하지만 한 끗 더 과감해도 됩니다.",
+      safetyFlag: "ALLOW",
+    }];
+
+    await judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      hedgeDelayMs: 20,
+      beforeHedge: () => {
+        hedgeChecks += 1;
+        return true;
+      },
+      fetcher: async () => {
+        calls += 1;
+        return geminiResponse(scores);
+      },
+    });
+
+    expect(calls).toBe(1);
+    expect(hedgeChecks).toBe(0);
+  });
+
+  it("keeps one request when the room denies the ACT hedge", async () => {
+    let calls = 0;
+    let hedgeChecks = 0;
+
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      timeoutMs: 12,
+      hedgeDelayMs: 2,
+      beforeHedge: () => {
+        hedgeChecks += 1;
+        return false;
+      },
+      fetcher: async (_request, init) => {
+        calls += 1;
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("timeout")), {
+            once: true,
+          });
+        });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+
+    expect(calls).toBe(1);
+    expect(hedgeChecks).toBe(1);
+  });
+
+  it("makes a safety block terminal after hedging and never starts a third request", async () => {
+    let calls = 0;
+    const outcomes: string[] = [];
+
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      timeoutMs: 50,
+      hedgeDelayMs: 2,
+      beforeHedge: () => true,
+      onAttemptTiming: (timing) => outcomes.push(timing.outcome),
+      fetcher: async (_request, init) => {
+        calls += 1;
+        if (calls === 2) {
+          return Response.json({ promptFeedback: { blockReason: "SAFETY" } });
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("cancelled")), {
+            once: true,
+          });
+        });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_SAFETY_BLOCK" });
+
+    expect(calls).toBe(2);
+    expect(outcomes.sort()).toEqual(["CANCELLED_HEDGE_LOSER", "SAFETY_BLOCK"]);
+  });
+
+  it("stops after two failed ACT hedge attempts", async () => {
+    let calls = 0;
+
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      timeoutMs: 20,
+      hedgeDelayMs: 2,
+      beforeHedge: () => true,
+      fetcher: async (_request, init) => {
+        calls += 1;
+        if (calls === 2) throw new Error("second attempt network failure");
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("first timeout")), {
+            once: true,
+          });
+        });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+
+    expect(calls).toBe(2);
   });
 
   it("reports HTTP status and response body read failures without storing provider body", async () => {

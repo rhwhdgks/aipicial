@@ -12,8 +12,12 @@ export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = 8 as const;
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
-export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 35_000 as const;
+export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 10_000 as const;
+export const PROTOTYPE_ACT_HEDGE_DELAY_MS = 5_000 as const;
 export const PROTOTYPE_ACT_REQUEST_BYTES_BUCKET_SIZE = 65_536 as const;
+
+const PROTOTYPE_ACT_TIMEOUT_ABORT_REASON = "prototype-gemini-act-timeout";
+const PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON = "prototype-gemini-act-hedge-loser";
 
 export interface PrototypeJudgeCandidate {
   readonly participantId: string;
@@ -958,6 +962,10 @@ type ActGeminiBatchJudgeInput = {
   readonly timeoutMs?: number;
   readonly fetcher?: typeof fetch;
   readonly onAttemptTiming?: (timing: PrototypeActGeminiAttemptTimingMetricInput) => void;
+  /** Called at the hedge delay; the caller owns quota and lease checks. */
+  readonly beforeHedge?: () => boolean | Promise<boolean>;
+  /** Test seam; production uses PROTOTYPE_ACT_HEDGE_DELAY_MS. */
+  readonly hedgeDelayMs?: number;
 };
 
 type ActGeminiJudgeInput = {
@@ -1024,8 +1032,14 @@ function parseActScores(
   });
 }
 
+function prototypeActHedgeLoserWasCancelled(controller: AbortController): boolean {
+  return controller.signal.aborted &&
+    controller.signal.reason === PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON;
+}
+
 async function judgeActPhotosOnce(
   input: ActGeminiBatchJudgeInput,
+  controller = new AbortController(),
 ): Promise<readonly PrototypeActJudgeScore[]> {
   const participantIds = input.photos.map((photo) => photo.participantId);
   if (
@@ -1081,11 +1095,10 @@ async function judgeActPhotosOnce(
     },
     required: ["scores"],
   } as const;
-  const controller = new AbortController();
   const timeoutBudgetMs = input.timeoutMs ?? PROTOTYPE_ACT_REQUEST_TIMEOUT_MS;
   const deadlineAtMs = Date.now() + timeoutBudgetMs;
   const timeout = setTimeout(
-    () => controller.abort("prototype-gemini-act-timeout"),
+    () => controller.abort(PROTOTYPE_ACT_TIMEOUT_ABORT_REASON),
     timeoutBudgetMs,
   );
   const attemptStartedAtMs = Date.now();
@@ -1097,6 +1110,7 @@ async function judgeActPhotosOnce(
   let responseBodyMs = 0;
   let parseValidateMs = 0;
   let httpStatusClass: PrototypeActGeminiHttpStatusClass = "none";
+  let abortListener: (() => void) | null = null;
   const emitAttemptTiming = (
     outcome: PrototypeActGeminiAttemptOutcome,
     timedOut = false,
@@ -1104,6 +1118,10 @@ async function judgeActPhotosOnce(
     if (attemptTimingEmitted) return;
     attemptTimingEmitted = true;
     clearTimeout(timeout);
+    if (abortListener !== null) {
+      controller.signal.removeEventListener("abort", abortListener);
+      abortListener = null;
+    }
     try {
       input.onAttemptTiming?.({
         outcome,
@@ -1125,6 +1143,13 @@ async function judgeActPhotosOnce(
       // Observational timing must never change the provider result.
     }
   };
+  abortListener = () => {
+    if (prototypeActHedgeLoserWasCancelled(controller)) {
+      emitAttemptTiming("CANCELLED_HEDGE_LOSER");
+    }
+  };
+  controller.signal.addEventListener("abort", abortListener);
+  if (prototypeActHedgeLoserWasCancelled(controller)) abortListener();
 
   let requestBody: string;
   const payloadBuildStartedAtMs = Date.now();
@@ -1166,6 +1191,10 @@ async function judgeActPhotosOnce(
     payloadBuildMs = Math.max(0, Date.now() - payloadBuildStartedAtMs);
   } catch {
     payloadBuildMs = Math.max(0, Date.now() - payloadBuildStartedAtMs);
+    if (prototypeActHedgeLoserWasCancelled(controller)) {
+      emitAttemptTiming("CANCELLED_HEDGE_LOSER");
+      throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+    }
     emitAttemptTiming("NETWORK_BEFORE_HEADERS");
     throw new PrototypeGeminiError("GEMINI_NETWORK_OR_TIMEOUT");
   }
@@ -1187,6 +1216,10 @@ async function judgeActPhotosOnce(
     );
     fetchHeadersMs = Math.max(0, Date.now() - fetchStartedAtMs);
   } catch {
+    if (prototypeActHedgeLoserWasCancelled(controller)) {
+      emitAttemptTiming("CANCELLED_HEDGE_LOSER");
+      throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+    }
     const timedOut = controller.signal.aborted;
     emitAttemptTiming(
       timedOut ? "TIMEOUT_BEFORE_HEADERS" : "NETWORK_BEFORE_HEADERS",
@@ -1231,6 +1264,10 @@ async function judgeActPhotosOnce(
   } catch {
     responseBodyMs = Math.max(0, Date.now() - responseBodyStartedAtMs);
     parseValidateMs = 0;
+    if (prototypeActHedgeLoserWasCancelled(controller)) {
+      emitAttemptTiming("CANCELLED_HEDGE_LOSER");
+      throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+    }
     const timedOut = controller.signal.aborted || Date.now() >= deadlineAtMs;
     emitAttemptTiming(timedOut ? "TIMEOUT_DURING_BODY" : "BODY_READ", timedOut);
     if (timedOut) {
@@ -1241,6 +1278,10 @@ async function judgeActPhotosOnce(
       : actGeminiHttpError(response, "");
   }
 
+  if (prototypeActHedgeLoserWasCancelled(controller)) {
+    emitAttemptTiming("CANCELLED_HEDGE_LOSER");
+    throw new PrototypeGeminiError("GEMINI_HEDGE_LOSER_CANCELLED");
+  }
   if (controller.signal.aborted || Date.now() >= deadlineAtMs) {
     emitAttemptTiming("TIMEOUT_DURING_BODY", true);
     throw new PrototypeGeminiError("GEMINI_TIMEOUT");
@@ -1302,13 +1343,128 @@ async function judgeActPhotosOnce(
   }
 }
 
+type ActGeminiAttemptResult =
+  | { readonly ok: true; readonly scores: readonly PrototypeActJudgeScore[] }
+  | { readonly ok: false; readonly error: unknown };
+
+function prototypeActGeminiSafetyError(error: unknown): boolean {
+  return error instanceof PrototypeGeminiError && error.code === "GEMINI_SAFETY_BLOCK";
+}
+
+function prototypeActGeminiAttemptValue(
+  result: ActGeminiAttemptResult,
+): readonly PrototypeActJudgeScore[] {
+  if (result.ok) return result.scores;
+  throw result.error;
+}
+
 export async function judgeActPhotosWithGemini(
   input: ActGeminiBatchJudgeInput,
 ): Promise<readonly PrototypeActJudgeScore[]> {
-  // A retry would retransmit the same private photos after an uncertain
-  // provider outcome. ACT therefore makes exactly one provider request and
-  // fails closed; a later round requires fresh user submissions.
-  return judgeActPhotosOnce(input);
+  const startAttempt = (controller: AbortController): Promise<ActGeminiAttemptResult> =>
+    judgeActPhotosOnce(input, controller).then(
+      (scores) => ({ ok: true, scores }),
+      (error: unknown) => ({ ok: false, error }),
+    );
+  const firstController = new AbortController();
+  const firstAttempt = startAttempt(firstController);
+  if (input.beforeHedge === undefined) {
+    return prototypeActGeminiAttemptValue(await firstAttempt);
+  }
+
+  let firstSettled = false;
+  const firstResult = firstAttempt.then((result) => {
+    firstSettled = true;
+    return result;
+  });
+  let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+  const hedgeDelayMs = input.hedgeDelayMs ?? PROTOTYPE_ACT_HEDGE_DELAY_MS;
+  const hedgeDelay = new Promise<"HEDGE">((resolve) => {
+    hedgeTimer = setTimeout(() => resolve("HEDGE"), hedgeDelayMs);
+  });
+  const firstOrHedge = await Promise.race([
+    firstResult.then((result) => ({ kind: "FIRST" as const, result })),
+    hedgeDelay.then(() => ({ kind: "HEDGE" as const })),
+  ]);
+  if (hedgeTimer !== undefined) clearTimeout(hedgeTimer);
+  if (firstOrHedge.kind === "FIRST") {
+    return prototypeActGeminiAttemptValue(firstOrHedge.result);
+  }
+  // A timer and a settled first attempt can be queued in either order at the
+  // boundary. The settled flag preserves the no-hedge-if-already-settled rule.
+  if (firstSettled) {
+    return prototypeActGeminiAttemptValue(await firstResult);
+  }
+
+  let hedgeAllowed = false;
+  try {
+    hedgeAllowed = await input.beforeHedge();
+  } catch {
+    // A failed quota or lease check fails closed and leaves the first request
+    // as the only attempt.
+  }
+  if (!hedgeAllowed || firstSettled) {
+    return prototypeActGeminiAttemptValue(await firstResult);
+  }
+
+  // The second attempt starts only after the Room callback has performed its
+  // final lease check. It has its own ten-second absolute timeout and runs in
+  // parallel with the first request. No callback is consulted again.
+  const secondController = new AbortController();
+  const secondResult = startAttempt(secondController);
+  const pending = new Set<"first" | "second">(["first", "second"]);
+  let settledFirst: ActGeminiAttemptResult | null = null;
+  let settledSecond: ActGeminiAttemptResult | null = null;
+  while (pending.size > 0) {
+    const races: Array<Promise<{
+      readonly label: "first" | "second";
+      readonly result: ActGeminiAttemptResult;
+    }>> = [];
+    if (pending.has("first")) {
+      races.push(firstResult.then((result) => ({ label: "first", result })));
+    }
+    if (pending.has("second")) {
+      races.push(secondResult.then((result) => ({ label: "second", result })));
+    }
+    const settled = await Promise.race(races);
+    pending.delete(settled.label);
+    if (settled.label === "first") settledFirst = settled.result;
+    else settledSecond = settled.result;
+
+    if (settled.result.ok) {
+      const loser = settled.label === "first" ? settledSecond : settledFirst;
+      if (loser !== null && !loser.ok && prototypeActGeminiSafetyError(loser.error)) {
+        if (settled.label === "first") {
+          secondController.abort(PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON);
+        } else {
+          firstController.abort(PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON);
+        }
+        throw loser.error;
+      }
+      if (settled.label === "first") {
+        secondController.abort(PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON);
+      } else {
+        firstController.abort(PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON);
+      }
+      return settled.result.scores;
+    }
+    if (prototypeActGeminiSafetyError(settled.result.error)) {
+      if (settled.label === "first") {
+        secondController.abort(PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON);
+      } else {
+        firstController.abort(PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON);
+      }
+      throw settled.result.error;
+    }
+    // A non-safety failure after the hedge is not terminal while the other
+    // provider request is still in flight.
+  }
+  const finalFailure = settledFirst !== null && !settledFirst.ok
+    ? settledFirst.error
+    : settledSecond !== null && !settledSecond.ok
+      ? settledSecond.error
+      : new PrototypeGeminiError("GEMINI_NETWORK_OR_TIMEOUT");
+  throw finalFailure;
 }
 
 export function prototypeActGeminiRequestCount(photoCount: number): number {
