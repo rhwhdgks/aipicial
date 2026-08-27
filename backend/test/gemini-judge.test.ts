@@ -74,8 +74,17 @@ function cookGeminiResponse(participantId = "p1"): Response {
 
 describe("prototype Gemini judge adapter", () => {
   it("pins the default ACT provider timeout", () => {
-    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(10_000);
+    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(40_000);
     expect(PROTOTYPE_ACT_HEDGE_DELAY_MS).toBe(5_000);
+    // A hedged pair has to finish inside the Room's 55s ACT judge deadline
+    // (PROTOTYPE_ACT_JUDGE_TIMEOUT_MS) with room left for R2 reads, the
+    // CostGate reservation, result persistence and photo cleanup.
+    expect(PROTOTYPE_ACT_HEDGE_DELAY_MS + PROTOTYPE_ACT_REQUEST_TIMEOUT_MS)
+      .toBeLessThanOrEqual(48_000);
+    // The hedge has to start well before the first attempt gives up, or the
+    // second draw is not a hedge at all.
+    expect(PROTOTYPE_ACT_HEDGE_DELAY_MS * 4)
+      .toBeLessThan(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS);
   });
 
   it("reports anonymous ACT Gemini phase timing for a successful request", async () => {
@@ -230,6 +239,72 @@ describe("prototype Gemini judge adapter", () => {
         return geminiResponse(scores);
       },
     });
+
+    expect(calls).toBe(1);
+    expect(hedgeChecks).toBe(0);
+  });
+
+  it("retries a fast provider failure without waiting for the hedge delay", async () => {
+    let calls = 0;
+    let hedgeChecks = 0;
+    const outcomes: string[] = [];
+    const scores = [{
+      participantId: "actor-1",
+      topicClear: 38,
+      expression: 25,
+      creativeFun: 9,
+      observation: "어깨가 귀까지 올라가 있습니다.",
+      feedback: "굳은 어깨가 상황을 그대로 설명합니다.",
+      safetyFlag: "ALLOW",
+    }];
+
+    const result = await judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      timeoutMs: 200,
+      // The delay never elapses; only the failed first attempt can start the
+      // second request.
+      hedgeDelayMs: 10_000,
+      beforeHedge: () => {
+        hedgeChecks += 1;
+        return true;
+      },
+      onAttemptTiming: (timing) => outcomes.push(timing.outcome),
+      fetcher: async () => {
+        calls += 1;
+        if (calls === 1) return new Response("upstream unavailable", { status: 503 });
+        return geminiResponse(scores);
+      },
+    });
+
+    expect(result[0]).toMatchObject({ participantId: "actor-1", topicClear: 38 });
+    expect(calls).toBe(2);
+    expect(hedgeChecks).toBe(1);
+    expect(outcomes.sort()).toEqual(["HTTP_5XX", "OK"]);
+  });
+
+  it("does not retry an ACT request the provider rejected outright", async () => {
+    let calls = 0;
+    let hedgeChecks = 0;
+
+    await expect(judgeActPhotosWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      prompt: "주제",
+      photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
+      timeoutMs: 200,
+      hedgeDelayMs: 10_000,
+      beforeHedge: () => {
+        hedgeChecks += 1;
+        return true;
+      },
+      fetcher: async () => {
+        calls += 1;
+        return new Response("bad request", { status: 400 });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_REQUEST_REJECTED" });
 
     expect(calls).toBe(1);
     expect(hedgeChecks).toBe(0);

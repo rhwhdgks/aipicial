@@ -12,7 +12,21 @@ export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = 8 as const;
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
-export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 10_000 as const;
+// ACT has no deterministic scoring path, so a failed provider call voids the
+// round for everyone. The budget is therefore spent on landing a result rather
+// than on failing fast: the hedge starts a second draw early, and each attempt
+// then gets most of the room budget before the round is given up. Provider
+// header latency on a full room is routinely past ten seconds, so a tight
+// per-attempt budget voids rounds the provider would still have answered.
+// A hedged pair costs at most PROTOTYPE_ACT_HEDGE_DELAY_MS +
+// PROTOTYPE_ACT_REQUEST_TIMEOUT_MS, which has to stay inside the Room's
+// PROTOTYPE_ACT_JUDGE_TIMEOUT_MS (55s) with R2 reads, the CostGate
+// reservation, result persistence and photo cleanup still to pay for.
+// Observed provider latency is bimodal: a fast cluster inside five seconds and
+// a slow tail past seven, with almost nothing between. The hedge delay sits in
+// that gap so a second full-room request is spent on the slow tail instead of
+// on requests that were about to return on their own.
+export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 40_000 as const;
 export const PROTOTYPE_ACT_HEDGE_DELAY_MS = 5_000 as const;
 export const PROTOTYPE_ACT_REQUEST_BYTES_BUCKET_SIZE = 65_536 as const;
 // Text-only judges can hedge the same batch when a provider attempt is slow.
@@ -1359,6 +1373,21 @@ function prototypeActGeminiSafetyError(error: unknown): boolean {
   return error instanceof PrototypeGeminiError && error.code === "GEMINI_SAFETY_BLOCK";
 }
 
+/**
+ * True when a settled attempt ends the round on its own. A second identical
+ * request cannot change a safety verdict, a rejected request or an invalid
+ * local config, so those never spend another photo transmission. Timeouts,
+ * provider 5xx and unusable response bodies can all differ on a retry.
+ */
+function prototypeActGeminiAttemptIsFinal(result: ActGeminiAttemptResult): boolean {
+  if (result.ok) return true;
+  if (!(result.error instanceof PrototypeGeminiError)) return false;
+  return result.error.code === "GEMINI_SAFETY_BLOCK" ||
+    result.error.code === "GEMINI_REQUEST_REJECTED" ||
+    result.error.code === "GEMINI_RATE_LIMITED" ||
+    result.error.code === "GEMINI_ACT_CONFIG_INVALID";
+}
+
 function prototypeActGeminiAttemptValue(
   result: ActGeminiAttemptResult,
 ): readonly PrototypeActJudgeScore[] {
@@ -1390,18 +1419,18 @@ export async function judgeActPhotosWithGemini(
   const hedgeDelay = new Promise<"HEDGE">((resolve) => {
     hedgeTimer = setTimeout(() => resolve("HEDGE"), hedgeDelayMs);
   });
-  const firstOrHedge = await Promise.race([
-    firstResult.then((result) => ({ kind: "FIRST" as const, result })),
-    hedgeDelay.then(() => ({ kind: "HEDGE" as const })),
-  ]);
+  await Promise.race([firstResult, hedgeDelay]);
   if (hedgeTimer !== undefined) clearTimeout(hedgeTimer);
-  if (firstOrHedge.kind === "FIRST") {
-    return prototypeActGeminiAttemptValue(firstOrHedge.result);
-  }
-  // A timer and a settled first attempt can be queued in either order at the
-  // boundary. The settled flag preserves the no-hedge-if-already-settled rule.
+  // A settled first attempt short-circuits only when it is final. A retryable
+  // failure that lands before the hedge delay leaves most of the provider
+  // budget unused, so it takes the same second attempt the delay would have
+  // started rather than voiding the round early. The settled flag also covers
+  // the boundary where the timer and the first attempt queue in either order.
   if (firstSettled) {
-    return prototypeActGeminiAttemptValue(await firstResult);
+    const settledFirstAttempt = await firstResult;
+    if (prototypeActGeminiAttemptIsFinal(settledFirstAttempt)) {
+      return prototypeActGeminiAttemptValue(settledFirstAttempt);
+    }
   }
 
   let hedgeAllowed = false;
@@ -1411,13 +1440,22 @@ export async function judgeActPhotosWithGemini(
     // A failed quota or lease check fails closed and leaves the first request
     // as the only attempt.
   }
-  if (!hedgeAllowed || firstSettled) {
+  if (!hedgeAllowed) {
     return prototypeActGeminiAttemptValue(await firstResult);
+  }
+  // Reserving quota is an async cross-DO round trip. A first attempt that
+  // became final while it ran ends the round here; a retryable failure keeps
+  // the reserved attempt it just paid for.
+  if (firstSettled) {
+    const settledDuringReservation = await firstResult;
+    if (prototypeActGeminiAttemptIsFinal(settledDuringReservation)) {
+      return prototypeActGeminiAttemptValue(settledDuringReservation);
+    }
   }
 
   // The second attempt starts only after the Room callback has performed its
-  // final lease check. It has its own ten-second absolute timeout and runs in
-  // parallel with the first request. No callback is consulted again.
+  // final lease check. It has its own absolute timeout and runs in parallel
+  // with the first request. No callback is consulted again.
   const secondController = new AbortController();
   const secondResult = startAttempt(secondController);
   const pending = new Set<"first" | "second">(["first", "second"]);
