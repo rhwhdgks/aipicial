@@ -345,11 +345,12 @@ export function prototypePage(): string {
     }
     function persistSession(){if(app.token&&app.code)sessionStorage.setItem('aipicial-session',JSON.stringify({token:app.token,code:app.code}))}
     function inviteUrl(){var url=new URL(location.origin+location.pathname);url.searchParams.set('room',app.code);return url.toString()}
-    function expireSession(){
-      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearAnswerDraft();clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);clearConnectionNotice();app.hasConnectedOnce=false;stopHeartbeat();
+    function expireSession(prefillRoomCode){
+      var previousCode=app.code;
+      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearAnswerDraft();clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.code=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);clearConnectionNotice();app.hasConnectedOnce=false;stopHeartbeat();
       var socket=app.socket;app.socket=null;if(socket)socket.close();
       el('room').classList.add('hidden');el('landing').classList.remove('hidden');
-      if(app.code)el('joinCode').value=app.code;setConnection('connecting');
+      el('joinCode').value=prefillRoomCode!==false&&previousCode?previousCode:'';setConnection('connecting');
     }
     async function enter(data){
       app.token=data.token;app.code=data.roomCode;app.hasConnectedOnce=false;clearConnectionNotice();setConnection('connecting');applySnapshot(data.snapshot);
@@ -376,11 +377,13 @@ export function prototypePage(): string {
     async function leaveRoom(){
       if(!app.snapshot||app.busy||!window.confirm('이 방에서 나갈까요?'))return;
       rhythmStop(false);
-      if(app.snapshot.state==='FINAL_RESULTS'){
-        expireSession();history.replaceState(null,'',location.pathname);return;
-      }
       app.busy=true;el('leave').disabled=true;el('leave').textContent='나가는 중…';
-      try{await api('/dev/api/rooms/'+app.code+'/leave',{method:'POST',body:'{}'});expireSession();history.replaceState(null,'',location.pathname);toast('방에서 나왔어요. 같은 코드로 다시 들어갈 수 있어요.')}catch(e){app.busy=false;el('leave').disabled=false;el('leave').textContent='나가기';toast(e.message)}
+      try{
+        await api('/dev/api/rooms/'+app.code+'/leave',{method:'POST',body:'{}',keepalive:true});
+        expireSession(false);history.replaceState(null,'',location.pathname);toast('방에서 나왔어요. 새 방을 만들거나 코드로 입장하세요.');
+      }catch(e){
+        expireSession(false);history.replaceState(null,'',location.pathname);toast('방에서는 나왔어요. 서버 명단 반영이 잠시 늦을 수 있어요.');
+      }
     }
     async function joinRoom(){
       var body=identity();if(!body||app.busy)return;

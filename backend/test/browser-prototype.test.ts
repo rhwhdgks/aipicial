@@ -290,6 +290,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("aipicial-session");
     expect(html).toContain("초대 링크");
     expect(html).toContain("나가기");
+    expect(html).toContain("keepalive:true");
+    expect(html).toContain("expireSession(false)");
+    expect(html).toContain("새 방을 만들거나 코드로 입장하세요.");
+    expect(html).not.toContain("if(app.snapshot.state==='FINAL_RESULTS')");
     expect(html).not.toContain("async function decodePhoto(file)");
     expect(html).not.toContain("photo-capture");
     expect(html).toContain("navigator.mediaDevices.getUserMedia");
@@ -3991,14 +3995,11 @@ describe("browser multiplayer prototype", () => {
       headers: { Authorization: `Bearer ${second.token}` },
     });
     expect(transferred.response.status).toBe(200);
+    expect(transferred.body.participants.some(
+      (participant: any) => participant.participantId === host.participantId,
+    )).toBe(false);
     expect(transferred.body.participants).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          participantId: host.participantId,
-          isHost: false,
-          left: true,
-          submitted: true,
-        }),
         expect.objectContaining({
           participantId: second.participantId,
           isHost: true,
@@ -4015,11 +4016,9 @@ describe("browser multiplayer prototype", () => {
         expect.objectContaining({ participantId: host.participantId }),
       ]),
     );
-    expect(judged.body.standings).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ participantId: host.participantId, left: true }),
-      ]),
-    );
+    expect(judged.body.standings.some(
+      (standing: any) => standing.participantId === host.participantId,
+    )).toBe(false);
 
     expect((await action(second, "lobby")).body.state).toBe("LOBBY");
     const rejoined = await join(host.roomCode, "이전방장", hostInstallId);
@@ -4046,11 +4045,12 @@ describe("browser multiplayer prototype", () => {
     expect((await action(leaving, "leave")).body).toEqual({ left: true });
 
     const replacement = await join(host.roomCode, "교체손님");
-    expect(replacement.snapshot.participants.filter((participant: any) => !participant.left))
-      .toHaveLength(8);
+    expect(replacement.snapshot.participants).toHaveLength(8);
+    expect(replacement.snapshot.participants.some(
+      (participant: any) => participant.participantId === leaving.participantId,
+    )).toBe(false);
     expect(replacement.snapshot.participants).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ participantId: leaving.participantId, left: true }),
         expect.objectContaining({ participantId: replacement.participantId, left: false }),
       ]),
     );
@@ -4270,6 +4270,18 @@ describe("browser multiplayer prototype", () => {
     expect(reconnected.response.status).toBe(200);
     expect(reconnected.body.state).toBe("FINAL_RESULTS");
     expect(reconnected.body.standings).toEqual(ended.body.standings);
+
+    expect((await action(second, "leave")).body).toEqual({ left: true });
+    const afterFinalLeave = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${third.token}` },
+    });
+    expect(afterFinalLeave.response.status).toBe(200);
+    expect(afterFinalLeave.body.participants.some(
+      (participant: any) => participant.participantId === second.participantId,
+    )).toBe(false);
+    expect(afterFinalLeave.body.standings.some(
+      (standing: any) => standing.participantId === second.participantId,
+    )).toBe(false);
 
     const lateJoin = await api(`/dev/api/rooms/${host.roomCode}/join`, {
       method: "POST",

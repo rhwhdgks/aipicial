@@ -5,6 +5,12 @@
   "compatibility_date": "2026-08-08",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "aips.kr",
+      "custom_domain": true
+    }
+  ],
   "observability": {
     "enabled": false
   },

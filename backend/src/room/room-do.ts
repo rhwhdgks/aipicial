@@ -1479,7 +1479,6 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (participant.membership !== "ACTIVE") return { status: "NOT_VISIBLE" };
 
       const game = this.prototypeGame();
-      if (game.state === "FINAL_RESULTS") return { status: "INVALID_STATE" };
       const activePhotoClaims = this.ctx.storage.sql
         .exec<{
           upload_id: string;
@@ -1516,6 +1515,12 @@ export class RoomDurableObject extends DurableObject<Env> {
           WHERE participant_id = ? AND membership = 'ACTIVE'`,
         input.participantId,
       );
+      if (game.state === "FINAL_RESULTS") {
+        this.ctx.storage.sql.exec(
+          "UPDATE prototype_final_standings SET left = 1 WHERE participant_id = ?",
+          input.participantId,
+        );
+      }
       const rhythm = this.prototypeRhythmGame();
       if (
         game.game_id === "RHY" && game.state === "PLAYING" && rhythm !== null &&
@@ -6880,7 +6885,7 @@ export class RoomDurableObject extends DurableObject<Env> {
            LEFT JOIN prototype_photos pp
              ON pp.participant_id = p.participant_id AND pp.round_id = ?
             AND pp.state = 'STORED'
-          WHERE p.visibility_state = 'VISIBLE'
+          WHERE p.visibility_state = 'VISIBLE' AND p.membership != 'LEFT'
           ORDER BY p.seat_ordinal`,
         game.round_id,
         game.round_id,
@@ -6910,6 +6915,7 @@ export class RoomDurableObject extends DurableObject<Env> {
             `SELECT participant_id, display_name, seat_ordinal,
                     total_stars, competition_rank, left
                FROM prototype_final_standings
+              WHERE left = 0
               ORDER BY competition_rank ASC, seat_ordinal ASC`,
           )
           .toArray()
