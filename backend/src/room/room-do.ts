@@ -1064,9 +1064,14 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game
-              SET host_participant_id = COALESCE(host_participant_id, ?)
+              SET host_participant_id = COALESCE(
+                host_participant_id,
+                (SELECT p.participant_id FROM participants p
+                  WHERE p.visibility_state = 'VISIBLE'
+                    AND p.membership = 'ACTIVE'
+                  ORDER BY p.join_order ASC LIMIT 1)
+              )
             WHERE singleton_id = 1`,
-          participant.participant_id,
         );
         if (membership === "ACTIVE") {
           this.admitPrototypeJoinToOpenRoundWithinTransaction({
@@ -1185,9 +1190,14 @@ export class RoomDurableObject extends DurableObject<Env> {
       );
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
-            SET host_participant_id = COALESCE(host_participant_id, ?)
+            SET host_participant_id = COALESCE(
+              host_participant_id,
+              (SELECT p.participant_id FROM participants p
+                WHERE p.visibility_state = 'VISIBLE'
+                  AND p.membership = 'ACTIVE'
+                ORDER BY p.join_order ASC LIMIT 1)
+            )
           WHERE singleton_id = 1`,
-        input.participantId,
       );
       this.ctx.storage.sql.exec(
         `UPDATE room_state
@@ -1313,9 +1323,14 @@ export class RoomDurableObject extends DurableObject<Env> {
       );
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
-            SET host_participant_id = COALESCE(host_participant_id, ?)
+            SET host_participant_id = COALESCE(
+              host_participant_id,
+              (SELECT p.participant_id FROM participants p
+                WHERE p.visibility_state = 'VISIBLE'
+                  AND p.membership = 'ACTIVE'
+                ORDER BY p.join_order ASC LIMIT 1)
+            )
           WHERE singleton_id = 1`,
-        existing.participant_id,
       );
       this.bumpPrototypeVersion();
       return existing.participant_id;
@@ -1581,7 +1596,7 @@ export class RoomDurableObject extends DurableObject<Env> {
             `SELECT participant_id FROM participants
               WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
                 AND age_access_valid = 1 AND base_consent_valid = 1
-                AND service_access_valid = 1 AND presence = 'CONNECTED'
+                AND service_access_valid = 1
               ORDER BY join_order ASC LIMIT 1`,
           )
           .toArray()[0]?.participant_id ?? null;
@@ -6168,7 +6183,6 @@ export class RoomDurableObject extends DurableObject<Env> {
           .exec<{ participant_id: string }>(
             `SELECT participant_id FROM participants
               WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
-                AND presence = 'CONNECTED'
               ORDER BY join_order ASC LIMIT 1`,
           )
           .toArray()[0]?.participant_id ?? null;
@@ -8404,10 +8418,12 @@ export class RoomDurableObject extends DurableObject<Env> {
               event.scope_id,
             )
             .toArray()[0]?.participant_id ?? null;
-          this.ctx.storage.sql.exec(
-            "UPDATE prototype_game SET host_participant_id = ? WHERE singleton_id = 1",
-            nextHost,
-          );
+          if (nextHost !== null) {
+            this.ctx.storage.sql.exec(
+              "UPDATE prototype_game SET host_participant_id = ? WHERE singleton_id = 1",
+              nextHost,
+            );
+          }
         }
       } else {
         throw new Error("UNKNOWN_OR_MISPRIORITIZED_DUE_EVENT");

@@ -4184,6 +4184,83 @@ describe("browser multiplayer prototype", () => {
     );
   });
 
+  it("keeps a disconnected host when no connected replacement exists", async () => {
+    const host = await create("단독연결방장");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+
+    await runInDurableObject(room, async (instance, state) => {
+      const socket = {
+        deserializeAttachment: () => ({
+          participantId: host.participantId,
+          socketGeneration: 0,
+        }),
+        close: () => undefined,
+      } as unknown as WebSocket;
+      await instance.webSocketClose(socket, 1000, "solo disconnect");
+      state.storage.sql.exec(
+        `UPDATE due_events SET due_at_ms = ?
+          WHERE event_kind = 'PROTOTYPE_HOST_TRANSFER' AND scope_id = ?`,
+        Date.now() - 1,
+        host.participantId,
+      );
+      await state.storage.setAlarm(Date.now() + 1_000);
+    });
+
+    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
+    const afterGrace = await roomSnapshot(host);
+    expect(afterGrace.body.participants).toEqual([
+      expect.objectContaining({
+        participantId: host.participantId,
+        isHost: true,
+        connected: false,
+      }),
+    ]);
+
+    const late = await join(host.roomCode, "늦게온참가자");
+    expect(late.snapshot.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: host.participantId, isHost: true }),
+        expect.objectContaining({ participantId: late.participantId, isHost: false }),
+      ]),
+    );
+    expect((await action(host, "start", { gameId: "SAL" })).response.status).toBe(200);
+  });
+
+  it("preserves a successor when the host explicitly leaves while everyone is disconnected", async () => {
+    const host = await create("퇴장방장");
+    const second = await join(host.roomCode, "끊긴후임");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+
+    await runInDurableObject(room, async (instance) => {
+      const socket = {
+        deserializeAttachment: () => ({
+          participantId: second.participantId,
+          socketGeneration: 0,
+        }),
+        close: () => undefined,
+      } as unknown as WebSocket;
+      await instance.webSocketClose(socket, 1000, "successor disconnect");
+    });
+
+    expect((await action(host, "leave")).body).toEqual({ left: true });
+    const transferred = await roomSnapshot(second);
+    expect(transferred.body.participants).toEqual([
+      expect.objectContaining({
+        participantId: second.participantId,
+        isHost: true,
+        connected: false,
+      }),
+    ]);
+    const reconnected = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/ws?token=${encodeURIComponent(second.token)}`,
+      { headers: { Upgrade: "websocket" } },
+    );
+    expect(reconnected.status).toBe(101);
+    reconnected.webSocket?.accept();
+    expect((await action(second, "start", { gameId: "ACT" })).response.status).toBe(200);
+    reconnected.webSocket?.close(1000, "test complete");
+  });
+
   it("cancels host transfer when the same session reconnects during grace", async () => {
     const host = await create("복귀방장");
     const second = await join(host.roomCode, "복귀둘째");
