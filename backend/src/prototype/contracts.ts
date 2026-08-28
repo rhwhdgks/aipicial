@@ -2,6 +2,7 @@ import type { RhythmFruit } from "./rhythm-engine";
 
 export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL" | "COOK" | "RHY";
 export type PrototypeBalanceSide = "A" | "B";
+export const PROTOTYPE_MAX_PLAYERS = 12 as const;
 export const PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES = 50;
 export type PrototypeGameState =
   | "LOBBY"

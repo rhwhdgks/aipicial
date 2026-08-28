@@ -19,14 +19,14 @@ struct LobbyView: View {
                             .font(.largeTitle.bold())
                     }
                     Spacer()
-                    Text("\(activeParticipants.count) / 8")
+                    Text("\(activeParticipants.count) / 12")
                         .font(.subheadline.bold().monospacedDigit())
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .background(.white.opacity(0.10), in: Capsule())
                 }
 
-                ProgressView(value: Double(activeParticipants.count), total: 8)
+                ProgressView(value: Double(activeParticipants.count), total: 12)
                     .tint(.pink)
 
                 Text(

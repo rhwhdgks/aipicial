@@ -41,7 +41,10 @@ import {
   type PrototypeJudgeScore,
   type PrototypeCookJudgeStyle,
 } from "../prototype/gemini-judge";
-import { PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES } from "../prototype/contracts";
+import {
+  PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES,
+  PROTOTYPE_MAX_PLAYERS,
+} from "../prototype/contracts";
 import type {
   PrototypeActionResult,
   PrototypeBalanceSide,
@@ -62,8 +65,8 @@ import {
 } from "../prototype/rhythm-engine";
 import {
   PROTOTYPE_RESULT_REVEAL_DELAY_MS,
-  PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS,
   projectPrototypeResultsForReveal,
+  prototypeResultRevealStepMs,
   prototypeRoundUsesSequentialReveal,
 } from "../prototype/result-reveal";
 import {
@@ -537,7 +540,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (stagedCount === undefined) {
         throw new Error("ROOM_STAGE_COUNT_UNAVAILABLE");
       }
-      if (stagedCount >= 8) {
+      if (stagedCount >= PROTOTYPE_MAX_PLAYERS) {
         return { status: "ROOM_FULL" };
       }
 
@@ -4272,8 +4275,14 @@ export class RoomDurableObject extends DurableObject<Env> {
         const judgedAtMs = Date.now();
         // Do not load photos during the countdown or participant-by-participant
         // score reveal. The private photo window starts after that sequence ends.
+        const revealStepMs = prototypeResultRevealStepMs({
+          gameId: "ACT",
+          revealAtMs: judgedAtMs + PROTOTYPE_RESULT_REVEAL_DELAY_MS,
+          photoRevealDeadlineMs: null,
+          totalCount: safeScores.length,
+        });
         const revealDeadlineMs = judgedAtMs + PROTOTYPE_RESULT_REVEAL_DELAY_MS +
-          PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS * safeScores.length +
+          revealStepMs * safeScores.length +
           PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS;
         this.ctx.storage.sql.exec(
           `UPDATE prototype_game

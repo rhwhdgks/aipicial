@@ -3,13 +3,14 @@ import type {
   PrototypeActGeminiAttemptTimingMetricInput,
   PrototypeActGeminiHttpStatusClass,
 } from "./metrics";
+import { PROTOTYPE_MAX_PLAYERS } from "./contracts";
 
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
 // The production ACT path sends the complete round in one request (up to the
-// eight-player room limit). Keep the two-photo limit below for the legacy
+// twelve-player room limit). Keep the two-photo limit below for the legacy
 // chunk helper and its focused failure-isolation tests.
-export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = 8 as const;
+export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = PROTOTYPE_MAX_PLAYERS;
 export const PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST = 2 as const;
 export const PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS = 4 as const;
 // ACT has no deterministic scoring path, so a failed provider call voids the
@@ -790,7 +791,11 @@ export async function judgeSalWithGemini(input: {
   readonly timeoutMs?: number;
   readonly fetcher?: typeof fetch;
 }): Promise<readonly PrototypeJudgeScore[]> {
-  if (input.apiKey.length < 12 || input.candidates.length < 1 || input.candidates.length > 8) {
+  if (
+    input.apiKey.length < 12 ||
+    input.candidates.length < 1 ||
+    input.candidates.length > PROTOTYPE_MAX_PLAYERS
+  ) {
     throw new PrototypeGeminiError("GEMINI_CONFIG_INVALID");
   }
   const candidateIds = input.candidates.map((candidate) => candidate.participantId);
@@ -2128,7 +2133,7 @@ async function judgeBalanceWithGeminiOnce(
   if (
     input.apiKey.length < 12 ||
     input.candidates.length < 1 ||
-    input.candidates.length > 8
+    input.candidates.length > PROTOTYPE_MAX_PLAYERS
   ) {
     throw new PrototypeGeminiError("GEMINI_BAL_CONFIG_INVALID");
   }
@@ -2412,7 +2417,7 @@ export async function judgeBalanceRebuttalsWithGemini(input: {
   if (
     input.apiKey.length < 12 ||
     input.candidates.length < 1 ||
-    input.candidates.length > 8 ||
+    input.candidates.length > PROTOTYPE_MAX_PLAYERS ||
     input.opposingArgument.length < 1 ||
     input.opposingArgument.length > 240
   ) {
@@ -2618,7 +2623,8 @@ async function judgeCookWithGeminiOnce(
   if (
     input.apiKey.length < 12 || input.foodName.length < 1 || input.foodName.length > 80 ||
     /[\u0000-\u001f\u007f\r\n]/u.test(input.foodName) ||
-    input.candidates.length < 1 || input.candidates.length > 8
+    input.candidates.length < 1 ||
+    input.candidates.length > PROTOTYPE_MAX_PLAYERS
   ) {
     throw new PrototypeGeminiError("GEMINI_COOK_CONFIG_INVALID");
   }

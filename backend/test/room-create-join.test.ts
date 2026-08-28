@@ -285,12 +285,12 @@ describe("RoomDurableObject room creation and staged JOIN", () => {
     expect(snapshot.participants).toHaveLength(0);
   });
 
-  it("counts all access-valid staged participants toward the eight-seat cap", async () => {
+  it("counts all access-valid staged participants toward the twelve-seat cap", async () => {
     const room = uniqueRoom();
     const init = initializeCommand("capacity");
     await room.initializeRoom(init);
 
-    for (let index = 1; index <= 8; index += 1) {
+    for (let index = 1; index <= 12; index += 1) {
       await expect(
         room.stageJoin(
           await joinCommand({
@@ -302,13 +302,13 @@ describe("RoomDurableObject room creation and staged JOIN", () => {
     }
     await expect(
       room.stageJoin(
-        await joinCommand({ suffix: "capacity-9", roomId: init.roomId }),
+        await joinCommand({ suffix: "capacity-13", roomId: init.roomId }),
       ),
     ).resolves.toEqual({ status: "ROOM_FULL" });
 
     const snapshot = await room.getDebugSnapshot();
-    expect(snapshot.participants).toHaveLength(8);
-    expect(snapshot.room).toMatchObject({ roomVersion: 9, serverSeq: 9 });
+    expect(snapshot.participants).toHaveLength(12);
+    expect(snapshot.room).toMatchObject({ roomVersion: 13, serverSeq: 13 });
   });
 
   it("keeps initialization idempotent and rejects conflicting identity", async () => {
