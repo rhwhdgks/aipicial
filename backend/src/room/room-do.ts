@@ -8413,7 +8413,9 @@ export class RoomDurableObject extends DurableObject<Env> {
             .exec<{ participant_id: string }>(
               `SELECT participant_id FROM participants
                 WHERE visibility_state = 'VISIBLE' AND membership = 'ACTIVE'
-                  AND presence = 'CONNECTED' AND participant_id != ?
+                  AND presence = 'CONNECTED'
+                  AND prototype_socket_generation > 0
+                  AND participant_id != ?
                 ORDER BY join_order ASC LIMIT 1`,
               event.scope_id,
             )

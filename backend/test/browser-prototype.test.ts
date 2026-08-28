@@ -4124,6 +4124,12 @@ describe("browser multiplayer prototype", () => {
     const second = await join(host.roomCode, "연결둘째");
     await join(host.roomCode, "연결셋째");
     const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const secondSocket = await exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/ws?token=${encodeURIComponent(second.token)}`,
+      { headers: { Upgrade: "websocket" } },
+    );
+    expect(secondSocket.status).toBe(101);
+    secondSocket.webSocket?.accept();
 
     await runInDurableObject(room, async (instance, state) => {
       const socket = {
@@ -4182,10 +4188,12 @@ describe("browser multiplayer prototype", () => {
         expect.objectContaining({ participantId: second.participantId, isHost: true }),
       ]),
     );
+    secondSocket.webSocket?.close(1000, "test complete");
   });
 
-  it("keeps a disconnected host when no connected replacement exists", async () => {
+  it("keeps a disconnected host when replacements only joined over HTTP", async () => {
     const host = await create("단독연결방장");
+    const joinOnly = await join(host.roomCode, "웹소켓없는참가자");
     const room = prototypeRoomHandle(env as Env, host.roomCode);
 
     await runInDurableObject(room, async (instance, state) => {
@@ -4208,13 +4216,20 @@ describe("browser multiplayer prototype", () => {
 
     await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
     const afterGrace = await roomSnapshot(host);
-    expect(afterGrace.body.participants).toEqual([
-      expect.objectContaining({
-        participantId: host.participantId,
-        isHost: true,
-        connected: false,
-      }),
-    ]);
+    expect(afterGrace.body.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          participantId: host.participantId,
+          isHost: true,
+          connected: false,
+        }),
+        expect.objectContaining({
+          participantId: joinOnly.participantId,
+          isHost: false,
+          connected: true,
+        }),
+      ]),
+    );
 
     const late = await join(host.roomCode, "늦게온참가자");
     expect(late.snapshot.participants).toEqual(
