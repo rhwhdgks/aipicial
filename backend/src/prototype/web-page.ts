@@ -91,7 +91,8 @@ export function prototypePage(): string {
     .entry-divider:before,.entry-divider:after{content:"";flex:1;height:var(--rule-hair);background:var(--color-rule)}
     .join-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-xs);align-items:stretch}
     .join-row .button{width:auto;margin:0}
-    .consent-box{display:grid;gap:var(--space-xs);margin-top:var(--space-lg);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)}
+    .consent-box{display:grid;gap:var(--space-xs);margin-top:var(--space-md);padding:var(--space-sm) 0;border-top:var(--rule-hair) solid var(--color-rule);border-bottom:var(--rule-hair) solid var(--color-rule)}
+    .entry-consent{display:grid;grid-template-columns:1.25rem minmax(0,1fr);align-items:start;gap:var(--space-xs);color:var(--color-ink-2);font-size:var(--text-xs);font-weight:750;line-height:1.5;cursor:pointer}.entry-consent input{width:1.125rem;min-height:1.125rem;margin:.1rem 0 0;padding:0;accent-color:var(--color-accent)}
     .consent-box a{color:var(--color-ink-2);text-decoration:underline;text-underline-offset:3px}.consent-details{border-top:var(--rule-hair) solid var(--color-rule)}.consent-details summary{min-height:44px;color:var(--color-muted);font-size:var(--text-xs);font-weight:800;line-height:44px;cursor:pointer}.consent-details p{margin:0 0 var(--space-sm);color:var(--color-muted);font-size:var(--text-xs);line-height:1.55}
     .button{display:inline-flex;justify-content:center;align-items:center;gap:var(--space-xs);width:100%;min-height:50px;margin-top:var(--space-sm);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-accent);border-radius:var(--radius-input);background:var(--color-accent);color:var(--color-accent-ink);font-weight:850;line-height:1;white-space:nowrap;transition:background var(--dur-micro) var(--ease-out),border-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
     .button:active:not(:disabled){transform:translateY(1px)}
@@ -237,6 +238,10 @@ export function prototypePage(): string {
           <h2 class="entry-title">어떻게 시작할까요?</h2>
           <label class="field-label" for="name">닉네임</label>
           <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
+          <div class="consent-box">
+            <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox"><span>만 19세 이상이며, 게임 입력의 Gemini 판정에 동의해요.</span></label>
+            <details class="consent-details"><summary>전송·보관 안내</summary><p>닉네임·답변·AI 연기대결 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
+          </div>
           <p class="entry-choice-copy"><strong>내가 방을 열어요</strong><span>방을 만든 뒤 친구에게 코드를 공유해요.</span></p>
           <button id="create" class="button">내 방 만들기</button>
           <div class="entry-divider">초대받았다면</div>
@@ -244,9 +249,6 @@ export function prototypePage(): string {
           <div class="join-row">
             <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" placeholder="AB12" autocomplete="off" aria-label="초대 코드">
             <button id="join" class="button violet">코드로 입장</button>
-          </div>
-          <div class="consent-box">
-            <details class="consent-details"><summary>플레이테스트·데이터 안내</summary><p>비공개 개발 플레이테스트입니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
           </div>
         </div>
       </div>
@@ -342,6 +344,9 @@ export function prototypePage(): string {
     function identity(){
       var name=el('name').value.trim();
       if(!name){toast('닉네임을 먼저 입력해주세요.');el('name').focus();return null}
+      var consent=el('baseConsent');
+      if(!consent.checked){toast('성인 확인과 Gemini 전송 동의가 필요해요.');consent.focus();return null}
+      sessionStorage.setItem('aipicial-base-consent','accepted');
       sessionStorage.setItem('aipicial-name',name);
       return {displayName:name,installId:installId,ageConfirmed:true,aiConsentAccepted:true};
     }
@@ -370,6 +375,10 @@ export function prototypePage(): string {
     }
     async function createNextRoom(button){
       var player=me();if(!player||app.busy)return;
+      if(sessionStorage.getItem('aipicial-base-consent')!=='accepted'){
+        var accepted=window.confirm('만 19세 이상이며, 게임 입력이 판정을 위해 Google Gemini로 전송되는 데 동의할까요?');
+        if(!accepted)return;sessionStorage.setItem('aipicial-base-consent','accepted');
+      }
       app.busy=true;if(button){button.disabled=true;button.textContent='새 방 만드는 중…'}
       try{
         var previousCode=app.code;

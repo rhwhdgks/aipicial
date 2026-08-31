@@ -205,11 +205,14 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("6자리");
     expect(html).toContain("localStorage.getItem('aipicial-install')");
     expect(html).toContain("sessionStorage.getItem('aipicial-install')");
-    expect(html).not.toContain("만 19세 이상입니다.");
-    expect(html).not.toContain("닉네임·게임 답변의 Gemini 전송에 동의합니다.");
+    expect(html).toContain("만 19세 이상이며, 게임 입력의 Gemini 판정에 동의해요.");
+    expect(html).toContain('id="baseConsent" type="checkbox"');
     expect(html).not.toContain('id="ageConsent"');
     expect(html).not.toContain('id="aiConsent"');
-    expect(html).toContain("플레이테스트·데이터 안내");
+    expect(html).toContain("전송·보관 안내");
+    expect(html).toContain("if(!consent.checked){toast('성인 확인과 Gemini 전송 동의가 필요해요.')");
+    expect(html).toContain("sessionStorage.setItem('aipicial-base-consent','accepted')");
+    expect(html).toContain("동의 철회는 이미 전송된 처리에 소급되지 않습니다.");
     expect(html).toContain("ageConfirmed:true");
     expect(html).toContain("aiConsentAccepted:true");
   });

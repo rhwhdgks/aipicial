@@ -80,7 +80,7 @@ const photoParityChecks = [
   [!actingView.includes("전·후면 전환") && !cameraController.includes("func flip"), "IOS_ACT_REAR_CAMERA_CONTROL_PRESENT"],
   [cameraController.includes("position: .front"), "IOS_ACT_FRONT_CAMERA_NOT_PINNED"],
   [!infoPlist.includes("NSPhotoLibraryUsageDescription"), "IOS_PHOTO_LIBRARY_PERMISSION_PRESENT"],
-  [browser.includes("facingMode:{exact:'user'}"), "BROWSER_ACT_FRONT_CAMERA_NOT_PINNED"],
+  [browser.includes("facingMode:{ideal:'user'}"), "BROWSER_ACT_FRONT_CAMERA_NOT_PREFERRED"],
   [!browser.includes('type="file"') && !browser.includes("switchCamera"), "BROWSER_ACT_ALTERNATE_PHOTO_SOURCE_PRESENT"],
   [actingView.includes("모든 사진이 도착해 자동 판정을 시작해요."), "IOS_ACT_AUTO_JUDGE_COPY_MISSING"],
   [!actingView.includes("store.judge()"), "IOS_ACT_MANUAL_JUDGE_CONTROL_PRESENT"],
