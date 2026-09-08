@@ -291,7 +291,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("s.roundNumber+'라운드 · BAL</span>");
     expect(html).toContain("(isLiarGame?'직업 라이어':'ACT')+'</span>");
     expect(html).toContain("오늘의 판정");
-    expect(html).toContain("개발판 · 작명대회 추가");
+    expect(html).toContain("개발판 · 5가지 게임");
+    expect(html).toContain("<strong>이름 짓기</strong>");
+    expect(html).toContain("<strong>그림 제목 짓기</strong>");
+    expect(html).not.toContain("작명대회 ·");
     expect(html).toContain('class="winner-index"');
     expect(html).toContain("AI 판정");
     expect(html).toContain('class="judge-orb" aria-hidden="true"');
@@ -417,7 +420,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("한 명씩 재료 판정 공개");
     expect(html).toContain("금지 재료 탈락 · 0점");
     expect(html).toContain("재료를 판정하고 이유를 만들고 있어요");
-    expect(html).toContain("app.snapshot.gameId==='COOK'?20000:30000");
+    expect(html).toContain("(app.snapshot.gameId==='COOK'||isNamingGame(app.snapshot))?20000:30000");
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).toContain("둘 중 더 나은 쪽을 골라라");
     expect(html).not.toContain("둘 중 하나를 골라라");

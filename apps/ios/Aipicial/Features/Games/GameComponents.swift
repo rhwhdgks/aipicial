@@ -109,8 +109,11 @@ struct JudgingView: View {
     }
 
     private var judgingTitle: String {
-        if snapshot.gameId?.isNaming == true {
-            return "엉뚱한 한 방을 비교하고 있어요"
+        if snapshot.gameId == .naming {
+            return "엉뚱한 이름을 비교하고 있어요"
+        }
+        if snapshot.gameId == .picture {
+            return "엉뚱한 그림 제목을 비교하고 있어요"
         }
         if snapshot.gameId == .acting {
             return "사진 속 연기를 채점하고 있어요"
@@ -125,8 +128,11 @@ struct JudgingView: View {
     }
 
     private var judgingDescription: String {
-        if snapshot.gameId?.isNaming == true {
-            return "반전과 말맛을 판정해요. 15초 안에 AI 판정을 마치지 못하면 점수 없이 끝나요."
+        if snapshot.gameId == .naming {
+            return "성과 이름을 합쳐 읽을 때의 반전과 말맛을 판정해요. 15초 안에 AI 판정을 마치지 못하면 점수 없이 끝나요."
+        }
+        if snapshot.gameId == .picture {
+            return "그림을 예상 밖으로 해석한 제목을 판정해요. 15초 안에 AI 판정을 마치지 못하면 점수 없이 끝나요."
         }
         if snapshot.gameId == .balance {
             return "판정 뒤 A/B 선택과 모든 의견의 개인 점수를 공개해요."

@@ -24,8 +24,8 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
         case .rhythm: "딸기당근수박참외메론"
         case .sal: "이걸 살리네"
         case .liar: "직업 라이어"
-        case .naming: "작명대회 · 이름 짓기"
-        case .picture: "작명대회 · 그림 제목"
+        case .naming: "이름 짓기"
+        case .picture: "그림 제목 짓기"
         }
     }
 }

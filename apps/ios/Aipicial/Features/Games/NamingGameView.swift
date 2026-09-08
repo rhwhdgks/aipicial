@@ -9,19 +9,23 @@ struct NamingGameView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
-                    Text("ROUND \(snapshot.roundNumber) · \(snapshot.gameId?.title ?? "작명대회")")
+                    Text("ROUND \(snapshot.roundNumber) · \(snapshot.gameId?.title ?? "이름 짓기")")
                         .font(.caption.bold())
                     Spacer()
                     DeadlineBadge(deadlineMs: snapshot.deadlineMs, serverClockOffsetMs: store.serverClockOffsetMs)
                 }
                 NamingPromptView(store: store, snapshot: snapshot)
-                Text("20초 안에 엉뚱한 한 방! 설명 없이 이름이나 제목만 적어요.")
+                Text(snapshot.gameId == .picture
+                     ? "20초 안에 공통 그림에 엉뚱한 제목을 붙여요. 설명 없이 제목만 적어요."
+                     : "20초 안에 주어진 성에 엉뚱한 이름을 붙여요. 성을 빼고 이름만 적어요.")
                     .foregroundStyle(.secondary)
                 if snapshot.meRoundEligible != true {
                     ContentUnavailableView("다음 판부터 참가해요", systemImage: "eye")
                 } else if snapshot.me?.submitted == true {
                     Label("제출을 잠갔어요", systemImage: "checkmark.circle.fill")
-                    Text("다른 사람의 답은 결과에서 공개해요.")
+                    Text(snapshot.gameId == .picture
+                         ? "다른 사람의 제목은 결과에서 공개해요."
+                         : "다른 사람의 이름은 결과에서 공개해요.")
                         .foregroundStyle(.secondary)
                 } else {
                     TextField(snapshot.gameId == .picture ? "엉뚱한 제목 한 줄" : "성을 붙여 읽을 이름", text: $answer)
@@ -42,7 +46,7 @@ struct NamingGameView: View {
                 SubmissionProgress(
                     participants: snapshot.participants.filter { !$0.left },
                     requiredCount: snapshot.requiredSubmissionCount,
-                    label: "작명 제출"
+                    label: snapshot.gameId == .picture ? "제목 제출" : "이름 제출"
                 )
                 Text("전원 제출하면 바로 판정하고, 미제출이 있으면 20초 종료 후 진행해요.")
                     .font(.caption)
@@ -78,7 +82,7 @@ struct NamingPromptView: View {
                         switch phase {
                         case .success(let image):
                             image.resizable().scaledToFit()
-                                .accessibilityLabel("모두에게 같은 작명대회 그림")
+                                .accessibilityLabel("그림 제목 짓기의 공통 그림")
                         case .failure:
                             imageUnavailable
                         default:
@@ -92,7 +96,7 @@ struct NamingPromptView: View {
                     imageUnavailable
                 }
             }
-            Text(snapshot.prompt ?? "작명대회")
+            Text(snapshot.prompt ?? snapshot.gameId?.title ?? "이름 짓기")
                 .font(.title2.bold())
         }
     }

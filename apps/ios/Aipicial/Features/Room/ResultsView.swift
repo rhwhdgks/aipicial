@@ -229,7 +229,9 @@ struct ResultsView: View {
                 NamingPromptView(store: store, snapshot: snapshot)
             }
             if let revealAt = snapshot.resultRevealAtMs, effectiveRevealNowMs < revealAt {
-                Text("AI피셜 결과 공개")
+                Text(snapshot.gameId?.isNaming == true
+                     ? "\(snapshot.gameId?.title ?? "") 결과 공개"
+                     : "AI피셜 결과 공개")
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
                 Text("\(max(1, Int(ceil(Double(revealAt - effectiveRevealNowMs) / 1_000))))")
@@ -239,7 +241,10 @@ struct ResultsView: View {
                 Text("모두 같은 순간에 결과를 봅니다.")
                     .foregroundStyle(.secondary)
             } else if let row = currentRevealRow {
-                Text(snapshot.gameId == .cook ? "한 명씩 재료 판정 공개" : "낮은 점수부터 한 명씩 공개")
+                Text(snapshot.gameId == .picture ? "한 명씩 그림 제목 공개"
+                     : snapshot.gameId == .naming ? "한 명씩 이름 공개"
+                     : snapshot.gameId == .cook ? "한 명씩 재료 판정 공개"
+                     : "낮은 점수부터 한 명씩 공개")
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
                 Text(row.displayName)
@@ -357,6 +362,8 @@ struct ResultsView: View {
                 Text(actVoidDescription)
                 .foregroundStyle(.secondary)
             }
+        } else if snapshot.gameId?.isNaming == true {
+            Text("\(snapshot.gameId?.title ?? "") 결과").font(.largeTitle.bold())
         } else {
             Text("이번 판 결과").font(.largeTitle.bold())
         }
@@ -392,7 +399,8 @@ struct ResultsView: View {
                 Text("AI 판정을 마치지 못해 이번 판은 점수 없이 끝났어요.")
                     .foregroundStyle(.secondary)
             } else if snapshot.results.isEmpty {
-                Text("공개할 작명이 없어요.").foregroundStyle(.secondary)
+                Text(snapshot.gameId == .picture ? "공개할 제목이 없어요." : "공개할 이름이 없어요.")
+                    .foregroundStyle(.secondary)
             }
             ForEach(snapshot.results) { result in
                 VStack(alignment: .leading, spacing: 10) {

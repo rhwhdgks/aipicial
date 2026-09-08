@@ -7,6 +7,12 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertEqual(GameID.activeCases, [.acting, .balance, .cook, .naming, .picture])
     }
 
+    func testNamingAndPictureHaveIndependentGameTitles() {
+        XCTAssertEqual(GameID.naming.title, "이름 짓기")
+        XCTAssertEqual(GameID.picture.title, "그림 제목 짓기")
+        XCTAssertNotEqual(GameID.naming.rawValue, GameID.picture.rawValue)
+    }
+
     func testDecodesNamingAndPictureRoundsAndResults() throws {
         for game in [GameID.naming, .picture] {
             let results = """
