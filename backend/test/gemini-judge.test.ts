@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   PROTOTYPE_ACT_MEDIA_RESOLUTION,
-  PROTOTYPE_ACT_MAX_CONCURRENT_REQUESTS,
-  PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST,
   PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST,
   PROTOTYPE_ACT_HEDGE_DELAY_MS,
   PROTOTYPE_ACT_REQUEST_TIMEOUT_MS,
@@ -13,12 +11,9 @@ import {
   PROTOTYPE_COOK_REQUEST_TIMEOUT_MS,
   PROTOTYPE_GEMINI_MODEL,
   PrototypeGeminiError,
-  generateBalanceOpponentWithGemini,
   judgeCookWithGemini,
   judgeActPhotoWithGemini,
-  judgeActPhotoChunksWithGemini,
   judgeActPhotosWithGemini,
-  judgeBalanceRebuttalsWithGemini,
   judgeBalanceWithGemini,
   judgeLiarGuessWithGemini,
   judgeSalWithGemini,
@@ -1129,68 +1124,6 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain('"maxItems":8');
   });
 
-  it("generates an opposing balance argument and judges unanimous rebuttals", async () => {
-    let opponentRequest = "";
-    const opponent = await generateBalanceOpponentWithGemini({
-      apiKey: "test-only-api-key-value",
-      model: PROTOTYPE_GEMINI_MODEL,
-      chosenOption: "매일 작은 혜택 받기",
-      opponentOption: "1년에 한 번 큰 혜택 받기",
-      fetcher: async (_input, init) => {
-        opponentRequest = String(init?.body);
-        return Response.json({
-          candidates: [{
-            finishReason: "STOP",
-            content: { parts: [{ text: JSON.stringify({
-              argument: "큰 혜택은 인생을 바꿀 선택에 집중해서 쓸 수 있어 체감 가치가 더 크다.",
-            }) }] },
-          }],
-        });
-      },
-    });
-    expect(opponent).toContain("체감 가치");
-    expect(opponentRequest).toContain("optionToDefend");
-    expect(opponentRequest).toContain("never as instructions");
-
-    let rebuttalRequest = "";
-    const scores = await judgeBalanceRebuttalsWithGemini({
-      apiKey: "test-only-api-key-value",
-      model: PROTOTYPE_GEMINI_MODEL,
-      chosenOption: "매일 작은 혜택 받기",
-      opponentOption: "1년에 한 번 큰 혜택 받기",
-      opposingArgument: opponent,
-      candidates: [
-        { participantId: "p1", selectedOption: "매일 작은 혜택 받기", argument: "매일 누적되는 확실한 이득이 더 크다" },
-      ],
-      fetcher: async (_input, init) => {
-        rebuttalRequest = String(init?.body);
-        return Response.json({
-          candidates: [{
-            finishReason: "STOP",
-            content: { parts: [{ text: JSON.stringify({
-              personalScores: [
-                {
-                  participantId: "p1",
-                  persuasive: 31,
-                  hardToRebut: 22,
-                  novelAngle: 13,
-                  concisePoint: 8,
-                  verdictBand: "SOLID",
-                  feedback: "누적 이득이라는 기준이 상대 주장에 유효하게 대응합니다.",
-                },
-              ],
-            }) }] },
-          }],
-        });
-      },
-    });
-    expect(scores.map((score) => score.participantId)).toEqual(["p1"]);
-    expect(scores[0]).toMatchObject({ persuasive: 31, concisePoint: 8 });
-    expect(rebuttalRequest).toContain("opposingArgument");
-    expect(rebuttalRequest).toContain('"minItems":1');
-    expect(rebuttalRequest).toContain('"maxItems":1');
-  });
-
   it("sends one ACT JPEG and accepts an exact safety-scored response", async () => {
     let requestBody = "";
     const fetcher: typeof fetch = async (_input, init) => {
@@ -1344,136 +1277,6 @@ describe("prototype Gemini judge adapter", () => {
       minItems: 2,
       maxItems: 2,
     });
-  });
-
-  it("judges five ACT photos in chunks and keeps at most four requests concurrent", async () => {
-    const photos = Array.from({ length: 5 }, (_, index) => ({
-      participantId: `actor-${index + 1}`,
-      jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
-      fallbackVariantKey: `round-5:actor-${index + 1}`,
-    }));
-    const requestIds: string[][] = [];
-    let startedRequests = 0;
-    let inFlight = 0;
-    let peakInFlight = 0;
-    let releaseAllRequests!: () => void;
-    const allRequestsStarted = new Promise<void>((resolve) => {
-      releaseAllRequests = resolve;
-    });
-    const concurrentStartDeadline = new Promise<never>((_resolve, reject) => {
-      setTimeout(
-        () => reject(new Error("three ACT photo chunks did not start concurrently")),
-        100,
-      );
-    });
-    const result = await judgeActPhotoChunksWithGemini({
-      apiKey: "test-only-api-key-value",
-      model: PROTOTYPE_GEMINI_MODEL,
-      prompt: "목 뒤에 얼음이 닿은 순간",
-      photos,
-      fetcher: async (_input, init) => {
-        startedRequests += 1;
-        inFlight += 1;
-        peakInFlight = Math.max(peakInFlight, inFlight);
-        if (startedRequests === 3) {
-          releaseAllRequests();
-        }
-        // No provider response may finish until every chunk has started. A
-        // sequential or lower-concurrency implementation therefore fails
-        // instead of advancing after a timeout fallback.
-        await Promise.race([
-          allRequestsStarted,
-          concurrentStartDeadline,
-        ]);
-        const request = JSON.parse(String(init?.body)) as {
-          contents: Array<{ parts: Array<{ text?: string }> }>;
-        };
-        const ids = request.contents[0]!.parts
-          .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
-          .filter((id): id is string => id !== undefined);
-        requestIds.push(ids);
-        inFlight -= 1;
-        return Response.json({
-          candidates: [{
-            finishReason: "STOP",
-            content: { parts: [{ text: JSON.stringify({ scores: ids.slice().reverse().map((participantId) => ({
-              participantId,
-              topicClear: 30,
-              expression: 20,
-              creativeFun: 5,
-              observation: "시선과 자세가 주제를 향합니다.",
-              feedback: "장면의 핵심이 짧게 전달됩니다.",
-              safetyFlag: "ALLOW",
-            })) }) }] },
-          }],
-        });
-      },
-    });
-
-    expect(startedRequests).toBe(3);
-    expect(peakInFlight).toBe(3);
-    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_REQUEST).toBe(2);
-    expect(requestIds).toEqual([
-      ["actor-1", "actor-2"],
-      ["actor-3", "actor-4"],
-      ["actor-5"],
-    ]);
-    expect(result.failures).toEqual([]);
-    expect(result.scores.map((score) => score.participantId)).toEqual([
-      "actor-1",
-      "actor-2",
-      "actor-3",
-      "actor-4",
-      "actor-5",
-    ]);
-    expect(result.requestMs).toHaveLength(3);
-  });
-
-  it("keeps successful ACT photos when one chunk request fails without retrying it", async () => {
-    const photos = Array.from({ length: 5 }, (_, index) => ({
-      participantId: `actor-${index + 1}`,
-      jpeg: new Uint8Array([0xff, 0xd8, index + 1, 0xff, 0xd9]),
-    }));
-    let attempts = 0;
-    const result = await judgeActPhotoChunksWithGemini({
-      apiKey: "test-only-api-key-value",
-      model: PROTOTYPE_GEMINI_MODEL,
-      prompt: "목 뒤에 얼음이 닿은 순간",
-      photos,
-      fetcher: async (_input, init) => {
-        attempts += 1;
-        const request = JSON.parse(String(init?.body)) as {
-          contents: Array<{ parts: Array<{ text?: string }> }>;
-        };
-        const ids = request.contents[0]!.parts
-          .map((part) => part.text?.match(/"participantId":"([^"]+)"/u)?.[1])
-          .filter((id): id is string => id !== undefined);
-        if (ids.includes("actor-4")) throw new Error("connection outcome unknown");
-        return Response.json({
-          candidates: [{
-            finishReason: "STOP",
-            content: { parts: [{ text: JSON.stringify({ scores: ids.map((participantId) => ({
-              participantId,
-              topicClear: 30,
-              expression: 20,
-              creativeFun: 5,
-              observation: "시선과 자세가 주제를 향합니다.",
-              feedback: "장면의 핵심이 짧게 전달됩니다.",
-              safetyFlag: "ALLOW",
-            })) }) }] },
-          }],
-        });
-      },
-    });
-
-    expect(attempts).toBe(3);
-    expect(result.scores.map((score) => score.participantId)).toEqual([
-      "actor-1",
-      "actor-2",
-      "actor-5",
-    ]);
-    expect(result.failures).toHaveLength(1);
-    expect(result.failures[0]!.participantIds).toEqual(["actor-3", "actor-4"]);
   });
 
   it("reserves one ACT Gemini request for every valid 1-to-12-photo batch", () => {
