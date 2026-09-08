@@ -16,7 +16,7 @@ describe("prepared picture deck", () => {
     expect(new Set(PROTOTYPE_PIC_CANDIDATES.map((card) => card.sceneDescription)).size).toBe(40);
     for (const card of PROTOTYPE_PIC_CANDIDATES) {
       expect(card.version).toBeGreaterThanOrEqual(1);
-      expect(card.imageUrl).toBe(`/dev/assets/naming/${card.id}.png`);
+      expect(card.imageUrl).toBe(`/dev/assets/naming/${card.id}.webp`);
       expect(card.prompt.trim().length).toBeGreaterThan(0);
       expect(card.sceneDescription?.trim().length).toBeGreaterThan(20);
     }
@@ -29,22 +29,24 @@ describe("prepared picture deck", () => {
     for (const reason of Object.values(PROTOTYPE_PIC_EXCLUSIONS)) expect(reason.trim().length).toBeGreaterThan(0);
   });
 
-  it.each(activeIds)("serves %s as a real PNG through GET and a bodyless HEAD, development only", async (id) => {
-    const url = `https://prototype.test/dev/assets/naming/${id}.png`;
+  it.each(activeIds)("serves %s as a real WebP through GET and a bodyless HEAD, development only", async (id) => {
+    const url = `https://prototype.test/dev/assets/naming/${id}.webp`;
     const response = await exports.default.fetch(url);
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toContain("image/png");
+    expect(response.headers.get("Content-Type")).toContain("image/webp");
     const bytes = new Uint8Array(await response.arrayBuffer());
     expect(bytes.byteLength).toBeGreaterThan(100);
-    expect(Array.from(bytes.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    // RIFF container magic, then the WEBP form type at byte 8.
+    expect(Array.from(bytes.slice(0, 4))).toEqual([0x52, 0x49, 0x46, 0x46]);
+    expect(Array.from(bytes.slice(8, 12))).toEqual([0x57, 0x45, 0x42, 0x50]);
     const head = await exports.default.fetch(url, { method: "HEAD" });
     expect(head.status).toBe(200);
-    expect(head.headers.get("Content-Type")).toContain("image/png");
+    expect(head.headers.get("Content-Type")).toContain("image/webp");
     expect((await head.arrayBuffer()).byteLength).toBe(0);
     expect(await handlePrototypeRequest(new Request(url), { ...env, ENVIRONMENT_MODE: "disabled" } as Env)).toBeNull();
   });
 
-  it.each([...excludedIds.map((id) => `${id}.png`), "PIC00.png", "PIC41.png", "PIC99.png", "PIC1.png", "PIC040.png", "PIC01.jpg", "unknown.png"])(
+  it.each([...excludedIds.map((id) => `${id}.webp`), "PIC00.webp", "PIC41.webp", "PIC99.webp", "PIC1.webp", "PIC040.webp", "PIC01.jpg", "unknown.webp"])(
     "does not serve an excluded, unknown or out-of-range asset %s", async (filename) => {
       const url = `https://prototype.test/dev/assets/naming/${filename}`;
       for (const method of ["GET", "HEAD"]) {

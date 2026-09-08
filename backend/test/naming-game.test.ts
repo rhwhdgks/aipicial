@@ -50,11 +50,11 @@ describe("absurd naming contest", () => {
     });
   });
 
-  it("serves a nonempty PNG through the development asset route and gates it in production", async () => {
-    const request = new Request("https://prototype.test/dev/assets/naming/PIC01.png");
+  it("serves a nonempty WebP through the development asset route and gates it in production", async () => {
+    const request = new Request("https://prototype.test/dev/assets/naming/PIC01.webp");
     const response = await exports.default.fetch(request);
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toContain("image/png");
+    expect(response.headers.get("Content-Type")).toContain("image/webp");
     expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(100);
     expect(await handlePrototypeRequest(request, { ...env, ENVIRONMENT_MODE: "disabled" } as Env)).toBeNull();
   });
@@ -174,7 +174,7 @@ describe("absurd naming contest", () => {
       const started = await action(host, "start", { gameId });
       expect(started).toMatchObject({ gameId, state: "ANSWERING" });
       if (gameId === "NAM") expect(started.prompt).toContain("성까지 포함한 전체 이름");
-      expect(started.pictureUrl).toEqual(gameId === "PIC" ? expect.stringMatching(/PIC(?:0[1-9]|[1-3][0-9]|40)\.png$/u) : null);
+      expect(started.pictureUrl).toEqual(gameId === "PIC" ? expect.stringMatching(/PIC(?:0[1-9]|[1-3][0-9]|40)\.webp$/u) : null);
       const guest = await api(`/${host.roomCode}/join`, identity("손님"));
       expect(guest.snapshot.meRoundEligible).toBe(true);
       expect(guest.snapshot.prompt).toBe(started.prompt);
