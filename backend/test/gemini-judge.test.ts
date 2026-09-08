@@ -415,6 +415,95 @@ describe("prototype Gemini judge adapter", () => {
     expect(cookChecks).toBe(0);
   });
 
+  it.each(["BAL", "COOK"] as const)(
+    "rejects an expired %s absolute deadline before provider fetch",
+    async (gameId) => {
+      const fetcher = vi.fn<typeof fetch>(async () => {
+        throw new Error("expired deadline must not fetch");
+      });
+      const common = {
+        apiKey: "test-only-api-key-value",
+        model: PROTOTYPE_GEMINI_MODEL,
+        deadlineAtMs: Date.now() - 1,
+        fetcher,
+      } as const;
+      const pending = gameId === "BAL"
+        ? judgeBalanceWithGemini({
+            ...common,
+            optionA: "매일 작은 혜택",
+            optionB: "가끔 큰 혜택",
+            candidates: [{
+              participantId: "p1",
+              selectedOption: "A",
+              argument: "매일 쓸 수 있다",
+            }],
+          })
+        : judgeCookWithGemini({
+            ...common,
+            foodName: "김치찌개",
+            candidates: [{
+              participantId: "p1",
+              ingredient: "두부",
+              judgmentStyle: "CONVENTIONAL_NORMAL",
+            }],
+          });
+
+      await expect(pending).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+      expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["BAL", "COOK"] as const)(
+    "clamps both %s attempts to one absolute deadline",
+    async (gameId) => {
+      const deadlineAtMs = Date.now() + 200;
+      const abortedAtMs: number[] = [];
+      const fetcher: typeof fetch = async (_request, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            abortedAtMs.push(Date.now());
+            reject(new Error("absolute deadline reached"));
+          }, { once: true });
+        });
+      const common = {
+        apiKey: "test-only-api-key-value",
+        model: PROTOTYPE_GEMINI_MODEL,
+        deadlineAtMs,
+        timeoutMs: 1_000,
+        hedgeDelayMs: 5,
+        beforeHedge: () => true,
+        fetcher,
+      } as const;
+      const pending = gameId === "BAL"
+        ? judgeBalanceWithGemini({
+            ...common,
+            optionA: "매일 작은 혜택",
+            optionB: "가끔 큰 혜택",
+            candidates: [{
+              participantId: "p1",
+              selectedOption: "A",
+              argument: "매일 쓸 수 있다",
+            }],
+          })
+        : judgeCookWithGemini({
+            ...common,
+            foodName: "김치찌개",
+            candidates: [{
+              participantId: "p1",
+              ingredient: "두부",
+              judgmentStyle: "CONVENTIONAL_NORMAL",
+            }],
+          });
+
+      await expect(pending).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
+      expect(abortedAtMs).toHaveLength(2);
+      for (const abortedAt of abortedAtMs) {
+        expect(abortedAt).toBeGreaterThanOrEqual(deadlineAtMs - 10);
+        expect(abortedAt).toBeLessThan(deadlineAtMs + 150);
+      }
+    },
+  );
+
   it("hedges the same BAL batch and aborts the slow loser", async () => {
     let calls = 0;
     let loserAborted = false;

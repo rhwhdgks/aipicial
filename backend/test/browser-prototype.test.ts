@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
-import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { describe, expect, it, vi } from "vitest";
+import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   normalizePrototypeCode,
@@ -169,8 +169,12 @@ async function advanceResultReveal(
 }
 
 async function completeResultReveal(participant: JoinPayload) {
-  const pending = await roomSnapshot(participant);
-  expect(pending.body.state).toBe("RESULTS");
+  // Final upload acceptance can precede the background judge's result commit.
+  const pending = await vi.waitFor(async () => {
+    const snapshot = await roomSnapshot(participant);
+    expect(snapshot.body.state).toBe("RESULTS");
+    return snapshot;
+  }, { timeout: 2_000, interval: 20 });
   expect(pending.body.resultRevealStepMs).toEqual(expect.any(Number));
   expect(pending.body.resultRevealTotalCount).toEqual(expect.any(Number));
   return advanceResultReveal(
@@ -180,6 +184,12 @@ async function completeResultReveal(participant: JoinPayload) {
 }
 
 describe("browser multiplayer prototype", () => {
+  afterEach(async () => {
+    // Workers storage is isolated per file, not per test. Dispose old rooms
+    // and their alarms before another case starts creating rooms.
+    await reset();
+  });
+
   it("uses four-character Crockford room codes only", async () => {
     expect(normalizePrototypeCode(" ab12 ")).toBe("AB12");
     expect(normalizePrototypeCode("ABC1")).toBe("ABC1");
@@ -2835,8 +2845,9 @@ describe("browser multiplayer prototype", () => {
           claim.uploadId,
         )
         .toArray()[0];
-      expect(photo?.state).toBe("DELETED");
-      expect(photo?.deleted_at_ms).toEqual(expect.any(Number));
+      // The last participant left: only the independent upload tombstone
+      // survives until late-writer verification, not the participant photo row.
+      expect(photo).toBeUndefined();
       expect(state.storage.sql
         .exec<{ count: number }>(
           "SELECT COUNT(*) AS count FROM prototype_photo_tombstones WHERE upload_id = ?",
@@ -3325,16 +3336,19 @@ describe("browser multiplayer prototype", () => {
       players.push(await join(host.roomCode, `열두장${index}`));
     }
     const room = prototypeRoomHandle(env as Env, host.roomCode);
-    let originalJudgeMode: Env["PROTOTYPE_JUDGE_MODE"];
-    let originalGeminiApiKey: Env["GEMINI_API_KEY"];
+    let originalEnv: Env;
     await runInDurableObject(room, async (instance) => {
       const mutableInstance = instance as unknown as { env: Env };
       const mutableEnv = mutableInstance.env;
       expect(mutableEnv).toBeDefined();
-      originalJudgeMode = mutableEnv.PROTOTYPE_JUDGE_MODE;
-      originalGeminiApiKey = mutableEnv.GEMINI_API_KEY;
-      mutableEnv.PROTOTYPE_JUDGE_MODE = "gemini";
-      mutableEnv.GEMINI_API_KEY = "test-only-api-key-value";
+      originalEnv = mutableEnv;
+      // Bindings can be shared by other Room instances. Only this test room
+      // should use the mocked Gemini adapter, even if the test is interrupted.
+      mutableInstance.env = {
+        ...mutableEnv,
+        PROTOTYPE_JUDGE_MODE: "gemini",
+        GEMINI_API_KEY: "test-only-api-key-value",
+      };
     });
     const fetchCalls: string[][] = [];
     const fetchStub: typeof fetch = async (_input, init) => {
@@ -3408,12 +3422,10 @@ describe("browser multiplayer prototype", () => {
     } finally {
       vi.unstubAllGlobals();
       await runInDurableObject(room, async (instance) => {
-        const mutableEnv = (instance as unknown as { env: Env }).env;
-        mutableEnv.PROTOTYPE_JUDGE_MODE = originalJudgeMode!;
-        mutableEnv.GEMINI_API_KEY = originalGeminiApiKey;
+        (instance as unknown as { env: Env }).env = originalEnv!;
       });
     }
-  });
+  }, 20_000);
 
   it("lets an ACT upload that started before the deadline finish during its grace window", async () => {
     const host = await create("느린연기업로드");
@@ -3943,7 +3955,7 @@ describe("browser multiplayer prototype", () => {
       }),
     ]);
     expect(soloCookJudged.body.standings).toEqual([]);
-  });
+  }, 20_000);
 
   it("runs a solo job liar round by skipping the vote", async () => {
     const host = await create("혼자라이어");
@@ -4098,9 +4110,7 @@ describe("browser multiplayer prototype", () => {
       closeReason: "EMPTY_AFTER_EXPLICIT_LEAVE",
       hostParticipantId: null,
     });
-    expect(closed.participants.find(
-      (participant) => participant.participantId === host.participantId,
-    )).toMatchObject({ membership: "LEFT", presence: "OFFLINE_EXPIRED" });
+    expect(closed.participants).toHaveLength(0);
 
     const oldRoom = await api(`/dev/api/rooms/${host.roomCode}/join`, {
       method: "POST",

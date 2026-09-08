@@ -2010,6 +2010,17 @@ async function runPrototypeTextGeminiHedge<T>(input: {
   throw finalFailure;
 }
 
+function prototypeTextAttemptTimeoutMs(input: {
+  readonly timeoutMs?: number;
+  readonly deadlineAtMs?: number;
+}, defaultTimeoutMs: number): number {
+  const configuredTimeoutMs = input.timeoutMs ?? defaultTimeoutMs;
+  if (input.deadlineAtMs === undefined) return configuredTimeoutMs;
+  const remainingMs = input.deadlineAtMs - Date.now();
+  if (remainingMs <= 0) throw new PrototypeGeminiError("GEMINI_TIMEOUT");
+  return Math.min(configuredTimeoutMs, remainingMs);
+}
+
 function parseBalancePersonalResult(
   rawText: string,
   candidates: readonly PrototypeBalanceJudgeCandidate[],
@@ -2123,6 +2134,8 @@ type PrototypeBalanceGeminiInput = {
   readonly optionB: string;
   readonly candidates: readonly PrototypeBalanceJudgeCandidate[];
   readonly timeoutMs?: number;
+  /** Absolute Room lease shared by the first and hedged attempts. */
+  readonly deadlineAtMs?: number;
   readonly fetcher?: typeof fetch;
 };
 
@@ -2178,9 +2191,13 @@ async function judgeBalanceWithGeminiOnce(
     question: { optionA: input.optionA, optionB: input.optionB },
     personalCandidates: input.candidates,
   });
+  const attemptTimeoutMs = prototypeTextAttemptTimeoutMs(
+    input,
+    PROTOTYPE_BAL_REQUEST_TIMEOUT_MS,
+  );
   const timeout = setTimeout(
     () => controller.abort("prototype-gemini-bal-timeout"),
-    input.timeoutMs ?? PROTOTYPE_BAL_REQUEST_TIMEOUT_MS,
+    attemptTimeoutMs,
   );
   let response: Response;
   try {
@@ -2608,6 +2625,8 @@ type PrototypeCookGeminiInput = {
   readonly foodName: string;
   readonly candidates: readonly PrototypeCookJudgeCandidate[];
   readonly timeoutMs?: number;
+  /** Absolute Room lease shared by the first and hedged attempts. */
+  readonly deadlineAtMs?: number;
   readonly fetcher?: typeof fetch;
 };
 
@@ -2676,9 +2695,13 @@ async function judgeCookWithGeminiOnce(
       forbiddenIngredient: candidate.forbiddenIngredient ?? null,
     })),
   });
+  const attemptTimeoutMs = prototypeTextAttemptTimeoutMs(
+    input,
+    PROTOTYPE_COOK_REQUEST_TIMEOUT_MS,
+  );
   const timeout = setTimeout(
     () => controller.abort("prototype-gemini-cook-timeout"),
-    input.timeoutMs ?? PROTOTYPE_COOK_REQUEST_TIMEOUT_MS,
+    attemptTimeoutMs,
   );
   let response: Response;
   try {

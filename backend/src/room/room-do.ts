@@ -359,6 +359,12 @@ export class RoomDurableObject extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("PING", "PONG"));
     ctx.blockConcurrencyWhile(async () => {
       ctx.storage.transactionSync(() => initializeRoomSchema(ctx.storage.sql));
+      // Older closed rooms may have no alarm. Arm recovery before touching
+      // their retained data so a failed purge is not silently abandoned.
+      if (this.env.ENVIRONMENT_MODE === "development" && this.readRoom()?.logical_close_at_ms != null) {
+        await ctx.storage.setAlarm(Date.now());
+        ctx.storage.transactionSync(() => this.purgeClosedPrototypeRoomWithinTransaction(Date.now()));
+      }
       await this.rescheduleAlarm();
     });
   }
@@ -1608,6 +1614,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           nextHost,
         );
       }
+      this.purgeClosedPrototypeRoomWithinTransaction(serverNowMs);
       this.bumpPrototypeVersion();
       return { status: "LEFT" };
     });
@@ -5453,9 +5460,22 @@ export class RoomDurableObject extends DurableObject<Env> {
     let personalScores: readonly PrototypeBalancePersonalScore[];
     const aiReserved = prepared.requestedMode !== "GEMINI_PENDING" ||
       await this.reservePrototypeAiCalls(prepared.roundId, 1);
+    // The cross-DO quota reservation can outlive this judge lease. Recheck the
+    // exact round immediately before the adapter is allowed to start its first
+    // provider request, just as the hedge path does for its second request.
+    const firstTransmissionActive = prepared.requestedMode === "GEMINI_PENDING" && aiReserved &&
+      this.ctx.storage.transactionSync(() =>
+        this.prototypeTextJudgeTransmissionStatusWithinTransaction({
+          gameId: "BAL",
+          roundId: prepared.roundId,
+          roundNumber: prepared.roundNumber,
+          judgeDeadlineMs: prepared.judgeDeadlineMs,
+          serverNowMs: Date.now(),
+        })
+      ) === "ACTIVE";
     if (
       prepared.requestedMode === "GEMINI_PENDING" &&
-      aiReserved &&
+      firstTransmissionActive &&
       this.env.GEMINI_API_KEY !== undefined &&
       this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
     ) {
@@ -5468,6 +5488,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         const judged = await judgeBalanceWithGemini({
           apiKey: this.env.GEMINI_API_KEY,
           model: PROTOTYPE_GEMINI_MODEL,
+          deadlineAtMs: prepared.judgeDeadlineMs,
           optionA: prepared.optionA,
           optionB: prepared.optionB,
           candidates,
@@ -5916,15 +5937,30 @@ export class RoomDurableObject extends DurableObject<Env> {
     const aiReserved = prepared.answers.length === 0 ||
       prepared.requestedMode !== "GEMINI_PENDING" ||
       await this.reservePrototypeAiCalls(prepared.roundId, 1);
+    // Quota is external to the Room actor and can return after the alarm has
+    // already closed this lease. Do not let that stale reservation authorize
+    // the adapter's first provider request.
+    const firstTransmissionActive = prepared.answers.length > 0 &&
+      prepared.requestedMode === "GEMINI_PENDING" && aiReserved &&
+      this.ctx.storage.transactionSync(() =>
+        this.prototypeTextJudgeTransmissionStatusWithinTransaction({
+          gameId: "COOK",
+          roundId: prepared.roundId,
+          roundNumber: prepared.roundNumber,
+          judgeDeadlineMs: prepared.judgeDeadlineMs,
+          serverNowMs: Date.now(),
+        })
+      ) === "ACTIVE";
     if (
       prepared.answers.length > 0 && prepared.requestedMode === "GEMINI_PENDING" &&
-      aiReserved && this.env.GEMINI_API_KEY !== undefined &&
+      firstTransmissionActive && this.env.GEMINI_API_KEY !== undefined &&
       this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
     ) {
       try {
         const generated = await judgeCookWithGemini({
           apiKey: this.env.GEMINI_API_KEY,
           model: PROTOTYPE_GEMINI_MODEL,
+          deadlineAtMs: prepared.judgeDeadlineMs,
           foodName: prepared.foodName,
           candidates: prepared.answers.map((answer) => {
             const forbiddenIngredientMatched = matchesPrototypeCookForbiddenIngredient({
@@ -8453,6 +8489,54 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
       }
     }
+    this.purgeClosedPrototypeRoomWithinTransaction(serverNowMs);
+  }
+
+  /** Runs atomically with closure. Failure preserves the original due event
+   * (or rolls back explicit leave); photo deletion remains independently durable.
+   */
+  private purgeClosedPrototypeRoomWithinTransaction(serverNowMs: number): void {
+    if (this.env.ENVIRONMENT_MODE !== "development" || this.readRoom()?.logical_close_at_ms == null) return;
+
+    const photos = this.ctx.storage.sql.exec<{
+      upload_id: string; object_key: string; attempt_count: number; created_at_ms: number;
+    }>("SELECT upload_id, object_key, attempt_count, created_at_ms FROM prototype_photos WHERE state != 'DELETED'").toArray();
+    for (const photo of photos) {
+      const existing = this.ctx.storage.sql.exec(
+        "SELECT upload_id FROM prototype_photo_tombstones WHERE upload_id = ?", photo.upload_id,
+      ).toArray();
+      if (existing.length === 0) {
+        this.schedulePrototypePhotoTombstoneDelete({
+          uploadId: photo.upload_id, objectKey: photo.object_key,
+          attemptCount: photo.attempt_count, createdAtMs: photo.created_at_ms, serverNowMs,
+        });
+      }
+    }
+    // Preserve hard-end, writer receipt and retention. A late PUT can still
+    // complete after the participant and photo rows have been purged.
+    this.ctx.storage.sql.exec(
+      "UPDATE prototype_photo_tombstones SET next_delete_at_ms = MIN(next_delete_at_ms, ?)", serverNowMs,
+    );
+    this.ctx.storage.sql.exec(
+      "DELETE FROM due_events WHERE event_kind != 'PROTOTYPE_PHOTO_TOMBSTONE_DELETE'",
+    );
+    for (const table of [
+      "prototype_answers", "prototype_results", "prototype_balance_results",
+      "prototype_cook_results", "prototype_act_results", "prototype_final_standings",
+      "prototype_balance_choices", "prototype_input_terminals", "prototype_round_roster",
+      "prototype_scoring_roster", "prototype_scores", "prototype_cook_rounds",
+      "prototype_liar_roles", "prototype_liar_votes", "prototype_liar_guess", "prototype_liar_results",
+      "prototype_rhythm_inputs", "prototype_rhythm_game", "prototype_recent_cards",
+      "prototype_photos", "processed_client_events", "client_event_heads",
+      "session_admissions", "participants", "prototype_game",
+    ]) {
+      this.ctx.storage.sql.exec(`DELETE FROM ${table}`);
+    }
+    // Keep the room-code tombstone and schema, but invalidate captured judge
+    // generations and remove all user-derived game state.
+    this.ctx.storage.sql.exec(
+      "INSERT INTO prototype_game(singleton_id, state, round_number) VALUES (1, 'LOBBY', 0)",
+    );
   }
 
   private async rescheduleAlarm(): Promise<void> {
