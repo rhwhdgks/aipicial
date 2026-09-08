@@ -173,12 +173,15 @@ describe("absurd naming contest", () => {
       const host = await api("", identity("방장"));
       const started = await action(host, "start", { gameId });
       expect(started).toMatchObject({ gameId, state: "ANSWERING" });
+      if (gameId === "NAM") expect(started.prompt).toContain("성까지 포함한 전체 이름");
       expect(started.pictureUrl).toEqual(gameId === "PIC" ? expect.stringMatching(/PIC0[1-3]\.png$/u) : null);
       const guest = await api(`/${host.roomCode}/join`, identity("손님"));
       expect(guest.snapshot.meRoundEligible).toBe(true);
       expect(guest.snapshot.prompt).toBe(started.prompt);
       expect(guest.snapshot.pictureUrl).toBe(started.pictureUrl);
-      const submitted = await action(host, "answer", { answer: "월급은 물고기로 주세요" });
+      const surname = started.prompt.match(/‘([^’]+)’/u)?.[1] ?? "";
+      const fullAnswer = (gameId === "NAM" ? surname : "") + "월급은 물고기로 주세요";
+      const submitted = await action(host, "answer", { answer: fullAnswer });
       expect(JSON.stringify(submitted)).not.toContain("월급은 물고기로 주세요");
       await action(guest, "answer", { answer: "퇴근 도장 대신 물갈퀴" });
       const result = await results(host);
@@ -189,11 +192,10 @@ describe("absurd naming contest", () => {
         expect(row.stars).toBeGreaterThan(0);
       }
       const hostRow = result.results.find((row: any) => row.participantId === host.participantId);
-      const surname = started.prompt.match(/‘([^’]+)’/u)?.[1] ?? "";
-      expect(hostRow.answer).toBe((gameId === "NAM" ? surname : "") + "월급은 물고기로 주세요");
+      expect(hostRow.answer).toBe(fullAnswer);
       await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (_instance, state) => {
         expect(state.storage.sql.exec<{ answer_text: string }>("SELECT answer_text FROM prototype_answers WHERE participant_id = ?", host.participantId)
-          .toArray()[0]?.answer_text).toBe("월급은 물고기로 주세요");
+          .toArray()[0]?.answer_text).toBe(fullAnswer);
       });
       await action(host, "lobby");
       expect((await action(host, "start", { gameId })).prompt).not.toBeNull();

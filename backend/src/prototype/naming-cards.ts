@@ -17,7 +17,7 @@ export const PROTOTYPE_NAM_CARDS: readonly PrototypeNamingCard[] = surnames.map(
   id: `NAM${String(index + 1).padStart(2, "0")}`,
   version: 1,
   surname,
-  prompt: `성은 ‘${surname}’. 뒤에 붙이면 빵 터질 이름을 지어주세요. 성을 빼고 이름만!`,
+  prompt: `성은 ‘${surname}’. 붙여 읽으면 빵 터질 이름을 지어주세요. 성까지 포함한 전체 이름을 써 주세요!`,
 }));
 
 export const PROTOTYPE_PIC_CARDS: readonly PrototypeNamingCard[] = [

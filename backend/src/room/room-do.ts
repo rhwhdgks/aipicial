@@ -7248,7 +7248,8 @@ export class RoomDurableObject extends DurableObject<Env> {
             gameId: game.game_id as "SAL" | "NAM" | "PIC",
             participantId: row.participant_id,
             displayName: row.display_name,
-            answer: game.game_id === "NAM"
+            // Preserve the display contract of rounds started before full-name input.
+            answer: game.game_id === "NAM" && game.prompt_text?.includes("성을 빼고 이름만")
               ? (PROTOTYPE_NAM_CARDS.find((card) => card.id === game.prompt_id)?.surname ?? "") + row.answer_text
               : row.answer_text,
             goalFlip: row.goal_flip,

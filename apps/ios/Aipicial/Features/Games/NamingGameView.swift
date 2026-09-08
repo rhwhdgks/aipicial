@@ -17,7 +17,7 @@ struct NamingGameView: View {
                 NamingPromptView(store: store, snapshot: snapshot)
                 Text(snapshot.gameId == .picture
                      ? "20초 안에 공통 그림에 엉뚱한 제목을 붙여요. 설명 없이 제목만 적어요."
-                     : "20초 안에 주어진 성에 엉뚱한 이름을 붙여요. 성을 빼고 이름만 적어요.")
+                     : "20초 안에 주어진 성에 엉뚱한 이름을 붙여요. 성까지 포함한 전체 이름을 적어요.")
                     .foregroundStyle(.secondary)
                 if snapshot.meRoundEligible != true {
                     ContentUnavailableView("다음 판부터 참가해요", systemImage: "eye")
@@ -28,7 +28,7 @@ struct NamingGameView: View {
                          : "다른 사람의 이름은 결과에서 공개해요.")
                         .foregroundStyle(.secondary)
                 } else {
-                    TextField(snapshot.gameId == .picture ? "엉뚱한 제목 한 줄" : "성을 붙여 읽을 이름", text: $answer)
+                    TextField(snapshot.gameId == .picture ? "엉뚱한 제목 한 줄" : "성까지 포함한 전체 이름", text: $answer)
                         .textFieldStyle(.roundedBorder)
                         .submitLabel(.done)
                         .onSubmit(submitAnswer)
