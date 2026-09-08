@@ -13,6 +13,15 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertNotEqual(GameID.naming.rawValue, GameID.picture.rawValue)
     }
 
+    func testNamingPromptExtractsOnlyTheShortSuppliedSurname() {
+        XCTAssertEqual(NamingPromptView.surname(in: "성은 ‘마’. 성까지 포함한 전체 이름을 써 주세요!"), "마")
+        XCTAssertEqual(NamingPromptView.surname(in: "성은 ‘남궁’. 이름을 지어주세요."), "남궁")
+        XCTAssertNil(NamingPromptView.surname(in: nil))
+        XCTAssertNil(NamingPromptView.surname(in: "성은 마씨"))
+        XCTAssertNil(NamingPromptView.surname(in: "성은 ‘마. 닫히지 않은 문구"))
+        XCTAssertNil(NamingPromptView.surname(in: "성은 ‘설명 문장’."))
+    }
+
     func testDecodesNamingAndPictureRoundsAndResults() throws {
         for game in [GameID.naming, .picture] {
             let results = """

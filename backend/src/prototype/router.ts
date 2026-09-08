@@ -1,4 +1,5 @@
 import { prototypePage } from "./web-page";
+import { PROTOTYPE_PIC_CARDS } from "./naming-cards";
 import {
   bearerToken,
   prototypeOpaqueKey,
@@ -270,7 +271,7 @@ export async function handlePrototypeRequest(
   if (env.ENVIRONMENT_MODE !== "development") return null;
   const url = new URL(request.url);
   if ((request.method === "GET" || request.method === "HEAD") &&
-      /^\/dev\/assets\/naming\/PIC0[1-3]\.png$/u.test(url.pathname)) {
+      PROTOTYPE_PIC_CARDS.some((card) => card.imageUrl === url.pathname)) {
     return env.STATIC_ASSETS.fetch(request);
   }
   if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/dev")) {

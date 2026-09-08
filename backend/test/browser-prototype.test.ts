@@ -295,6 +295,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("<strong>이름 짓기</strong>");
     expect(html).toContain("<strong>그림 제목 짓기</strong>");
     expect(html).not.toContain("작명대회 ·");
+    expect(html).toContain("function namingPrompt(s)");
+    expect(html).toContain(".naming-instruction{margin:12px 0 0;font-size:16px");
     expect(html).toContain('class="winner-index"');
     expect(html).toContain("AI 판정");
     expect(html).toContain('class="judge-orb" aria-hidden="true"');

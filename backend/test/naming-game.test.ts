@@ -174,7 +174,7 @@ describe("absurd naming contest", () => {
       const started = await action(host, "start", { gameId });
       expect(started).toMatchObject({ gameId, state: "ANSWERING" });
       if (gameId === "NAM") expect(started.prompt).toContain("성까지 포함한 전체 이름");
-      expect(started.pictureUrl).toEqual(gameId === "PIC" ? expect.stringMatching(/PIC0[1-3]\.png$/u) : null);
+      expect(started.pictureUrl).toEqual(gameId === "PIC" ? expect.stringMatching(/PIC(?:0[1-9]|[1-3][0-9]|40)\.png$/u) : null);
       const guest = await api(`/${host.roomCode}/join`, identity("손님"));
       expect(guest.snapshot.meRoundEligible).toBe(true);
       expect(guest.snapshot.prompt).toBe(started.prompt);
@@ -224,8 +224,51 @@ describe("absurd naming contest", () => {
       });
       expect(sent.systemInstruction.parts[0].text).toContain("absurd naming contest");
       expect(sent.systemInstruction.parts[0].text).toContain(gameId === "PIC" ? "visual clue" : "surname-plus-name");
-      if (gameId === "PIC") expect(sent.contents[0].parts[0].text).toContain("펭귄 세 마리");
+      if (gameId === "PIC") {
+        expect(sent.contents[0].parts[0].text).toContain("펭귄 세 마리");
+        const rubric = sent.systemInstruction.parts[0].text;
+        expect(rubric).toContain("same 100-point rubric");
+        expect(rubric).toContain("Equally strong or equivalent jokes may tie");
+        expect(rubric).toContain("random unrelated nonsense");
+        expect(rubric).toContain("one brief, playful Korean feedback sentence");
+        expect(rubric).toContain("The server, not you, calculates totals, ties, ranks, and stars");
+        expect(sent.generationConfig.responseJsonSchema.properties.scores.items.properties).toMatchObject({
+          goalFlip: { minimum: 0, maximum: 40 }, wit: { minimum: 0, maximum: 35 },
+          surpriseFit: { minimum: 0, maximum: 20 }, concise: { minimum: 0, maximum: 5 },
+        });
+      }
       expect(result[0]).toMatchObject({ participantId: "p1", goalFlip: 35 });
     });
   }
+
+  it.each([
+    { totals: [95, 85, 75, 65], ranks: [1, 2, 3, 4], stars: [5, 3, 2, 1] },
+    { totals: [95, 95, 75, 65], ranks: [1, 1, 3, 4], stars: [5, 5, 2, 1] },
+  ])("PIC uses server-calculated totals, competition ties and existing stars: $ranks", async ({ totals, ranks, stars }) => {
+    const host = await api("", identity("그림방장"));
+    const players = [host];
+    for (let index = 1; index < totals.length; index++) players.push(await api(`/${host.roomCode}/join`, identity(`그림손님${index}`)));
+    await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (instance) => {
+      const target = instance as unknown as { env: Env; reservePrototypeAiCalls: () => Promise<boolean> };
+      target.env = { ...target.env, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-provider-key" };
+      target.reservePrototypeAiCalls = async () => true;
+    });
+    const provider = vi.fn(async () => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({
+      scores: players.map((player, index) => ({ participantId: player.participantId,
+        goalFlip: totals[index]! - 60, wit: 35, surpriseFit: 20, concise: 5, feedback: "그림 속 상황을 재치 있게 뒤집었어요.",
+      })).reverse(),
+    }) }] } }] }));
+    vi.stubGlobal("fetch", provider);
+    await action(host, "start", { gameId: "PIC" });
+    for (let index = 0; index < players.length; index++) await action(players[index], "answer", { answer: `그림 속 ${index}번째 퇴근 신청` });
+    const snapshot = await results(host);
+    expect(provider).toHaveBeenCalledOnce();
+    expect(snapshot.results).toHaveLength(players.length);
+    for (let index = 0; index < players.length; index++) {
+      expect(snapshot.results.find((row: any) => row.participantId === players[index].participantId)).toMatchObject({
+        gameId: "PIC", total: totals[index], competitionRank: ranks[index], stars: stars[index],
+      });
+      expect(snapshot.standings.find((row: any) => row.participantId === players[index].participantId).totalStars).toBe(stars[index]);
+    }
+  });
 });

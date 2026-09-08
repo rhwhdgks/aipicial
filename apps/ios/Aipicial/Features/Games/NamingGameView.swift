@@ -96,9 +96,36 @@ struct NamingPromptView: View {
                     imageUnavailable
                 }
             }
-            Text(snapshot.prompt ?? snapshot.gameId?.title ?? "이름 짓기")
-                .font(.title2.bold())
+            if snapshot.gameId == .naming {
+                if let surname = Self.surname(in: snapshot.prompt) {
+                    Text("이번 성은 ‘\(surname)’")
+                        .font(.title2.bold())
+                    Text("붙여 읽으면 웃긴 이름을 지어주세요. 성까지 포함한 전체 이름을 적어요.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("이름 짓기").font(.headline)
+                    Text(snapshot.prompt ?? "성까지 포함한 전체 이름을 적어요.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text(snapshot.prompt ?? "그림 제목 짓기")
+                    .font(.headline)
+            }
         }
+    }
+
+    static func surname(in prompt: String?) -> String? {
+        guard let prompt, prompt.hasPrefix("성은 ‘"),
+              let opening = prompt.firstIndex(of: "‘"),
+              let closing = prompt[prompt.index(after: opening)...].firstIndex(of: "’") else {
+            return nil
+        }
+        let surname = String(prompt[prompt.index(after: opening)..<closing])
+        guard !surname.isEmpty, surname.count <= 10,
+              !surname.contains(where: { $0.isWhitespace }) else { return nil }
+        return surname
     }
 
     private var imageUnavailable: some View {
