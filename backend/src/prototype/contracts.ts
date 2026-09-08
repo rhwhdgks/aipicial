@@ -1,6 +1,6 @@
 import type { RhythmFruit } from "./rhythm-engine";
 
-export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL" | "COOK" | "RHY";
+export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL" | "COOK" | "RHY" | "NAM" | "PIC";
 export type PrototypeBalanceSide = "A" | "B";
 export const PROTOTYPE_MAX_PLAYERS = 12 as const;
 export const PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES = 50;
@@ -77,7 +77,7 @@ export interface PrototypeStandingView {
 }
 
 export interface PrototypeSalResultView {
-  readonly gameId: "SAL";
+  readonly gameId: "SAL" | "NAM" | "PIC";
   readonly participantId: string;
   readonly displayName: string;
   readonly answer: string;
@@ -86,7 +86,7 @@ export interface PrototypeSalResultView {
   readonly surpriseFit: number;
   readonly concise: number;
   readonly total: number;
-  readonly competitionRank: number;
+  readonly competitionRank: number | null;
   readonly stars: number;
   readonly feedback: string;
 }
@@ -179,6 +179,7 @@ export type PrototypeRoundOutcome =
   | "VOID_PHOTO_AI_FAILURE"
   | "VOID_MIN_CHOICES"
   | "VOID_MIN_ARGUMENTS"
+  | "VOID_NAMING_AI_FAILURE"
   | "RHY_FAILED"
   | "RHY_VOID_DISCONNECT";
 
@@ -196,6 +197,7 @@ export interface PrototypeSnapshot {
   readonly roundNumber: number;
   readonly roundId: string | null;
   readonly prompt: string | null;
+  readonly pictureUrl: string | null;
   /** COOK-only public twist. Submitting it is allowed but always receives FAIL. */
   readonly cookForbiddenIngredient: string | null;
   readonly optionA: string | null;

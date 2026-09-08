@@ -123,6 +123,15 @@ final class SessionStore: ObservableObject {
         await mutate { try await apiClient.answer(answer, session: $0) }
     }
 
+    func pictureURL(path: String?) -> URL? {
+        guard let path, !path.isEmpty,
+              let url = URL(string: path, relativeTo: configuration.apiBaseURL)?.absoluteURL,
+              url.scheme == configuration.apiBaseURL.scheme,
+              url.host == configuration.apiBaseURL.host,
+              url.port == configuration.apiBaseURL.port else { return nil }
+        return url
+    }
+
     func judge() async {
         await mutate(
             recoverInvalidState: true,

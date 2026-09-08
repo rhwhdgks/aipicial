@@ -18,6 +18,8 @@ struct RoomRootView: View {
                 case .answering:
                     if snapshot.gameId == .cook {
                         CookGameView(store: store, snapshot: snapshot)
+                    } else if snapshot.gameId?.isNaming == true {
+                        NamingGameView(store: store, snapshot: snapshot)
                     } else {
                         BalanceGameView(store: store, snapshot: snapshot)
                     }

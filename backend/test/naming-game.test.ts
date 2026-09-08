@@ -1,0 +1,229 @@
+import { env, exports } from "cloudflare:workers";
+import { reset, runInDurableObject, runDurableObjectAlarm } from "cloudflare:test";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { judgeSalWithGemini, PROTOTYPE_GEMINI_MODEL } from "../src/prototype/gemini-judge";
+import { prototypeRoomHandle } from "../src/prototype/orchestrator";
+import { initializeRoomSchema } from "../src/room/schema";
+import { handlePrototypeRequest } from "../src/prototype/router";
+
+async function api(path: string, body?: unknown, token?: string) {
+  const response = await exports.default.fetch(`https://prototype.test/dev/api/rooms${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body ?? {}),
+  });
+  expect(response.status).toBeLessThan(400);
+  return await response.json() as any;
+}
+const identity = (displayName: string) => ({ displayName, installId: crypto.randomUUID(), ageConfirmed: true, aiConsentAccepted: true });
+const action = (player: any, name: string, body?: unknown) => api(`/${player.roomCode}/${name}`, body, player.token);
+async function results(player: any) {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const response = await exports.default.fetch(`https://prototype.test/dev/api/rooms/${player.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${player.token}` },
+    });
+    const snapshot = await response.json() as any;
+    if (snapshot.state === "RESULTS") {
+      await runInDurableObject(prototypeRoomHandle(env as Env, player.roomCode), async (_instance, state) => {
+        state.storage.sql.exec("UPDATE prototype_game SET judged_at_ms = ? WHERE singleton_id = 1", Date.now() - 100_000);
+      });
+      const revealed = await exports.default.fetch(`https://prototype.test/dev/api/rooms/${player.roomCode}/snapshot`, {
+        headers: { Authorization: `Bearer ${player.token}` },
+      });
+      return await revealed.json() as any;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error("Naming autojudge did not finish");
+}
+
+describe("absurd naming contest", () => {
+  afterEach(async () => { vi.unstubAllGlobals(); await reset(); });
+
+  it.each(["NAM", "PIC"])("gives %s the same 20-second input deadline as COOK", async (gameId) => {
+    const host = await api("", identity("시간검수"));
+    await action(host, "start", { gameId });
+    await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (_instance, state) => {
+      const game = state.storage.sql.exec<{ started_at_ms: number; deadline_ms: number }>(
+        "SELECT started_at_ms, deadline_ms FROM prototype_game WHERE singleton_id = 1",
+      ).toArray()[0]!;
+      expect(game.deadline_ms - game.started_at_ms).toBe(20_000);
+    });
+  });
+
+  it("serves a nonempty PNG through the development asset route and gates it in production", async () => {
+    const request = new Request("https://prototype.test/dev/assets/naming/PIC01.png");
+    const response = await exports.default.fetch(request);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toContain("image/png");
+    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(100);
+    expect(await handlePrototypeRequest(request, { ...env, ENVIRONMENT_MODE: "disabled" } as Env)).toBeNull();
+  });
+
+  it("does not send answers or commit scores when a pending quota returns after room closure", async () => {
+    const host = await api("", identity("늦은한도"));
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let release!: (value: boolean) => void;
+    let entered = false;
+    const quota = new Promise<boolean>((resolve) => { release = resolve; });
+    await runInDurableObject(room, async (instance) => {
+      const target = instance as unknown as { env: Env; reservePrototypeAiCalls: () => Promise<boolean> };
+      target.env = { ...target.env, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-provider-key" };
+      target.reservePrototypeAiCalls = async () => { entered = true; return quota; };
+    });
+    const provider = vi.fn(async () => Response.json({}));
+    vi.stubGlobal("fetch", provider);
+    try {
+      await action(host, "start", { gameId: "PIC" });
+      await action(host, "answer", { answer: "나만 퇴근 못했네" });
+      for (let attempt = 0; !entered && attempt < 30; attempt++) await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(entered).toBe(true);
+      await runInDurableObject(room, async (instance, state) => {
+        state.storage.sql.exec("UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'ROOM_MAX_AGE'", Date.now() - 1);
+        const target = instance as unknown as { advanceOverdueWithinTransaction: (now: number) => void };
+        state.storage.transactionSync(() => target.advanceOverdueWithinTransaction(Date.now()));
+      });
+      release(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(provider).not.toHaveBeenCalled();
+      await runInDurableObject(room, async (_instance, state) => {
+        expect(state.storage.sql.exec("SELECT * FROM prototype_results").toArray()).toHaveLength(0);
+        expect(state.storage.sql.exec("SELECT * FROM prototype_scores").toArray()).toHaveLength(0);
+      });
+    } finally { release(false); }
+  });
+
+  it("ranks a full twelve-player picture round and replays surname mode", async () => {
+    const host = await api("", identity("참가자0"));
+    const players = [host];
+    for (let index = 1; index < 12; index++) players.push(await api(`/${host.roomCode}/join`, identity(`참가자${index}`)));
+    await action(host, "start", { gameId: "PIC" });
+    for (let index = 0; index < players.length; index++) await action(players[index], "answer", { answer: `남극 ${index}팀은 회식 중` });
+    const first = await results(host);
+    expect(first.results).toHaveLength(12);
+    expect(new Set(first.results.map((row: any) => row.participantId)).size).toBe(12);
+    expect(first.results.every((row: any) => row.gameId === "PIC" && row.competitionRank >= 1 && row.stars >= 1)).toBe(true);
+    await action(host, "lobby");
+    const second = await action(host, "start", { gameId: "NAM" });
+    expect(second).toMatchObject({ state: "ANSWERING", gameId: "NAM", pictureUrl: null });
+    expect(second.roundId).not.toBe(first.roundId);
+  });
+
+  it("voids an unanswered naming round at its deadline", async () => {
+    const host = await api("", identity("무응답"));
+    const started = await action(host, "start", { gameId: "NAM" });
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const result = await room.judgePrototypeRound({ participantId: host.participantId, serverNowMs: started.deadlineMs + 1 });
+    expect(result).toMatchObject({ status: "OK", snapshot: { state: "RESULTS", roundOutcome: "VOID_MIN_ARGUMENTS", results: [] } });
+  });
+
+  it("migrates existing recent-card history without losing old game cards", async () => {
+    const host = await api("", identity("이관"));
+    await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (_instance, state) => {
+      const sql = state.storage.sql;
+      sql.exec("DROP TABLE prototype_recent_cards");
+      sql.exec(`CREATE TABLE prototype_recent_cards(game_id TEXT NOT NULL CHECK(game_id IN ('SAL','ACT','LIAR','BAL','COOK')),
+        card_id TEXT NOT NULL, served_round_number INTEGER NOT NULL, PRIMARY KEY(game_id, card_id), UNIQUE(game_id, served_round_number)) STRICT`);
+      sql.exec("INSERT INTO prototype_recent_cards VALUES ('SAL', 'SAL01', 1)");
+      sql.exec("UPDATE schema_meta SET schema_version = 16");
+      initializeRoomSchema(sql);
+      sql.exec("INSERT INTO prototype_recent_cards VALUES ('NAM', 'NAM01', 2), ('PIC', 'PIC01', 3)");
+      expect(sql.exec("SELECT * FROM prototype_recent_cards").toArray()).toHaveLength(3);
+      expect(sql.exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta").toArray()[0]?.schema_version).toBe(17);
+    });
+  });
+
+  it("ends a real-AI naming round without invented scores when provider configuration is missing", async () => {
+    const host = await api("", identity("실패"));
+    await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (instance) => {
+      const target = instance as unknown as { env: Env };
+      target.env = { ...target.env, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: undefined };
+    });
+    await action(host, "start", { gameId: "PIC" });
+    await action(host, "answer", { answer: "퇴근은 남극으로" });
+    expect(await results(host)).toMatchObject({ state: "RESULTS", roundOutcome: "VOID_NAMING_AI_FAILURE", results: [] });
+  });
+
+  it("expires a persisted naming judge lease after worker interruption", async () => {
+    const host = await api("", identity("복구"));
+    await action(host, "start", { gameId: "NAM" });
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      const deadline = Date.now() - 1;
+      state.storage.sql.exec("UPDATE prototype_game SET state = 'JUDGING', deadline_ms = ?", deadline);
+      state.storage.sql.exec("UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'", deadline);
+      await state.storage.setAlarm(Date.now() + 1000);
+    });
+    await runDurableObjectAlarm(room);
+    expect(await results(host)).toMatchObject({ state: "RESULTS", roundOutcome: "VOID_NAMING_AI_FAILURE", results: [] });
+  });
+
+  it("voids the round when its AI quota is zero", async () => {
+    const host = await api("", identity("한도"));
+    await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (instance) => {
+      const target = instance as unknown as { env: Env };
+      target.env = { ...target.env, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-provider-key", PROTOTYPE_MAX_AI_CALLS_PER_DAY: "0" };
+    });
+    await action(host, "start", { gameId: "NAM" });
+    await action(host, "answer", { answer: "이름이 품절" });
+    expect(await results(host)).toMatchObject({ state: "RESULTS", roundOutcome: "VOID_NAMING_AI_FAILURE", results: [] });
+  });
+
+  for (const gameId of ["NAM", "PIC"] as const) {
+    it(`${gameId} shares the card, admits a late player, hides answers, and scores the correct game`, async () => {
+      const host = await api("", identity("방장"));
+      const started = await action(host, "start", { gameId });
+      expect(started).toMatchObject({ gameId, state: "ANSWERING" });
+      expect(started.pictureUrl).toEqual(gameId === "PIC" ? expect.stringMatching(/PIC0[1-3]\.png$/u) : null);
+      const guest = await api(`/${host.roomCode}/join`, identity("손님"));
+      expect(guest.snapshot.meRoundEligible).toBe(true);
+      expect(guest.snapshot.prompt).toBe(started.prompt);
+      expect(guest.snapshot.pictureUrl).toBe(started.pictureUrl);
+      const submitted = await action(host, "answer", { answer: "월급은 물고기로 주세요" });
+      expect(JSON.stringify(submitted)).not.toContain("월급은 물고기로 주세요");
+      await action(guest, "answer", { answer: "퇴근 도장 대신 물갈퀴" });
+      const result = await results(host);
+      expect(result.state).toBe("RESULTS");
+      expect(result.results).toHaveLength(2);
+      for (const row of result.results) {
+        expect(row.gameId).toBe(gameId);
+        expect(row.stars).toBeGreaterThan(0);
+      }
+      const hostRow = result.results.find((row: any) => row.participantId === host.participantId);
+      const surname = started.prompt.match(/‘([^’]+)’/u)?.[1] ?? "";
+      expect(hostRow.answer).toBe((gameId === "NAM" ? surname : "") + "월급은 물고기로 주세요");
+      await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (_instance, state) => {
+        expect(state.storage.sql.exec<{ answer_text: string }>("SELECT answer_text FROM prototype_answers WHERE participant_id = ?", host.participantId)
+          .toArray()[0]?.answer_text).toBe("월급은 물고기로 주세요");
+      });
+      await action(host, "lobby");
+      expect((await action(host, "start", { gameId })).prompt).not.toBeNull();
+    });
+
+    it(`${gameId} solo practice does not inflate cumulative stars`, async () => {
+      const host = await api("", identity("혼자"));
+      await action(host, "start", { gameId });
+      await action(host, "answer", { answer: "이름만 출근했습니다" });
+      const result = await results(host);
+      expect(result.results[0]).toMatchObject({ gameId, stars: 0 });
+    });
+
+    it(`${gameId} sends the absurdity rubric and returns validated provider scores`, async () => {
+      let sent: any;
+      const result = await judgeSalWithGemini({
+        apiKey: "test-only-provider-key", model: PROTOTYPE_GEMINI_MODEL, gameId,
+        prompt: "이름을 붙여 주세요", sceneDescription: gameId === "PIC" ? "펭귄 세 마리가 회의실 책상에 앉아 있다" : undefined,
+        candidates: [{ participantId: "p1", answer: "남극 지점 회식 취소" }],
+        fetcher: (async (_url: unknown, init: RequestInit) => {
+          sent = JSON.parse(String(init.body));
+          return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ scores: [{
+            participantId: "p1", goalFlip: 35, wit: 28, surpriseFit: 18, concise: 5, feedback: "뜻밖의 회의가 떠올라요.",
+          }] }) }] } }] });
+        }) as typeof fetch,
+      });
+      expect(sent.systemInstruction.parts[0].text).toContain("absurd naming contest");
+      expect(sent.systemInstruction.parts[0].text).toContain(gameId === "PIC" ? "visual clue" : "surname-plus-name");
+      if (gameId === "PIC") expect(sent.contents[0].parts[0].text).toContain("펭귄 세 마리");
+      expect(result[0]).toMatchObject({ participantId: "p1", goalFlip: 35 });
+    });
+  }
+});

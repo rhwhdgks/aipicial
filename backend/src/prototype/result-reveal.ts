@@ -22,6 +22,7 @@ export function prototypeRoundUsesSequentialReveal(
 ): boolean {
   if (gameId === "ACT") return roundOutcome === "SCORED";
   if (gameId === "COOK") return roundOutcome === "SCORED";
+  if (gameId === "NAM" || gameId === "PIC") return roundOutcome === "SCORED";
   return gameId === "BAL" && (
     roundOutcome === "BAL_A_WINS" ||
     roundOutcome === "BAL_B_WINS" ||
@@ -35,6 +36,7 @@ function isRevealRow(result: PrototypeResultView): boolean {
   // ACT/BAL missing or safety-excluded rows still return in the complete summary;
   // COOK MISSING is itself a judged game result, so every COOK row is revealable.
   if (result.gameId === "COOK") return true;
+  if (result.gameId === "NAM" || result.gameId === "PIC") return true;
   if (result.gameId !== "ACT" && result.gameId !== "BAL") return false;
   return result.total !== null && result.submitted !== false &&
     (result.gameId !== "ACT" || result.excluded !== true) &&
@@ -49,9 +51,9 @@ export function orderPrototypeResultRevealRows(
   return results
     .filter(isRevealRow)
     .sort((left, right) => {
-      const totalDifference = (left.gameId === "ACT" || left.gameId === "BAL"
+      const totalDifference = (left.gameId === "ACT" || left.gameId === "BAL" || left.gameId === "NAM" || left.gameId === "PIC"
         ? left.total
-        : 0) - (right.gameId === "ACT" || right.gameId === "BAL" ? right.total : 0);
+        : 0) - (right.gameId === "ACT" || right.gameId === "BAL" || right.gameId === "NAM" || right.gameId === "PIC" ? right.total : 0);
       if (totalDifference !== 0) return totalDifference;
       return left.participantId < right.participantId
         ? -1
@@ -62,6 +64,9 @@ export function orderPrototypeResultRevealRows(
 function sanitizePrototypeResultRevealRow(
   result: PrototypeResultView,
 ): PrototypeResultView {
+  if (result.gameId === "NAM" || result.gameId === "PIC") {
+    return { ...result, stars: 0, competitionRank: null };
+  }
   if (result.gameId === "ACT") {
     return { ...result, stars: 0, competitionRank: null, photoAvailable: false };
   }

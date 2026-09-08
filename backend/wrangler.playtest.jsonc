@@ -5,6 +5,11 @@
   "compatibility_date": "2026-08-08",
   "workers_dev": true,
   "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "STATIC_ASSETS",
+    "run_worker_first": true
+  },
   "routes": [
     {
       "pattern": "aips.kr",
@@ -39,7 +44,7 @@
     "PROTOTYPE_AI_ENABLED": "true",
     "PROTOTYPE_MAX_AI_CALLS_PER_DAY": "400",
     "PROTOTYPE_LIMIT_PROFILE": "strict",
-    "PROTOTYPE_ENABLED_GAME_IDS": "ACT,BAL,COOK",
+    "PROTOTYPE_ENABLED_GAME_IDS": "ACT,BAL,COOK,NAM,PIC",
     "PROTOTYPE_ROOM_JURISDICTION": "us"
   },
   "durable_objects": {

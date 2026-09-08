@@ -71,6 +71,23 @@ function cook(
 }
 
 describe("server-authoritative prototype result reveal", () => {
+  it.each(["NAM", "PIC"] as const)("withholds naming ranks and stars until %s reveal completes", (gameId) => {
+    const results: PrototypeResultView[] = [90, 40].map((total, index) => ({
+      gameId, participantId: `n${index}`, displayName: `참가자${index}`, answer: "엉뚱한 한마디",
+      goalFlip: 30, wit: 20, surpriseFit: 10, concise: 5, total,
+      competitionRank: index + 1, stars: index === 0 ? 5 : 3, feedback: "짧은 반전",
+    }));
+    const base = { gameId, results, revealAtMs: 10_000, photoRevealDeadlineMs: null };
+    expect(projectPrototypeResultsForReveal({ ...base, serverNowMs: 9_999 }).results).toEqual([]);
+    expect(projectPrototypeResultsForReveal({ ...base, serverNowMs: 10_000 })).toMatchObject({
+      complete: false, totalCount: 2,
+      results: [{ participantId: "n1", competitionRank: null, stars: 0 }],
+    });
+    expect(projectPrototypeResultsForReveal({ ...base, serverNowMs: 16_000 })).toMatchObject({
+      complete: true, results,
+    });
+  });
+
   it.each([
     {
       gameId: "ACT" as const,

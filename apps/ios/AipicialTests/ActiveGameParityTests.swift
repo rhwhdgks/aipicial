@@ -4,7 +4,43 @@ import XCTest
 
 final class ActiveGameParityTests: XCTestCase {
     func testNativeActiveGamesMatchBrowserPlaytest() {
-        XCTAssertEqual(GameID.activeCases, [.acting, .balance, .cook])
+        XCTAssertEqual(GameID.activeCases, [.acting, .balance, .cook, .naming, .picture])
+    }
+
+    func testDecodesNamingAndPictureRoundsAndResults() throws {
+        for game in [GameID.naming, .picture] {
+            let results = """
+            [{"gameId":"\(game.rawValue)","participantId":"p1","displayName":"테스터","answer":"월세는 집사에게","competitionRank":1,"stars":5,"feedback":"그림 속 문지기를 집주인으로 뒤집었어요."}]
+            """
+            let snapshot = try decode(
+                gameId: game.rawValue,
+                state: "RESULTS",
+                prompt: "문 앞을 막고 앉은 고양이",
+                deadlineMs: 1_786_286_030_000,
+                roundOutcome: "SCORED",
+                pictureUrl: game == .picture ? "/images/naming/cat.png" : nil,
+                resultsJSON: results
+            )
+            XCTAssertEqual(snapshot.gameId, game)
+            XCTAssertEqual(snapshot.results.first?.gameId, game)
+            XCTAssertEqual(snapshot.results.first?.answer, "월세는 집사에게")
+            XCTAssertEqual(snapshot.results.first?.stars, 5)
+            XCTAssertEqual(snapshot.results.first?.competitionRank, 1)
+            XCTAssertEqual(snapshot.pictureUrl, game == .picture ? "/images/naming/cat.png" : nil)
+            XCTAssertNil(snapshot.results.first?.total)
+        }
+    }
+
+    func testDecodesNamingJudgeFailureWithoutScores() throws {
+        let snapshot = try decode(
+            gameId: "NAM",
+            state: "RESULTS",
+            prompt: "성은 방씨",
+            deadlineMs: 1_786_286_045_000,
+            roundOutcome: "VOID_NAMING_AI_FAILURE"
+        )
+        XCTAssertEqual(snapshot.roundOutcome, "VOID_NAMING_AI_FAILURE")
+        XCTAssertTrue(snapshot.results.isEmpty)
     }
 
     func testNormalizesAndParsesBrowserInviteLinks() throws {
@@ -241,6 +277,7 @@ final class ActiveGameParityTests: XCTestCase {
         roundOutcome: String? = nil,
         photoRevealDeadlineMs: Int64? = nil,
         resultRevealAtMs: Int64? = nil,
+        pictureUrl: String? = nil,
         resultsJSON: String = "[]",
         rhythmJSON: String = #""rhythm":null"#
     ) throws -> RoomSnapshot {
@@ -262,6 +299,7 @@ final class ActiveGameParityTests: XCTestCase {
           "roundNumber":1,
           "roundId":"round-1",
           "prompt":\(encoded(prompt)),
+          "pictureUrl":\(encoded(pictureUrl)),
           "optionA":\(encoded(optionA)),
           "optionB":\(encoded(optionB)),
           "myChoice":\(encoded(myChoice)),

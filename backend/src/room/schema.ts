@@ -97,7 +97,7 @@ const SCHEMA_STATEMENTS = [
     metrics_result_emitted INTEGER NOT NULL DEFAULT 0 CHECK (metrics_result_emitted IN (0, 1))
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_recent_cards (
-    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL', 'COOK')),
+    game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL', 'COOK', 'NAM', 'PIC')),
     card_id TEXT NOT NULL,
     served_round_number INTEGER NOT NULL,
     PRIMARY KEY (game_id, card_id),
@@ -658,7 +658,21 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 16");
     schemaVersion = 16;
   }
-  if (schemaVersion !== 16) {
+  if (schemaVersion === 16) {
+    sql.exec(`CREATE TABLE prototype_recent_cards_v17 (
+      game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL', 'COOK', 'NAM', 'PIC')),
+      card_id TEXT NOT NULL,
+      served_round_number INTEGER NOT NULL,
+      PRIMARY KEY (game_id, card_id),
+      UNIQUE (game_id, served_round_number)
+    ) STRICT`);
+    sql.exec(`INSERT INTO prototype_recent_cards_v17 SELECT * FROM prototype_recent_cards`);
+    sql.exec("DROP TABLE prototype_recent_cards");
+    sql.exec("ALTER TABLE prototype_recent_cards_v17 RENAME TO prototype_recent_cards");
+    sql.exec("UPDATE schema_meta SET schema_version = 17");
+    schemaVersion = 17;
+  }
+  if (schemaVersion !== 17) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

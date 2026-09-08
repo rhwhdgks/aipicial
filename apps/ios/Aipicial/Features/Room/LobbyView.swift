@@ -75,6 +75,16 @@ struct LobbyView: View {
                         icon: "fork.knife",
                         description: "음식에 들어갈 재료 하나를 내세요. 판정 기준은 끝까지 비밀이에요."
                     ) { await store.start(.cook) }
+                    GameStartButton(
+                        game: .naming,
+                        icon: "textformat.abc",
+                        description: "주어진 성에 엉뚱한 이름을 붙여요. 합쳐 읽었을 때 터지는 한 방!"
+                    ) { await store.start(.naming) }
+                    GameStartButton(
+                        game: .picture,
+                        icon: "photo",
+                        description: "모두 같은 그림에 전혀 예상 못 한 제목을 붙여요."
+                    ) { await store.start(.picture) }
                     Button("게임 끝내고 최종 순위 보기", role: .destructive) {
                         confirmsEndParty = true
                     }

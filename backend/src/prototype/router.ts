@@ -247,7 +247,7 @@ function publicError(error: unknown): Response {
 function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
   if (
     gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" &&
-    gameId !== "BAL" && gameId !== "COOK" && gameId !== "RHY"
+    gameId !== "BAL" && gameId !== "COOK" && gameId !== "RHY" && gameId !== "NAM" && gameId !== "PIC"
   ) {
     return false;
   }
@@ -269,6 +269,10 @@ export async function handlePrototypeRequest(
 ): Promise<Response | null> {
   if (env.ENVIRONMENT_MODE !== "development") return null;
   const url = new URL(request.url);
+  if ((request.method === "GET" || request.method === "HEAD") &&
+      /^\/dev\/assets\/naming\/PIC0[1-3]\.png$/u.test(url.pathname)) {
+    return env.STATIC_ASSETS.fetch(request);
+  }
   if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/dev")) {
     return new Response(prototypePage(), {
       headers: {
@@ -410,7 +414,7 @@ export async function handlePrototypeRequest(
         gameId !== "LIAR" &&
         gameId !== "BAL" &&
         gameId !== "COOK" &&
-        gameId !== "RHY"
+        gameId !== "RHY" && gameId !== "NAM" && gameId !== "PIC"
       ) {
         return json({ error: "INVALID_REQUEST" }, 400);
       }
@@ -423,7 +427,7 @@ export async function handlePrototypeRequest(
       }
       if (
         env.PROTOTYPE_JUDGE_MODE === "gemini" &&
-        (gameId === "ACT" || gameId === "BAL" || gameId === "COOK") &&
+        (gameId === "ACT" || gameId === "BAL" || gameId === "COOK" || gameId === "NAM" || gameId === "PIC") &&
         env.PROTOTYPE_AI_ENABLED !== "true"
       ) {
         return json({ error: "AI_DISABLED" }, 503);

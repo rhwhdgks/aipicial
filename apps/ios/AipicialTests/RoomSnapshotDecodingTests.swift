@@ -51,5 +51,6 @@ final class RoomSnapshotDecodingTests: XCTestCase {
         XCTAssertNil(snapshot.balanceAverageScoreB)
         XCTAssertNil(snapshot.balanceIsPractice)
         XCTAssertNil(snapshot.balanceJudgeStage)
+        XCTAssertNil(snapshot.pictureUrl)
     }
 }

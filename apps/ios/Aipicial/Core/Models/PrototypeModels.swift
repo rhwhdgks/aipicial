@@ -7,10 +7,14 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
     case balance = "BAL"
     case cook = "COOK"
     case rhythm = "RHY"
+    case naming = "NAM"
+    case picture = "PIC"
 
     var id: String { rawValue }
 
-    static let activeCases: [GameID] = [.acting, .balance, .cook]
+    static let activeCases: [GameID] = [.acting, .balance, .cook, .naming, .picture]
+
+    var isNaming: Bool { self == .naming || self == .picture }
 
     var title: String {
         switch self {
@@ -20,6 +24,8 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
         case .rhythm: "딸기당근수박참외메론"
         case .sal: "이걸 살리네"
         case .liar: "직업 라이어"
+        case .naming: "작명대회 · 이름 짓기"
+        case .picture: "작명대회 · 그림 제목"
         }
     }
 }
@@ -149,6 +155,7 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     // Optional only while an older playtest Worker drains. New snapshots always emit it.
     let meRoundEligible: Bool?
     let prompt: String?
+    let pictureUrl: String?
     let cookForbiddenIngredient: String?
     let optionA: String?
     let optionB: String?

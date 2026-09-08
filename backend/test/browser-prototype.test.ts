@@ -291,7 +291,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("s.roundNumber+'라운드 · BAL</span>");
     expect(html).toContain("(isLiarGame?'직업 라이어':'ACT')+'</span>");
     expect(html).toContain("오늘의 판정");
-    expect(html).toContain("개발판 · ACT/BAL/COOK");
+    expect(html).toContain("개발판 · 작명대회 추가");
     expect(html).toContain('class="winner-index"');
     expect(html).toContain("AI 판정");
     expect(html).toContain('class="judge-orb" aria-hidden="true"');
@@ -2626,7 +2626,7 @@ describe("browser multiplayer prototype", () => {
         .exec<{ name: string }>("PRAGMA table_info(prototype_photo_tombstones)")
         .toArray()
         .map((column) => column.name);
-      expect(schemaVersion).toBe(16);
+      expect(schemaVersion).toBe(17);
       expect(actResultColumns).toEqual(expect.arrayContaining(["submitted", "result_reason"]));
       expect(photoColumns).toContain("body_started_at_ms");
       expect(photoTombstoneColumns).toContain("writer_finished_at_ms");
@@ -2665,7 +2665,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(16);
+        .toArray()[0]?.schema_version).toBe(17);
       expect(state.storage.sql
         .exec<{ submitted: number; result_reason: string }>(
           `SELECT submitted, result_reason FROM prototype_act_results
@@ -2721,7 +2721,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(16);
+        .toArray()[0]?.schema_version).toBe(17);
       expect(state.storage.sql
         .exec<{ name: string }>(
           `SELECT name FROM sqlite_master

@@ -225,6 +225,9 @@ struct ResultsView: View {
     @ViewBuilder
     private var resultRevealView: some View {
         VStack(spacing: 18) {
+            if snapshot.gameId?.isNaming == true {
+                NamingPromptView(store: store, snapshot: snapshot)
+            }
             if let revealAt = snapshot.resultRevealAtMs, effectiveRevealNowMs < revealAt {
                 Text("AI피셜 결과 공개")
                     .font(.caption.bold())
@@ -247,6 +250,11 @@ struct ResultsView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                } else if snapshot.gameId?.isNaming == true {
+                    Text("“\(row.answer ?? "미제출")”")
+                        .font(.title.bold())
+                    Text(row.feedback ?? "")
+                        .foregroundStyle(.secondary)
                 } else if snapshot.gameId == .balance,
                           let argument = row.argument,
                           !argument.isEmpty {
@@ -264,7 +272,7 @@ struct ResultsView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
-                Text(snapshot.gameId == .cook ? cookScoreLabel(row) : "AI 평가 \(row.total ?? 0)/100")
+                Text(snapshot.gameId?.isNaming == true ? "별 \(row.stars)개" : snapshot.gameId == .cook ? cookScoreLabel(row) : "AI 평가 \(row.total ?? 0)/100")
                     .font(.title2.bold())
                     .foregroundStyle(
                         snapshot.gameId == .cook
@@ -378,7 +386,31 @@ struct ResultsView: View {
 
     @ViewBuilder
     private var roundResults: some View {
-        if snapshot.gameId == .balance {
+        if snapshot.gameId?.isNaming == true {
+            NamingPromptView(store: store, snapshot: snapshot)
+            if snapshot.roundOutcome == "VOID_NAMING_AI_FAILURE" {
+                Text("AI 판정을 마치지 못해 이번 판은 점수 없이 끝났어요.")
+                    .foregroundStyle(.secondary)
+            } else if snapshot.results.isEmpty {
+                Text("공개할 작명이 없어요.").foregroundStyle(.secondary)
+            }
+            ForEach(snapshot.results) { result in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        if let rank = result.competitionRank {
+                            Text("\(rank)위").bold()
+                        }
+                        Text(result.displayName).font(.headline)
+                        Spacer()
+                        Text("별 \(result.stars)개").bold()
+                    }
+                    Text("“\(result.answer ?? "미제출")”").font(.title2.bold())
+                    feedbackRow(result.feedback)
+                }
+                .padding(16)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+            }
+        } else if snapshot.gameId == .balance {
             if snapshot.results.isEmpty {
                 ContentUnavailableView(
                     "공개할 유효 변론이 없어요",
