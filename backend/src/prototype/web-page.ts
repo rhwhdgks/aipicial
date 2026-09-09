@@ -272,7 +272,7 @@ export function prototypePage(): string {
           <div class="entry-divider">초대받았다면</div>
           <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
           <div class="join-row">
-            <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" placeholder="AB12" autocomplete="off" aria-label="초대 코드">
+            <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" inputmode="numeric" pattern="[0-9]*" placeholder="1234" autocomplete="off" aria-label="숫자 4자리 초대 코드">
             <button id="join" class="button violet">코드로 입장</button>
           </div>
         </div>
@@ -796,7 +796,7 @@ export function prototypePage(): string {
       }
     }
     el('create').onclick=createRoom;el('join').onclick=joinRoom;
-    el('joinCode').oninput=function(){this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')};
+    el('joinCode').oninput=function(){this.value=this.value.replace(/[^0-9]/g,'')};
     el('joinCode').onkeydown=function(event){if(event.key==='Enter')joinRoom()};
     el('name').onkeydown=function(event){if(event.key==='Enter'&&!el('joinCode').value)createRoom()};
     function copyInvite(){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){el('copy').textContent='복사됨';setTimeout(function(){el('copy').textContent='링크 복사'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}

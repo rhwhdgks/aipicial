@@ -216,14 +216,16 @@ describe("browser multiplayer prototype", () => {
     await reset();
   });
 
-  it("uses four-character Crockford room codes only", async () => {
+  it("creates four-digit numeric room codes and accepts existing room links", async () => {
+    expect(normalizePrototypeCode(" 0012 ")).toBe("0012");
+    expect(normalizePrototypeCode("0000")).toBe("0000");
     expect(normalizePrototypeCode(" ab12 ")).toBe("AB12");
     expect(normalizePrototypeCode("ABC1")).toBe("ABC1");
     expect(normalizePrototypeCode("ab12c3")).toBeNull();
     expect(normalizePrototypeCode("ABC12")).toBeNull();
 
     const created = await create("네자리방");
-    expect(created.roomCode).toMatch(/^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{4}$/u);
+    expect(created.roomCode).toMatch(/^[0-9]{4}$/u);
 
     const response = await exports.default.fetch("https://prototype.test/");
     const html = await response.text();
@@ -236,6 +238,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("코드로 입장");
     expect(html).not.toContain("또는 4자리 코드");
     expect(html).toContain('id="joinCode" class="code-input" maxlength="4"');
+    expect(html).toContain('inputmode="numeric" pattern="[0-9]*" placeholder="1234"');
     expect(html).toContain("if(code.length!==4)");
     expect(html).toContain("if(requested.length===4)");
     expect(html).not.toContain("6자리");

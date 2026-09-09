@@ -16,10 +16,17 @@ export interface PrototypeJoinResponse {
 }
 
 function randomCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(PROTOTYPE_ROOM_CODE_LENGTH));
-  return [...bytes]
-    .map((byte) => PROTOTYPE_ROOM_CODE_ALPHABET[byte % PROTOTYPE_ROOM_CODE_ALPHABET.length])
-    .join("");
+  const size = PROTOTYPE_ROOM_CODE_ALPHABET.length;
+  const limit = 256 - (256 % size);
+  let code = "";
+  while (code.length < PROTOTYPE_ROOM_CODE_LENGTH) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(PROTOTYPE_ROOM_CODE_LENGTH))) {
+      if (byte >= limit) continue;
+      code += PROTOTYPE_ROOM_CODE_ALPHABET[byte % size];
+      if (code.length === PROTOTYPE_ROOM_CODE_LENGTH) break;
+    }
+  }
+  return code;
 }
 
 function prototypeDisplayNameIsValid(value: string): boolean {

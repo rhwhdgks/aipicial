@@ -61,14 +61,15 @@ struct EntryView: View {
                     Rectangle().frame(height: 1).foregroundStyle(.white.opacity(0.25))
                 }
 
-                TextField("친구에게 받은 4자리 코드", text: $roomCode)
-                    .textInputAutocapitalization(.characters)
+                TextField("친구에게 받은 숫자 4자리", text: $roomCode)
+                    .keyboardType(.numberPad)
+                    .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .textFieldStyle(.roundedBorder)
                     .onChange(of: roomCode) { _, value in
                         roomCode = String(
-                            value.uppercased()
-                                .filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+                            value
+                                .filter { $0.isASCII && $0.isNumber }
                                 .prefix(4)
                         )
                     }
