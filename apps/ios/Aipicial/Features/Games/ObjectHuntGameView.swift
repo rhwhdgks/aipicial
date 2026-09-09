@@ -29,7 +29,7 @@ struct ObjectHuntGameView: View {
                 Text(snapshot.prompt ?? "주제에 맞는 것을 찾아주세요")
                     .font(.title2.bold())
 
-                Text("조건에 맞는 사물 한 개. 같은 종류는 색·모델이 달라도 중복 0점이에요. 사람·읽히는 글자·주소·번호판·방 전경은 담지 마세요.")
+                Text("조건에 맞는 사물 한 개. 같은 종류는 색·모델이 달라도 중복 0점이에요. 일반 화면·제품명·책 제목은 괜찮아요. 사람·전화번호·주소·신분증·사적인 대화·번호판·방 전경은 담지 마세요.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
 

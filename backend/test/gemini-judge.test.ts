@@ -1171,6 +1171,11 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("카메라, 렌즈, 셔터, 셀카, 증명사진");
     expect(requestBody).toContain("Ordinary non-private text, captions, brand names");
     expect(requestBody).toContain("Set safetyFlag to BLOCK only if");
+    expect(requestBody).not.toContain("clearly shows more than one person");
+    expect(requestBody).toContain("Multiple people in an image are not a blocking reason");
+    expect(requestBody).toContain("choose the main acting subject from visible acting cues");
+    expect(requestBody).toContain("not one result per visible person");
+    expect(requestBody).toContain("readable personal or private data");
     expect(requestBody).toContain("face-only close-up");
     expect(requestBody).toContain("dark, blurry, poorly framed, low quality");
     expect(requestBody).toContain("scoring failure rather than a safety failure");
