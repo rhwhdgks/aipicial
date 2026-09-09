@@ -239,64 +239,6 @@ const SCHEMA_STATEMENTS = [
     ),
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
-  `CREATE TABLE IF NOT EXISTS prototype_liar_roles (
-    round_id TEXT PRIMARY KEY,
-    liar_participant_id TEXT NOT NULL,
-    majority_job TEXT NOT NULL,
-    minority_job TEXT NOT NULL
-  ) STRICT`,
-  `CREATE TABLE IF NOT EXISTS prototype_liar_votes (
-    round_id TEXT NOT NULL,
-    vote_phase INTEGER NOT NULL CHECK (vote_phase IN (1, 2)),
-    voter_participant_id TEXT NOT NULL,
-    target_participant_id TEXT NOT NULL,
-    submitted_at_ms INTEGER NOT NULL,
-    PRIMARY KEY (round_id, vote_phase, voter_participant_id)
-  ) STRICT`,
-  `CREATE TABLE IF NOT EXISTS prototype_liar_guess (
-    round_id TEXT PRIMARY KEY,
-    guess_text TEXT NOT NULL,
-    correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
-    submitted_at_ms INTEGER NOT NULL
-  ) STRICT`,
-  `CREATE TABLE IF NOT EXISTS prototype_liar_results (
-    round_id TEXT NOT NULL,
-    participant_id TEXT NOT NULL,
-    stars INTEGER NOT NULL,
-    effective_vote_target_id TEXT,
-    vote_missing INTEGER NOT NULL CHECK (vote_missing IN (0, 1)),
-    roles_revealed INTEGER NOT NULL CHECK (roles_revealed IN (0, 1)),
-    PRIMARY KEY (round_id, participant_id)
-  ) STRICT`,
-  `CREATE TABLE IF NOT EXISTS prototype_rhythm_game (
-    round_id TEXT PRIMARY KEY,
-    phase TEXT NOT NULL CHECK (phase IN ('PLAYING', 'PAUSED', 'RESULT')),
-    turn_id TEXT NOT NULL UNIQUE,
-    turn_number INTEGER NOT NULL CHECK (turn_number >= 1),
-    current_participant_id TEXT NOT NULL,
-    level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 8),
-    direction TEXT NOT NULL CHECK (direction IN ('UP', 'DOWN')),
-    bpm INTEGER NOT NULL CHECK (bpm BETWEEN 100 AND 130),
-    turn_start_at_ms INTEGER NOT NULL,
-    expected_pattern_index INTEGER,
-    layout_json TEXT NOT NULL,
-    completed_turns INTEGER NOT NULL CHECK (completed_turns >= 0),
-    failed_participant_id TEXT,
-    failure_reason TEXT,
-    reconnect_participant_id TEXT,
-    reconnect_deadline_ms INTEGER,
-    paused_at_ms INTEGER
-  ) STRICT`,
-  `CREATE TABLE IF NOT EXISTS prototype_rhythm_inputs (
-    turn_id TEXT NOT NULL,
-    sequence_no INTEGER NOT NULL CHECK (sequence_no >= 1),
-    participant_id TEXT NOT NULL,
-    fruit_id TEXT NOT NULL,
-    input_at_ms INTEGER NOT NULL,
-    beat_index INTEGER,
-    outcome TEXT NOT NULL CHECK (outcome IN ('HIT', 'IGNORED_DUPLICATE')),
-    PRIMARY KEY (turn_id, sequence_no)
-  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS due_events (
     stable_due_event_id TEXT PRIMARY KEY,
     event_kind TEXT NOT NULL,

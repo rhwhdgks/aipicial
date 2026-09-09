@@ -4,8 +4,8 @@
 production 설정인 `backend/wrangler.jsonc`는 계속 `ENVIRONMENT_MODE=disabled`이며,
 외부 테스트는 별도 `backend/wrangler.playtest.jsonc`만 사용한다.
 
-현재 활성 게임 allowlist는 `ACT,BAL,COOK`이다. RHY는 신규 시작을 차단하며, 제거 배포
-직전에 진행 중이던 최대 6시간 수명의 방만 drain 기간 동안 기존 runtime으로 마무리한다.
+현재 활성 게임 allowlist는 `ACT,BAL,COOK,NAM,PIC`이다. SAL·LIAR·RHY는 코드에서
+제거했으므로 allowlist가 아니라 요청 검증 단계에서 `INVALID_REQUEST`로 거절된다.
 
 ## 현재 안전 경계
 
@@ -129,7 +129,7 @@ npm run deploy:playtest
 1. 호스트가 성인 확인·Gemini 전송 동의를 완료하고 방을 만든다.
 2. `공유`로 초대 URL을 보낸다.
 3. 서로 다른 기기 두 대 이상이 링크로 입장한다.
-4. 로비에 ACT, BAL, COOK만 보이고 RHY 카드·준비 버튼이 없는지 확인한다.
+4. 로비에 ACT, BAL, COOK, NAM, PIC 다섯 장만 보이는지 확인한다.
 5. ACT 한 판, BAL 정상 한 판, BAL 만장일치 한 판, COOK 두 판 이상을 실행한다.
 6. ACT에서 각자 사진 처리 동의를 한 뒤 실제 소품 없이 전면 카메라 우선으로 촬영하고, 판정 전에는 타인의 사진이 보이지 않는지 확인한다. 전면 카메라를 열 수 없는 브라우저에서는 사용 가능한 카메라 fallback을 허용한다.
 7. 입력 중 새 탭으로 입장했을 때 ACT 준비·촬영, BAL 선택·변론, COOK 재료 입력의 현재 제출 인원에 바로 포함되는지 확인한다. BAL 변론 중 입장자는 선택 후 변론할 수 있어야 한다. 이미 판정·결과 단계라면 현재 판 입력은 막고 다음 라운드부터 참가하는지 확인한다.
