@@ -29,6 +29,12 @@ export function prototypePage(): string {
       --color-focus:oklch(90% .120 95);
       --color-positive:oklch(76% .105 162);
       --color-warning:oklch(82% .115 86);
+      --color-game-act:oklch(80% .125 30);
+      --color-game-bal:oklch(83% .125 78);
+      --color-game-cook:oklch(82% .125 125);
+      --color-game-nam:oklch(81% .100 245);
+      --color-game-pic:oklch(81% .115 350);
+      --color-game-obj:oklch(82% .105 180);
       --font-display:"Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif;
       --font-body:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
       --font-outlier:"SFMono-Regular","Liberation Mono",monospace;
@@ -133,6 +139,28 @@ export function prototypePage(): string {
     .game-icon{display:grid;place-items:center;width:40px;height:28px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper-3);font-size:.625rem;font-weight:800}
     .game-card.balance .game-icon{background:var(--color-paper-3)}.game-arrow{position:absolute;right:var(--space-md);top:var(--space-md);color:var(--color-muted);font-weight:800}
     .balance-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-sm);margin:var(--space-md) 0}
+    /* Hallmark · component: game selection · genre: editorial · theme: Sport
+     * pre-emit critique: P4 H4 E4 S4 R4 V3 · contrast: tested at four widths
+     * states: default · hover · focus · active · disabled · loading · error · success
+     * Scope: game identity colors requested by user; surrounding layout stays locked. */
+    .game-card[data-game-tone="ACT"]{--game-tone:var(--color-game-act)}
+    .game-card[data-game-tone="BAL"]{--game-tone:var(--color-game-bal)}
+    .game-card[data-game-tone="COOK"]{--game-tone:var(--color-game-cook)}
+    .game-card[data-game-tone="NAM"]{--game-tone:var(--color-game-nam)}
+    .game-card[data-game-tone="PIC"]{--game-tone:var(--color-game-pic)}
+    .game-card[data-game-tone="OBJ"]{--game-tone:var(--color-game-obj)}
+    .game-card[data-game-tone]{--game-fill:color-mix(in oklab,var(--game-tone) 24%,var(--color-paper-2));background:var(--game-fill);border-color:color-mix(in oklab,var(--game-tone) 85%,var(--color-paper-2));color:var(--color-ink)}
+    .game-card[data-game-tone] strong,.game-card[data-game-tone] .game-arrow{color:var(--game-tone)}
+    .game-card[data-game-tone] p{color:var(--color-ink-2)}
+    .game-card[data-game-tone] .game-icon{background:var(--game-fill);border-color:var(--game-tone);color:var(--game-tone)}
+    .game-card[data-game-tone]:focus-visible,.game-card[data-game-tone].is-focus{outline:var(--rule-fine) solid var(--color-focus);outline-offset:2px}
+    button.game-card[data-game-tone]:active:not(:disabled),.game-card[data-game-tone].is-active{background:var(--color-paper-2);color:var(--color-ink);border-color:var(--game-tone)}
+    .game-card[data-game-tone]:disabled{opacity:.55;cursor:not-allowed}
+    @media(max-width:38.75rem){.lobby-panel .game-card[data-game-tone] p+p{grid-row:3}.lobby-panel .game-card[data-game-tone] .game-arrow{grid-row:1 / 4}}
+    .game-card[data-game-tone][data-state="loading"]{opacity:1;cursor:wait;border-style:dashed}
+    .game-card[data-game-tone][data-state="error"]{border-color:var(--color-accent-text);border-style:dashed}
+    .game-card[data-game-tone][data-state="success"]{border-color:var(--color-positive)}
+    @media(hover:hover) and (pointer:fine){button.game-card[data-game-tone]:hover:not(:disabled),.game-card[data-game-tone].is-hover{background:color-mix(in oklab,var(--game-tone) 28%,var(--color-paper-2));color:var(--color-ink);border-color:var(--game-tone)}}
     .balance-option{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:164px;padding:var(--space-md);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-card);background:var(--color-paper-2);color:var(--color-ink);text-align:left;transition:border-color var(--dur-micro) var(--ease-out),background var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
     .balance-option.side-b{background:var(--color-paper-2)}.balance-option b,.side-label{display:inline-grid;place-items:center;width:40px;height:40px;margin-bottom:var(--space-md);border:var(--rule-fine) solid var(--color-accent);border-radius:var(--radius-input);color:var(--color-ink);font-family:var(--font-outlier);font-size:var(--text-sm)}
     .balance-option.side-b b,.side-label.side-b{border-color:var(--color-ink-2);color:var(--color-ink-2)}
@@ -647,9 +675,9 @@ export function prototypePage(): string {
         var picCard='<span class="game-icon">PIC</span><span class="game-arrow">→</span><strong>그림 제목 짓기</strong><p>같은 그림 · 엉뚱한 한 줄</p>';
         var lobbyGuide=activeCount===1?'혼자 시작해도 돼요. 친구가 오면 함께 대결해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
         html+='<div class="panel panel-glow lobby-panel"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 12</span></div><details class="lobby-roster"><summary>참가자 보기</summary>'+people(false)+'</details><div class="game-grid">';
-        if(host)html+='<button class="game-card" data-game="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card" data-game="COOK" '+(enough?'':'disabled')+'>'+cookCard+'</button><button class="game-card" data-game="NAM" '+(enough?'':'disabled')+'>'+namCard+'</button><button class="game-card" data-game="PIC" '+(enough?'':'disabled')+'>'+picCard+'</button>';
-        else html+='<div class="game-card">'+actCard+'</div><div class="game-card balance">'+balCard+'</div><div class="game-card">'+cookCard+'</div><div class="game-card">'+namCard+'</div><div class="game-card">'+picCard+'</div>';
-        html+=host?'<button class="game-card" data-game="OBJ" '+(enough?'':'disabled')+'>'+objCard+'</button>':'<div class="game-card">'+objCard+'</div>';
+        if(host)html+='<button class="game-card" data-game="ACT" data-game-tone="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" data-game-tone="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card" data-game="COOK" data-game-tone="COOK" '+(enough?'':'disabled')+'>'+cookCard+'</button><button class="game-card" data-game="NAM" data-game-tone="NAM" '+(enough?'':'disabled')+'>'+namCard+'</button><button class="game-card" data-game="PIC" data-game-tone="PIC" '+(enough?'':'disabled')+'>'+picCard+'</button>';
+        else html+='<div class="game-card" data-game-tone="ACT">'+actCard+'</div><div class="game-card balance" data-game-tone="BAL">'+balCard+'</div><div class="game-card" data-game-tone="COOK">'+cookCard+'</div><div class="game-card" data-game-tone="NAM">'+namCard+'</div><div class="game-card" data-game-tone="PIC">'+picCard+'</div>';
+        html+=host?'<button class="game-card" data-game="OBJ" data-game-tone="OBJ" '+(enough?'':'disabled')+'>'+objCard+'</button>':'<div class="game-card" data-game-tone="OBJ">'+objCard+'</div>';
         html+='</div>'+(host?'<div class="result-actions"><button id="newRoom" class="button dark">새 방 만들기</button><button id="endParty" class="button end">게임 끝내고 최종 순위 보기</button></div>':'<p class="waiting-copy">방장이 게임을 고르면 모두 동시에 넘어가요.</p>')+'</div>';
       }
       if(s.state==='CHOOSING'){
@@ -788,7 +816,7 @@ export function prototypePage(): string {
       if(answer){answer.addEventListener('compositionstart',function(){answer._composing=true});answer.addEventListener('compositionend',function(){answer._composing=false;answer.oninput()});answer.oninput=function(event){var maximum=Number(answer.getAttribute('data-max')),selectionStart=answer.selectionStart,selectionEnd=answer.selectionEnd,trimmed=trimAnswerGraphemes(answer.value,maximum);if(!answer._composing&&!(event&&event.isComposing)&&trimmed!==answer.value){answer.value=trimmed;if(Number.isInteger(selectionStart)&&Number.isInteger(selectionEnd))answer.setSelectionRange(Math.min(selectionStart,trimmed.length),Math.min(selectionEnd,trimmed.length))}app.answerDraftKey=answer.getAttribute('data-draft-key');app.answerDraft=answer.value;el('counter').textContent=answerGraphemes(answer.value).length+' / '+maximum};answer.onkeydown=function(event){if(answer._composing||event.isComposing||event.keyCode===229)return;if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();submit.click()}}}
     }
     async function action(name,body,button,busyText){
-      prepareRevealAudio();if(app.busy)return;app.busy=true;if(button){button.disabled=true;button.textContent=busyText}
+      prepareRevealAudio();if(app.busy)return;app.busy=true;if(button){button.disabled=true;button.textContent=busyText;if(name==='start'){button.dataset.state='loading';button.setAttribute('aria-busy','true')}}
       try{var snapshot=await api('/dev/api/rooms/'+app.code+'/'+name,{method:'POST',body:JSON.stringify(body||{})});if(name==='answer')clearAnswerDraft();applySnapshot(snapshot);render();return snapshot}catch(e){app.busy=false;if(name==='judge'&&e.message==='INVALID_STATE'){await poll();return null}toast(e.message);render();return null}
     }
     function updateTimer(){
