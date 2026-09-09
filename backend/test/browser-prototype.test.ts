@@ -265,7 +265,8 @@ describe("browser multiplayer prototype", () => {
     const embeddedScript = /<script>([\s\S]*)<\/script>/u.exec(html)?.[1];
     expect(embeddedScript).toBeDefined();
     expect(() => new Function(embeddedScript!)).not.toThrow();
-    expect(html).toContain("브라우저 프로토타입");
+    expect(html).toContain("<title>AI피셜</title>");
+    expect(html).not.toContain("브라우저 프로토타입");
     expect(html).toContain("오늘,");
     expect(html).toContain("친구끼리 바로 붙는 AI 게임");
     expect(html).toContain("찍고 우기면 AI가 순위를 냅니다.");
@@ -327,7 +328,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("s.roundNumber+'라운드 · BAL</span>");
     expect(html).toContain("'라운드 · '+esc(s.gameId)");
     expect(html).toContain("오늘의 판정");
-    expect(html).toContain("개발판 · 6가지 게임");
+    expect(html).toContain("6가지 게임");
+    expect(html).not.toContain("개발판");
     expect(html).toContain('data-game="OBJ"');
     expect(html).toContain("촬영 마감까지");
     expect(html).toContain("<strong>이름 짓기</strong>");

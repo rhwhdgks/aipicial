@@ -7,7 +7,7 @@ export function prototypePage(): string {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#211817">
-  <title>AI피셜 · 브라우저 프로토타입</title>
+  <title>AI피셜</title>
   <style>
     /* Hallmark · genre: editorial · tone: live-scoreboard · palette: warm-charcoal/signal-red · macrostructure: Workbench · theme: Sport · design-system: design.md · designed-as-app · nav: N9 · footer: Ft2 · contrast: pass (40–41) · slop: pass (42–45) · honest: pass (46) · chrome: pass (47) · tokens: pass (48) · responsive: pass (49) · icons: pass (30) · mobile: pass (34,49,50–57) */
     /* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 · scope: entry, naming input, solo naming results */
@@ -277,7 +277,7 @@ export function prototypePage(): string {
   <main class="app">
     <header class="brand">
       <div class="brand-lockup"><span>AI피셜</span><small>오늘의 판정</small></div>
-      <span class="mode-badge"><i></i><span class="mode-full">개발판 · 6가지 게임</span><span class="mode-short">개발판</span></span>
+      <span class="mode-badge"><span class="mode-full">6가지 게임</span><span class="mode-short">6가지 게임</span></span>
     </header>
 
     <section id="landing">
@@ -313,7 +313,7 @@ export function prototypePage(): string {
           <div class="game-preview-row"><b>PIC</b><strong>그림 제목 짓기</strong><span>공통 그림 · 엉뚱한 제목</span></div>
         </div>
       </div>
-      <footer class="app-footer"><span>AI피셜 · 비공개 개발판</span><span>친구끼리 쓰는 개발 플레이테스트</span></footer>
+      <footer class="app-footer"><span>AI피셜</span><span>친구끼리, 판정은 AI에게</span></footer>
     </section>
 
     <section id="room" class="hidden">
@@ -596,7 +596,7 @@ export function prototypePage(): string {
         var target=node.getAttribute('data-room-photo');if(target)await fetchVisiblePhoto(node,target,roundId,expiresAt,0);
       });
     }
-    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&s.gameId==='RHY')return '';if(s&&s.roundOutcome==='VOID_NAMING_AI_FAILURE')return '<div class="mock-note fallback"><b>판정 실패</b><span>이번 판 0점 · 같은 게임으로 다시 도전해 주세요.</span></div>';if(s&&s.roundOutcome==='VOID_AI_LIMIT_REACHED')return '<div class="mock-note"><b>AI 한도</b><span>오늘 판정 종료</span></div>';if(s&&['VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS','VOID_MIN_PHOTOS','VOID_PHOTO_SAFETY_BLOCK','VOID_PHOTO_AI_FAILURE','VOID_MIN_VOTES'].includes(s.roundOutcome))return '<div class="mock-note"><b>판정 없음</b><span>이번 판 0점</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>AI</b><span>Gemini 판정 대기</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>AI</b><span>Gemini 판정 완료</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>대체 판정</b><span>Gemini 연결 실패</span></div>';return '<div class="mock-note"><b>테스트 판정</b><span>결과 재현 모드</span></div>'}
+    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&(s.state==='LOBBY'||s.gameId==='RHY'))return '';if(s&&s.roundOutcome==='VOID_NAMING_AI_FAILURE')return '<div class="mock-note fallback"><b>판정 실패</b><span>이번 판 0점 · 같은 게임으로 다시 도전해 주세요.</span></div>';if(s&&s.roundOutcome==='VOID_AI_LIMIT_REACHED')return '<div class="mock-note"><b>AI 한도</b><span>오늘 판정 종료</span></div>';if(s&&['VOID_MIN_CHOICES','VOID_MIN_ARGUMENTS','VOID_MIN_PHOTOS','VOID_PHOTO_SAFETY_BLOCK','VOID_PHOTO_AI_FAILURE','VOID_MIN_VOTES'].includes(s.roundOutcome))return '<div class="mock-note"><b>판정 없음</b><span>이번 판 0점</span></div>';if(mode==='GEMINI_PENDING')return '<div class="mock-note live"><b>AI</b><span>Gemini 판정 대기</span></div>';if(mode==='GEMINI_3_5_FLASH_LITE')return '<div class="mock-note live"><b>AI</b><span>Gemini 판정 완료</span></div>';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>대체 판정</b><span>Gemini 연결 실패</span></div>';return '<div class="mock-note"><b>모의 판정</b><span>AI가 평가한 결과가 아니에요.</span></div>'}
     function prepareRevealAudio(){try{var AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)return;if(!app.audioContext)app.audioContext=new AudioContext();if(app.audioContext.state==='suspended')app.audioContext.resume()}catch(_){}}
     function revealTone(finalTone){
       if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;

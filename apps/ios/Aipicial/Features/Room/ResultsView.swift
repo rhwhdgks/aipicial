@@ -364,7 +364,7 @@ struct ResultsView: View {
         switch snapshot.roundOutcome {
         case "VOID_MIN_PHOTOS": "사진 부족"
         case "VOID_PHOTO_SAFETY_BLOCK": "사진 안전 판정 제외"
-        case "VOID_AI_LIMIT_REACHED": "오늘의 AI 테스트 한도 소진"
+        case "VOID_AI_LIMIT_REACHED": "오늘의 AI 판정 한도 소진"
         default: "사진 판정 실패"
         }
     }

@@ -31,7 +31,7 @@ struct LobbyView: View {
 
                 Text(
                     activeParticipants.count == 1
-                        ? "혼자 테스트 중이에요. 한 명만 더 오면 실제 대결도 확인할 수 있어요."
+                        ? "혼자 연습해도 좋아요. 친구가 오면 함께 대결해요."
                         : "플레이할 게임을 직접 골라주세요. 게임은 자동으로 섞지 않아요."
                 )
                 .foregroundStyle(.secondary)

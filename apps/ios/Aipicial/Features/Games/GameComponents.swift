@@ -147,6 +147,6 @@ struct JudgingView: View {
         }
         return snapshot.judgeMode == "GEMINI_PENDING"
             ? "Gemini 판정 결과가 도착하면 자동으로 넘어갑니다."
-            : "테스트 판정 결과를 계산하면 자동으로 넘어갑니다."
+            : "판정 결과가 준비되면 자동으로 넘어갑니다."
     }
 }

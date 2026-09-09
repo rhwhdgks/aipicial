@@ -13,12 +13,15 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.route('http://localhost/**', route => route.fulfill({ contentType: 'text/html', body: html }));
   await page.goto('http://localhost/dev');
+  assert.equal(await page.title(), 'AI피셜');
+  assert.equal(await page.locator('.brand').textContent().then(t => /개발판|프로토타입/.test(t)), false);
   await page.evaluate(() => {
     app.code = '1234';
     el('landing').classList.add('hidden'); el('room').classList.remove('hidden');
     app.snapshot = { roomCode: '1234', state: 'LOBBY', minimumPlayers: 1, participants: [{ participantId: 'self', displayName: '방장', connected: true, isHost: true }], meParticipantId: 'self', results: [] };
     render(); clearInterval(app.timer);
   });
+  assert.equal(await page.locator('.mock-note').count(), 0, 'Lobby should not show a judging status');
   for (const width of [320, 375, 414, 768]) {
     await page.setViewportSize({ width, height: 900 });
     const result = await page.evaluate(() => {
