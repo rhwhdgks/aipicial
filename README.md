@@ -23,9 +23,8 @@ SwiftUI 클라이언트는 활성 게임의 입장, 초대, 로비, 제한시간
 - 규범 문서: [`docs/baseline/v0.11`](docs/baseline/v0.11)
 - snapshot aggregate SHA-256: `4cdbb14abdb64435b8be4b02da136304767ac5060a6f56aeb24a241b68f91a0c`
 - P1 종결 보고서: [`docs/audits/P1_CLOSURE_REPORT.md`](docs/audits/P1_CLOSURE_REPORT.md)
-- 최종 전달팩: [`docs/releases/AI피셜_v0.11_FINAL_SPEC_PACK.zip`](docs/releases/AI피셜_v0.11_FINAL_SPEC_PACK.zip)
 
-`docs/history`의 문서는 역사 기록이며 구현 기준으로 사용하지 않는다.
+개정 전 문서와 과거 전달·검수 패키지는 Git 이력에만 남기고 작업 트리에서는 지웠다.
 
 ## 예정 구조
 
