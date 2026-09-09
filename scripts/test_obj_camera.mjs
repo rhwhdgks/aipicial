@@ -1,0 +1,108 @@
+// Browser-only mocked camera checks: not real iPhone/WebKit or server evidence.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+let playwright;
+try { playwright = await import('playwright'); }
+catch { playwright = await import('/home/jonghan/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'); }
+const source = await readFile(new URL('../backend/src/prototype/web-page.ts', import.meta.url), 'utf8');
+const html = new Function('PROTOTYPE_ROOM_CODE_LENGTH', source.replace(/^import .*;\n/, '').replace('export function prototypePage(): string', 'function prototypePage()') + ';return prototypePage()')(4);
+assert.doesNotThrow(() => new Function(html.match(/<script>([\s\S]*)<\/script>/)[1]));
+const browser = await playwright.chromium.launch({ headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('http://localhost/**', route => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto('http://localhost/dev');
+  const result = await page.evaluate(async () => {
+    const checks = [];
+    const check = (name, pass) => checks.push({ name, pass: !!pass });
+    maybeAutoStartActCamera = () => {};
+    loadVisiblePhotos = () => {};
+    const participant = { participantId: 'self', displayName: '나', connected: true, submitted: false, isHost: true };
+    app.snapshot = { gameId: 'OBJ', roomCode: '1234', state: 'CAPTURING', roundId: 'one', roundNumber: 1, deadlineMs: Date.now() + 45000, participants: [participant], meParticipantId: 'self', meRoundEligible: true, myPhotoConsentAccepted: true, requiredSubmissionCount: 1, prompt: '제일 억울해 보이는 것', judgeMode: 'DETERMINISTIC_MOCK' };
+    render(); clearInterval(app.timer);
+    check('OBJ uses deadline, not automatic shutter label', document.querySelector('#game').textContent.includes('촬영 마감까지') && !document.querySelector('#game').textContent.includes('자동 촬영까지'));
+    const requests = [];
+    let actual = 'environment';
+    const canvas = document.createElement('canvas');
+    canvas.width = 320; canvas.height = 240;
+    const mockStream = () => {
+      const stream = canvas.captureStream();
+      stream.getVideoTracks()[0].getSettings = () => ({ facingMode: actual });
+      return stream;
+    };
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async constraints => { requests.push(constraints.video.facingMode.ideal); return mockStream(); } });
+    await startCamera(); clearInterval(app.timer);
+    check('OBJ defaults rear', requests.at(-1) === 'environment');
+    check('rear preview not mirrored', !cameraMirrored() && el('cameraPreview').style.transform === 'none');
+    check('OBJ offers switch', !!el('objCameraToggle'));
+    actual = 'user';
+    el('objCameraToggle').click();
+    await new Promise(resolve => setTimeout(resolve, 30)); clearInterval(app.timer);
+    check('switch requests front', requests.at(-1) === 'user');
+    check('front actual mirrored', cameraMirrored() && el('cameraPreview').style.transform === 'scaleX(-1)');
+    app.snapshot.gameId = 'ACT'; app.snapshot.roundId = 'two'; render(); clearInterval(app.timer);
+    await startCamera(); clearInterval(app.timer);
+    check('ACT requests front after OBJ', requests.at(-1) === 'user');
+    check('ACT has no switch', !el('objCameraToggle'));
+    check('ACT preserves automatic shutter', document.querySelector('#game').textContent.includes('자동 촬영까지'));
+    app.snapshot.gameId = 'OBJ'; app.snapshot.roundId = 'three'; render(); clearInterval(app.timer);
+    actual = 'user'; await startCamera(); clearInterval(app.timer);
+    check('returning OBJ resets rear request', requests.at(-1) === 'environment');
+    check('actual front overrides requested rear', cameraMirrored());
+    stopCamera();
+    const deferred = [];
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: () => new Promise((resolve, reject) => deferred.push({ resolve, reject })) });
+    const oldRequest = startCamera();
+    render(); clearInterval(app.timer); // Transport renders must not remove the camera-start fence.
+    await startCamera();
+    check('pending permission blocks duplicate start after render', deferred.length === 1);
+    app.snapshot.roomCode = '9999'; // The other room deliberately has the same round ID.
+    render(); clearInterval(app.timer);
+    const newRequest = startCamera();
+    check('room switch can begin fresh request', deferred.length === 2);
+    const staleStream = mockStream();
+    deferred[0].resolve(staleStream); await oldRequest;
+    check('old room response stops its own stream', staleStream.getTracks().every(t => t.readyState === 'ended'));
+    check('old response preserves new request busy state', app.busy && !!app.cameraStartRequest);
+    const currentStream = mockStream();
+    deferred[1].resolve(currentStream); await newRequest; clearInterval(app.timer);
+    check('new room response becomes live', app.cameraStream === currentStream && cameraStreamLive());
+    stopCamera();
+    const oldGameRequest = startCamera();
+    app.snapshot.gameId = 'ACT'; render(); clearInterval(app.timer);
+    const actRequest = startCamera();
+    const actStream = mockStream(); deferred[3].resolve(actStream); await actRequest; clearInterval(app.timer);
+    deferred[2].reject(new Error('stale permission failure')); await oldGameRequest;
+    check('old game rejection cannot stop current ACT stream', app.cameraStream === actStream && cameraStreamLive());
+    stopCamera();
+    const stoppedRequest = startCamera(); stopCamera();
+    const stoppedStream = mockStream(); deferred[4].resolve(stoppedStream); await stoppedRequest;
+    check('stop invalidates pending permission response', !app.cameraStream && stoppedStream.getTracks().every(t => t.readyState === 'ended'));
+    app.snapshot.gameId = 'OBJ';
+    app.snapshot.state = 'RESULTS'; app.snapshot.resultRevealComplete = true; app.snapshot.roundOutcome = 'SCORED';
+    app.snapshot.results = [{ ...participant, submitted: true, objectName: '빨간 컵', objectKind: '컵', matchesCondition: true, duplicateCount: 2, passed: false, stars: 0, feedback: '컵은 두 명이 제출해 모두 0점이에요.' }, { ...participant, participantId: 'second', displayName: '다른 참가자', submitted: true, objectName: '빨간 접시', objectKind: '접시', matchesCondition: true, duplicateCount: 1, passed: true, stars: 0, feedback: '조건에 맞고 겹치지 않아요.' }];
+    render(); clearInterval(app.timer);
+    check('OBJ result identifies object and duplicate kind', document.querySelector('#game').textContent.includes('빨간 컵') && document.querySelector('#game').textContent.includes('컵 — 2명 중복'));
+    check('OBJ binary result has no AI rank or total', document.querySelector('#game').textContent.includes('1명 통과') && !document.querySelector('#game').textContent.includes('/100') && !document.querySelector('#game').textContent.includes('연기 순위'));
+    check('OBJ solo no accumulated points', document.querySelector('#game').textContent.includes('1인 플레이 · 누적 0점'));
+    const reveal = resultRevealMarkup({ phase: 'rank', row: app.snapshot.results[0] }, app.snapshot);
+    check('OBJ sequential reveal has duplicate label not numeric rubric', reveal.includes('2명 중복') && !reveal.includes('/100'));
+    app.snapshot.requiredSubmissionCount = 2;
+    app.snapshot.results[1].stars = 1;
+    render(); clearInterval(app.timer);
+    check('OBJ unique multiplayer pass uses server one point', document.querySelector('#game').textContent.includes('누적 +1점'));
+    check('OBJ unmatched condition is explicit', objectVerdict({ submitted: true, matchesCondition: false, duplicateCount: 0, passed: false }) === '조건 불일치');
+    check('OBJ safety failure does not display recognized kind', objectVerdict({ submitted: true, excluded: true, resultReason: 'SAFETY_EXCLUDED', duplicateCount: 2, objectKind: 'private' }) === '안전 기준 제외');
+    check('OBJ missing photo is not an incorrect object', objectVerdict({ submitted: false, passed: false }) === '미제출');
+    check('OBJ displays server English name for initial missions', objectDisplayName({ objectName: '사과', englishName: 'apple' }) === '사과 (apple)');
+    check('OBJ missing English name stays absent', objectDisplayName({ objectName: '사과', englishName: null }) === '사과');
+    check('OBJ repeated English name is not duplicated', objectDisplayName({ objectName: 'apple', englishName: ' apple ' }) === 'apple');
+    check('mobile no horizontal overflow', document.documentElement.scrollWidth <= innerWidth + 1);
+    return checks;
+  });
+  assert.deepEqual(errors, []);
+  for (const check of result) assert.ok(check.pass, check.name);
+  console.log(`${result.length} OBJ camera/render checks passed (mocked Chromium).`);
+} finally { await browser.close(); }

@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from "vitest";
+import { PROTOTYPE_OBJ_CARDS, selectPrototypeObjCard } from "../src/prototype/object-hunt-cards";
+import { adjudicatePrototypeObjSubmissions, normalizePrototypeObjKind, prototypeObjKoreanInitial } from "../src/prototype/object-hunt-rules";
+import { judgeObjPhotosWithGemini, judgeActPhotosWithGemini, PROTOTYPE_GEMINI_MODEL, type PrototypeObjJudgeScore } from "../src/prototype/gemini-judge";
+
+const photo = { participantId: "p1", jpeg: new Uint8Array([255, 216, 255, 217]) };
+const input = { apiKey: "test-api-key-long", model: PROTOTYPE_GEMINI_MODEL, prompt: "빨강이 주된 색인 물건", photos: [photo] };
+const score: PrototypeObjJudgeScore = { participantId: "p1", objectName: "컵", englishName: "cup", objectKind: "컵", matchesCondition: true, reason: "컵의 겉면 대부분이 빨간색이에요.", safetyFlag: "ALLOW" };
+function response(scores: unknown): Response {
+  return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ scores }) }] } }] });
+}
+const card = (type: string, value: string) => PROTOTYPE_OBJ_CARDS.find(c => c.condition.type === type && c.condition.value === value)!;
+
+describe("OBJ v2 condition deck", () => {
+  it("has 30 new versioned IDs and the approved condition mix", () => {
+    expect(PROTOTYPE_OBJ_CARDS).toHaveLength(30);
+    expect(new Set(PROTOTYPE_OBJ_CARDS.map(c => c.id)).size).toBe(30);
+    expect(PROTOTYPE_OBJ_CARDS.every(c => c.version === 2 && /^OBJ2-[0-9]{2}$/u.test(c.id))).toBe(true);
+    expect(["KO_INITIAL", "EN_INITIAL", "COLOR", "SHAPE", "STATE"].map(t => PROTOTYPE_OBJ_CARDS.filter(c => c.category === t).length)).toEqual([13, 6, 6, 2, 3]);
+  });
+  it("excludes recent 20 and avoids the last category", () => {
+    const recent = new Set(PROTOTYPE_OBJ_CARDS.slice(0, 20).map(c => c.id));
+    for (let value = 0; value < 100; value++) {
+      const selected = selectPrototypeObjCard(PROTOTYPE_OBJ_CARDS, recent, "COLOR", () => value);
+      expect(recent.has(selected.id)).toBe(false);
+      expect(selected.category).not.toBe("COLOR");
+    }
+  });
+  it("relaxes only category restriction and rejects an exhausted pool", () => {
+    const cards = PROTOTYPE_OBJ_CARDS.slice(0, 3);
+    expect(selectPrototypeObjCard(cards, new Set(["OBJ2-01"]), "KO_INITIAL", () => 0).id).toBe("OBJ2-02");
+    expect(() => selectPrototypeObjCard(cards, new Set(cards.map(c => c.id)))).toThrow("PROTOTYPE_OBJ_CARD_POOL_EMPTY");
+  });
+  it("rejects biased uint32 tail and invalid randomness", () => {
+    const random = vi.fn().mockReturnValueOnce(0xffffffff).mockReturnValueOnce(1);
+    expect(selectPrototypeObjCard(PROTOTYPE_OBJ_CARDS.slice(0, 3), new Set(), undefined, random).id).toBe("OBJ2-02");
+    expect(random).toHaveBeenCalledTimes(2);
+    expect(() => selectPrototypeObjCard(PROTOTYPE_OBJ_CARDS, new Set(), undefined, () => -1)).toThrow("PROTOTYPE_OBJ_RANDOM_INVALID");
+  });
+});
+
+describe("OBJ condition and duplicate rules", () => {
+  it("passes a matching unique object without ranking or numerical rubric", () => {
+    expect(adjudicatePrototypeObjSubmissions(card("COLOR", "RED"), [score])[0]).toMatchObject({ passed: true, duplicate: false, duplicateCount: 1 });
+  });
+  it("counts a nonmatching blue cup against a matching red mug", () => {
+    const rows = adjudicatePrototypeObjSubmissions(card("COLOR", "RED"), [
+      { ...score, objectName: "머그컵", objectKind: "머그컵" },
+      { ...score, participantId: "p2", matchesCondition: false, objectKind: "파란 유리컵" },
+    ]);
+    expect(rows.map(r => r.passed)).toEqual([false, false]);
+    expect(rows.map(r => r.duplicateCount)).toEqual([2, 2]);
+    expect(rows.map(r => r.conditionMatched)).toEqual([true, false]);
+  });
+  it("does not count unsafe or unidentifiable submissions in duplicates", () => {
+    const rows = adjudicatePrototypeObjSubmissions(card("COLOR", "RED"), [
+      score, { ...score, participantId: "p2", safetyFlag: "BLOCK" },
+      { ...score, participantId: "p3", objectName: "", englishName: "", objectKind: "", matchesCondition: false },
+    ]);
+    expect(rows.map(r => r.passed)).toEqual([true, false, false]);
+    expect(rows.map(r => r.duplicateCount)).toEqual([1, 0, 0]);
+  });
+  it("keeps all safe identified objects even when everybody fails", () => {
+    const rows = adjudicatePrototypeObjSubmissions(card("COLOR", "RED"), [ { ...score, matchesCondition: false } ]);
+    expect(rows[0]).toMatchObject({ identified: true, passed: false, conditionMatched: false });
+  });
+  it("verifies Korean and English initial independently of AI's claimed match", () => {
+    expect(adjudicatePrototypeObjSubmissions(card("KO_INITIAL", "ㅋ"), [score])[0]?.passed).toBe(true);
+    expect(adjudicatePrototypeObjSubmissions(card("KO_INITIAL", "ㄱ"), [score])[0]?.passed).toBe(false);
+    expect(adjudicatePrototypeObjSubmissions(card("EN_INITIAL", "C"), [score])[0]?.passed).toBe(true);
+    expect(adjudicatePrototypeObjSubmissions(card("EN_INITIAL", "A"), [score])[0]?.passed).toBe(false);
+    expect(prototypeObjKoreanInitial("컵".normalize("NFD"))).toBe("ㅋ");
+    expect(prototypeObjKoreanInitial("ㄱ")).toBeNull();
+  });
+  it.each(["머그컵", "종이컵", "유리컵", "텀블러", "플라스틱컵", "빨간 컵"])("canonicalizes cup alias %s", value => {
+    expect(normalizePrototypeObjKind(value)).toBe("컵");
+  });
+  it("rejects duplicate participant identity", () => {
+    expect(() => adjudicatePrototypeObjSubmissions(card("COLOR", "RED"), [score, score])).toThrow("PROTOTYPE_OBJ_DUPLICATE_PARTICIPANT");
+  });
+});
+
+describe("OBJ independent condition judge", () => {
+  it("uses dedicated noun/condition schema and keeps ACT rubric unchanged", async () => {
+    const payloads: Array<{ systemInstruction: { parts: Array<{ text: string }> }; generationConfig: { responseJsonSchema: unknown; responseSchema: unknown } }> = [];
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+      payloads.push(JSON.parse(String(init?.body)));
+      return response(payloads.length === 1 ? [score] : [{ participantId: "p1", topicClear: 40, expression: 25, creativeFun: 7, observation: "시선이 정면에 고정됐어요.", feedback: "표정이 장면을 잘 전해요.", safetyFlag: "ALLOW" }]);
+    });
+    const result = await judgeObjPhotosWithGemini({ ...input, fetcher });
+    expect(result[0]).toEqual(score);
+    await judgeActPhotosWithGemini({ ...input, fetcher });
+    expect(payloads[0]?.systemInstruction.parts[0]?.text).toContain("Never assign scores, rank, judge humor");
+    expect(payloads[0]?.systemInstruction.parts[0]?.text).toContain("even when it fails");
+    expect(JSON.stringify(payloads[0]?.generationConfig)).toContain("objectKind");
+    expect(JSON.stringify(payloads[0]?.generationConfig)).not.toContain("topicClear");
+    expect(payloads[1]?.systemInstruction.parts[0]?.text).toContain("clearly shows more than one person");
+  });
+  it("sanitizes blocked names/condition/reason", async () => {
+    const result = await judgeObjPhotosWithGemini({ ...input, fetcher: async () => response([{ ...score, safetyFlag: "BLOCK", reason: "secret" }]) });
+    expect(result[0]).toMatchObject({ objectName: "", englishName: "", objectKind: "", matchesCondition: false });
+    expect(result[0]?.reason).not.toContain("secret");
+  });
+  it.each([
+    { ...score, matchesCondition: 1 }, { ...score, safetyFlag: "UNKNOWN" }, { ...score, participantId: "other" },
+    { ...score, reason: "" }, { ...score, objectName: null }, { ...score, objectName: "", englishName: "", objectKind: "" },
+    { ...score, englishName: "" }, { ...score, topicClear: 55 }, { ...score, objectKind: "컵".repeat(61) },
+    { ...score, reason: "너는 멍청해요." },
+  ])("fails closed for invalid response %#", async invalid => {
+    await expect(judgeObjPhotosWithGemini({ ...input, fetcher: async () => response([invalid]) })).rejects.toThrow();
+  });
+  it("allows unidentified only with false condition", async () => {
+    const unknown = { ...score, objectName: "", englishName: "", objectKind: "", matchesCondition: false };
+    expect((await judgeObjPhotosWithGemini({ ...input, fetcher: async () => response([unknown]) }))[0]).toEqual(unknown);
+  });
+  it("rejects duplicate/missing participants and restores response order", async () => {
+    const photos = [photo, { ...photo, participantId: "p2" }];
+    await expect(judgeObjPhotosWithGemini({ ...input, photos, fetcher: async () => response([score, score]) })).rejects.toThrow();
+    await expect(judgeObjPhotosWithGemini({ ...input, photos, fetcher: async () => response([score]) })).rejects.toThrow();
+    const result = await judgeObjPhotosWithGemini({ ...input, photos, fetcher: async () => response([{ ...score, participantId: "p2" }, score]) });
+    expect(result.map(s => s.participantId)).toEqual(["p1", "p2"]);
+  });
+  it("fails closed on provider safety blocks and invalid JPEG", async () => {
+    await expect(judgeObjPhotosWithGemini({ ...input, fetcher: async () => Response.json({ promptFeedback: { blockReason: "SAFETY" } }) })).rejects.toThrow("GEMINI_SAFETY_BLOCK");
+    const fetcher = vi.fn<typeof fetch>();
+    await expect(judgeObjPhotosWithGemini({ ...input, photos: [{ ...photo, jpeg: new Uint8Array(4) }], fetcher })).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

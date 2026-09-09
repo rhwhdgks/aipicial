@@ -4,13 +4,22 @@ import XCTest
 
 final class ActiveGameParityTests: XCTestCase {
     func testNativeActiveGamesMatchBrowserPlaytest() {
-        XCTAssertEqual(GameID.activeCases, [.acting, .balance, .cook, .naming, .picture])
+        XCTAssertEqual(GameID.activeCases, [.acting, .objectHunt, .balance, .cook, .naming, .picture])
     }
 
     func testNamingAndPictureHaveIndependentGameTitles() {
         XCTAssertEqual(GameID.naming.title, "이름 짓기")
         XCTAssertEqual(GameID.picture.title, "그림 제목 짓기")
         XCTAssertNotEqual(GameID.naming.rawValue, GameID.picture.rawValue)
+    }
+
+    func testObjectHuntIsAnIndependentPhotoGame() throws {
+        let game = try JSONDecoder().decode(GameID.self, from: Data("\"OBJ\"".utf8))
+        XCTAssertEqual(game, .objectHunt)
+        XCTAssertEqual(game.title, "그거 찍어와")
+        XCTAssertTrue(game.isPhoto)
+        XCTAssertTrue(GameID.acting.isPhoto)
+        XCTAssertFalse(GameID.picture.isPhoto)
     }
 
     func testNamingAndPictureHaveIndependentAnswerLimits() {
@@ -162,6 +171,31 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertTrue(snapshot.results.first?.submitted == true)
         XCTAssertTrue(snapshot.results.first?.photoAvailable == true)
         XCTAssertNotNil(snapshot.photoRevealDeadlineMs)
+    }
+
+    func testDecodesObjectHuntBinaryResults() throws {
+        let results = #"[{"gameId":"OBJ","participantId":"p1","displayName":"테스터","submitted":true,"objectName":"빨간 컵","englishName":"cup","objectKind":"컵","matchesCondition":true,"duplicateCount":2,"passed":false,"stars":0,"feedback":"컵은 두 명이 제출해 모두 0점이에요.","photoAvailable":true,"excluded":false}]"#
+        let snapshot = try decode(
+            gameId: "OBJ",
+            state: "RESULTS",
+            prompt: "빨간 물건을 찍어오세요",
+            deadlineMs: 1_786_286_045_000,
+            roundOutcome: "SCORED",
+            photoRevealDeadlineMs: 1_786_286_060_000,
+            resultsJSON: results
+        )
+        XCTAssertEqual(snapshot.gameId, .objectHunt)
+        XCTAssertEqual(snapshot.results.first?.gameId, .objectHunt)
+        XCTAssertEqual(snapshot.results.first?.objectName, "빨간 컵")
+        XCTAssertEqual(snapshot.results.first?.englishName, "cup")
+        XCTAssertEqual(snapshot.results.first?.objectKind, "컵")
+        XCTAssertEqual(snapshot.results.first?.duplicateCount, 2)
+        XCTAssertEqual(snapshot.results.first?.matchesCondition, true)
+        XCTAssertEqual(snapshot.results.first?.passed, false)
+        XCTAssertEqual(snapshot.results.first?.stars, 0)
+        XCTAssertNil(snapshot.results.first?.total)
+        XCTAssertNil(snapshot.results.first?.competitionRank)
+        XCTAssertTrue(snapshot.results.first?.photoAvailable == true)
     }
 
     func testDecodesLegacyActResultWithoutOptionalSubmittedField() throws {

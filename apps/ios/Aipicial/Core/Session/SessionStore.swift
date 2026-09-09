@@ -5,6 +5,7 @@ import SwiftUI
 final class SessionStore: ObservableObject {
     @Published private(set) var session: RoomSession?
     @Published private(set) var snapshot: RoomSnapshot?
+    @Published var objectCameraUsesFront = false
     @Published private(set) var isBusy = false
     @Published private(set) var isPhotoUploadUncertain = false
     @Published private(set) var errorMessage: String?
@@ -442,6 +443,7 @@ final class SessionStore: ObservableObject {
             serverClockOffsetMs = incoming.serverNowMs - clockReferenceMs
             bestClockRoundTripMs = clockRoundTripMs
         }
+        if snapshot?.gameId != incoming.gameId { objectCameraUsesFront = false }
         snapshot = incoming
         if incoming.state != .capturing || incoming.me?.submitted == true ||
             incoming.roundId != photoUploadUncertainRoundId {
@@ -486,6 +488,7 @@ final class SessionStore: ObservableObject {
         sessionVault.clearSession()
         session = nil
         snapshot = nil
+        objectCameraUsesFront = false
         reconnectAttempt = 0
         autoAdvanceKey = nil
         isPhotoUploadUncertain = false

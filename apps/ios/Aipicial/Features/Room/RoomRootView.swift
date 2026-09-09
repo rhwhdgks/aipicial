@@ -24,7 +24,11 @@ struct RoomRootView: View {
                         BalanceGameView(store: store, snapshot: snapshot)
                     }
                 case .preparing, .capturing:
-                    ActingGameView(store: store, snapshot: snapshot)
+                    if snapshot.gameId == .objectHunt {
+                        ObjectHuntGameView(store: store, snapshot: snapshot)
+                    } else {
+                        ActingGameView(store: store, snapshot: snapshot)
+                    }
                 case .judging:
                     JudgingView(snapshot: snapshot)
                 default:

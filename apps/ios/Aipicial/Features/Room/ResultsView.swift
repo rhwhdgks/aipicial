@@ -138,7 +138,7 @@ struct ResultsView: View {
            snapshot.resultRevealComplete != nil {
             return true
         }
-        if snapshot.gameId == .acting { return snapshot.roundOutcome == "SCORED" }
+        if snapshot.gameId?.isPhoto == true { return snapshot.roundOutcome == "SCORED" }
         if snapshot.gameId == .balance {
             return ["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE", "BAL_UNANIMOUS"]
                 .contains(snapshot.roundOutcome ?? "")
@@ -151,7 +151,7 @@ struct ResultsView: View {
         if snapshot.resultRevealStepMs != nil {
             return snapshot.results
         }
-        if snapshot.gameId == .cook {
+        if snapshot.gameId == .cook || snapshot.gameId == .objectHunt {
             return snapshot.results
         }
         return snapshot.results
@@ -233,6 +233,7 @@ struct ResultsView: View {
             } else if let row = currentRevealRow {
                 Text(snapshot.gameId == .picture ? "한 명씩 그림 제목 공개"
                      : snapshot.gameId == .naming ? "한 명씩 이름 공개"
+                     : snapshot.gameId == .objectHunt ? "한 명씩 사물 판정 공개"
                      : snapshot.gameId == .cook ? "한 명씩 재료 판정 공개"
                      : "낮은 점수부터 한 명씩 공개")
                     .font(.caption.bold())
@@ -240,7 +241,11 @@ struct ResultsView: View {
                 Text(row.displayName)
                     .font(.largeTitle.bold())
                     .multilineTextAlignment(.center)
-                if snapshot.gameId == .acting {
+                if snapshot.gameId == .objectHunt {
+                    Text(objectDisplayName(row)).font(.title2.bold())
+                    Text(objectVerdict(row)).font(.headline)
+                    Text(row.feedback ?? "").foregroundStyle(.secondary)
+                } else if snapshot.gameId == .acting {
                     Text(row.feedback ?? "평가를 준비하지 못했어요.")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -267,10 +272,10 @@ struct ResultsView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
-                Text(snapshot.gameId?.isNaming == true ? "별 \(row.stars)개" : snapshot.gameId == .cook ? cookScoreLabel(row) : "AI 평가 \(row.total ?? 0)/100")
+                Text(snapshot.gameId == .objectHunt ? objectScoreLabel(row) : snapshot.gameId?.isNaming == true ? "별 \(row.stars)개" : snapshot.gameId == .cook ? cookScoreLabel(row) : "AI 평가 \(row.total ?? 0)/100")
                     .font(.title2.bold())
                     .foregroundStyle(
-                        snapshot.gameId == .cook
+                        (snapshot.gameId == .cook || snapshot.gameId == .objectHunt)
                             ? cookResultColor(row)
                             : scoreColor(row.total)
                     )
@@ -321,6 +326,13 @@ struct ResultsView: View {
                     : "통과한 재료는 1점, 탈락하거나 미제출한 재료는 0점이에요."
             )
             .foregroundStyle(.secondary)
+        } else if snapshot.gameId == .objectHunt {
+            Text("그거 찍어와").font(.caption.bold()).foregroundStyle(.pink)
+            Text(snapshot.roundOutcome == "SCORED" ? "\(snapshot.results.filter { $0.passed == true }.count)명 통과" : "이번 판 판정 없음")
+                .font(.largeTitle.bold())
+            Text("조건 · \(snapshot.prompt ?? "")").font(.headline)
+            Text("조건에 맞고 겹치지 않으면 1점. 같은 종류는 색·모델이 달라도 모두 0점이에요.")
+                .foregroundStyle(.secondary)
         } else if snapshot.gameId == .acting {
             Text(actResultEyebrow)
                 .font(.caption.bold())
@@ -487,6 +499,32 @@ struct ResultsView: View {
                     RoundedRectangle(cornerRadius: 18)
                         .stroke(cookResultColor(result).opacity(0.65))
                 }
+            }
+        } else if snapshot.gameId == .objectHunt {
+            if let expiry = snapshot.photoRevealDeadlineMs {
+                PhotoDeletionCountdown(deadlineMs: expiry, serverClockOffsetMs: store.serverClockOffsetMs)
+            }
+            if snapshot.results.isEmpty {
+                Text("공개할 사물 판정이 없어요.").foregroundStyle(.secondary)
+            }
+            ForEach(snapshot.results) { result in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(result.displayName).font(.headline)
+                        Spacer()
+                        Text(objectScoreLabel(result)).bold()
+                    }
+                    Text(objectDisplayName(result)).font(.title3.bold())
+                    Text(objectVerdict(result)).font(.headline)
+                        .foregroundStyle(cookResultColor(result))
+                    if snapshot.meRoundEligible == true, result.photoAvailable == true {
+                        PhotoResultImage(store: store, participantId: result.participantId, expiresAtMs: snapshot.photoRevealDeadlineMs)
+                            .id(result.participantId)
+                    }
+                    feedbackRow(result.feedback)
+                }
+                .padding(16)
+                .background(cookResultColor(result).opacity(0.10), in: RoundedRectangle(cornerRadius: 18))
             }
         } else if snapshot.gameId == .acting {
             if let expiry = snapshot.photoRevealDeadlineMs {
@@ -748,7 +786,7 @@ struct ResultsView: View {
     private var isPracticeRound: Bool {
         guard snapshot.state == .results else { return false }
         return snapshot.gameId == .balance && snapshot.balanceIsPractice == true ||
-            snapshot.gameId == .acting && snapshot.requiredSubmissionCount == 1 ||
+            snapshot.gameId?.isPhoto == true && snapshot.requiredSubmissionCount == 1 ||
             snapshot.gameId == .cook && snapshot.requiredSubmissionCount == 1
     }
 
@@ -757,7 +795,7 @@ struct ResultsView: View {
     }
 
     private var isScoredActPractice: Bool {
-        snapshot.gameId == .acting && snapshot.requiredSubmissionCount == 1 &&
+        snapshot.gameId?.isPhoto == true && snapshot.requiredSubmissionCount == 1 &&
             snapshot.roundOutcome == "SCORED"
     }
 
@@ -781,6 +819,27 @@ struct ResultsView: View {
         if score < 65 { return .secondary }
         if score < 80 { return .yellow }
         return .green
+    }
+
+    private func objectDisplayName(_ result: GameResult) -> String {
+        let name = result.objectName ?? "사물 확인 없음"
+        let english = result.englishName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return english.isEmpty || english == name ? name : "\(name) (\(english))"
+    }
+
+    private func objectVerdict(_ result: GameResult) -> String {
+        if result.submitted == false { return "미제출" }
+        if result.excluded == true {
+            return result.resultReason == "JUDGE_FAILED" ? "판정 실패" : "안전 기준 제외"
+        }
+        if let duplicateCount = result.duplicateCount, duplicateCount > 1 {
+            return "\(result.objectKind ?? result.objectName ?? "같은 종류") — \(duplicateCount)명 중복"
+        }
+        return result.passed == true ? "통과" : result.matchesCondition == true ? "점수 없음" : "조건 불일치"
+    }
+
+    private func objectScoreLabel(_ result: GameResult) -> String {
+        snapshot.requiredSubmissionCount == 1 ? "연습판 · 누적 0점" : "누적 +\(result.stars)점"
     }
 
     private func cookResultColor(_ result: GameResult) -> Color {

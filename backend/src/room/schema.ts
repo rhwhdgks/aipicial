@@ -614,7 +614,37 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 17");
     schemaVersion = 17;
   }
-  if (schemaVersion !== 17) {
+  if (schemaVersion === 17) {
+    sql.exec(`CREATE TABLE prototype_recent_cards_v18 (
+      game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL', 'COOK', 'NAM', 'PIC', 'OBJ')),
+      card_id TEXT NOT NULL,
+      served_round_number INTEGER NOT NULL,
+      PRIMARY KEY (game_id, card_id),
+      UNIQUE (game_id, served_round_number)
+    ) STRICT`);
+    sql.exec("INSERT INTO prototype_recent_cards_v18 SELECT * FROM prototype_recent_cards");
+    sql.exec("DROP TABLE prototype_recent_cards");
+    sql.exec("ALTER TABLE prototype_recent_cards_v18 RENAME TO prototype_recent_cards");
+    sql.exec("UPDATE schema_meta SET schema_version = 18");
+    schemaVersion = 18;
+  }
+  if (schemaVersion === 18) {
+    const photoColumns = new Set(sql.exec<{ name: string }>("PRAGMA table_info(prototype_act_results)").toArray().map(row => row.name));
+    const additions = [
+      ["object_name", "TEXT"],
+      ["object_english_name", "TEXT"],
+      ["object_kind", "TEXT"],
+      ["obj_matches", "INTEGER NOT NULL DEFAULT 0 CHECK (obj_matches IN (0, 1))"],
+      ["obj_duplicate_count", "INTEGER NOT NULL DEFAULT 0 CHECK (obj_duplicate_count >= 0)"],
+      ["obj_passed", "INTEGER NOT NULL DEFAULT 0 CHECK (obj_passed IN (0, 1))"],
+    ] as const;
+    for (const [column, declaration] of additions) {
+      if (!photoColumns.has(column)) sql.exec(`ALTER TABLE prototype_act_results ADD COLUMN ${column} ${declaration}`);
+    }
+    sql.exec("UPDATE schema_meta SET schema_version = 19");
+    schemaVersion = 19;
+  }
+  if (schemaVersion !== 19) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

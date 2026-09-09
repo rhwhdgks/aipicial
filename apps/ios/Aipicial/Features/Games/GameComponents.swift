@@ -109,6 +109,7 @@ struct JudgingView: View {
     }
 
     private var judgingTitle: String {
+        if snapshot.gameId == .objectHunt { return "조건에 맞는지, 같은 종류가 겹쳤는지 확인하고 있어요" }
         if snapshot.gameId == .naming {
             return "엉뚱한 이름을 비교하고 있어요"
         }
@@ -128,6 +129,7 @@ struct JudgingView: View {
     }
 
     private var judgingDescription: String {
+        if snapshot.gameId == .objectHunt { return "조건에 맞고 겹치지 않은 사물은 1점이에요. 사진은 전원 발표 후 30초만 공개돼요." }
         if snapshot.gameId == .naming {
             return "성과 이름을 합쳐 읽을 때의 반전과 말맛을 판정해요. 15초 안에 AI 판정을 마치지 못하면 점수 없이 끝나요."
         }

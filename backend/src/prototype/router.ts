@@ -246,7 +246,7 @@ function publicError(error: unknown): Response {
 
 function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
   if (
-    gameId !== "ACT" &&
+    (gameId !== "ACT" && gameId !== "OBJ") &&
     gameId !== "BAL" && gameId !== "COOK" && gameId !== "NAM" && gameId !== "PIC"
   ) {
     return false;
@@ -409,7 +409,7 @@ export async function handlePrototypeRequest(
       const gameId = body?.gameId;
       if (
         gameId !== undefined &&
-        gameId !== "ACT" &&
+        (gameId !== "ACT" && gameId !== "OBJ") &&
         gameId !== "BAL" &&
         gameId !== "COOK" &&
         gameId !== "NAM" && gameId !== "PIC"
@@ -425,7 +425,7 @@ export async function handlePrototypeRequest(
       }
       if (
         env.PROTOTYPE_JUDGE_MODE === "gemini" &&
-        (gameId === "ACT" || gameId === "BAL" || gameId === "COOK" || gameId === "NAM" || gameId === "PIC") &&
+        ((gameId === "ACT" || gameId === "OBJ") || gameId === "BAL" || gameId === "COOK" || gameId === "NAM" || gameId === "PIC") &&
         env.PROTOTYPE_AI_ENABLED !== "true"
       ) {
         return json({ error: "AI_DISABLED" }, 503);

@@ -8,6 +8,7 @@ function average(values: readonly number[]): number {
 }
 
 export interface PrototypeActJudgeTimingMetricInput {
+  readonly gameId?: "ACT" | "OBJ";
   readonly roundNumber: number;
   readonly cardId: string;
   readonly judgeMode: string;
@@ -37,6 +38,7 @@ export type PrototypeActPhotoFailureKind =
   | "SAFETY_BLOCK";
 
 export interface PrototypeActPhotoFailureMetricInput {
+  readonly gameId?: "ACT" | "OBJ";
   readonly roundNumber: number;
   readonly cardId: string;
   readonly judgeMode: string;
@@ -63,6 +65,7 @@ export type PrototypeActGeminiAttemptOutcome =
 export type PrototypeActGeminiHttpStatusClass = "2xx" | "4xx" | "5xx" | "other" | "none";
 
 export interface PrototypeActGeminiAttemptTimingMetricInput {
+  readonly gameId?: "ACT" | "OBJ";
   readonly outcome: PrototypeActGeminiAttemptOutcome;
   readonly chunkPhotoCount: number;
   readonly payloadBuildMs: number;
@@ -84,7 +87,7 @@ export function prototypeActGeminiAttemptTimingDataPoint(
     // v3 deliberately contains only coarse phase dimensions and durations.
     // Never add room, participant, install, request, photo, provider-body, or
     // other stable identifiers to this per-attempt diagnostic event.
-    blobs: ["v3", "ACT_GEMINI_ATTEMPT_TIMING", input.outcome, input.httpStatusClass],
+    blobs: ["v3", `${input.gameId ?? "ACT"}_GEMINI_ATTEMPT_TIMING`, input.outcome, input.httpStatusClass],
     doubles: [
       1,
       nonNegative(input.chunkPhotoCount),
@@ -98,7 +101,7 @@ export function prototypeActGeminiAttemptTimingDataPoint(
       nonNegative(input.timeoutBudgetMs),
       input.timedOut ? 1 : 0,
     ],
-    indexes: ["v3:ACT_GEMINI_ATTEMPT_TIMING:ACT"],
+    indexes: [`v3:${input.gameId ?? "ACT"}_GEMINI_ATTEMPT_TIMING:${input.gameId ?? "ACT"}`],
   };
 }
 
@@ -113,8 +116,8 @@ export function prototypeActJudgeTimingDataPoint(
     // answer, photo, IP, session, or room-code identifiers are permitted here.
     blobs: [
       "v2",
-      "ACT_JUDGE_TIMING",
-      "ACT",
+      `${input.gameId ?? "ACT"}_JUDGE_TIMING`,
+      input.gameId ?? "ACT",
       input.cardId,
       input.judgeMode,
       input.roundOutcome,
@@ -138,7 +141,7 @@ export function prototypeActJudgeTimingDataPoint(
       input.aiLimitReached ? 1 : 0,
       input.photoPipelineFailed ? 1 : 0,
     ],
-    indexes: ["v2:ACT_JUDGE_TIMING:ACT"],
+    indexes: [`v2:${input.gameId ?? "ACT"}_JUDGE_TIMING:${input.gameId ?? "ACT"}`],
   };
 }
 
@@ -150,15 +153,15 @@ export function prototypeActPhotoFailureDataPoint(
     // provider body, or provider request identifiers in this diagnostic event.
     blobs: [
       "v2",
-      "ACT_PHOTO_FAILURE",
-      "ACT",
+      `${input.gameId ?? "ACT"}_PHOTO_FAILURE`,
+      input.gameId ?? "ACT",
       input.cardId,
       input.failureKind,
       input.judgeMode,
       input.roundOutcome,
     ],
     doubles: [nonNegative(input.count), nonNegative(input.roundNumber)],
-    indexes: ["v2:ACT_PHOTO_FAILURE:ACT"],
+    indexes: [`v2:${input.gameId ?? "ACT"}_PHOTO_FAILURE:${input.gameId ?? "ACT"}`],
   };
 }
 

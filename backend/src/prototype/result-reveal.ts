@@ -20,7 +20,7 @@ export function prototypeRoundUsesSequentialReveal(
   gameId: PrototypeGameId | null,
   roundOutcome: PrototypeRoundOutcome | null,
 ): boolean {
-  if (gameId === "ACT") return roundOutcome === "SCORED";
+  if ((gameId === "ACT" || gameId === "OBJ")) return roundOutcome === "SCORED";
   if (gameId === "COOK") return roundOutcome === "SCORED";
   if (gameId === "NAM" || gameId === "PIC") return roundOutcome === "SCORED";
   return gameId === "BAL" && (
@@ -37,6 +37,7 @@ function isRevealRow(result: PrototypeResultView): boolean {
   // COOK MISSING is itself a judged game result, so every COOK row is revealable.
   if (result.gameId === "COOK") return true;
   if (result.gameId === "NAM" || result.gameId === "PIC") return true;
+  if (result.gameId === "OBJ") return result.submitted && !result.excluded;
   if (result.gameId !== "ACT" && result.gameId !== "BAL") return false;
   return result.total !== null && result.submitted !== false &&
     (result.gameId !== "ACT" || result.excluded !== true) &&
@@ -48,6 +49,7 @@ export function orderPrototypeResultRevealRows(
   results: readonly PrototypeResultView[],
 ): readonly PrototypeResultView[] {
   if (gameId === "COOK") return [...results];
+  if (gameId === "OBJ") return results.filter(isRevealRow);
   return results
     .filter(isRevealRow)
     .sort((left, right) => {
@@ -66,6 +68,9 @@ function sanitizePrototypeResultRevealRow(
 ): PrototypeResultView {
   if (result.gameId === "NAM" || result.gameId === "PIC") {
     return { ...result, stars: 0, competitionRank: null };
+  }
+  if (result.gameId === "OBJ") {
+    return { ...result, stars: 0, photoAvailable: false };
   }
   if (result.gameId === "ACT") {
     return { ...result, stars: 0, competitionRank: null, photoAvailable: false };

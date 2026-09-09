@@ -2,6 +2,7 @@ import Foundation
 
 enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
     case acting = "ACT"
+    case objectHunt = "OBJ"
     case balance = "BAL"
     case cook = "COOK"
     case naming = "NAM"
@@ -9,13 +10,16 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    static let activeCases: [GameID] = [.acting, .balance, .cook, .naming, .picture]
+    static let activeCases: [GameID] = [.acting, .objectHunt, .balance, .cook, .naming, .picture]
+
+    var isPhoto: Bool { self == .acting || self == .objectHunt }
 
     var isNaming: Bool { self == .naming || self == .picture }
 
     var title: String {
         switch self {
         case .acting: "AI 연기대결"
+        case .objectHunt: "그거 찍어와"
         case .balance: "지옥의 밸런스게임"
         case .cook: "오늘은 내가 요리사"
         case .naming: "이름 짓기"
@@ -99,6 +103,11 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
     let resultReason: String?
     let isRepresentative: Bool?
     let ingredient: String?
+    let objectName: String?
+    let englishName: String?
+    let objectKind: String?
+    let matchesCondition: Bool?
+    let duplicateCount: Int?
     let passed: Bool?
     let forbiddenIngredientRejected: Bool?
     let reason: String?

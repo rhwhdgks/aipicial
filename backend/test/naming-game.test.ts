@@ -153,7 +153,7 @@ describe("absurd naming contest", () => {
       initializeRoomSchema(sql);
       sql.exec("INSERT INTO prototype_recent_cards VALUES ('NAM', 'NAM01', 2), ('PIC', 'PIC01', 3)");
       expect(sql.exec("SELECT * FROM prototype_recent_cards").toArray()).toHaveLength(3);
-      expect(sql.exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta").toArray()[0]?.schema_version).toBe(17);
+      expect(sql.exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta").toArray()[0]?.schema_version).toBe(19);
     });
   });
 

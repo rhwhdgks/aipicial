@@ -325,9 +325,11 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("body.round-active .brand{display:none}");
     expect(html).toContain("document.body.classList.toggle('round-active',s.state!=='LOBBY')");
     expect(html).toContain("s.roundNumber+'라운드 · BAL</span>");
-    expect(html).toContain("+'ACT'+'</span>");
+    expect(html).toContain("'라운드 · '+esc(s.gameId)");
     expect(html).toContain("오늘의 판정");
-    expect(html).toContain("개발판 · 5가지 게임");
+    expect(html).toContain("개발판 · 6가지 게임");
+    expect(html).toContain('data-game="OBJ"');
+    expect(html).toContain("촬영 마감까지");
     expect(html).toContain("<strong>이름 짓기</strong>");
     expect(html).toContain("<strong>그림 제목 짓기</strong>");
     expect(html).not.toContain("작명대회 ·");
@@ -370,7 +372,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("photo-capture");
     expect(html).toContain("navigator.mediaDevices.getUserMedia");
     expect(html).toContain('id="cameraPreview"');
-    expect(html).not.toContain("전·후면 전환");
+    expect(html).toContain("s.gameId==='OBJ'?'<button id=\"objCameraToggle\" class=\"button dark\">전·후면 전환</button>':''");
     expect(html).not.toContain("사진 보관함에서 선택");
     expect(html).toContain("facingMode:{ideal:'user'}");
     expect(html).toContain("전송·삭제 자세히");
@@ -646,7 +648,10 @@ describe("browser multiplayer prototype", () => {
 
     expect(html).toContain("facingMode:{ideal:'user'}");
     expect(html).not.toContain('type="file"');
-    expect(html).not.toContain("switchCamera");
+    expect(html).toContain("s.gameId==='OBJ'?'<button id=\"objCameraToggle\"");
+    expect(html).toContain("if(app.snapshot.gameId!=='OBJ'||app.busy||captureDeadlinePassed())return");
+    expect(html).toContain("app.cameraFacing=settings.facingMode||requestedFacing");
+    expect(html).toContain("if(cameraMirrored()){context.translate(canvas.width,0);context.scale(-1,1)}");
     expect(html).not.toContain("choosePhoto");
     expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
     expect(html).not.toContain("로컬 비공개 저장소");
@@ -704,6 +709,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("actWinners.length>1?'공동 연기 1위':'오늘의 연기 1위'");
     expect(html).toContain("winner=!missing&&!excluded&&r.competitionRank===1");
     expect(html).toContain("(s.gameId==='ACT'&&actSolo)");
+    expect(html).toContain("조건에 맞고 겹치지 않으면 1점");
+    expect(html).toContain("r.duplicateCount>1");
     expect(html).toContain("safetyExcluded=r.resultReason==='SAFETY_EXCLUDED'");
     expect(html).toContain("judgeFailed=r.resultReason==='JUDGE_FAILED'");
     expect(html).toContain("AI 판정을 끝내지 못했어요.");
@@ -2489,7 +2496,7 @@ describe("browser multiplayer prototype", () => {
         .exec<{ name: string }>("PRAGMA table_info(prototype_photo_tombstones)")
         .toArray()
         .map((column) => column.name);
-      expect(schemaVersion).toBe(17);
+      expect(schemaVersion).toBe(19);
       expect(actResultColumns).toEqual(expect.arrayContaining(["submitted", "result_reason"]));
       expect(photoColumns).toContain("body_started_at_ms");
       expect(photoTombstoneColumns).toContain("writer_finished_at_ms");
@@ -2528,7 +2535,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(17);
+        .toArray()[0]?.schema_version).toBe(19);
       expect(state.storage.sql
         .exec<{ submitted: number; result_reason: string }>(
           `SELECT submitted, result_reason FROM prototype_act_results
@@ -2584,7 +2591,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(17);
+        .toArray()[0]?.schema_version).toBe(19);
       expect(state.storage.sql
         .exec<{ name: string }>(
           `SELECT name FROM sqlite_master

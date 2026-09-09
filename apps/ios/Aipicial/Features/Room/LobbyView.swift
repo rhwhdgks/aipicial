@@ -66,6 +66,11 @@ struct LobbyView: View {
                         description: "같은 순간을 사진 한 장으로 연기하고 표현력을 겨뤄요."
                     ) { await store.start(.acting) }
                     GameStartButton(
+                        game: .objectHunt,
+                        icon: "camera.metering.spot",
+                        description: "초성·색·모양·상태 조건에 맞는 사물 찾기. 45초 안에 찍고, 같은 종류가 겹치면 모두 0점이에요."
+                    ) { await store.start(.objectHunt) }
+                    GameStartButton(
                         game: .balance,
                         icon: "scale.3d",
                         description: "극단적인 선택을 한 문장으로 변론하고 AI 판정을 받아요."

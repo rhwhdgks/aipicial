@@ -18,6 +18,11 @@ const [configText, models, lobby, browser, apiClient, sessionStore, actingView, 
 ]);
 
 const config = JSON.parse(configText);
+const [objectView, objectCamera, roomRoot] = await Promise.all([
+  readFile(new URL("apps/ios/Aipicial/Features/Games/ObjectHuntGameView.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Features/Games/ObjectCameraController.swift", root), "utf8"),
+  readFile(new URL("apps/ios/Aipicial/Features/Room/RoomRootView.swift", root), "utf8"),
+]);
 const deployed = String(config.vars?.PROTOTYPE_ENABLED_GAME_IDS ?? "")
   .split(",")
   .map((value) => value.trim())
@@ -83,6 +88,18 @@ const photoParityChecks = [
   [!infoPlist.includes("NSPhotoLibraryUsageDescription"), "IOS_PHOTO_LIBRARY_PERMISSION_PRESENT"],
   [browser.includes("facingMode:{ideal:'user'}"), "BROWSER_ACT_FRONT_CAMERA_NOT_PREFERRED"],
   [!browser.includes('type="file"') && !browser.includes("switchCamera"), "BROWSER_ACT_ALTERNATE_PHOTO_SOURCE_PRESENT"],
+  [actingView.includes("camera = CameraController()") && !actingView.includes("ObjectCameraController"), "IOS_ACT_CAMERA_PATH_CHANGED"],
+  [roomRoot.includes("snapshot.gameId == .objectHunt") && roomRoot.includes("ObjectHuntGameView(store:"), "IOS_OBJ_ROUTE_MISSING"],
+  [objectCamera.includes("prefersFront = false") && objectCamera.includes("prefersFront ? .front : .back"), "IOS_OBJ_REAR_DEFAULT_MISSING"],
+  [objectView.includes("camera.switchFacing()") && objectView.includes("전·후면 전환"), "IOS_OBJ_CAMERA_SWITCH_MISSING"],
+  [objectCamera.includes("connection.isVideoMirrored = isFront") && objectView.includes("mirrored: camera.isFront"), "IOS_OBJ_MIRROR_PARITY_MISSING"],
+  [objectView.includes("45초 안에") && !objectView.includes("await capture(allowUploadGrace: true)"), "IOS_OBJ_MANUAL_CAPTURE_MISSING"],
+  [objectView.includes("snapshot.meRoundEligible == true") && objectView.includes("store.isPhotoUploadUncertain"), "IOS_OBJ_CAPTURE_FENCES_MISSING"],
+  [objectView.includes("OBJ 사진 처리 동의는 ACT와 별도로") && objectView.includes("사람·셀카·반려동물은 답으로 찍지"), "IOS_OBJ_CONSENT_MISSING"],
+  [models.includes("let objectKind: String?") && resultsView.includes("objectVerdict(result)") && resultsView.includes("duplicateCount > 1"), "IOS_OBJ_BINARY_RESULT_MISSING"],
+  [sessionStore.includes("if snapshot?.gameId != incoming.gameId { objectCameraUsesFront = false }"), "IOS_OBJ_CAMERA_RESET_MISSING"],
+  [browser.includes("app.snapshot.gameId!=='OBJ'||app.busy||captureDeadlinePassed()") && browser.includes("settings.facingMode||requestedFacing"), "BROWSER_OBJ_CAMERA_BOUNDARY_MISSING"],
+  [browser.includes("if(cameraMirrored())") && browser.includes("cameraPreview.style.transform=cameraMirrored()"), "BROWSER_OBJ_MIRROR_PARITY_MISSING"],
   [actingView.includes("모든 사진이 도착해 자동 판정을 시작해요."), "IOS_ACT_AUTO_JUDGE_COPY_MISSING"],
   [!actingView.includes("store.judge()"), "IOS_ACT_MANUAL_JUDGE_CONTROL_PRESENT"],
   [balanceView.includes("모든 답변이 도착해 자동 판정을 시작해요."), "IOS_BAL_AUTO_JUDGE_COPY_MISSING"],

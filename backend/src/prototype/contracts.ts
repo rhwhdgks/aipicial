@@ -1,4 +1,4 @@
-export type PrototypeGameId = "ACT" | "BAL" | "COOK" | "NAM" | "PIC";
+export type PrototypeGameId = "ACT" | "OBJ" | "BAL" | "COOK" | "NAM" | "PIC";
 export type PrototypeBalanceSide = "A" | "B";
 export const PROTOTYPE_MAX_PLAYERS = 12 as const;
 export const PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES = 50;
@@ -111,7 +111,18 @@ export interface PrototypeCookResultView {
   readonly reason: string;
 }
 
+export interface PrototypeObjResultView extends Omit<PrototypeActResultView, "gameId" | "topicClear" | "expression" | "creativeFun" | "total" | "competitionRank"> {
+  readonly gameId: "OBJ";
+  readonly objectName: string | null;
+  readonly englishName: string | null;
+  readonly objectKind: string | null;
+  readonly matchesCondition: boolean;
+  readonly duplicateCount: number;
+  readonly passed: boolean;
+}
+
 export type PrototypeResultView =
+  | PrototypeObjResultView
   | PrototypeSalResultView
   | PrototypeActResultView
   | PrototypeBalanceResultView
