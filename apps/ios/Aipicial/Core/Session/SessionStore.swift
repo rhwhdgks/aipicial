@@ -103,9 +103,6 @@ final class SessionStore: ObservableObject {
         configuration.inviteURL(roomCode: roomCode)
     }
 
-    func setRhythmReady(_ ready: Bool) async {
-        await mutate { try await apiClient.setRhythmReady(ready, session: $0) }
-    }
 
     func start(_ game: GameID) async {
         await mutate { try await apiClient.start(game: game, session: $0) }
@@ -192,29 +189,6 @@ final class SessionStore: ObservableObject {
         return false
     }
 
-    func rhythmTap(
-        turnId: String,
-        fruit: RhythmFruit,
-        sequenceNo: Int,
-        inputAtMs: Int64
-    ) async {
-        guard let session else { return }
-        do {
-            accept(
-                try await apiClient.rhythmTap(
-                    turnId: turnId,
-                    fruit: fruit,
-                    sequenceNo: sequenceNo,
-                    inputAtMs: inputAtMs,
-                    session: session
-                )
-            )
-        } catch let APIClientError.server(code) where code == "STALE_TURN" {
-            await refreshAndConnect()
-        } catch {
-            present(error)
-        }
-    }
 
     func photoData(participantId: String) async throws -> Data {
         guard let session else { throw APIClientError.server(code: "UNAUTHORIZED") }

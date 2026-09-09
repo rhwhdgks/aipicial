@@ -144,22 +144,6 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertEqual(judgingVerdict.balanceJudgeStage, "VERDICT")
     }
 
-    func testDecodesPausedMultiplayerRhythmSnapshot() throws {
-        let rhythm = #""rhythm":{"phase":"PAUSED","turnId":"turn-1","turnNumber":2,"currentParticipantId":"p1","nextParticipantId":"p1","level":4,"direction":"UP","bpm":100,"turnStartAtMs":1786286000000,"beatCount":4,"layout":["MELON","CARROT","STRAWBERRY","KOREAN_MELON","WATERMELON"],"acceptedBeatIndices":[0,1],"nextSequenceNo":3,"completedTurns":1,"failedParticipantId":null,"failureReason":null,"reconnectParticipantId":"p1","reconnectDeadlineMs":1786286010000}"#
-        let snapshot = try decode(
-            gameId: "RHY",
-            state: "PLAYING",
-            prompt: nil,
-            deadlineMs: 1_786_286_010_000,
-            rhythmJSON: rhythm
-        )
-
-        XCTAssertEqual(snapshot.gameId, .rhythm)
-        XCTAssertEqual(snapshot.state, .playing)
-        XCTAssertEqual(snapshot.rhythm?.phase, "PAUSED")
-        XCTAssertEqual(snapshot.rhythm?.layout.count, 5)
-        XCTAssertEqual(snapshot.rhythm?.reconnectParticipantId, "p1")
-    }
 
     func testDecodesActResultAndTemporaryPhotoAvailability() throws {
         let results = #"[{"gameId":"ACT","participantId":"p1","displayName":"테스터","submitted":true,"topicClear":45,"expression":27,"creativeFun":8,"total":80,"competitionRank":1,"stars":5,"feedback":"상황이 바로 보여요.","photoAvailable":true,"excluded":false}]"#
@@ -298,8 +282,7 @@ final class ActiveGameParityTests: XCTestCase {
         photoRevealDeadlineMs: Int64? = nil,
         resultRevealAtMs: Int64? = nil,
         pictureUrl: String? = nil,
-        resultsJSON: String = "[]",
-        rhythmJSON: String = #""rhythm":null"#
+        resultsJSON: String = "[]"
     ) throws -> RoomSnapshot {
         func encoded(_ value: String?) -> String {
             guard let value else { return "null" }
@@ -347,8 +330,7 @@ final class ActiveGameParityTests: XCTestCase {
             "ready":true
           }],
           "standings":[],
-          "results":\(resultsJSON),
-          \(rhythmJSON)
+          "results":\(resultsJSON)
         }
         """
         return try JSONDecoder().decode(RoomSnapshot.self, from: Data(json.utf8))

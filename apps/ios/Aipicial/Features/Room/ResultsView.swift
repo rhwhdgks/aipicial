@@ -6,7 +6,7 @@ struct ResultsView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
     @State private var confirmsEndParty = false
-    @State private var rhythmResultAudio: RhythmAudioEngine?
+    @State private var resultCueAudio: ResultCueAudioEngine?
     @State private var revealNowMs: Int64 = 0
     @State private var lastRevealCue = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -21,8 +21,7 @@ struct ResultsView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     resultHeader
 
-                    if snapshot.gameId != .rhythm,
-                       snapshot.gameId != .cook,
+                    if snapshot.gameId != .cook,
                        snapshot.state == .results {
                         JudgeModeBadge(mode: snapshot.judgeMode, roundOutcome: snapshot.roundOutcome)
                     }
@@ -84,21 +83,12 @@ struct ResultsView: View {
             }
             Button("취소", role: .cancel) {}
         }
-        .task(id: rhythmResultSoundKey) {
-            guard snapshot.state == .results, snapshot.gameId == .rhythm else { return }
-            let engine = RhythmAudioEngine()
-            rhythmResultAudio = engine
-            engine.playFailure()
-            UINotificationFeedbackGenerator().notificationOccurred(
-                snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? .warning : .error
-            )
-        }
         .task(id: resultRevealCueTaskKey) {
             revealNowMs = store.serverNowMs()
             lastRevealCue = ""
             guard isRevealableRound else { return }
-            let audio = RhythmAudioEngine()
-            rhythmResultAudio = audio
+            let audio = ResultCueAudioEngine()
+            resultCueAudio = audio
             while !Task.isCancelled && isResultRevealPending {
                 revealNowMs = store.serverNowMs()
                 let cue = resultRevealCue
@@ -136,8 +126,8 @@ struct ResultsView: View {
             await store.pollResultReveal(roundId: roundId)
         }
         .onDisappear {
-            rhythmResultAudio?.stop()
-            rhythmResultAudio = nil
+            resultCueAudio?.stop()
+            resultCueAudio = nil
         }
     }
 
@@ -313,17 +303,6 @@ struct ResultsView: View {
                         : "이번 게임의 최종 1위예요."
             )
             .foregroundStyle(.secondary)
-        } else if snapshot.gameId == .rhythm, let rhythm = snapshot.rhythm {
-            let failed = snapshot.participants.first {
-                $0.participantId == rhythm.failedParticipantId
-            }?.displayName ?? "참가자"
-            Text("RHYTHM RESULT").font(.caption.bold()).foregroundStyle(.pink)
-            Text(snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? "이번 판 무효" : "\(failed) 실패")
-                .font(.largeTitle.bold())
-            Text(snapshot.roundOutcome == "RHY_VOID_DISCONNECT" ? "재접속 제한시간이 지나 점수 변화 없이 종료했어요." : "\(failureLabel(rhythm.failureReason)) · \(failed) -1점")
-                .foregroundStyle(.secondary)
-            Text("성공한 턴 \(rhythm.completedTurns) · 최고 난이도 \(rhythm.level) · \(rhythm.bpm) BPM")
-                .font(.headline)
         } else if snapshot.gameId == .balance {
             Text("AI BALANCE VERDICT").font(.caption.bold()).foregroundStyle(.pink)
             Text(balanceOutcomeTitle).font(.largeTitle.bold())
@@ -843,11 +822,6 @@ struct ResultsView: View {
         }
     }
 
-    private var rhythmResultSoundKey: String {
-        snapshot.gameId == .rhythm && snapshot.state == .results
-            ? snapshot.roundId ?? "rhythm-result"
-            : "none"
-    }
 }
 
 private struct PhotoResultImage: View {

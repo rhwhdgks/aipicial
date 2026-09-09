@@ -1,8 +1,6 @@
-import { RHYTHM_CLIENT_CONFIG } from "./rhythm-engine";
 import { PROTOTYPE_ROOM_CODE_LENGTH } from "./room-code";
 
 export function prototypePage(): string {
-  const rhythmConfig = JSON.stringify(RHYTHM_CLIENT_CONFIG).replaceAll("<", "\\u003c");
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -183,14 +181,8 @@ export function prototypePage(): string {
     .feedback{display:grid;grid-template-columns:1fr;align-items:start;gap:var(--space-xs);min-width:0;margin-top:var(--space-md);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule-2);color:var(--color-ink-2);font-size:var(--text-base);font-weight:650;line-height:1.6;overflow-wrap:anywhere;word-break:keep-all}.feedback:before{content:"AI 평가";display:inline-flex;align-items:center;justify-content:center;width:max-content;height:28px;padding:0 var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink);font-size:var(--text-xs);font-weight:900;line-height:1;white-space:nowrap}
     .balance-result-top{align-items:flex-start}.balance-result-person{min-width:0}.balance-result-name{display:block;min-width:0;margin-top:var(--space-xs);font-family:var(--font-display);font-size:var(--text-md);overflow-wrap:anywhere}.balance-result-score{display:grid;grid-template-columns:auto auto;align-items:baseline;justify-items:end;column-gap:var(--space-2xs);flex:none;min-width:96px;padding-left:var(--space-sm);border-left:var(--rule-hair) solid var(--color-rule)}.balance-result-score>span{grid-column:1/-1;color:var(--color-muted);font-size:.625rem;font-weight:900}.balance-result-score strong{font-family:var(--font-display);font-size:var(--text-xl);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}.balance-result-score small{color:var(--color-muted);font-size:.625rem;font-weight:800}.balance-result-score em{grid-column:1/-1;margin-top:var(--space-xs);color:var(--color-warning);font-size:.6875rem;font-style:normal;font-weight:900;white-space:nowrap}.balance-scoreline{grid-template-columns:repeat(4,minmax(0,1fr))}.balance-scoreline .chip{justify-content:space-between;gap:var(--space-xs);min-width:0;white-space:normal}.balance-scoreline .chip b{color:var(--color-ink);font-weight:900;font-variant-numeric:tabular-nums}
     .scoreboard{display:grid}.score-row{display:grid;grid-template-columns:2.5rem 1fr auto;align-items:center;gap:var(--space-xs);padding:var(--space-sm) 0;border-bottom:var(--rule-hair) solid var(--color-rule)}.score-row:last-child{border-bottom:0}.score-rank{color:var(--color-muted);font-size:var(--text-xs);font-weight:800;font-variant-numeric:tabular-nums}.score-row:first-child .score-rank{color:var(--color-accent-text)}
-    .game-card.rhythm{background:var(--color-paper-2)}.game-card.rhythm .game-icon{background:var(--color-paper-3)}
-    .rhythm-help{margin-top:var(--space-sm);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper);color:var(--color-muted);font-size:var(--text-xs);line-height:1.6}.rhythm-help summary{cursor:pointer;color:var(--color-ink);font-weight:800}.rhythm-help strong{color:var(--color-warning)}
-    .rhythm-shell{display:grid;gap:var(--space-md)}.rhythm-hud{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-xs)}.rhythm-stat{padding:var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper);text-align:center}.rhythm-stat span{display:block;color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.06em}.rhythm-stat b{display:block;margin-top:var(--space-2xs);font-size:var(--text-md);font-variant-numeric:tabular-nums}
-    .rhythm-callout{text-align:center}.rhythm-callout .micro-label{margin-bottom:var(--space-2xs)}.rhythm-callout h2{margin:0;font-size:clamp(1.7rem,7vw,2.5rem);letter-spacing:-.055em}.rhythm-callout p{margin:var(--space-xs) 0 0;color:var(--color-muted);font-size:var(--text-xs)}
     .beat-bars{display:grid;gap:var(--space-xs)}.beat-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-xs)}.beat-cell{display:grid;place-items:center;min-height:58px;border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper);color:var(--color-muted);font-size:var(--text-md);font-weight:900;transition:transform var(--dur-micro) var(--ease-out),border-color var(--dur-micro) var(--ease-out)}.beat-cell.active{transform:scale(1.02);border-color:var(--color-warning);color:var(--color-warning)}.beat-cell.hit{border-color:var(--color-positive);color:var(--color-positive)}.beat-cell.miss{border-color:var(--color-accent);color:var(--color-accent-text)}
     .fruit-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"a b" "c c" "d e";gap:var(--space-sm);padding:var(--space-2xs)}.fruit-button{display:grid;place-items:center;min-height:112px;padding:var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper-2);color:var(--color-ink);touch-action:manipulation;user-select:none;transition:transform var(--dur-micro) var(--ease-out),border-color var(--dur-micro) var(--ease-out)}.fruit-button:nth-child(1){grid-area:a}.fruit-button:nth-child(2){grid-area:b}.fruit-button:nth-child(3){grid-area:c;width:calc(50% - .375rem);justify-self:center}.fruit-button:nth-child(4){grid-area:d}.fruit-button:nth-child(5){grid-area:e}.fruit-button:not(:disabled):active{transform:scale(.97)}.fruit-button .fruit-emoji{font-size:2.5rem;line-height:1}.fruit-button .fruit-label{margin-top:var(--space-xs);font-size:var(--text-sm);font-weight:900}.fruit-button.flash{border-color:var(--color-positive)}
-    .rhythm-feedback{min-height:25px;text-align:center;color:var(--color-positive);font-size:var(--text-sm);font-weight:900}.rhythm-feedback.perfect{color:var(--color-warning)}.rhythm-feedback.bad{color:var(--color-accent-text)}.rhythm-sequence{padding:var(--space-sm);border:var(--rule-hair) solid var(--color-warning);border-radius:var(--radius-input);color:var(--color-ink-2);text-align:center;font-size:var(--text-xs);font-weight:800;word-break:keep-all}.rhythm-result{padding:var(--space-xl) var(--space-lg);border:var(--rule-fine) solid var(--color-ink);border-radius:var(--radius-card);background:var(--color-paper-2)}.rhythm-result .result-emoji{font-size:2.25rem}.rhythm-result h2{margin:var(--space-xs) 0;font-size:var(--text-xl);letter-spacing:-.05em}.rhythm-result p{margin:0;color:var(--color-muted);font-size:var(--text-xs)}.rhythm-result-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-xs);margin-top:var(--space-md)}.rhythm-result-grid div{padding:var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper)}.rhythm-result-grid span{display:block;color:var(--color-muted);font-size:.625rem}.rhythm-result-grid b{display:block;margin-top:var(--space-2xs);font-size:var(--text-base);font-variant-numeric:tabular-nums}
-    body.rhythm-active .brand{display:none}body.rhythm-active .app{padding-top:var(--space-xs);padding-bottom:max(var(--space-lg),env(safe-area-inset-bottom))}body.rhythm-active .room-head{justify-content:flex-end;margin:0 0 var(--space-xs)}body.rhythm-active .room-code-wrap{display:none}body.rhythm-active .rhythm-shell{gap:var(--space-xs)}body.rhythm-active .rhythm-shell>.panel{margin:0;padding:var(--space-sm)}body.rhythm-active .rhythm-hud{gap:var(--space-xs)}body.rhythm-active .rhythm-stat{padding:var(--space-xs)}body.rhythm-active .rhythm-stat b{font-size:1.0625rem}body.rhythm-active .rhythm-callout h2{font-size:1.5625rem}body.rhythm-active .rhythm-callout p{margin-top:var(--space-2xs);font-size:.6875rem}body.rhythm-active .beat-cell{min-height:48px;font-size:1.1875rem}body.rhythm-active .fruit-board{gap:var(--space-xs);padding:0}body.rhythm-active .fruit-button{min-height:82px;padding:var(--space-xs)}body.rhythm-active .fruit-button:nth-child(3){width:calc(50% - .25rem)}body.rhythm-active .fruit-button .fruit-emoji{font-size:1.9375rem}body.rhythm-active .fruit-button .fruit-label{margin-top:var(--space-2xs);font-size:.8125rem}
     .toast{position:fixed;z-index:var(--z-toast);left:50%;bottom:max(var(--space-lg),env(safe-area-inset-bottom));width:min(530px,calc(100% - 2rem));padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-accent);border-radius:var(--radius-input);background:var(--color-paper-3);color:var(--color-ink);font-size:var(--text-xs);line-height:1.45;transform:translate(-50%,4px);opacity:0;pointer-events:none;transition:opacity var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out)}.toast.show{transform:translate(-50%,0);opacity:1}
     body.round-active .brand{display:none}
     body.round-active .app{padding-top:var(--space-sm)}
@@ -292,9 +284,8 @@ export function prototypePage(): string {
   <div id="toast" class="toast" role="alert" aria-live="assertive"></div>
 
   <script>
-    var RHYTHM_CONFIG=${rhythmConfig};
     var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_AUTO_CAPTURE_LEAD_MS=750,PHOTO_FETCH_RETRY_DELAY_MS=300,RESULT_REVEAL_MAX_STEP_MS=3000,WS_HEARTBEAT_INTERVAL_MS=15000,WS_HEARTBEAT_TIMEOUT_MS=40000,WS_RECONNECT_NOTICE_DELAY_MS=1800;
-    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,connectionNoticeTimer:null,hasConnectedOnce:false,heartbeatTimer:null,lastPongAtMs:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,autoCameraStartKey:null,autoCaptureKey:null,autoCaptureTimer:null,autoCaptureDiagnostics:{},captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoCaptureInFlight:false,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,cameraVideo:null,actResultUrls:[],actPhotoExpiryTimer:null,rhythm:null,lastRhythmLayout:null,lastRhythmResultRound:null,rhythmFrame:null,rhythmTimers:[],audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
+    var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,connectionNoticeTimer:null,hasConnectedOnce:false,heartbeatTimer:null,lastPongAtMs:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,autoCameraStartKey:null,autoCaptureKey:null,autoCaptureTimer:null,autoCaptureDiagnostics:{},captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoCaptureInFlight:false,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,cameraVideo:null,actResultUrls:[],actPhotoExpiryTimer:null,audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
     function loadInstallId(){
       var persistent=null,session=null;
       try{persistent=localStorage.getItem('aipicial-install')}catch(_){ }
@@ -326,7 +317,7 @@ export function prototypePage(): string {
     }
     function answerGraphemes(value){return answerGraphemeSegmenter?Array.from(answerGraphemeSegmenter.segment(String(value)),function(entry){return entry.segment}):fallbackAnswerGraphemes(value)}
     function trimAnswerGraphemes(value,maximum){return answerGraphemes(value).slice(0,maximum).join('')}
-    var labels={PLAYTEST_CLOSED:'지금은 테스트 입장 시간이 아니에요.',RATE_LIMITED:'요청이 너무 많아요. 잠시 뒤 다시 시도해주세요.',AI_DISABLED:'AI 판정이 잠시 중단됐어요.',BODY_TIMEOUT:'전송 시간이 초과됐어요. 다시 촬영해주세요.',PAYLOAD_TOO_LARGE:'보낸 데이터가 너무 커요.',PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 12명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'이 게임을 시작할 인원이 부족해요.',INVALID_GAME:'지원하지 않는 게임이에요.',CARD_SKIP_UNAVAILABLE:'카드는 아무도 입력하기 전 방장이 판당 한 번만 넘길 수 있어요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_VOTE:'본인을 제외한 현재 후보 중 한 명을 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',PHOTO_RETRY_PENDING:'이전 사진을 안전하게 지우는 중이에요. 잠시 뒤 다시 촬영해주세요.',PHOTO_ATTEMPTS_EXHAUSTED:'이번 판의 사진 제출 기회를 모두 사용했어요.',INVALID_ANSWER:'답변 내용을 확인하고 다시 제출해주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_READY:'모든 참가자가 리듬게임 준비를 눌러야 시작할 수 있어요.',NOT_YOUR_TURN:'지금은 다른 사람 차례예요.',STALE_TURN:'이미 지나간 차례의 입력이에요.',INVALID_RHYTHM_INPUT:'리듬 입력을 확인하지 못했어요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
+    var labels={PLAYTEST_CLOSED:'지금은 테스트 입장 시간이 아니에요.',RATE_LIMITED:'요청이 너무 많아요. 잠시 뒤 다시 시도해주세요.',AI_DISABLED:'AI 판정이 잠시 중단됐어요.',BODY_TIMEOUT:'전송 시간이 초과됐어요. 다시 촬영해주세요.',PAYLOAD_TOO_LARGE:'보낸 데이터가 너무 커요.',PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 12명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'이 게임을 시작할 인원이 부족해요.',INVALID_GAME:'지원하지 않는 게임이에요.',CARD_SKIP_UNAVAILABLE:'카드는 아무도 입력하기 전 방장이 판당 한 번만 넘길 수 있어요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_VOTE:'본인을 제외한 현재 후보 중 한 명을 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',PHOTO_RETRY_PENDING:'이전 사진을 안전하게 지우는 중이에요. 잠시 뒤 다시 촬영해주세요.',PHOTO_ATTEMPTS_EXHAUSTED:'이번 판의 사진 제출 기회를 모두 사용했어요.',INVALID_ANSWER:'답변 내용을 확인하고 다시 제출해주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_READY:'모든 참가자가 리듬게임 준비를 눌러야 시작할 수 있어요.',NOT_YOUR_TURN:'지금은 다른 사람 차례예요.',STALE_TURN:'이미 지나간 차례의 입력이에요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
 
     function observeHttpClock(snapshot,requestStartedAt,responseReceivedAt){
       snapshot=snapshot&&snapshot.snapshot&&snapshot.snapshot.prototype===true?snapshot.snapshot:snapshot;if(!snapshot||!Number.isFinite(snapshot.serverNowMs))return;
@@ -340,7 +331,7 @@ export function prototypePage(): string {
       if(!app.serverClockReady&&Number.isFinite(snapshot.serverNowMs)){app.serverClockOffsetMs=snapshot.serverNowMs-Date.now();app.serverClockReady=true}
       app.snapshot=snapshot;if(cardChanged)clearPhotoPreview();return true;
     }
-    function rhythmServerNow(){return Date.now()+app.serverClockOffsetMs}
+    function serverNow(){return Date.now()+app.serverClockOffsetMs}
     function clearAnswerDraft(){app.answerDraftKey=null;app.answerDraft=''}
     function answerDraftKey(snapshot){return snapshot&&snapshot.state==='ANSWERING'?(snapshot.roomCode||app.code)+':'+snapshot.roundId+':'+snapshot.gameId:null}
 
@@ -376,7 +367,7 @@ export function prototypePage(): string {
     function inviteUrl(){var url=new URL(location.origin+location.pathname);url.searchParams.set('room',app.code);return url.toString()}
     function expireSession(prefillRoomCode){
       var previousCode=app.code;
-      sessionStorage.removeItem('aipicial-session');rhythmStop(false);clearAnswerDraft();clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.code=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);clearConnectionNotice();app.hasConnectedOnce=false;stopHeartbeat();
+      sessionStorage.removeItem('aipicial-session');clearAnswerDraft();clearPhotoPreview();clearActResultUrls();document.body.classList.remove('round-active');app.token=null;app.code=null;app.snapshot=null;app.busy=false;clearTimeout(app.reconnectTimer);clearConnectionNotice();app.hasConnectedOnce=false;stopHeartbeat();
       var socket=app.socket;app.socket=null;if(socket)socket.close();
       el('room').classList.add('hidden');el('landing').classList.remove('hidden');
       el('create').disabled=false;el('create').textContent='내 방 만들기';
@@ -412,7 +403,6 @@ export function prototypePage(): string {
     }
     async function leaveRoom(){
       if(!app.snapshot||app.busy||!window.confirm('이 방에서 나갈까요?'))return;
-      rhythmStop(false);
       app.busy=true;el('leave').disabled=true;el('leave').textContent='나가는 중…';
       try{
         await api('/dev/api/rooms/'+app.code+'/leave',{method:'POST',body:'{}',keepalive:true});
@@ -494,167 +484,6 @@ export function prototypePage(): string {
       if(!rows.length||rows.every(function(p){return p.totalStars===0}))return '<p class="waiting-copy">아직 확정된 점수가 없어요.</p>';
       return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+(p.left?' · 나감':'')+'</b><span class="star-total">'+p.totalStars+'점</span></div>'}).join('')+'</div>';
     }
-    function rhythmFruit(id){return RHYTHM_CONFIG.fruits.find(function(fruit){return fruit.id===id})}
-    function rhythmClearClock(){app.rhythmTimers.forEach(function(timer){clearTimeout(timer)});app.rhythmTimers=[];if(app.rhythmFrame!==null)cancelAnimationFrame(app.rhythmFrame);app.rhythmFrame=null}
-    function rhythmQueue(callback,delay){var timer=setTimeout(callback,Math.max(0,delay));app.rhythmTimers.push(timer);return timer}
-    function rhythmAudio(){
-      if(app.audioContext)return app.audioContext;
-      var AudioContextClass=window.AudioContext||window.webkitAudioContext;
-      if(!AudioContextClass)return null;
-      app.audioContext=new AudioContextClass();return app.audioContext;
-    }
-    function rhythmTone(frequency,duration,volume,type){
-      var context=rhythmAudio();if(!context)return;
-      var oscillator=context.createOscillator(),gain=context.createGain(),now=context.currentTime;
-      oscillator.type=type||'sine';oscillator.frequency.setValueAtTime(frequency,now);gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);oscillator.connect(gain);gain.connect(context.destination);oscillator.start(now);oscillator.stop(now+duration);
-    }
-    function rhythmBeatSound(accent){rhythmTone(accent?880:540,.07,accent ? .11 : .065,'square')}
-    function rhythmFailureSound(){rhythmTone(190,.32,.13,'sawtooth');rhythmQueue(function(){rhythmTone(125,.38,.1,'sawtooth')},110)}
-    function rhythmFruitSound(id){
-      var index=RHYTHM_CONFIG.fruits.findIndex(function(row){return row.id===id});if(index<0)return;
-      var frequencies=[760,620,470,690,550],types=['triangle','square','sine','triangle','sine'];rhythmTone(frequencies[index],.115,.12,types[index]);
-    }
-    function rhythmGameLayout(){
-      var result=RHYTHM_CONFIG.fruits.map(function(fruit){return fruit.id});
-      for(var index=result.length-1;index>0;index--){var bytes=new Uint32Array(1);crypto.getRandomValues(bytes);var swap=bytes[0]%(index+1),value=result[index];result[index]=result[swap];result[swap]=value}
-      var signature=result.join(':');if(signature===app.lastRhythmLayout){var first=result[0];result[0]=result[1];result[1]=first;signature=result.join(':')}app.lastRhythmLayout=signature;return result;
-    }
-    function rhythmPhaseBeatCount(){
-      var rhythm=app.rhythm;if(!rhythm)return 0;
-      if(rhythm.phase==='COUNTDOWN')return RHYTHM_CONFIG.countInBeats;
-      if(rhythm.phase==='PREP')return RHYTHM_CONFIG.preparationBeats;
-      return rhythm.pattern?rhythm.pattern.length:0;
-    }
-    function rhythmBeatBarsHtml(count){
-      var bars=[];for(var start=0;start<count;start+=4){var cells=[];for(var index=start;index<Math.min(count,start+4);index++)cells.push('<span class="beat-cell" data-rhythm-beat="'+index+'">○</span>');bars.push('<div class="beat-bar">'+cells.join('')+'</div>')}return '<div class="beat-bars">'+bars.join('')+'</div>';
-    }
-    function rhythmFailureTitle(reason){
-      var titles={WRONG_FRUIT:['과일 바구니 대참사','손가락이 과일을 배신했다'],REST_INPUT:['참지 못한 손가락','쉼표에 과일 투척'],EARLY_OR_LATE:['마음이 박자보다 앞섰다','과일 열차를 놓쳤다'],MISSING:['손가락이 잠시 파업했다','과일이 기다리다 떠났다'],EXTRA_INPUT:['열정이 한 번 넘쳤다','손가락 과속'],APP_HIDDEN:['리듬이 화면 밖으로 탈출했다']};
-      var pool=titles[reason]||['리듬 증발'];var bytes=new Uint32Array(1);crypto.getRandomValues(bytes);return pool[bytes[0]%pool.length];
-    }
-    function rhythmFailureLabel(reason){return{WRONG_FRUIT:'틀린 과일',REST_INPUT:'쉼표 입력',EARLY_OR_LATE:'빠름 또는 늦음',MISSING:'입력 누락',EXTRA_INPUT:'중복 입력',DISCONNECTED:'연결 종료',APP_HIDDEN:'화면 이탈'}[reason]||'판정 실패'}
-    function rhythmStop(returnToLobby){
-      rhythmClearClock();app.rhythm=null;document.body.classList.remove('rhythm-active');
-      if(returnToLobby)render();
-    }
-    function rhythmFinish(reason,beatIndex){
-      var rhythm=app.rhythm;if(!rhythm||!rhythm.running)return;
-      rhythm.running=false;rhythm.phase='RESULT';rhythm.failureReason=reason;rhythm.failureTitle=rhythmFailureTitle(reason);rhythm.failedBeat=beatIndex;
-      if(Array.isArray(rhythm.marks)&&Number.isInteger(beatIndex)&&beatIndex>=0&&beatIndex<rhythm.marks.length)rhythm.marks[beatIndex]='✕';
-      rhythmClearClock();rhythmFailureSound();if(navigator.vibrate)navigator.vibrate([90,50,150]);renderRhythmPractice();
-    }
-    function rhythmAdvanceDifficulty(){
-      var rhythm=app.rhythm;if(rhythm.direction==='UP'){if(rhythm.level<8)rhythm.level++;else{rhythm.level=7;rhythm.direction='DOWN'}}else if(rhythm.level>1)rhythm.level--;else{rhythm.level=2;rhythm.direction='UP';rhythm.bpm=Math.min(RHYTHM_CONFIG.maximumBpm,rhythm.bpm+RHYTHM_CONFIG.bpmStepAfterCycle)}
-      rhythm.maxLevel=Math.max(rhythm.maxLevel,rhythm.level);rhythm.maxBpm=Math.max(rhythm.maxBpm,rhythm.bpm);
-    }
-    function rhythmSchedulePhase(phase,beatCount,startAt,onComplete){
-      var rhythm=app.rhythm;if(!rhythm||!rhythm.running)return;
-      rhythmClearClock();rhythm.generation++;var generation=rhythm.generation;rhythm.phase=phase;rhythm.phaseStartAt=startAt;rhythm.phaseBeatCount=beatCount;rhythm.beatDurationMs=60000/rhythm.bpm;rhythm.phaseEndAt=startAt+beatCount*rhythm.beatDurationMs;
-      renderRhythmPractice();
-      for(var index=0;index<beatCount;index++){(function(beat){rhythmQueue(function(){if(app.rhythm&&app.rhythm.generation===generation&&app.rhythm.running)rhythmBeatSound(beat%4===0)},startAt+beat*rhythm.beatDurationMs-performance.now())})(index)}
-      function frame(){if(!app.rhythm||app.rhythm.generation!==generation||!app.rhythm.running)return;rhythmUpdateFrame(generation);app.rhythmFrame=requestAnimationFrame(frame)}
-      app.rhythmFrame=requestAnimationFrame(frame);
-      rhythmQueue(function(){if(app.rhythm&&app.rhythm.generation===generation&&app.rhythm.running)onComplete(rhythm.phaseEndAt)},rhythm.phaseEndAt-performance.now());
-    }
-    function rhythmBeginPreparation(startAt){
-      var rhythm=app.rhythm;if(!rhythm||!rhythm.running)return;rhythm.pattern=RHYTHM_CONFIG.patterns[rhythm.level-1].slice();rhythm.marks=[];rhythm.feedback='이번 판의 과일 위치는 그대로예요';rhythm.feedbackKind='';
-      if(RHYTHM_CONFIG.preparationBeats===0){rhythmBeginTurn(startAt);return}
-      rhythmSchedulePhase('PREP',RHYTHM_CONFIG.preparationBeats,startAt,rhythmBeginTurn);
-    }
-    function rhythmBeginTurn(startAt){
-      var rhythm=app.rhythm;if(!rhythm||!rhythm.running)return;rhythm.consumed=new Array(rhythm.pattern.length).fill(false);rhythm.acceptedAt=new Array(rhythm.pattern.length).fill(null);rhythm.marks=new Array(rhythm.pattern.length).fill('');rhythm.feedback='정답은 보이지 않아요. 박자를 기억하세요';rhythm.feedbackKind='';
-      rhythmSchedulePhase('TURN',rhythm.pattern.length,startAt,function(endAt){
-        if(!app.rhythm||!app.rhythm.running)return;var required=app.rhythm.pattern.reduce(function(total,fruit){return total+(fruit?1:0)},0),done=app.rhythm.consumed.filter(Boolean).length;if(done!==required){rhythmFinish('MISSING',app.rhythm.pattern.findIndex(function(fruit,index){return fruit&&!app.rhythm.consumed[index]}));return}app.rhythm.completedTurns++;rhythmAdvanceDifficulty();rhythmBeginPreparation(endAt);
-      });
-    }
-    function rhythmUpdateFrame(generation){
-      var rhythm=app.rhythm;if(!rhythm||rhythm.generation!==generation)return;var now=performance.now(),duration=rhythm.beatDurationMs,index=Math.floor((now-rhythm.phaseStartAt)/duration);rhythm.activeBeat=index>=0&&index<rhythm.phaseBeatCount?index:-1;
-      if(rhythm.phase==='TURN'){
-        for(var beat=0;beat<rhythm.pattern.length;beat++){
-          var targetAt=rhythm.phaseStartAt+beat*duration;
-          if(rhythm.pattern[beat]===null&&now>targetAt+RHYTHM_CONFIG.judgmentWindowMs&&rhythm.marks[beat]==='')rhythm.marks[beat]='—';
-          var lateWindow=RHYTHM_CONFIG.judgmentWindowMs;if(rhythm.pattern[beat]!==null&&rhythm.pattern[beat+1]===null)lateWindow=Math.max(lateWindow,duration/2+RHYTHM_CONFIG.restBoundaryGraceMs);
-          if(rhythm.pattern[beat]!==null&&!rhythm.consumed[beat]&&now>targetAt+lateWindow){rhythmFinish('MISSING',beat);return}
-        }
-      }
-      rhythmPaintBeatTrack();
-    }
-    function rhythmPaintBeatTrack(){
-      var rhythm=app.rhythm;if(!rhythm)return;document.querySelectorAll('[data-rhythm-beat]').forEach(function(node){var index=Number(node.getAttribute('data-rhythm-beat')),mark=rhythm.marks&&rhythm.marks[index]||'';node.className='beat-cell';if(index===rhythm.activeBeat)node.classList.add('active');if(mark==='—')node.classList.add('rest');else if(mark==='✕')node.classList.add('miss');else if(mark){node.classList.add('hit')}node.textContent=mark||((rhythm.phase==='COUNTDOWN'||rhythm.phase==='PREP')?String(index+1):'○')});
-      var feedback=el('rhythmFeedback');if(feedback){feedback.textContent=rhythm.feedback||'';feedback.className='rhythm-feedback '+(rhythm.feedbackKind||'')}
-    }
-    function rhythmTap(fruitId){
-      var rhythm=app.rhythm;if(!rhythm||!rhythm.running||rhythm.phase!=='TURN')return;var now=performance.now(),duration=rhythm.beatDurationMs,nearest=Math.round((now-rhythm.phaseStartAt)/duration),usedRestGrace=false;
-      if(nearest<0||nearest>=rhythm.pattern.length){rhythmFinish('EARLY_OR_LATE',Math.max(0,Math.min(rhythm.pattern.length-1,nearest)));return}
-      if(rhythm.pattern[nearest]===null){var rescued=[nearest-1,nearest+1].filter(function(index){if(index<0||index>=rhythm.pattern.length||rhythm.pattern[index]!==fruitId||rhythm.consumed[index])return false;var distance=Math.abs(now-(rhythm.phaseStartAt+index*duration));return distance<=duration/2+RHYTHM_CONFIG.restBoundaryGraceMs}).sort(function(left,right){return Math.abs(now-(rhythm.phaseStartAt+left*duration))-Math.abs(now-(rhythm.phaseStartAt+right*duration))});if(rescued.length){nearest=rescued[0];usedRestGrace=true}}
-      var delta=now-(rhythm.phaseStartAt+nearest*duration),absolute=Math.abs(delta),allowedWindow=usedRestGrace?Math.max(RHYTHM_CONFIG.judgmentWindowMs,duration/2+RHYTHM_CONFIG.restBoundaryGraceMs):RHYTHM_CONFIG.judgmentWindowMs;if(absolute>allowedWindow){rhythmFinish('EARLY_OR_LATE',nearest);return}
-      if(rhythm.pattern[nearest]===null){rhythmFinish('REST_INPUT',nearest);return}
-      if(rhythm.consumed[nearest]){if(now-rhythm.acceptedAt[nearest]<=RHYTHM_CONFIG.debounceMs)return;rhythmFinish('EXTRA_INPUT',nearest);return}
-      if(rhythm.pattern[nearest]!==fruitId){rhythmFinish('WRONG_FRUIT',nearest);return}
-      rhythm.consumed[nearest]=true;rhythm.acceptedAt[nearest]=now;var fruit=rhythmFruit(fruitId);rhythm.marks[nearest]=fruit?fruit.emoji:'✓';rhythm.feedback=usedRestGrace?'GOOD · 쉼표 경계 구제':absolute<=RHYTHM_CONFIG.perfectWindowMs?'PERFECT · '+Math.round(delta)+'ms':'GOOD · '+Math.round(delta)+'ms';rhythm.feedbackKind=absolute<=RHYTHM_CONFIG.perfectWindowMs&&!usedRestGrace?'perfect':'';rhythmFruitSound(fruitId);if(navigator.vibrate)navigator.vibrate(28);var button=document.querySelector('[data-rhythm-fruit="'+fruitId+'"]');if(button){button.classList.add('flash');rhythmQueue(function(){button.classList.remove('flash')},130)}rhythmPaintBeatTrack();
-    }
-    function renderRhythmPractice(){
-      var rhythm=app.rhythm;if(!rhythm)return;var game=el('game');app.busy=false;el('leave').disabled=false;el('leave').textContent='나가기';
-      if(rhythm.phase==='RESULT'){
-        game.innerHTML='<div class="rhythm-result"><div class="result-emoji">🍉</div><span class="micro-label">1인 플레이 결과</span><h2>'+esc(rhythm.failureTitle)+'</h2><p>'+esc(rhythmFailureLabel(rhythm.failureReason))+' · 1인 플레이는 감점하지 않아요.</p><div class="rhythm-result-grid"><div><span>성공한 턴</span><b>'+rhythm.completedTurns+'</b></div><div><span>도달 난이도</span><b>'+rhythm.maxLevel+'</b></div><div><span>최고 속도</span><b>'+rhythm.maxBpm+'</b></div></div></div><div class="panel"><div class="result-actions"><button id="rhythmRestart" class="button">다시 시작</button><button id="rhythmExit" class="button dark">다른 게임 고르기</button></div><p class="waiting-copy">현재 판정창 ±'+RHYTHM_CONFIG.judgmentWindowMs+'ms · 쉼표 경계 구제 '+RHYTHM_CONFIG.restBoundaryGraceMs+'ms</p></div>';
-        el('rhythmRestart').onclick=startRhythmPractice;el('rhythmExit').onclick=function(){rhythmStop(true)};return;
-      }
-      var phaseTitle=rhythm.phase==='COUNTDOWN'?'4박 뒤 시작':rhythm.phase==='PREP'?'2박 동안 박자 준비':'LEVEL '+rhythm.level+' · 내 차례';var phaseCopy=rhythm.phase==='COUNTDOWN'?'소리를 켜고 박자를 느껴보세요.':rhythm.phase==='PREP'?'과일 위치는 바뀌지 않아요.':'박자에 맞는 과일을 눌러주세요.';
-      var board='<div class="fruit-board">'+rhythm.layout.map(function(id){var fruit=rhythmFruit(id);return '<button class="fruit-button" data-rhythm-fruit="'+id+'" '+(rhythm.phase==='TURN'?'':'disabled')+'><span class="fruit-emoji">'+fruit.emoji+'</span><span class="fruit-label">'+fruit.label+'</span></button>'}).join('')+'</div>';
-      game.innerHTML='<div class="rhythm-shell"><div class="panel"><div class="rhythm-hud"><div class="rhythm-stat"><span>LEVEL</span><b>'+rhythm.level+'</b></div><div class="rhythm-stat"><span>BPM</span><b>'+rhythm.bpm+'</b></div><div class="rhythm-stat"><span>SUCCESS</span><b>'+rhythm.completedTurns+'</b></div></div></div><div class="panel"><div class="rhythm-callout"><span class="micro-label">딸기당근수박참외메론</span><h2>'+phaseTitle+'</h2><p>'+phaseCopy+'</p></div><div style="margin-top:var(--space-lg)">'+rhythmBeatBarsHtml(rhythmPhaseBeatCount())+'</div><div id="rhythmFeedback" class="rhythm-feedback" style="margin-top:var(--space-sm)">'+esc(rhythm.feedback||'')+'</div></div><div class="panel">'+board+'</div></div>';
-      document.querySelectorAll('[data-rhythm-fruit]').forEach(function(button){button.onclick=function(){rhythmTap(button.getAttribute('data-rhythm-fruit'))}});rhythmPaintBeatTrack();
-    }
-    function startRhythmPractice(){
-      if(!app.snapshot)return;var active=app.snapshot.participants.filter(function(player){return !player.left&&player.connected});if(active.length!==1){toast('1인 손맛 검수는 방에 혼자 있을 때 시작할 수 있어요.');return}
-      rhythmStop(false);document.body.classList.add('rhythm-active');window.scrollTo(0,0);var context=rhythmAudio();if(context&&context.state==='suspended')context.resume();app.rhythm={mode:'SOLO',phase:'COUNTDOWN',running:true,generation:0,level:1,direction:'UP',bpm:RHYTHM_CONFIG.baseBpm,maxLevel:1,maxBpm:RHYTHM_CONFIG.baseBpm,completedTurns:0,layout:rhythmGameLayout(),pattern:[],marks:[],consumed:[],acceptedAt:[],feedback:'소리를 켜고 준비하세요',feedbackKind:'',activeBeat:-1,failureReason:null,failureTitle:null,failedBeat:null};var startAt=performance.now()+180;rhythmSchedulePhase('COUNTDOWN',RHYTHM_CONFIG.countInBeats,startAt,rhythmBeginPreparation);
-    }
-    function rhythmMultiplayerMarks(rhythmView,pattern){
-      var marks=new Array(pattern.length).fill('');(rhythmView.acceptedBeatIndices||[]).forEach(function(index){var fruit=rhythmFruit(pattern[index]);if(fruit)marks[index]=fruit.emoji});return marks;
-    }
-    function syncRhythmMultiplayer(){
-      var s=app.snapshot,r=s&&s.rhythm;if(!s||s.gameId!=='RHY'||s.state!=='PLAYING'||!r)return null;
-      var key=r.turnId+':'+r.phase+':'+r.turnStartAtMs,pattern=RHYTHM_CONFIG.patterns[r.level-1].slice();
-      if(!app.rhythm||app.rhythm.mode!=='MULTI'||app.rhythm.syncKey!==key){
-        rhythmClearClock();document.body.classList.add('rhythm-active');var runtime={mode:'MULTI',syncKey:key,running:r.phase==='PLAYING',phase:r.phase==='PAUSED'?'PAUSED':rhythmServerNow()<r.turnStartAtMs&&r.turnNumber===1?'COUNTDOWN':'TURN',turnId:r.turnId,turnNumber:r.turnNumber,level:r.level,bpm:r.bpm,layout:r.layout.slice(),pattern:pattern,marks:rhythmMultiplayerMarks(r,pattern),consumed:new Array(pattern.length).fill(false),acceptedAt:new Array(pattern.length).fill(null),feedback:'',feedbackKind:'',activeBeat:-1,beatDurationMs:60000/r.bpm,phaseStartAt:performance.now()+(r.turnStartAtMs-rhythmServerNow()),nextSequenceNo:r.nextSequenceNo,generation:1};
-        (r.acceptedBeatIndices||[]).forEach(function(index){runtime.consumed[index]=true});app.rhythm=runtime;
-        if(r.phase==='PLAYING'){
-          var now=rhythmServerNow(),duration=60000/r.bpm;
-          if(r.turnNumber===1&&now<r.turnStartAtMs){for(var count=-RHYTHM_CONFIG.countInBeats;count<0;count++){(function(beat){rhythmQueue(function(){if(app.rhythm&&app.rhythm.syncKey===key)rhythmBeatSound(beat===-RHYTHM_CONFIG.countInBeats)},r.turnStartAtMs+beat*duration-rhythmServerNow())})(count)}}
-          for(var beat=0;beat<pattern.length;beat++){(function(index){var delay=r.turnStartAtMs+index*duration-rhythmServerNow();if(delay>=-80)rhythmQueue(function(){if(app.rhythm&&app.rhythm.syncKey===key)rhythmBeatSound(index%4===0)},delay)})(beat)}
-          function frame(){if(!app.rhythm||app.rhythm.mode!=='MULTI'||app.rhythm.syncKey!==key)return;rhythmPaintMultiplayer();app.rhythmFrame=requestAnimationFrame(frame)}app.rhythmFrame=requestAnimationFrame(frame);
-        }
-      }else{
-        app.rhythm.marks=rhythmMultiplayerMarks(r,pattern);app.rhythm.nextSequenceNo=Math.max(app.rhythm.nextSequenceNo,r.nextSequenceNo);app.rhythm.running=r.phase==='PLAYING';
-      }
-      return app.rhythm;
-    }
-    function rhythmPaintMultiplayer(){
-      var s=app.snapshot,r=s&&s.rhythm,runtime=app.rhythm;if(!s||!r||!runtime||runtime.mode!=='MULTI')return;var now=rhythmServerNow(),duration=60000/r.bpm,index=Math.floor((now-r.turnStartAtMs)/duration),beforeStart=now<r.turnStartAtMs;
-      runtime.phase=r.phase==='PAUSED'?'PAUSED':beforeStart&&r.turnNumber===1?'COUNTDOWN':'TURN';runtime.activeBeat=!beforeStart&&r.phase==='PLAYING'&&index>=0&&index<r.beatCount?index:-1;rhythmPaintBeatTrack();
-      var mine=r.currentParticipantId===s.meParticipantId,canTap=mine&&r.phase==='PLAYING'&&!beforeStart&&index<r.beatCount;document.querySelectorAll('[data-rhythm-multi-fruit]').forEach(function(button){button.disabled=!canTap});
-      var title=el('rhythmPhaseTitle'),copy=el('rhythmPhaseCopy');
-      if(title){
-        if(r.phase==='PAUSED')title.textContent='잠시 멈춤';
-        else if(beforeStart&&r.turnNumber===1)title.textContent=Math.max(1,Math.ceil((r.turnStartAtMs-now)/duration))+'박 뒤 시작';
-        else title.textContent=mine?'내 차례':'지금은 '+participantName(r.currentParticipantId)+' 차례';
-      }
-      if(copy){
-        if(r.phase==='PAUSED'){var seconds=Math.max(0,Math.ceil(((r.reconnectDeadlineMs||now)-now)/1000));copy.textContent=participantName(r.reconnectParticipantId)+' 재접속 대기 · '+seconds+'초'}
-        else if(beforeStart)copy.textContent='섞인 과일 위치를 확인하세요.';
-        else copy.textContent=mine?'정답은 보이지 않아요. 박자에 맞춰 누르세요.':'다음 차례: '+participantName(r.nextParticipantId);
-      }
-    }
-    function rhythmLocalBeatForFruit(runtime,fruitId,inputAtMs){
-      var duration=runtime.beatDurationMs,nearest=Math.round((inputAtMs-(app.snapshot.rhythm.turnStartAtMs))/duration),pattern=runtime.pattern;if(nearest<0||nearest>=pattern.length)return null;if(pattern[nearest]===null){var rescued=[nearest-1,nearest+1].filter(function(index){return index>=0&&index<pattern.length&&pattern[index]===fruitId&&Math.abs(inputAtMs-(app.snapshot.rhythm.turnStartAtMs+index*duration))<=duration/2+RHYTHM_CONFIG.restBoundaryGraceMs});if(rescued.length)nearest=rescued[0]}return pattern[nearest]===fruitId?nearest:null;
-    }
-    async function rhythmMultiplayerTap(fruitId){
-      var s=app.snapshot,r=s&&s.rhythm,runtime=app.rhythm;if(!s||!r||!runtime||runtime.mode!=='MULTI'||r.phase!=='PLAYING'||r.currentParticipantId!==s.meParticipantId)return;var inputAtMs=Math.round(rhythmServerNow()),sequenceNo=runtime.nextSequenceNo++,localBeat=rhythmLocalBeatForFruit(runtime,fruitId,inputAtMs);if(localBeat!==null){var fruit=rhythmFruit(fruitId);runtime.marks[localBeat]=fruit?fruit.emoji:'✓';runtime.feedback='입력 확인 중…';rhythmFruitSound(fruitId);rhythmPaintBeatTrack()}try{var snapshot=await api('/dev/api/rooms/'+app.code+'/rhythm-tap',{method:'POST',body:JSON.stringify({turnId:r.turnId,fruit:fruitId,sequenceNo:sequenceNo,inputAtMs:inputAtMs})});if(applySnapshot(snapshot))render()}catch(error){if(error.message==='STALE_TURN'){await poll();return}toast(error.message);await poll()}
-    }
-    function renderRhythmMultiplayer(){
-      var s=app.snapshot,r=s.rhythm,runtime=syncRhythmMultiplayer();if(!r||!runtime)return;clearInterval(app.timer);var game=el('game'),currentName=participantName(r.currentParticipantId),mine=r.currentParticipantId===s.meParticipantId,paused=r.phase==='PAUSED',beforeStart=rhythmServerNow()<r.turnStartAtMs&&r.turnNumber===1;var board='<div class="fruit-board">'+r.layout.map(function(id){var fruit=rhythmFruit(id);return '<button class="fruit-button" data-rhythm-multi-fruit="'+id+'" disabled><span class="fruit-emoji">'+fruit.emoji+'</span><span class="fruit-label">'+fruit.label+'</span></button>'}).join('')+'</div>';
-      game.innerHTML='<div class="rhythm-shell"><div class="panel"><div class="rhythm-hud"><div class="rhythm-stat"><span>LEVEL</span><b>'+r.level+'</b></div><div class="rhythm-stat"><span>BPM</span><b>'+r.bpm+'</b></div><div class="rhythm-stat"><span>TURN</span><b>'+r.turnNumber+'</b></div></div></div><div class="panel"><div class="rhythm-callout"><span class="micro-label">'+(mine?'ACTIVE PLAYER · 나':'ACTIVE PLAYER · '+esc(currentName))+'</span><h2 id="rhythmPhaseTitle">'+(paused?'잠시 멈춤':beforeStart?'4박 뒤 시작':mine?'내 차례':'지금은 '+esc(currentName)+' 차례')+'</h2><p id="rhythmPhaseCopy">'+(paused?'재접속을 기다리는 중이에요.':beforeStart?'섞인 과일 위치를 확인하세요.':mine?'정답은 보이지 않아요. 박자에 맞춰 누르세요.':'다음 차례: '+esc(participantName(r.nextParticipantId)))+'</p></div><div style="margin-top:var(--space-sm)">'+rhythmBeatBarsHtml(r.beatCount)+'</div><div id="rhythmFeedback" class="rhythm-feedback" style="margin-top:var(--space-xs)">'+esc(runtime.feedback||'')+'</div></div><div class="panel">'+board+'</div></div>';
-      document.querySelectorAll('[data-rhythm-multi-fruit]').forEach(function(button){button.onclick=function(){rhythmMultiplayerTap(button.getAttribute('data-rhythm-multi-fruit'))}});rhythmPaintMultiplayer();
-    }
     function cameraStreamLive(){return !!(app.cameraStream&&app.cameraStream.getVideoTracks().some(function(track){return track.readyState==='live'}))}
     function cameraPreviewCurrent(video){return !!(video&&video.isConnected&&video===app.cameraVideo&&video.srcObject===app.cameraStream&&cameraStreamLive())}
     function playCameraPreview(video,attempt){
@@ -666,11 +495,11 @@ export function prototypePage(): string {
     function clearPhotoPreview(){stopCamera();if(app.photoPreviewUrl)URL.revokeObjectURL(app.photoPreviewUrl);app.photoPreviewUrl=null;app.photoBlob=null}
     function clearActResultUrls(){if(app.actPhotoExpiryTimer)clearTimeout(app.actPhotoExpiryTimer);app.actPhotoExpiryTimer=null;app.actResultUrls.forEach(function(url){URL.revokeObjectURL(url)});app.actResultUrls=[]}
     function expireVisiblePhotos(){clearActResultUrls();document.querySelectorAll('img.act-photo,[data-room-photo]').forEach(function(node){var replacement=document.createElement('div');replacement.className='photo-placeholder';replacement.textContent='사진 공개 시간이 끝났어요.';node.replaceWith(replacement)})}
-    function captureDeadlinePassed(){return !!(app.snapshot&&app.snapshot.state==='CAPTURING'&&Number.isFinite(app.snapshot.deadlineMs)&&rhythmServerNow()+PHOTO_EXPIRY_EARLY_MS>=app.snapshot.deadlineMs)}
+    function captureDeadlinePassed(){return !!(app.snapshot&&app.snapshot.state==='CAPTURING'&&Number.isFinite(app.snapshot.deadlineMs)&&serverNow()+PHOTO_EXPIRY_EARLY_MS>=app.snapshot.deadlineMs)}
     function photoCaptureContextActive(roundId){var s=app.snapshot;if(!s)return false;var current=s.participants.find(function(p){return p.participantId===s.meParticipantId});return document.visibilityState==='visible'&&s.state==='CAPTURING'&&s.roundId===roundId&&s.meRoundEligible===true&&!(current&&current.submitted)&&!captureDeadlinePassed()}
-    function photoUploadDeadlinePassed(){var s=app.snapshot,deadline=s&&Number.isFinite(s.photoUploadDeadlineMs)?s.photoUploadDeadlineMs:s&&s.deadlineMs;return !!(s&&s.state==='CAPTURING'&&Number.isFinite(deadline)&&rhythmServerNow()+PHOTO_EXPIRY_EARLY_MS>=deadline)}
+    function photoUploadDeadlinePassed(){var s=app.snapshot,deadline=s&&Number.isFinite(s.photoUploadDeadlineMs)?s.photoUploadDeadlineMs:s&&s.deadlineMs;return !!(s&&s.state==='CAPTURING'&&Number.isFinite(deadline)&&serverNow()+PHOTO_EXPIRY_EARLY_MS>=deadline)}
     function photoUploadContextActive(roundId){var s=app.snapshot;if(!s)return false;var current=s.participants.find(function(p){return p.participantId===s.meParticipantId});return document.visibilityState==='visible'&&s.state==='CAPTURING'&&s.roundId===roundId&&s.meRoundEligible===true&&!(current&&current.submitted)&&!photoUploadDeadlinePassed()}
-    function photoRevealRemaining(expiresAt){return Number.isFinite(expiresAt)?Math.max(0,expiresAt-rhythmServerNow()-PHOTO_EXPIRY_EARLY_MS):0}
+    function photoRevealRemaining(expiresAt){return Number.isFinite(expiresAt)?Math.max(0,expiresAt-serverNow()-PHOTO_EXPIRY_EARLY_MS):0}
     function photoDelay(ms){return new Promise(function(resolve){setTimeout(resolve,ms)})}
     function canvasBlob(canvas,quality){return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('INVALID_PHOTO'))},'image/jpeg',quality)})}
     function cameraErrorMessage(error){if(error&&error.name==='NotAllowedError')return 'Chrome 주소창의 카메라 권한을 허용한 뒤 다시 눌러주세요.';if(error&&error.name==='NotFoundError')return '전면 카메라를 찾지 못했어요.';if(error&&error.name==='NotReadableError')return '다른 앱이 카메라를 사용 중일 수 있어요. 다른 앱을 닫고 다시 시도해주세요.';return '전면 카메라를 시작하지 못했어요.'}
@@ -682,7 +511,7 @@ export function prototypePage(): string {
     function maybeAutoStartActCamera(){var s=app.snapshot,current=s&&me(),key=s&&s.roundId+':'+s.deadlineMs;if(app.cameraStream&&!cameraStreamLive())stopCamera();if(!s||s.gameId!=='ACT'||s.state!=='CAPTURING'||s.myPhotoConsentAccepted!==true||s.meRoundEligible!==true||current&&current.submitted||cameraStreamLive()||app.busy||app.photoUploadUncertain||captureDeadlinePassed()||app.autoCameraStartKey===key)return;app.autoCameraStartKey=key;startCamera(el('startCamera'))}
     function retryActAutoCapture(key,roundId){if(app.autoCaptureTimer||photoUploadDeadlinePassed()){if(photoUploadDeadlinePassed())reportActCaptureDiagnostic('MISSED_DEADLINE');return}app.autoCaptureTimer=setTimeout(function(){app.autoCaptureTimer=null;attemptActAutoCapture(key,roundId)},100)}
     function attemptActAutoCapture(key,roundId){var s=app.snapshot,current=s&&me();if(!s||s.gameId!=='ACT'||s.state!=='CAPTURING'||s.roundId!==roundId||s.meRoundEligible!==true||current&&current.submitted||app.photoUploadUncertain||app.autoCaptureKey===key)return;if(photoUploadDeadlinePassed()){reportActCaptureDiagnostic('MISSED_DEADLINE');return}if(document.visibilityState!=='visible'){reportActCaptureDiagnostic('WAIT_HIDDEN');retryActAutoCapture(key,roundId);return}if(!cameraStreamLive()){reportActCaptureDiagnostic('WAIT_NO_STREAM');retryActAutoCapture(key,roundId);return}if(app.busy||app.photoCaptureInFlight||app.photoUploadInFlight){reportActCaptureDiagnostic('WAIT_BUSY');retryActAutoCapture(key,roundId);return}var video=el('cameraPreview')||app.cameraVideo;if(!video||video.videoWidth<1||video.videoHeight<1){reportActCaptureDiagnostic('WAIT_NO_FRAME');retryActAutoCapture(key,roundId);return}app.autoCaptureKey=key;reportActCaptureDiagnostic('STARTED');var countdownValue=el('captureCountdownValue');if(countdownValue)countdownValue.textContent='0';captureCameraPhoto(el('takePhoto'),true,video)}
-    function scheduleActAutoCapture(){clearActAutoCaptureTimer();var s=app.snapshot,current=s&&me();if(!s||s.gameId!=='ACT'||s.state!=='CAPTURING'||!Number.isFinite(s.deadlineMs)||s.meRoundEligible!==true||current&&current.submitted||!cameraStreamLive()||app.photoUploadUncertain)return;var key=s.roundId+':'+s.deadlineMs,roundId=s.roundId,delay=Math.max(0,s.deadlineMs-rhythmServerNow()-PHOTO_AUTO_CAPTURE_LEAD_MS);reportActCaptureDiagnostic('SCHEDULED');app.autoCaptureTimer=setTimeout(function(){app.autoCaptureTimer=null;attemptActAutoCapture(key,roundId)},delay)}
+    function scheduleActAutoCapture(){clearActAutoCaptureTimer();var s=app.snapshot,current=s&&me();if(!s||s.gameId!=='ACT'||s.state!=='CAPTURING'||!Number.isFinite(s.deadlineMs)||s.meRoundEligible!==true||current&&current.submitted||!cameraStreamLive()||app.photoUploadUncertain)return;var key=s.roundId+':'+s.deadlineMs,roundId=s.roundId,delay=Math.max(0,s.deadlineMs-serverNow()-PHOTO_AUTO_CAPTURE_LEAD_MS);reportActCaptureDiagnostic('SCHEDULED');app.autoCaptureTimer=setTimeout(function(){app.autoCaptureTimer=null;attemptActAutoCapture(key,roundId)},delay)}
     async function captureCameraPhoto(button,allowUploadGrace,videoOverride){
       var roundId=app.snapshot&&app.snapshot.roundId,initialContext=allowUploadGrace?photoUploadContextActive(roundId):photoCaptureContextActive(roundId);if(!initialContext){clearPhotoPreview();if(captureDeadlinePassed())toast('DEADLINE_EXPIRED');render();return}
       var video=videoOverride||el('cameraPreview')||app.cameraVideo;if(!video||!cameraStreamLive()||video.videoWidth<1||video.videoHeight<1){toast('카메라 화면을 준비 중이에요. 잠시 뒤 다시 눌러주세요.');return}
@@ -738,12 +567,12 @@ export function prototypePage(): string {
     function scoreTone(total){return !Number.isFinite(total)||total<50?'score-low':total<65?'score-mid':total<80?'score-high':'score-top'}
     function pollResultRevealIfDue(s){
       if(!Number.isFinite(s.resultRevealAtMs)||!Number.isFinite(s.resultRevealStepMs)||!Number.isFinite(s.resultRevealTotalCount)||s.resultRevealComplete===true)return;
-      var visible=Math.min((s.results||[]).length,s.resultRevealTotalCount),due=s.resultRevealAtMs+visible*s.resultRevealStepMs,now=rhythmServerNow();if(now<due||now<app.resultRevealPollRetryAtMs||app.resultRevealPollInFlight)return;
+      var visible=Math.min((s.results||[]).length,s.resultRevealTotalCount),due=s.resultRevealAtMs+visible*s.resultRevealStepMs,now=serverNow();if(now<due||now<app.resultRevealPollRetryAtMs||app.resultRevealPollInFlight)return;
       app.resultRevealPollInFlight=true;app.resultRevealPollRetryAtMs=now+250;poll().finally(function(){app.resultRevealPollInFlight=false});
     }
     function resultRevealState(s){
       var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resultRevealTotalCount)&&typeof s.resultRevealComplete==='boolean';var eligible=s.state==='RESULTS'&&Number.isFinite(s.resultRevealAtMs)&&(authoritative||s.gameId==='ACT'&&s.roundOutcome==='SCORED'||s.gameId==='BAL'&&['BAL_A_WINS','BAL_B_WINS','BAL_TIE','BAL_UNANIMOUS'].includes(s.roundOutcome)||(s.gameId==='COOK'||isNamingGame(s))&&s.roundOutcome==='SCORED');
-      if(!eligible)return {phase:'done',key:'done'};var now=rhythmServerNow(),remaining=s.resultRevealAtMs-now;if(remaining>0){var count=Math.max(1,Math.ceil(remaining/1000));return {phase:'countdown',count:count,key:'countdown:'+count}}
+      if(!eligible)return {phase:'done',key:'done'};var now=serverNow(),remaining=s.resultRevealAtMs-now;if(remaining>0){var count=Math.max(1,Math.ceil(remaining/1000));return {phase:'countdown',count:count,key:'countdown:'+count}}
       var rows=resultRevealRows(s);if(authoritative){if(s.resultRevealComplete===true)return {phase:'done',key:'done'};if(rows.length>0)return {phase:'rank',row:rows[rows.length-1],index:rows.length-1,key:'rank:'+(rows.length-1)};return {phase:'countdown',count:1,key:'awaiting-first-row'}}var index=Math.floor((now-s.resultRevealAtMs)/resultRevealStepMs(s,rows.length));if(index<rows.length)return {phase:'rank',row:rows[Math.max(0,index)],index:index,key:'rank:'+index};return {phase:'done',key:'done'};
     }
     function resultRevealMarkup(state,s){
@@ -774,9 +603,6 @@ export function prototypePage(): string {
       document.body.classList.toggle('room-lobby',!!current&&current.state==='LOBBY');document.body.classList.remove('keyboard-open');
       var s=app.snapshot;if(!s)return;var previousAnswer=el('answer'),restoreAnswerFocus=!!(previousAnswer&&document.activeElement===previousAnswer),restoreAnswerStart=previousAnswer&&previousAnswer.selectionStart,restoreAnswerEnd=previousAnswer&&previousAnswer.selectionEnd,nextAnswerDraftKey=answerDraftKey(s),nextAnswerParticipant=s.participants.find(function(p){return p.participantId===s.meParticipantId}),keepAnswerDraft=!!nextAnswerDraftKey&&!(nextAnswerParticipant&&nextAnswerParticipant.submitted);if(previousAnswer&&keepAnswerDraft){app.answerDraftKey=previousAnswer.getAttribute('data-draft-key');app.answerDraft=previousAnswer.value}if(!keepAnswerDraft)clearAnswerDraft();else if(app.answerDraftKey!==nextAnswerDraftKey){app.answerDraftKey=nextAnswerDraftKey;app.answerDraft=''}document.body.classList.toggle('round-active',s.state!=='LOBBY');var viewKey=(s.roundId||'ROOM')+':'+s.state,viewChanged=viewKey!==app.lastRenderedViewKey;app.lastRenderedViewKey=viewKey;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight)clearPhotoPreview()}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
-      if(s.gameId==='RHY'&&s.state==='PLAYING'&&s.rhythm){renderRhythmMultiplayer();return}
-      if(app.rhythm&&app.rhythm.mode==='MULTI'){rhythmClearClock();app.rhythm=null;document.body.classList.remove('rhythm-active');if(s.gameId==='RHY'&&s.state==='RESULTS'&&app.lastRhythmResultRound!==s.roundId){app.lastRhythmResultRound=s.roundId;rhythmFailureSound()}}
-      if(app.rhythm){renderRhythmPractice();return}
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       var revealState=resultRevealState(s);if(s.state==='RESULTS'&&revealState.phase!=='done'){html+=resultRevealMarkup(revealState,s);el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,100);return}
       if(s.state==='LOBBY'){
@@ -853,10 +679,7 @@ export function prototypePage(): string {
         html+='<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드 · 판정 중</span><h2>'+judgingTitle+'</h2><p>'+judgingText+'</p><div class="judging-dots"><i></i><i></i><i></i></div></div>';
       }
       if(s.state==='RESULTS'){
-        if(s.gameId==='RHY'){
-          var rhythmResult=s.rhythm,failedName=rhythmResult&&rhythmResult.failedParticipantId?participantName(rhythmResult.failedParticipantId):'참가자',rhythmVoid=s.roundOutcome==='RHY_VOID_DISCONNECT';
-          html+='<div class="verdict"><div class="verdict-icon">🍓</div><span class="micro-label">RHYTHM RESULT</span><h2>'+(rhythmVoid?'이번 판 무효':esc(failedName)+' 실패')+'</h2><p>'+(rhythmVoid?'재접속 제한시간이 지나 점수 변화 없이 종료했어요.':esc(rhythmFailureLabel(rhythmResult&&rhythmResult.failureReason))+' · '+esc(failedName)+' -1점')+'</p></div><div class="panel"><div class="section-head"><div><span class="micro-label">ROUND '+s.roundNumber+' RESULT</span><h2>성공한 턴 '+(rhythmResult?rhythmResult.completedTurns:0)+'</h2><p>최고 난이도 '+(rhythmResult?rhythmResult.level:1)+' · '+(rhythmResult?rhythmResult.bpm:100)+' BPM</p></div></div></div>';
-        }else if(s.gameId==='SAL'||isNamingGame(s)){
+        if(s.gameId==='SAL'||isNamingGame(s)){
           var namingResult=isNamingGame(s),namingVoid=namingResult&&s.roundOutcome!=='SCORED',namingSolo=namingResult&&s.requiredSubmissionCount===1,textWinners=s.results.filter(function(r){return r.competitionRank===1&&r.submitted!==false}),winner=textWinners[0];
           if(namingResult)html+='<div class="prompt-card"><span class="round-label">'+(s.gameId==='PIC'?'그림 제목 짓기':'이름 짓기')+'</span>'+namingPrompt(s)+namingPicture(s)+'</div>';
           if(winner&&!namingSolo)html+='<div class="results-hero"><div class="winner-index">'+(namingSolo?'1인':'#1')+'</div><div class="winner-copy"><div class="winner-label">'+(namingSolo?'1인 플레이 결과':textWinners.length>1?'이번 라운드 공동 1위':'이번 라운드 1위')+'</div><div class="winner-name">'+esc(textWinners.map(function(r){return r.displayName}).join(' · '))+'</div><div class="winner-answer">'+textWinners.map(function(r){return '“'+esc(r.answer)+'”'}).join('<br>')+'</div><span class="winner-score">AI 평가 '+winner.total+'점 · '+(namingSolo?'누적 순위 미반영':'누적 +'+winner.stars+'점')+'</span></div></div>';
@@ -908,9 +731,8 @@ export function prototypePage(): string {
     }
     function bindActions(){
       bindNamingPictures();
-      var submit=el('submit'),judge=el('judge'),answer=el('answer'),skipCard=el('skipCard'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),rhythmReady=el('rhythmReady'),photoConsent=el('photoConsent'),cameraPreview=el('cameraPreview'),resumeCameraPreviewButton=el('resumeCameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),stopCameraButton=el('stopCamera');
-      document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){clearPhotoPreview();if(button.getAttribute('data-game')==='RHY'){var context=rhythmAudio();if(context&&context.state==='suspended')context.resume()}action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
-      if(rhythmReady)rhythmReady.onclick=function(){var context=rhythmAudio();if(context&&context.state==='suspended')context.resume();action('rhythm-ready',{ready:!me().ready},rhythmReady,'준비 저장 중…')};
+      var submit=el('submit'),judge=el('judge'),answer=el('answer'),skipCard=el('skipCard'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),photoConsent=el('photoConsent'),cameraPreview=el('cameraPreview'),resumeCameraPreviewButton=el('resumeCameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),stopCameraButton=el('stopCamera');
+      document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){clearPhotoPreview();action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
       document.querySelectorAll('[data-side]').forEach(function(button){button.onclick=function(){action('choice',{side:button.getAttribute('data-side')},button,'선택 잠그는 중…')}});
       if(submit){submit.dataset.idleText=submit.textContent;submit.onclick=function(){if(answer._composing)return;answer.oninput();action('answer',{answer:answer.value},submit,'답변 잠그는 중…')}};
       var peek=el('promptPeek');if(peek){peek.onpointerdown=function(event){event.preventDefault()};peek.onclick=function(){answer.blur();peek.blur();updateAnswerViewport();var prompt=document.querySelector('.prompt-card');if(prompt)prompt.scrollIntoView({block:'start'});scheduleAnswerViewport()}}
@@ -939,7 +761,7 @@ export function prototypePage(): string {
       }else{app.resultRevealKey=null;app.resultRevealPollRetryAtMs=0}
       var photoTimer=el('photoExpiryCountdown');if(photoTimer&&app.snapshot.photoRevealDeadlineMs){var photoRemaining=photoRevealRemaining(app.snapshot.photoRevealDeadlineMs);photoTimer.textContent=Math.ceil(photoRemaining/1000)+'초';if(photoRemaining===0)expireVisiblePhotos()}
       var timer=el('timer');if(!timer||!app.snapshot.deadlineMs)return;
-      var remaining=Math.max(0,app.snapshot.deadlineMs-rhythmServerNow());var seconds=Math.ceil(remaining/1000);
+      var remaining=Math.max(0,app.snapshot.deadlineMs-serverNow());var seconds=Math.ceil(remaining/1000);
       var duration=app.snapshot.state==='PREPARING'?5000:app.snapshot.state==='CHOOSING'?20000:app.snapshot.state==='CAPTURING'?(app.snapshot.gameId==='ACT'?20000:45000):app.snapshot.state==='DISCUSSING'?30000:app.snapshot.state==='VOTING'?10000:app.snapshot.state==='RUNOFF'?5000:app.snapshot.state==='GUESSING'?10000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='BAL'?60000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000;
       var answerTimer=el('answerTimer');if(answerTimer)answerTimer.textContent='남은 '+seconds+'초';timer.textContent=seconds+'s';timer.style.setProperty('--progress',Math.min(1,remaining/duration));timer.classList.toggle('danger',seconds<=5);
       var captureCountdown=el('captureCountdown'),captureCountdownValue=el('captureCountdownValue');if(captureCountdown&&captureCountdownValue){captureCountdownValue.textContent=String(seconds);captureCountdown.classList.toggle('danger',seconds<=5)}
@@ -948,7 +770,7 @@ export function prototypePage(): string {
       }
       if(remaining===0){
         if(app.snapshot.state==='CAPTURING'){var captureKey=app.snapshot.roundId+':'+app.snapshot.deadlineMs,autoParticipant=me(),autoCaptureWaiting=app.snapshot.gameId==='ACT'&&document.visibilityState==='visible'&&cameraStreamLive()&&app.snapshot.meRoundEligible===true&&!(autoParticipant&&autoParticipant.submitted)&&!app.photoUploadUncertain&&app.autoCaptureKey!==captureKey&&!photoUploadDeadlinePassed();if(autoCaptureWaiting)return;if(app.captureDeadlineRenderedKey!==captureKey){app.captureDeadlineRenderedKey=captureKey;if(!app.photoCaptureInFlight&&!app.photoUploadInFlight)clearPhotoPreview();render();return}}
-        var judge=el('judge'),mine=me(),phaseKey=app.snapshot.roundId+':'+app.snapshot.state,advanceDeadline=app.snapshot.state==='CAPTURING'&&app.snapshot.gameId==='ACT'&&Number.isFinite(app.snapshot.photoUploadDeadlineMs)?app.snapshot.photoUploadDeadlineMs:app.snapshot.deadlineMs,uploadGraceComplete=rhythmServerNow()>=advanceDeadline;var canAdvance=uploadGraceComplete&&app.snapshot.state!=='PREPARING'&&(app.snapshot.gameId==='BAL'||app.snapshot.gameId==='ACT'||app.snapshot.gameId==='COOK'||isNamingGame(app.snapshot)||submittedCount()>=(app.snapshot.minimumValidAnswers||1));if(canAdvance&&!app.busy&&mine&&mine.isHost&&app.autoJudgeRound!==phaseKey){app.autoJudgeRound=phaseKey;if(judge){judge.disabled=false;judge.textContent='진행 중…'}action('judge',null,judge,'진행 중…')}
+        var judge=el('judge'),mine=me(),phaseKey=app.snapshot.roundId+':'+app.snapshot.state,advanceDeadline=app.snapshot.state==='CAPTURING'&&app.snapshot.gameId==='ACT'&&Number.isFinite(app.snapshot.photoUploadDeadlineMs)?app.snapshot.photoUploadDeadlineMs:app.snapshot.deadlineMs,uploadGraceComplete=serverNow()>=advanceDeadline;var canAdvance=uploadGraceComplete&&app.snapshot.state!=='PREPARING'&&(app.snapshot.gameId==='BAL'||app.snapshot.gameId==='ACT'||app.snapshot.gameId==='COOK'||isNamingGame(app.snapshot)||submittedCount()>=(app.snapshot.minimumValidAnswers||1));if(canAdvance&&!app.busy&&mine&&mine.isHost&&app.autoJudgeRound!==phaseKey){app.autoJudgeRound=phaseKey;if(judge){judge.disabled=false;judge.textContent='진행 중…'}action('judge',null,judge,'진행 중…')}
       }
     }
     el('create').onclick=createRoom;el('join').onclick=joinRoom;
@@ -963,7 +785,7 @@ export function prototypePage(): string {
     document.addEventListener('keydown',prepareRevealAudio,{once:true});
     window.addEventListener('online',function(){app.lastPongAtMs=Date.now();if(app.token){scheduleReconnectNotice();poll();connect()}});
     window.addEventListener('offline',function(){clearTimeout(app.reconnectTimer);clearConnectionNotice();stopHeartbeat();setConnection('offline')});
-    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){clearPhotoPreview();expireVisiblePhotos();if(app.rhythm&&app.rhythm.mode==='SOLO'&&app.rhythm.running)rhythmFinish('APP_HIDDEN',app.rhythm.activeBeat);return}if(app.token){poll();connect()}});
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){clearPhotoPreview();expireVisiblePhotos();return}if(app.token){poll();connect()}});
     window.addEventListener('pagehide',function(){clearPhotoPreview();expireVisiblePhotos()});
     window.addEventListener('pagehide',stopCamera);
     window.addEventListener('pageshow',function(event){if(event.persisted&&app.token){poll();connect()}});

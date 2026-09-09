@@ -39,7 +39,6 @@ final class RoomSnapshotDecodingTests: XCTestCase {
           }],
           "standings": [],
           "results": [],
-          "rhythm": null
         }
         """#.data(using: .utf8)!
 

@@ -1,6 +1,4 @@
-import type { RhythmFruit } from "./rhythm-engine";
-
-export type PrototypeGameId = "ACT" | "BAL" | "COOK" | "RHY" | "NAM" | "PIC";
+export type PrototypeGameId = "ACT" | "BAL" | "COOK" | "NAM" | "PIC";
 export type PrototypeBalanceSide = "A" | "B";
 export const PROTOTYPE_MAX_PLAYERS = 12 as const;
 export const PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES = 50;
@@ -36,35 +34,6 @@ export interface PrototypeParticipantView {
   /** True in LOBBY; otherwise true only for members of the current round roster. */
   readonly roundEligible: boolean;
   readonly ready: boolean;
-}
-
-export type PrototypeRhythmFailureReason =
-  | "WRONG_FRUIT"
-  | "REST_INPUT"
-  | "EARLY_OR_LATE"
-  | "MISSING"
-  | "EXTRA_INPUT"
-  | "DISCONNECTED";
-
-export interface PrototypeRhythmView {
-  readonly phase: "PLAYING" | "PAUSED" | "RESULT";
-  readonly turnId: string;
-  readonly turnNumber: number;
-  readonly currentParticipantId: string;
-  readonly nextParticipantId: string;
-  readonly level: number;
-  readonly direction: "UP" | "DOWN";
-  readonly bpm: number;
-  readonly turnStartAtMs: number;
-  readonly beatCount: number;
-  readonly layout: readonly RhythmFruit[];
-  readonly acceptedBeatIndices: readonly number[];
-  readonly nextSequenceNo: number;
-  readonly completedTurns: number;
-  readonly failedParticipantId: string | null;
-  readonly failureReason: PrototypeRhythmFailureReason | null;
-  readonly reconnectParticipantId: string | null;
-  readonly reconnectDeadlineMs: number | null;
 }
 
 export interface PrototypeStandingView {
@@ -161,9 +130,7 @@ export type PrototypeRoundOutcome =
   | "VOID_PHOTO_AI_FAILURE"
   | "VOID_MIN_CHOICES"
   | "VOID_MIN_ARGUMENTS"
-  | "VOID_NAMING_AI_FAILURE"
-  | "RHY_FAILED"
-  | "RHY_VOID_DISCONNECT";
+  | "VOID_NAMING_AI_FAILURE";
 
 export interface PrototypeSnapshot {
   readonly prototype: true;
@@ -214,7 +181,6 @@ export interface PrototypeSnapshot {
   readonly participants: readonly PrototypeParticipantView[];
   readonly standings: readonly PrototypeStandingView[];
   readonly results: readonly PrototypeResultView[];
-  readonly rhythm: PrototypeRhythmView | null;
 }
 
 export type PrototypeActionResult =
@@ -241,6 +207,5 @@ export type PrototypeActionResult =
         | "MIN_VALID_ANSWERS"
         | "NOT_READY"
         | "NOT_YOUR_TURN"
-        | "STALE_TURN"
-        | "INVALID_RHYTHM_INPUT";
+        | "STALE_TURN";
     };

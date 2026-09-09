@@ -4,7 +4,6 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
     case acting = "ACT"
     case balance = "BAL"
     case cook = "COOK"
-    case rhythm = "RHY"
     case naming = "NAM"
     case picture = "PIC"
 
@@ -19,7 +18,6 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
         case .acting: "AI 연기대결"
         case .balance: "지옥의 밸런스게임"
         case .cook: "오늘은 내가 요리사"
-        case .rhythm: "딸기당근수박참외메론"
         case .naming: "이름 짓기"
         case .picture: "그림 제목 짓기"
         }
@@ -47,15 +45,6 @@ enum BalanceSide: String, Codable, Sendable {
     case b = "B"
 }
 
-enum RhythmFruit: String, Codable, CaseIterable, Identifiable, Sendable {
-    case strawberry = "STRAWBERRY"
-    case carrot = "CARROT"
-    case watermelon = "WATERMELON"
-    case koreanMelon = "KOREAN_MELON"
-    case melon = "MELON"
-
-    var id: String { rawValue }
-}
 
 struct Participant: Codable, Identifiable, Equatable, Sendable {
     let participantId: String
@@ -84,26 +73,6 @@ struct Standing: Codable, Identifiable, Equatable, Sendable {
     var id: String { participantId }
 }
 
-struct RhythmState: Codable, Equatable, Sendable {
-    let phase: String
-    let turnId: String
-    let turnNumber: Int
-    let currentParticipantId: String
-    let nextParticipantId: String
-    let level: Int
-    let direction: String
-    let bpm: Int
-    let turnStartAtMs: Int64
-    let beatCount: Int
-    let layout: [RhythmFruit]
-    let acceptedBeatIndices: [Int]
-    let nextSequenceNo: Int
-    let completedTurns: Int
-    let failedParticipantId: String?
-    let failureReason: String?
-    let reconnectParticipantId: String?
-    let reconnectDeadlineMs: Int64?
-}
 
 struct GameResult: Codable, Identifiable, Equatable, Sendable {
     let gameId: GameID
@@ -180,7 +149,6 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     let participants: [Participant]
     let standings: [Standing]
     let results: [GameResult]
-    let rhythm: RhythmState?
 
     var me: Participant? {
         participants.first { $0.participantId == meParticipantId }

@@ -42,7 +42,6 @@ enum APIClientError: LocalizedError, Equatable {
         case "ALREADY_SUBMITTED": "이미 선택 또는 답변을 제출했어요."
         case "WAITING_FOR_ANSWERS": "아직 입력을 기다리는 참가자가 있어요."
         case "MIN_VALID_ANSWERS": "제출된 답변이 없어 이번 판을 판정할 수 없어요."
-        case "INVALID_RHYTHM_INPUT": "박자 입력을 확인하지 못했어요."
         case "STALE_TURN": "이미 지나간 차례의 입력이에요."
         case "NOT_HOST": "이 동작은 방장만 할 수 있어요."
         case "INVALID_STATE": "지금 단계에서는 할 수 없는 동작이에요."
@@ -91,9 +90,6 @@ final class APIClient {
         try await action("skip-card", body: EmptyBody(), session: session)
     }
 
-    func setRhythmReady(_ ready: Bool, session: RoomSession) async throws -> RoomSnapshot {
-        try await action("rhythm-ready", body: ReadyBody(ready: ready), session: session)
-    }
 
     func choose(_ side: BalanceSide, session: RoomSession) async throws -> RoomSnapshot {
         try await action("choice", body: ChoiceBody(side: side), session: session)
@@ -147,24 +143,6 @@ final class APIClient {
         return data
     }
 
-    func rhythmTap(
-        turnId: String,
-        fruit: RhythmFruit,
-        sequenceNo: Int,
-        inputAtMs: Int64,
-        session: RoomSession
-    ) async throws -> RoomSnapshot {
-        try await action(
-            "rhythm-tap",
-            body: RhythmTapBody(
-                turnId: turnId,
-                fruit: fruit,
-                sequenceNo: sequenceNo,
-                inputAtMs: inputAtMs
-            ),
-            session: session
-        )
-    }
 
     func judge(session: RoomSession) async throws -> RoomSnapshot {
         try await action("judge", body: EmptyBody(), session: session)
@@ -257,12 +235,6 @@ private struct ReadyBody: Encodable { let ready: Bool }
 private struct ChoiceBody: Encodable { let side: BalanceSide }
 private struct PhotoConsentBody: Encodable { let accepted: Bool }
 private struct AnswerBody: Encodable { let answer: String }
-private struct RhythmTapBody: Encodable {
-    let turnId: String
-    let fruit: RhythmFruit
-    let sequenceNo: Int
-    let inputAtMs: Int64
-}
 private struct EmptyBody: Encodable {}
 private struct ErrorPayload: Decodable { let error: String }
 private struct LeftResponse: Decodable { let left: Bool }

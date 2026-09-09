@@ -23,8 +23,6 @@ struct RoomRootView: View {
                     } else {
                         BalanceGameView(store: store, snapshot: snapshot)
                     }
-                case .playing:
-                    RhythmGameView(store: store, snapshot: snapshot)
                 case .preparing, .capturing:
                     ActingGameView(store: store, snapshot: snapshot)
                 case .judging:
