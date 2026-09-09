@@ -39,14 +39,39 @@ async function results(player: any) {
 describe("absurd naming contest", () => {
   afterEach(async () => { vi.unstubAllGlobals(); await reset(); });
 
-  it.each(["NAM", "PIC"])("gives %s the same 20-second input deadline as COOK", async (gameId) => {
+  it.each([{ gameId: "NAM", limit: 12 }, { gameId: "PIC", limit: 40 }])(
+    "$gameId accepts $limit graphemes and rejects one more",
+    async ({ gameId, limit }) => {
+      const host = await api("", identity("글자검수"));
+      const started = await action(host, "start", { gameId });
+      const surname = gameId === "NAM" ? started.prompt.match(/‘([^’]+)’/u)![1] : "";
+      const answer = surname + "가".repeat(limit - [...surname].length);
+      const response = await exports.default.fetch(`https://prototype.test/dev/api/rooms/${host.roomCode}/answer`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${host.token}` },
+        body: JSON.stringify({ answer: answer + "나" }),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "INVALID_ANSWER" });
+      await action(host, "answer", { answer: answer.normalize("NFD") });
+      await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (_instance, state) => {
+        expect(state.storage.sql.exec<{ answer_text: string }>("SELECT answer_text FROM prototype_answers WHERE participant_id = ?", host.participantId)
+          .toArray()[0]?.answer_text).toBe(answer);
+      });
+    },
+  );
+
+  it.each([
+    { gameId: "NAM", duration: 30_000 },
+    { gameId: "PIC", duration: 40_000 },
+    { gameId: "COOK", duration: 20_000 },
+  ])("gives $gameId its own $duration ms input deadline", async ({ gameId, duration }) => {
     const host = await api("", identity("시간검수"));
     await action(host, "start", { gameId });
     await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (_instance, state) => {
       const game = state.storage.sql.exec<{ started_at_ms: number; deadline_ms: number }>(
         "SELECT started_at_ms, deadline_ms FROM prototype_game WHERE singleton_id = 1",
       ).toArray()[0]!;
-      expect(game.deadline_ms - game.started_at_ms).toBe(20_000);
+      expect(game.deadline_ms - game.started_at_ms).toBe(duration);
     });
   });
 
@@ -180,9 +205,9 @@ describe("absurd naming contest", () => {
       expect(guest.snapshot.prompt).toBe(started.prompt);
       expect(guest.snapshot.pictureUrl).toBe(started.pictureUrl);
       const surname = started.prompt.match(/‘([^’]+)’/u)?.[1] ?? "";
-      const fullAnswer = (gameId === "NAM" ? surname : "") + "월급은 물고기로 주세요";
+      const fullAnswer = gameId === "NAM" ? surname + "음대로" : "월급은 물고기로 주세요";
       const submitted = await action(host, "answer", { answer: fullAnswer });
-      expect(JSON.stringify(submitted)).not.toContain("월급은 물고기로 주세요");
+      expect(JSON.stringify(submitted)).not.toContain(fullAnswer);
       await action(guest, "answer", { answer: "퇴근 도장 대신 물갈퀴" });
       const result = await results(host);
       expect(result.state).toBe("RESULTS");

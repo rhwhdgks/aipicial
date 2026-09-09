@@ -13,6 +13,11 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertNotEqual(GameID.naming.rawValue, GameID.picture.rawValue)
     }
 
+    func testNamingAndPictureHaveIndependentAnswerLimits() {
+        XCTAssertEqual(NamingGameView.answerLimit(for: .naming), 12)
+        XCTAssertEqual(NamingGameView.answerLimit(for: .picture), 40)
+    }
+
     func testNamingPromptExtractsOnlyTheShortSuppliedSurname() {
         XCTAssertEqual(NamingPromptView.surname(in: "성은 ‘마’. 성까지 포함한 전체 이름을 써 주세요!"), "마")
         XCTAssertEqual(NamingPromptView.surname(in: "성은 ‘남궁’. 이름을 지어주세요."), "남궁")

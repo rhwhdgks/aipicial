@@ -16,8 +16,8 @@ struct NamingGameView: View {
                 }
                 NamingPromptView(store: store, snapshot: snapshot)
                 Text(snapshot.gameId == .picture
-                     ? "20초 안에 공통 그림에 엉뚱한 제목을 붙여요. 설명 없이 제목만 적어요."
-                     : "20초 안에 주어진 성에 엉뚱한 이름을 붙여요. 성까지 포함한 전체 이름을 적어요.")
+                     ? "40초 안에 공통 그림에 엉뚱한 제목을 붙여요. 설명 없이 제목만 40자 이내로 적어요."
+                     : "30초 안에 주어진 성에 엉뚱한 이름을 붙여요. 성까지 포함해 12자 이내로 적어요.")
                     .foregroundStyle(.secondary)
                 if snapshot.meRoundEligible != true {
                     ContentUnavailableView("다음 판부터 참가해요", systemImage: "eye")
@@ -33,10 +33,10 @@ struct NamingGameView: View {
                         .submitLabel(.done)
                         .onSubmit(submitAnswer)
                         .onChange(of: answer) { _, value in
-                            answer = String(value.prefix(40))
+                            answer = String(value.prefix(answerLimit))
                         }
                     HStack {
-                        Text("\(answer.count) / 40").font(.caption)
+                        Text("\(answer.count) / \(answerLimit)").font(.caption)
                         Spacer()
                         Button("이걸로 잠그기", action: submitAnswer)
                             .buttonStyle(.borderedProminent)
@@ -48,7 +48,7 @@ struct NamingGameView: View {
                     requiredCount: snapshot.requiredSubmissionCount,
                     label: snapshot.gameId == .picture ? "제목 제출" : "이름 제출"
                 )
-                Text("전원 제출하면 바로 판정하고, 미제출이 있으면 20초 종료 후 진행해요.")
+                Text("전원 제출하면 바로 판정하고, 미제출이 있으면 제한시간 종료 후 진행해요.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -61,8 +61,16 @@ struct NamingGameView: View {
         answer.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    static func answerLimit(for gameId: GameID?) -> Int {
+        gameId == .picture ? 40 : 12
+    }
+
+    private var answerLimit: Int {
+        Self.answerLimit(for: snapshot.gameId)
+    }
+
     private func submitAnswer() {
-        guard !normalizedAnswer.isEmpty, !store.isBusy,
+        guard !normalizedAnswer.isEmpty, normalizedAnswer.count <= answerLimit, !store.isBusy,
               snapshot.meRoundEligible == true, snapshot.me?.submitted != true else { return }
         let value = normalizedAnswer
         Task { await store.submitAnswer(value) }

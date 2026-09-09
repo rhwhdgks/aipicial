@@ -296,7 +296,16 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("<strong>그림 제목 짓기</strong>");
     expect(html).not.toContain("작명대회 ·");
     expect(html).toContain("function namingPrompt(s)");
-    expect(html).toContain(".naming-instruction{margin:12px 0 0;font-size:16px");
+    expect(html).toContain(".naming-instruction{margin:var(--space-sm) 0 0;font-size:var(--text-base)");
+    expect(html).toContain("성까지 붙여 웃긴 이름을 써 주세요.");
+    expect(html).toContain("var max=isBalance?50:isCook?30:s.gameId==='NAM'?12:40");
+    expect(html).toContain("isNaming?max+'자 이내'");
+    expect(html).toContain(".naming-play-panel textarea{min-height:96px;height:96px");
+    expect(html).toContain("if(winner&&!namingSolo)");
+    expect(html).toContain("else if(!winner)");
+    expect(html).toContain("if(compactNamingSolo)");
+    expect(html.indexOf('class="panel entry-panel"')).toBeLessThan(html.indexOf('class="game-preview"'));
+    expect(html).not.toContain("서버 snapshot에서");
     expect(html).toContain('class="winner-index"');
     expect(html).toContain("AI 판정");
     expect(html).toContain('class="judge-orb" aria-hidden="true"');
@@ -421,8 +430,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("금지 재료가 있다면 결과에서 탈락해요");
     expect(html).toContain("한 명씩 재료 판정 공개");
     expect(html).toContain("금지 재료 탈락 · 0점");
-    expect(html).toContain("재료를 판정하고 이유를 만들고 있어요");
-    expect(html).toContain("(app.snapshot.gameId==='COOK'||isNamingGame(app.snapshot))?20000:30000");
+    expect(html).toContain("이 음식에 어울리는 재료인지 보고 있어요");
+    expect(html).toContain("app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000");
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).toContain("둘 중 더 나은 쪽을 골라라");
     expect(html).not.toContain("둘 중 하나를 골라라");
@@ -447,7 +456,7 @@ describe("browser multiplayer prototype", () => {
     expect(balanceResultMarkup).not.toContain(
       "<span class=\"chip total\">AI 평가 '+r.total+'/100</span>",
     );
-    expect(html).toContain("var max=isBalance?50:isCook?30:40");
+    expect(html).toContain("var max=isBalance?50:isCook?30:s.gameId==='NAM'?12:40");
     expect(html).toContain("50자 안에 핵심만.");
     expect(html).not.toContain('<textarea id="answer" maxlength=');
     expect(html).toContain("new Intl.Segmenter('ko',{granularity:'grapheme'})");
@@ -640,7 +649,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("if(app.busy||app.photoUploadUncertain||!app.photoBlob)return");
     expect(html).toContain("controller.abort('prototype-photo-upload-timeout')");
     expect(html).toContain("},7000)");
-    expect(html).toContain("결과가 불확실한 사진은 다시 보내지 않습니다.");
+    expect(html).toContain("사진이 도착했는지 확인하고 있어요. 같은 사진은 다시 보내지 않아도 돼요.");
     expect(html.split("fetch('/dev/api/rooms/'+app.code+'/photo'")).toHaveLength(2);
 
     expect(html).toContain("function observeHttpClock(snapshot,requestStartedAt,responseReceivedAt)");

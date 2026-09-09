@@ -163,6 +163,8 @@ const PROTOTYPE_BAL_CHOICE_DURATION_MS = 20_000;
 const PROTOTYPE_ANSWER_DURATION_MS = 30_000;
 const PROTOTYPE_BAL_ANSWER_DURATION_MS = 60_000;
 const PROTOTYPE_COOK_ANSWER_DURATION_MS = 20_000;
+const PROTOTYPE_NAM_ANSWER_DURATION_MS = 30_000;
+const PROTOTYPE_PIC_ANSWER_DURATION_MS = 40_000;
 const PROTOTYPE_ACT_PREPARE_DURATION_MS = 5_000;
 const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 20_000;
 const PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS = 3_000;
@@ -1756,8 +1758,12 @@ export class RoomDurableObject extends DurableObject<Env> {
         : input.serverNowMs + (
           gameId === "BAL"
           ? PROTOTYPE_BAL_CHOICE_DURATION_MS
-          : gameId === "COOK" || gameId === "NAM" || gameId === "PIC"
+          : gameId === "COOK"
             ? PROTOTYPE_COOK_ANSWER_DURATION_MS
+          : gameId === "NAM"
+            ? PROTOTYPE_NAM_ANSWER_DURATION_MS
+          : gameId === "PIC"
+            ? PROTOTYPE_PIC_ANSWER_DURATION_MS
           : gameId === "ACT"
             ? PROTOTYPE_ACT_PREPARE_DURATION_MS
           : gameId === "LIAR"
@@ -3302,7 +3308,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     const gameBeforeValidation = this.prototypeGame();
     const maximumLength = gameBeforeValidation.game_id === "BAL"
       ? PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES
-      : gameBeforeValidation.game_id === "COOK" ? 30 : 40;
+      : gameBeforeValidation.game_id === "COOK" ? 30
+        : gameBeforeValidation.game_id === "NAM" ? 12 : 40;
     const answer = gameBeforeValidation.game_id === "COOK"
       ? normalizePrototypeCookIngredient(input.answer)
       : normalizePrototypeAnswer(input.answer, maximumLength);
