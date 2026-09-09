@@ -4,7 +4,7 @@
 production 설정인 `backend/wrangler.jsonc`는 계속 `ENVIRONMENT_MODE=disabled`이며,
 외부 테스트는 별도 `backend/wrangler.playtest.jsonc`만 사용한다.
 
-로컬 배포 설정의 게임 allowlist는 `ACT,BAL,COOK,NAM,PIC,OBJ`이다. OBJ 추가는 아직 미배포이며, 실제 서비스 반영 여부는 배포 후 별도로 확인한다. SAL·LIAR·RHY는 코드에서
+게임 allowlist는 `ACT,BAL,COOK,NAM,PIC,OBJ`이다. 2026-09-09 OBJ 조건 찾기 버전을 배포했고 공개 HTML의 로컬 일치를 확인했다(Worker 버전 `95da25a8-c7df-47a0-b629-df6e87c3e466`). 실기기 촬영·실사진 판정은 별도 검증 전이다. SAL·LIAR·RHY는 코드에서
 제거했으므로 allowlist가 아니라 요청 검증 단계에서 `INVALID_REQUEST`로 거절된다.
 
 ## 현재 안전 경계
