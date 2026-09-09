@@ -247,7 +247,7 @@ function publicError(error: unknown): Response {
 
 function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
   if (
-    gameId !== "ACT" && gameId !== "LIAR" &&
+    gameId !== "ACT" &&
     gameId !== "BAL" && gameId !== "COOK" && gameId !== "RHY" && gameId !== "NAM" && gameId !== "PIC"
   ) {
     return false;
@@ -348,7 +348,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|skip-card|choice|answer|liar-vote|liar-guess|photo-consent|photo|rhythm-ready|rhythm-tap|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
+  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|skip-card|choice|answer|photo-consent|photo|rhythm-ready|rhythm-tap|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
   const photoMatch = /^\/dev\/api\/rooms\/([^/]+)\/photos\/([^/]+)$/u.exec(url.pathname);
   if (actionMatch === null && photoMatch === null) return json({ error: "NOT_FOUND" }, 404);
   const roomCode = normalizePrototypeCode((actionMatch ?? photoMatch)![1]!);
@@ -411,7 +411,6 @@ export async function handlePrototypeRequest(
       if (
         gameId !== undefined &&
         gameId !== "ACT" &&
-        gameId !== "LIAR" &&
         gameId !== "BAL" &&
         gameId !== "COOK" &&
         gameId !== "RHY" && gameId !== "NAM" && gameId !== "PIC"
@@ -488,24 +487,6 @@ export async function handlePrototypeRequest(
       result = await room.submitPrototypeAnswer({
         participantId: auth.participantId,
         answer: body.answer,
-        serverNowMs: Date.now(),
-      });
-    } else if (action === "liar-vote") {
-      const body = await bodyObject(request);
-      if (typeof body?.targetParticipantId !== "string") {
-        return json({ error: "INVALID_REQUEST" }, 400);
-      }
-      result = await room.submitPrototypeLiarVote({
-        participantId: auth.participantId,
-        targetParticipantId: body.targetParticipantId,
-        serverNowMs: Date.now(),
-      });
-    } else if (action === "liar-guess") {
-      const body = await bodyObject(request);
-      if (typeof body?.guess !== "string") return json({ error: "INVALID_REQUEST" }, 400);
-      result = await room.submitPrototypeLiarGuess({
-        participantId: auth.participantId,
-        guess: body.guess,
         serverNowMs: Date.now(),
       });
     } else if (action === "photo-consent") {

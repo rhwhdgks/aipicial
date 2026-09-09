@@ -75,29 +75,11 @@ function parseAct(section) {
   return rows;
 }
 
-function parseLiar(section) {
-  const rows = [];
-  for (const line of section.split("\n")) {
-    if (!/^\| LIAR-[0-9]{3} \|/.test(line)) continue;
-    const cells = tableCells(line);
-    if (cells.length !== 5) fail(`LIAR row has ${cells.length} columns: ${line}`);
-    const [id, version, location, jobA, jobB] = cells;
-    if (!id || !version || !location || !jobA || !jobB) {
-      fail(`LIAR row has an empty field: ${line}`);
-    }
-    rows.push({ id, version: parseVersion(version, id), location, jobA, jobB });
-  }
-  assertSequentialIds(rows, "LIAR", 40);
-  return rows;
-}
-
-function generatedSource(actCards, liarCards, balanceCards) {
+function generatedSource(actCards, balanceCards) {
   return `/* This file is generated from the frozen PRD by scripts/generate_prototype_cards.mjs. */
 /* All entries remain private-playtest candidates; generation does not enable them for launch. */
 
 export const GENERATED_PROTOTYPE_ACT_CARDS = ${JSON.stringify(actCards, null, 2)} as const;
-
-export const GENERATED_PROTOTYPE_LIAR_CARDS = ${JSON.stringify(liarCards, null, 2)} as const;
 
 export const GENERATED_PROTOTYPE_BAL_CARDS = ${JSON.stringify(balanceCards, null, 2)} as const;
 `;
@@ -109,23 +91,18 @@ const actCards = parseAct(sectionBetween(
   "## 34. AI 연기대결 카드 40장",
   "## 35. 직업 라이어 카드 40쌍",
 ));
-const liarCards = parseLiar(sectionBetween(
-  prd,
-  "## 35. 직업 라이어 카드 40쌍",
-  "## 36. AI 밸런스 재판 카드 60장",
-));
 const balanceCards = parseBalance(sectionBetween(
   prd,
   "## 36. AI 밸런스 재판 카드 60장",
   "## 37. 최종 요약",
 ));
-const output = generatedSource(actCards, liarCards, balanceCards);
+const output = generatedSource(actCards, balanceCards);
 
 if (process.argv.includes("--check")) {
   const current = await readFile(outputPath, "utf8").catch(() => "");
   if (current !== output) fail("generated card file is stale; run npm run generate:prototype-cards");
-  console.log(`PROTOTYPE_CARD_SNAPSHOT=PASS ACT=${actCards.length} LIAR=${liarCards.length} FROZEN_BAL=${balanceCards.length}`);
+  console.log(`PROTOTYPE_CARD_SNAPSHOT=PASS ACT=${actCards.length} FROZEN_BAL=${balanceCards.length}`);
 } else {
   await writeFile(outputPath, output, "utf8");
-  console.log(`Generated ${actCards.length} ACT, ${liarCards.length} LIAR, and ${balanceCards.length} frozen BAL cards.`);
+  console.log(`Generated ${actCards.length} ACT and ${balanceCards.length} frozen BAL cards.`);
 }

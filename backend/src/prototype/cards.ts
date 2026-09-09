@@ -1,4 +1,3 @@
-import { GENERATED_PROTOTYPE_LIAR_CARDS } from "./cards.generated";
 import { HELL_BALANCE_CARDS } from "./hell-balance-cards";
 import {
   SELFIE_ACTING_CARDS,
@@ -33,24 +32,12 @@ export type PrototypeBalanceCardCategory =
   | "WORK_RELATIONSHIPS"
   | "ABSURD_SOCIAL";
 
-export interface PrototypeLiarCard {
-  readonly id: string;
-  readonly version: number;
-  readonly location: string;
-  readonly jobA: string;
-  readonly jobB: string;
-}
-
 export const PROTOTYPE_RECENT_CARD_LIMIT = 20;
 
 /** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
 /** Selfie-frame curated candidates used only for private playtesting. */
 export const PROTOTYPE_ACT_CARDS: readonly PrototypeActCard[] =
   SELFIE_ACTING_CARDS;
-
-/** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
-export const PROTOTYPE_LIAR_CARDS: readonly PrototypeLiarCard[] =
-  GENERATED_PROTOTYPE_LIAR_CARDS;
 
 /** User-curated Hell Balance deck used for private playtesting. */
 export const PROTOTYPE_BAL_CARDS: readonly PrototypeBalanceCard[] =

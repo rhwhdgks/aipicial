@@ -1,9 +1,7 @@
 import Foundation
 
 enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
-    case sal = "SAL"
     case acting = "ACT"
-    case liar = "LIAR"
     case balance = "BAL"
     case cook = "COOK"
     case rhythm = "RHY"
@@ -22,8 +20,6 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
         case .balance: "지옥의 밸런스게임"
         case .cook: "오늘은 내가 요리사"
         case .rhythm: "딸기당근수박참외메론"
-        case .sal: "이걸 살리네"
-        case .liar: "직업 라이어"
         case .naming: "이름 짓기"
         case .picture: "그림 제목 짓기"
         }

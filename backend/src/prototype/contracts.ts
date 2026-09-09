@@ -1,6 +1,6 @@
 import type { RhythmFruit } from "./rhythm-engine";
 
-export type PrototypeGameId = "ACT" | "LIAR" | "BAL" | "COOK" | "RHY" | "NAM" | "PIC";
+export type PrototypeGameId = "ACT" | "BAL" | "COOK" | "RHY" | "NAM" | "PIC";
 export type PrototypeBalanceSide = "A" | "B";
 export const PROTOTYPE_MAX_PLAYERS = 12 as const;
 export const PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES = 50;
@@ -130,18 +130,6 @@ export interface PrototypeActResultView {
   readonly resultReason: "SCORED" | "SAFETY_EXCLUDED" | "JUDGE_FAILED" | "MISSING";
 }
 
-export interface PrototypeLiarResultView {
-  readonly gameId: "LIAR";
-  readonly participantId: string;
-  readonly displayName: string;
-  readonly stars: number;
-  readonly isLiar: boolean | null;
-  readonly assignedJob: string | null;
-  readonly effectiveVoteTargetId: string | null;
-  readonly voteMissing: boolean;
-  readonly photoAvailable: boolean;
-}
-
 export interface PrototypeCookResultView {
   readonly gameId: "COOK";
   readonly participantId: string;
@@ -157,7 +145,6 @@ export interface PrototypeCookResultView {
 export type PrototypeResultView =
   | PrototypeSalResultView
   | PrototypeActResultView
-  | PrototypeLiarResultView
   | PrototypeBalanceResultView
   | PrototypeCookResultView;
 
@@ -167,11 +154,6 @@ export type PrototypeRoundOutcome =
   | "BAL_B_WINS"
   | "BAL_TIE"
   | "BAL_UNANIMOUS"
-  | "LIAR_SURVIVED"
-  | "LIAR_RUNOFF_TIE"
-  | "LIAR_CAUGHT_CORRECT"
-  | "LIAR_CAUGHT_WRONG"
-  | "LIAR_PHOTO_MISSING"
   | "VOID_MIN_VOTES"
   | "VOID_MIN_PHOTOS"
   | "VOID_PHOTO_SAFETY_BLOCK"
@@ -202,12 +184,6 @@ export interface PrototypeSnapshot {
   readonly cookForbiddenIngredient: string | null;
   readonly optionA: string | null;
   readonly optionB: string | null;
-  readonly myLiarJob: string | null;
-  readonly liarVoteCandidateIds: readonly string[];
-  readonly myLiarVoteTargetId: string | null;
-  readonly liarAccusedParticipantId: string | null;
-  readonly liarGuess: string | null;
-  readonly liarRolesRevealed: boolean;
   readonly myChoice: PrototypeBalanceSide | null;
   /** Mean across all valid choosers on each side; an omitted argument contributes 0. */
   readonly balanceAverageScoreA: number | null;
