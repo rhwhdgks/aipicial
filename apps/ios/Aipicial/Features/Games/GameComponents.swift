@@ -131,10 +131,10 @@ struct JudgingView: View {
     private var judgingDescription: String {
         if snapshot.gameId == .objectHunt { return "조건에 맞고 겹치지 않은 사물은 1점이에요. 사진은 전원 발표 후 30초만 공개돼요." }
         if snapshot.gameId == .naming {
-            return "성과 이름을 합쳐 읽을 때의 반전과 말맛을 판정해요. 15초 안에 AI 판정을 마치지 못하면 점수 없이 끝나요."
+            return "성과 이름을 합쳐 읽을 때의 반전과 말맛을 판정해요. 25초 안에 AI 판정을 마치지 못하면 점수 없이 끝나요."
         }
         if snapshot.gameId == .picture {
-            return "그림을 예상 밖으로 해석한 제목을 판정해요. 15초 안에 AI 판정을 마치지 못하면 점수 없이 끝나요."
+            return "그림을 예상 밖으로 해석한 제목을 판정해요. 25초 안에 AI 판정을 마치지 못하면 점수 없이 끝나요."
         }
         if snapshot.gameId == .balance {
             return "판정 뒤 A/B 선택과 모든 의견의 개인 점수를 공개해요."

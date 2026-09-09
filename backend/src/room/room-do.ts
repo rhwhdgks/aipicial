@@ -34,6 +34,7 @@ import {
   judgeActPhotoWithGemini,
   judgeBalanceWithGemini,
   judgeSalWithGemini,
+  PROTOTYPE_NAMING_ATTEMPT_TIMEOUT_MS,
   judgeCookWithGemini,
   prototypeActFeedback,
   prototypeBalanceFeedback,
@@ -183,6 +184,7 @@ export function prototypeAiRoundQuotaKey(roomId: string, roundId: string): strin
 // the 15s Room lease so quota RPCs and the durable result commit have headroom.
 const PROTOTYPE_BAL_VERDICT_JUDGE_TIMEOUT_MS = 15_000;
 const PROTOTYPE_COOK_JUDGE_TIMEOUT_MS = 15_000;
+const PROTOTYPE_NAMING_JUDGE_TIMEOUT_MS = 25_000;
 const PROTOTYPE_PHOTO_MAX_BYTES = 512_000;
 const PROTOTYPE_PHOTO_UPLOAD_GRACE_MS = 5_000;
 const PROTOTYPE_PHOTO_TOMBSTONE_RETRY_MS = 5_000;
@@ -3043,6 +3045,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     type PreparedJudge = {
       readonly roundId: string;
       readonly gameId: "NAM" | "PIC";
+      readonly roundNumber: number;
+      readonly promptId: string;
+      readonly judgeDeadlineMs: number;
       readonly rosterCount: number;
       readonly sceneDescription?: string;
       readonly prompt: string;
@@ -3102,7 +3107,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         game.round_id,
       );
       if (game.game_id === "NAM" || game.game_id === "PIC") {
-        const judgeDeadline = input.serverNowMs + 15_000;
+        const judgeDeadline = input.serverNowMs + PROTOTYPE_NAMING_JUDGE_TIMEOUT_MS;
         this.ctx.storage.sql.exec("UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1", judgeDeadline);
         this.ctx.storage.sql.exec("DELETE FROM due_events WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ?", game.round_id);
         this.insertDueEvent({ eventKind: "PROTOTYPE_ROUND_DEADLINE", scopeType: "PROTOTYPE_ROUND",
@@ -3115,6 +3120,9 @@ export class RoomDurableObject extends DurableObject<Env> {
         roundId: game.round_id,
         gameId: game.game_id,
         rosterCount,
+        roundNumber: game.round_number,
+        promptId: game.prompt_id ?? "NONE",
+        judgeDeadlineMs: input.serverNowMs + PROTOTYPE_NAMING_JUDGE_TIMEOUT_MS,
         sceneDescription: game.game_id === "PIC"
           ? PROTOTYPE_PIC_CARDS.find((card) => card.id === game.prompt_id)?.sceneDescription
           : undefined,
@@ -3150,6 +3158,16 @@ export class RoomDurableObject extends DurableObject<Env> {
       | "GEMINI_3_5_FLASH_LITE"
       | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
     let judgedScores: readonly PrototypeJudgeScore[];
+    const namingJudgeStartedAtMs = Date.now();
+    let namingReservedCalls = 0;
+    const namingTransmissionActive = () => this.readRoom()?.logical_close_at_ms == null &&
+      this.ctx.storage.transactionSync(() => this.prototypeTextJudgeTransmissionStatusWithinTransaction({
+        gameId: prepared.gameId,
+        roundId: prepared.roundId,
+        roundNumber: prepared.roundNumber,
+        judgeDeadlineMs: prepared.judgeDeadlineMs,
+        serverNowMs: Date.now(),
+      })) === "ACTIVE";
     if (
       prepared.requestedMode === "GEMINI_PENDING" &&
       this.env.GEMINI_API_KEY !== undefined &&
@@ -3159,28 +3177,40 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (!(await this.reservePrototypeAiCalls(prepared.roundId, 1))) {
           throw new Error("NAMING_QUOTA_EXHAUSTED");
         }
-        const live = this.prototypeGame();
-        if (live.state !== "JUDGING" || live.round_id !== prepared.roundId ||
-            Date.now() >= (live.deadline_ms ?? 0) ||
-            this.readRoom()?.logical_close_at_ms != null) return { status: "INVALID_STATE" };
+        namingReservedCalls += 1;
+        if (!namingTransmissionActive()) return { status: "INVALID_STATE" };
         judgedScores = await judgeSalWithGemini({
           apiKey: this.env.GEMINI_API_KEY,
           model: PROTOTYPE_GEMINI_MODEL,
           prompt: prepared.prompt,
           gameId: prepared.gameId,
           sceneDescription: prepared.sceneDescription,
-          timeoutMs: Math.max(1, Math.min(9_000, (this.prototypeGame().deadline_ms ?? 0) - Date.now())),
+          timeoutMs: PROTOTYPE_NAMING_ATTEMPT_TIMEOUT_MS,
+          deadlineAtMs: prepared.judgeDeadlineMs,
+          beforeHedge: async () => {
+            if (!namingTransmissionActive()) return false;
+            if (!(await this.reservePrototypeAiCalls(prepared.roundId, 1))) return false;
+            namingReservedCalls += 1;
+            return namingTransmissionActive();
+          },
           candidates: prepared.answers.map((entry) => ({
             participantId: entry.participant_id,
             answer: entry.answer_text,
           })),
         });
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
-      } catch {
+      } catch (error) {
+        this.writeNamingJudgeFailure(prepared.gameId, prepared.promptId,
+          error instanceof PrototypeGeminiError ? error.code
+            : error instanceof Error && error.message === "NAMING_QUOTA_EXHAUSTED" ? "NAMING_QUOTA_EXHAUSTED" : "UNKNOWN",
+          Date.now() - namingJudgeStartedAtMs, namingReservedCalls);
         return failNamingJudge();
       }
     } else {
-      if (prepared.requestedMode === "GEMINI_PENDING") return failNamingJudge();
+      if (prepared.requestedMode === "GEMINI_PENDING") {
+        this.writeNamingJudgeFailure(prepared.gameId, prepared.promptId, "NAMING_CONFIG_MISSING", 0, 0);
+        return failNamingJudge();
+      }
       judgedScores = prepared.answers.map((entry) => ({
         participantId: entry.participant_id,
         ...prototypeScore(entry.answer_text),
@@ -6113,7 +6143,7 @@ export class RoomDurableObject extends DurableObject<Env> {
    * never start another request.
    */
   private prototypeTextJudgeTransmissionStatusWithinTransaction(input: {
-    readonly gameId: "BAL" | "COOK";
+    readonly gameId: "BAL" | "COOK" | "NAM" | "PIC";
     readonly roundId: string;
     readonly roundNumber: number;
     readonly judgeDeadlineMs: number;
@@ -6132,8 +6162,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     if (input.serverNowMs >= input.judgeDeadlineMs) return "EXPIRED";
     const eventKind = input.gameId === "BAL"
       ? "PROTOTYPE_BAL_JUDGE_DEADLINE"
-      : "PROTOTYPE_COOK_JUDGE_DEADLINE";
-    const ordinal = input.gameId === "BAL" ? 2 : 0;
+      : input.gameId === "COOK" ? "PROTOTYPE_COOK_JUDGE_DEADLINE" : "PROTOTYPE_ROUND_DEADLINE";
+    const ordinal = input.gameId === "COOK" ? 0 : 2;
     const dueEventCount = this.ctx.storage.sql
       .exec<{ count: number }>(
         `SELECT COUNT(*) AS count FROM due_events
@@ -6247,6 +6277,16 @@ export class RoomDurableObject extends DurableObject<Env> {
           game.judge_mode === "DETERMINISTIC_MOCK_FALLBACK" ? 1 : 0,
         ],
         indexes: [`v1:${eventName}:${game.game_id ?? "NONE"}`],
+    });
+  }
+
+  private writeNamingJudgeFailure(gameId: "NAM" | "PIC", promptId: string, code: string, durationMs: number, reservedCalls: number): void {
+    // Only adapter codes, public card IDs and timings; never answers, names,
+    // room identifiers, provider bodies or free-form exception messages.
+    this.writeAnalyticsDataPoint({
+      blobs: ["v1", "NAMING_JUDGE_FAILURE", gameId, promptId, code],
+      doubles: [1, Math.max(0, durationMs), reservedCalls],
+      indexes: [`v1:NAMING_JUDGE_FAILURE:${gameId}`],
     });
   }
 
@@ -6614,6 +6654,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           (game.game_id === "NAM" || game.game_id === "PIC") && game.state === "JUDGING" &&
           game.round_id === event.scope_id && game.deadline_ms === event.due_at_ms
         ) {
+          this.writeNamingJudgeFailure(game.game_id, game.prompt_id ?? "NONE", "NAMING_LEASE_EXPIRED", PROTOTYPE_NAMING_JUDGE_TIMEOUT_MS, 0);
           this.ctx.storage.sql.exec(`UPDATE prototype_game SET state = 'RESULTS', deadline_ms = NULL,
             judged_at_ms = ?, round_outcome = 'VOID_NAMING_AI_FAILURE',
             judge_mode = 'DETERMINISTIC_MOCK_FALLBACK', judge_model = NULL WHERE singleton_id = 1`, serverNowMs);

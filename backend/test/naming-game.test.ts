@@ -133,6 +133,49 @@ describe("absurd naming contest", () => {
     expect(second.roundId).not.toBe(first.roundId);
   });
 
+  it.each(["hedged", "quota-denied", "lease-changed"])("PIC guards and accounts for the second request: %s", async (scenario) => {
+    const host = await api("", identity("재호출검수"));
+    await action(host, "start", { gameId: "PIC" });
+    let calls = 0;
+    let releaseFirst!: () => void;
+    const response = () => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ scores: [{
+      participantId: host.participantId, goalFlip: 30, wit: 25, surpriseFit: 15, concise: 5, feedback: "예상 밖의 퇴근이에요.",
+    }] }) }] } }] });
+    vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
+      calls += 1;
+      if (calls === 2) return response();
+      return new Promise<Response>((resolve, reject) => {
+        releaseFirst = () => resolve(response());
+        init.signal?.addEventListener("abort", () => reject(new Error("cancelled")), { once: true });
+      });
+    });
+    await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (instance, state) => {
+      let reservations = 0;
+      const target = instance as unknown as { env: Env; reservePrototypeAiCalls: () => Promise<boolean> };
+      target.env = { ...target.env, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-provider-key" };
+      target.reservePrototypeAiCalls = async () => {
+        reservations += 1;
+        if (reservations === 2 && scenario !== "hedged") {
+          if (scenario === "lease-changed") state.storage.sql.exec("UPDATE prototype_game SET deadline_ms = ?", Date.now() - 1);
+          releaseFirst();
+          return scenario === "lease-changed";
+        }
+        return true;
+      };
+      state.storage.sql.exec(`INSERT INTO prototype_answers(round_id, participant_id, answer_text, submitted_at_ms)
+        SELECT round_id, ?, '퇴근은 물속으로', ? FROM prototype_game`, host.participantId, Date.now());
+      const start = Date.now();
+      const pending = instance.judgePrototypeRound({ participantId: host.participantId, serverNowMs: start });
+      const lease = state.storage.sql.exec<{ deadline_ms: number }>("SELECT deadline_ms FROM prototype_game").toArray()[0]!;
+      expect(lease.deadline_ms - start).toBe(25_000);
+      const result = await pending;
+      expect(reservations).toBe(2);
+      expect(calls).toBe(scenario === "hedged" ? 2 : 1);
+      expect(result.status).toBe(scenario === "lease-changed" ? "INVALID_STATE" : "OK");
+      expect(state.storage.sql.exec("SELECT * FROM prototype_results").toArray()).toHaveLength(scenario === "lease-changed" ? 0 : 1);
+    });
+  }, 15_000);
+
   it("voids an unanswered naming round at its deadline", async () => {
     const host = await api("", identity("무응답"));
     const started = await action(host, "start", { gameId: "NAM" });
@@ -159,13 +202,20 @@ describe("absurd naming contest", () => {
 
   it("ends a real-AI naming round without invented scores when provider configuration is missing", async () => {
     const host = await api("", identity("실패"));
+    const metrics: AnalyticsEngineDataPoint[] = [];
     await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (instance) => {
-      const target = instance as unknown as { env: Env };
+      const target = instance as unknown as { env: Env; writeAnalyticsDataPoint: (point: AnalyticsEngineDataPoint) => void };
       target.env = { ...target.env, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: undefined };
+      target.writeAnalyticsDataPoint = point => metrics.push(point);
     });
     await action(host, "start", { gameId: "PIC" });
     await action(host, "answer", { answer: "퇴근은 남극으로" });
     expect(await results(host)).toMatchObject({ state: "RESULTS", roundOutcome: "VOID_NAMING_AI_FAILURE", results: [] });
+    const failure = metrics.find(point => point.blobs?.[1] === "NAMING_JUDGE_FAILURE");
+    expect(failure?.blobs).toEqual(["v1", "NAMING_JUDGE_FAILURE", "PIC", expect.stringMatching(/^PIC\d+$/), "NAMING_CONFIG_MISSING"]);
+    expect(failure?.doubles).toEqual([1, 0, 0]);
+    expect(JSON.stringify(failure)).not.toContain("퇴근은 남극으로");
+    expect(JSON.stringify(failure)).not.toContain(host.participantId);
   });
 
   it("expires a persisted naming judge lease after worker interruption", async () => {
