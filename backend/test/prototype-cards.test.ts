@@ -4,22 +4,17 @@ import {
   PROTOTYPE_ACT_CARDS,
   PROTOTYPE_BAL_CARDS,
   PROTOTYPE_RECENT_CARD_LIMIT,
-  PROTOTYPE_SAL_CARDS,
   selectPrototypeActCard,
   selectPrototypeBalanceCard,
   selectPrototypeCard,
 } from "../src/prototype/cards";
 
 describe("prototype card registry", () => {
-  it("contains the frozen SAL deck and curated selfie ACT/Hell Balance decks", () => {
-    expect(PROTOTYPE_SAL_CARDS).toHaveLength(100);
+  it("contains the curated selfie ACT and Hell Balance decks", () => {
     expect(PROTOTYPE_ACT_CARDS).toHaveLength(38);
     expect(PROTOTYPE_BAL_CARDS).toHaveLength(39);
     expect(PROTOTYPE_RECENT_CARD_LIMIT).toBe(20);
 
-    expect(PROTOTYPE_SAL_CARDS.map((card) => card.id)).toEqual(
-      Array.from({ length: 100 }, (_, index) => `SAL-${String(index + 1).padStart(3, "0")}`),
-    );
     expect(PROTOTYPE_BAL_CARDS.map((card) => card.id)).toEqual(
       [
         "HB-R01", "HB-R02", "HB-R05", "HB-R07", "HB-R09", "HB-R17",
@@ -63,8 +58,6 @@ describe("prototype card registry", () => {
     ]) {
       expect(PROTOTYPE_ACT_CARDS.some((card) => card.id === removedId)).toBe(false);
     }
-    expect(PROTOTYPE_SAL_CARDS.every((card) => card.version === 1 || card.version === 2))
-      .toBe(true);
     expect(PROTOTYPE_BAL_CARDS.every((card) =>
       card.version === 1 || card.version === 2 || card.version === 3
     ))

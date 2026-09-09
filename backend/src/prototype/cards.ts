@@ -1,7 +1,4 @@
-import {
-  GENERATED_PROTOTYPE_LIAR_CARDS,
-  GENERATED_PROTOTYPE_SAL_CARDS,
-} from "./cards.generated";
+import { GENERATED_PROTOTYPE_LIAR_CARDS } from "./cards.generated";
 import { HELL_BALANCE_CARDS } from "./hell-balance-cards";
 import {
   SELFIE_ACTING_CARDS,
@@ -47,9 +44,6 @@ export interface PrototypeLiarCard {
 export const PROTOTYPE_RECENT_CARD_LIMIT = 20;
 
 /** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
-export const PROTOTYPE_SAL_CARDS: readonly PrototypeCard[] =
-  GENERATED_PROTOTYPE_SAL_CARDS;
-
 /** Selfie-frame curated candidates used only for private playtesting. */
 export const PROTOTYPE_ACT_CARDS: readonly PrototypeActCard[] =
   SELFIE_ACTING_CARDS;

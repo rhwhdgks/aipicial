@@ -1,6 +1,6 @@
 import type { RhythmFruit } from "./rhythm-engine";
 
-export type PrototypeGameId = "SAL" | "ACT" | "LIAR" | "BAL" | "COOK" | "RHY" | "NAM" | "PIC";
+export type PrototypeGameId = "ACT" | "LIAR" | "BAL" | "COOK" | "RHY" | "NAM" | "PIC";
 export type PrototypeBalanceSide = "A" | "B";
 export const PROTOTYPE_MAX_PLAYERS = 12 as const;
 export const PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES = 50;
@@ -77,7 +77,7 @@ export interface PrototypeStandingView {
 }
 
 export interface PrototypeSalResultView {
-  readonly gameId: "SAL" | "NAM" | "PIC";
+  readonly gameId: "NAM" | "PIC";
   readonly participantId: string;
   readonly displayName: string;
   readonly answer: string;

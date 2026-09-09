@@ -778,7 +778,7 @@ export async function judgeSalWithGemini(input: {
   readonly apiKey: string;
   readonly model: typeof PROTOTYPE_GEMINI_MODEL;
   readonly prompt: string;
-  readonly gameId?: "SAL" | "NAM" | "PIC";
+  readonly gameId?: "NAM" | "PIC";
   readonly sceneDescription?: string;
   readonly candidates: readonly PrototypeJudgeCandidate[];
   readonly timeoutMs?: number;

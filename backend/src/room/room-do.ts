@@ -7,7 +7,6 @@ import {
   PROTOTYPE_BAL_CARDS,
   PROTOTYPE_LIAR_CARDS,
   PROTOTYPE_RECENT_CARD_LIMIT,
-  PROTOTYPE_SAL_CARDS,
   selectPrototypeActCard,
   selectPrototypeBalanceCard,
   selectPrototypeCard,
@@ -1664,9 +1663,9 @@ export class RoomDurableObject extends DurableObject<Env> {
             ORDER BY seat_ordinal`,
         )
         .toArray();
-      const gameId = input.gameId ?? game.game_id ?? "SAL";
+      const gameId = input.gameId ?? game.game_id;
       if (
-        gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" &&
+        gameId !== "ACT" && gameId !== "LIAR" &&
         gameId !== "BAL" && gameId !== "COOK" && gameId !== "RHY" && gameId !== "NAM" && gameId !== "PIC"
       ) {
         return { status: "INVALID_GAME" };
@@ -1712,9 +1711,6 @@ export class RoomDurableObject extends DurableObject<Env> {
         ? []
         : this.prototypeRecentCardHistory(gameId);
       const recentCardIds = new Set(recentCardHistory);
-      const salCard = gameId === "SAL"
-        ? selectPrototypeCard(PROTOTYPE_SAL_CARDS, recentCardIds)
-        : null;
       const namingCard = gameId === "NAM"
         ? selectPrototypeCard(PROTOTYPE_NAM_CARDS, recentCardIds)
         : gameId === "PIC" ? selectPrototypeCard(PROTOTYPE_PIC_CARDS, recentCardIds) : null;
@@ -1738,7 +1734,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       const cookCard = gameId === "COOK"
         ? selectPrototypeCookCard(PROTOTYPE_COOK_CARDS, recentCardIds)
         : null;
-      const selectedCardId = salCard?.id ?? actCard?.id ?? liarCard?.id ?? balanceCard?.id ??
+      const selectedCardId = actCard?.id ?? liarCard?.id ?? balanceCard?.id ??
         cookCard?.id ?? namingCard?.id;
       if (gameId !== "RHY" && selectedCardId === undefined) {
         throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
@@ -1882,8 +1878,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         roundNumber,
         roundId,
         gameId,
-        salCard?.id ?? actCard?.id ?? liarCard?.id ?? balanceCard?.id ?? cookCard?.id ?? namingCard?.id ?? null,
-        salCard?.prompt ?? actCard?.prompt ?? liarCard?.location ?? cookCard?.foodName ?? namingCard?.prompt ?? null,
+        actCard?.id ?? liarCard?.id ?? balanceCard?.id ?? cookCard?.id ?? namingCard?.id ?? null,
+        actCard?.prompt ?? liarCard?.location ?? cookCard?.foodName ?? namingCard?.prompt ?? null,
         input.serverNowMs,
         deadlineMs,
         balanceCard?.optionA ?? liarCard?.jobA ?? null,
@@ -3464,7 +3460,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     type PreparedJudge = {
       readonly roundId: string;
-      readonly gameId: "SAL" | "NAM" | "PIC";
+      readonly gameId: "NAM" | "PIC";
       readonly rosterCount: number;
       readonly sceneDescription?: string;
       readonly prompt: string;
@@ -3483,7 +3479,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (game.host_participant_id !== input.participantId &&
           !(input.systemAuthority === true && game.host_participant_id === null &&
             (game.game_id === "NAM" || game.game_id === "PIC"))) return { status: "NOT_HOST" };
-      if (game.state !== "ANSWERING" || (game.game_id !== "SAL" && game.game_id !== "NAM" && game.game_id !== "PIC") || game.round_id === null) {
+      if (game.state !== "ANSWERING" || (game.game_id !== "NAM" && game.game_id !== "PIC") || game.round_id === null) {
         return { status: "INVALID_STATE" };
       }
       const rosterCount = this.ctx.storage.sql
@@ -3578,23 +3574,20 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.env.PROTOTYPE_GEMINI_MODEL === PROTOTYPE_GEMINI_MODEL
     ) {
       try {
-        if (prepared.gameId !== "SAL") {
-          if (!(await this.reservePrototypeAiCalls(prepared.roundId, 1))) {
-            throw new Error("NAMING_QUOTA_EXHAUSTED");
-          }
-          const live = this.prototypeGame();
-          if (live.state !== "JUDGING" || live.round_id !== prepared.roundId ||
-              Date.now() >= (live.deadline_ms ?? 0) ||
-              this.readRoom()?.logical_close_at_ms != null) return { status: "INVALID_STATE" };
+        if (!(await this.reservePrototypeAiCalls(prepared.roundId, 1))) {
+          throw new Error("NAMING_QUOTA_EXHAUSTED");
         }
+        const live = this.prototypeGame();
+        if (live.state !== "JUDGING" || live.round_id !== prepared.roundId ||
+            Date.now() >= (live.deadline_ms ?? 0) ||
+            this.readRoom()?.logical_close_at_ms != null) return { status: "INVALID_STATE" };
         judgedScores = await judgeSalWithGemini({
           apiKey: this.env.GEMINI_API_KEY,
           model: PROTOTYPE_GEMINI_MODEL,
           prompt: prepared.prompt,
           gameId: prepared.gameId,
           sceneDescription: prepared.sceneDescription,
-          timeoutMs: prepared.gameId === "SAL" ? undefined
-            : Math.max(1, Math.min(9_000, (this.prototypeGame().deadline_ms ?? 0) - Date.now())),
+          timeoutMs: Math.max(1, Math.min(9_000, (this.prototypeGame().deadline_ms ?? 0) - Date.now())),
           candidates: prepared.answers.map((entry) => ({
             participantId: entry.participant_id,
             answer: entry.answer_text,
@@ -3602,23 +3595,15 @@ export class RoomDurableObject extends DurableObject<Env> {
         });
         finalJudgeMode = "GEMINI_3_5_FLASH_LITE";
       } catch {
-        if (prepared.gameId !== "SAL") return failNamingJudge();
-        judgedScores = prepared.answers.map((entry) => ({
-          participantId: entry.participant_id,
-          ...prototypeScore(entry.answer_text),
-        }));
-        finalJudgeMode = "DETERMINISTIC_MOCK_FALLBACK";
+        return failNamingJudge();
       }
     } else {
-      if (prepared.gameId !== "SAL" && prepared.requestedMode === "GEMINI_PENDING") return failNamingJudge();
+      if (prepared.requestedMode === "GEMINI_PENDING") return failNamingJudge();
       judgedScores = prepared.answers.map((entry) => ({
         participantId: entry.participant_id,
         ...prototypeScore(entry.answer_text),
       }));
-      finalJudgeMode =
-        prepared.requestedMode === "GEMINI_PENDING"
-          ? "DETERMINISTIC_MOCK_FALLBACK"
-          : "DETERMINISTIC_MOCK";
+      finalJudgeMode = "DETERMINISTIC_MOCK";
     }
 
     const scoreByParticipant = new Map(
@@ -3638,7 +3623,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const current = this.prototypeGame();
       if (current.state !== "JUDGING" || current.round_id !== prepared.roundId ||
-          (prepared.gameId !== "SAL" && Date.now() >= (current.deadline_ms ?? 0))) {
+          Date.now() >= (current.deadline_ms ?? 0)) {
         return { status: "INVALID_STATE" };
       }
       this.lockPrototypeScoringRoster(prepared.roundId);
@@ -3647,7 +3632,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       for (let index = 0; index < scored.length; index += 1) {
         const entry = scored[index]!;
         const competitionRank = entry.total === previousTotal ? previousRank : index + 1;
-        const stars = prepared.gameId !== "SAL" && prepared.rosterCount === 1 ? 0
+        const stars = prepared.rosterCount === 1 ? 0
           : competitionRank === 1 ? 5 : competitionRank === 2 ? 3 : competitionRank === 3 ? 2 : 1;
         this.ctx.storage.sql.exec(
           `INSERT INTO prototype_results(
@@ -7223,7 +7208,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           });
         })();
     let results: PrototypeResultView[] = [];
-    if (game.state === "RESULTS" && (game.game_id === "SAL" || game.game_id === "NAM" || game.game_id === "PIC")) {
+    if (game.state === "RESULTS" && (game.game_id === "NAM" || game.game_id === "PIC")) {
       results = this.ctx.storage.sql
           .exec<{
             participant_id: string;
@@ -7252,7 +7237,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           )
           .toArray()
           .map((row) => ({
-            gameId: game.game_id as "SAL" | "NAM" | "PIC",
+            gameId: game.game_id as "NAM" | "PIC",
             participantId: row.participant_id,
             displayName: row.display_name,
             // Preserve the display contract of rounds started before full-name input.

@@ -247,7 +247,7 @@ function publicError(error: unknown): Response {
 
 function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
   if (
-    gameId !== "SAL" && gameId !== "ACT" && gameId !== "LIAR" &&
+    gameId !== "ACT" && gameId !== "LIAR" &&
     gameId !== "BAL" && gameId !== "COOK" && gameId !== "RHY" && gameId !== "NAM" && gameId !== "PIC"
   ) {
     return false;
@@ -410,7 +410,6 @@ export async function handlePrototypeRequest(
       const gameId = body?.gameId;
       if (
         gameId !== undefined &&
-        gameId !== "SAL" &&
         gameId !== "ACT" &&
         gameId !== "LIAR" &&
         gameId !== "BAL" &&

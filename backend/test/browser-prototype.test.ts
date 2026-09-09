@@ -73,6 +73,32 @@ async function join(
   return body as JoinPayload;
 }
 
+/**
+ * PIC judges itself once the last answer lands or the answer deadline fires,
+ * so tests wait for RESULTS instead of calling judge. The staged reveal is
+ * then backdated so every row is public in the returned snapshot.
+ */
+async function autoJudgedResults(participant: JoinPayload) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const snapshot = await api(`/dev/api/rooms/${participant.roomCode}/snapshot`, {
+      headers: { Authorization: `Bearer ${participant.token}` },
+    });
+    if (snapshot.body.state === "RESULTS") {
+      await runInDurableObject(prototypeRoomHandle(env as Env, participant.roomCode), async (_instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE prototype_game SET judged_at_ms = ? WHERE singleton_id = 1",
+          Date.now() - 100_000,
+        );
+      });
+      return api(`/dev/api/rooms/${participant.roomCode}/snapshot`, {
+        headers: { Authorization: `Bearer ${participant.token}` },
+      });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error("PIC autojudge did not reach RESULTS");
+}
+
 async function action(
   participant: JoinPayload,
   name: "start" | "skip-card" | "choice" | "answer" | "liar-vote" | "liar-guess" | "photo-consent" | "rhythm-ready" | "rhythm-tap" | "judge" | "lobby" | "end" | "leave",
@@ -701,11 +727,16 @@ describe("browser multiplayer prototype", () => {
       restrictedEnv,
     );
 
-    for (const removedGameId of ["SAL", "LIAR", "RHY"]) {
+    for (const removedGameId of ["LIAR", "RHY"]) {
       const response = await start(removedGameId);
       expect(response?.status).toBe(400);
       await expect(response?.json()).resolves.toEqual({ error: "INVALID_GAME" });
     }
+    // SAL is gone from the game id union, so it is rejected as a malformed
+    // request rather than as a known-but-disabled game.
+    const sal = await start("SAL");
+    expect(sal?.status).toBe(400);
+    await expect(sal?.json()).resolves.toEqual({ error: "INVALID_REQUEST" });
     const act = await start("ACT");
     expect(act?.status).toBe(200);
   });
@@ -1159,7 +1190,7 @@ describe("browser multiplayer prototype", () => {
     await expect(limited?.json()).resolves.toEqual({ error: "RATE_LIMITED" });
   });
 
-  it("plays one complete three-person mock-judged SAL round", async () => {
+  it("plays one complete three-person mock-judged PIC round", async () => {
     const host = await create("호스트");
     const second = await join(host.roomCode, "두번째");
     const third = await join(host.roomCode, "세번째");
@@ -1170,7 +1201,7 @@ describe("browser multiplayer prototype", () => {
     });
 
     const beforeStartMs = Date.now();
-    const started = await action(host, "start");
+    const started = await action(host, "start", { gameId: "PIC" });
     const afterStartMs = Date.now();
     expect(started.response.status).toBe(200);
     expect(started.body).toMatchObject({
@@ -1182,8 +1213,8 @@ describe("browser multiplayer prototype", () => {
     });
     expect(started.body.prompt).toEqual(expect.any(String));
     expect(started.body.results).toEqual([]);
-    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 30_000);
-    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 30_000);
+    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 40_000);
+    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 40_000);
 
     for (const [participant, answer] of [
       [host, "설명서를 접어서 구조 신호를 보낸다"],
@@ -1196,7 +1227,7 @@ describe("browser multiplayer prototype", () => {
       expect(JSON.stringify(submitted.body)).not.toContain(answer);
     }
 
-    const judged = await action(host, "judge");
+    const judged = await autoJudgedResults(host);
     expect(judged.response.status).toBe(200);
     expect(judged.body.state).toBe("RESULTS");
     expect(judged.body.results).toHaveLength(3);
@@ -1227,7 +1258,7 @@ describe("browser multiplayer prototype", () => {
     const second = await join(host.roomCode, "자동판정둘째");
     const third = await join(host.roomCode, "자동판정셋째");
 
-    expect((await action(host, "start")).response.status).toBe(200);
+    expect((await action(host, "start", { gameId: "PIC" })).response.status).toBe(200);
     for (const [participant, answer] of [
       [host, "월요일이 먼저 사표를 냈다"],
     ] as const) {
@@ -1253,6 +1284,12 @@ describe("browser multiplayer prototype", () => {
     });
     await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
 
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE prototype_game SET judged_at_ms = ? WHERE singleton_id = 1",
+        Date.now() - 100_000,
+      );
+    });
     const snapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
       headers: { Authorization: `Bearer ${host.token}` },
     });
@@ -1280,14 +1317,14 @@ describe("browser multiplayer prototype", () => {
     );
   });
 
-  it("keeps separate 20-card no-repeat windows for SAL, ACT, BAL, and COOK", async () => {
+  it("keeps separate 20-card no-repeat windows for PIC, ACT, BAL, and COOK", async () => {
     const host = await create("카드방장");
     await join(host.roomCode, "카드둘");
     await join(host.roomCode, "카드셋");
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     const servedByGame = new Map<string, string[]>();
 
-    for (const gameId of ["SAL", "ACT", "BAL", "COOK"] as const) {
+    for (const gameId of ["PIC", "ACT", "BAL", "COOK"] as const) {
       const served: string[] = [];
       servedByGame.set(gameId, served);
       for (let round = 0; round < 21; round += 1) {
@@ -1301,7 +1338,10 @@ describe("browser multiplayer prototype", () => {
             .toArray()[0];
           const expectedCardId = gameId === "BAL"
             ? /^HB-[RSPFXCN][0-9]{2}$/
-            : new RegExp(`^${gameId}-[0-9]{3}$`);
+            // PIC ids are PIC01..PIC40, without the dash the other decks use.
+            : gameId === "PIC"
+              ? /^PIC[0-9]{2}$/
+              : new RegExp(`^${gameId}-[0-9]{3}$`);
           expect(row?.prompt_id).toMatch(expectedCardId);
           served.push(row!.prompt_id);
           state.storage.sql.exec(
@@ -1311,7 +1351,7 @@ describe("browser multiplayer prototype", () => {
       }
     }
 
-    expect(new Set(servedByGame.get("SAL"))).toHaveProperty("size", 21);
+    expect(new Set(servedByGame.get("PIC"))).toHaveProperty("size", 21);
     expect(new Set(servedByGame.get("ACT"))).toHaveProperty("size", 21);
     expect(new Set(servedByGame.get("BAL"))).toHaveProperty("size", 21);
     expect(new Set(servedByGame.get("COOK"))).toHaveProperty("size", 21);
@@ -1345,7 +1385,7 @@ describe("browser multiplayer prototype", () => {
         { game_id: "ACT", count: 20 },
         { game_id: "BAL", count: 20 },
         { game_id: "COOK", count: 20 },
-        { game_id: "SAL", count: 20 },
+        { game_id: "PIC", count: 20 },
       ]);
     });
   });
@@ -3790,8 +3830,8 @@ describe("browser multiplayer prototype", () => {
 
     const lobby = await action(host, "lobby");
     expect(lobby.body.state).toBe("LOBBY");
-    const switched = await action(host, "start", { gameId: "SAL" });
-    expect(switched.body).toMatchObject({ state: "ANSWERING", gameId: "SAL" });
+    const switched = await action(host, "start", { gameId: "PIC" });
+    expect(switched.body).toMatchObject({ state: "ANSWERING", gameId: "PIC" });
   });
 
   it("voids a balance trial only when no argument arrives by the deadline", async () => {
@@ -3876,18 +3916,18 @@ describe("browser multiplayer prototype", () => {
     expect(nonHost.body).toEqual({ error: "NOT_HOST" });
   });
 
-  it("runs SAL, ACT, BAL, and COOK with one participant", async () => {
+  it("runs PIC, ACT, BAL, and COOK with one participant", async () => {
     const salHost = await create("혼자한줄");
-    const salStarted = await action(salHost, "start", { gameId: "SAL" });
+    const salStarted = await action(salHost, "start", { gameId: "PIC" });
     expect(salStarted.body).toMatchObject({
       state: "ANSWERING",
-      gameId: "SAL",
+      gameId: "PIC",
       minimumPlayers: 1,
       requiredSubmissionCount: 1,
     });
     expect((await action(salHost, "answer", { answer: "혼자서도 이 한 줄은 살아남는다" }))
       .response.status).toBe(200);
-    const salResult = await action(salHost, "judge");
+    const salResult = await autoJudgedResults(salHost);
     expect(salResult.body).toMatchObject({ state: "RESULTS", roundOutcome: "SCORED" });
     expect(salResult.body.results).toEqual([
       expect.objectContaining({ participantId: salHost.participantId, competitionRank: 1 }),
@@ -4028,7 +4068,7 @@ describe("browser multiplayer prototype", () => {
     const second = await join(host.roomCode, "새방장");
     const third = await join(host.roomCode, "셋째");
 
-    expect((await action(host, "start", { gameId: "SAL" })).response.status).toBe(200);
+    expect((await action(host, "start", { gameId: "PIC" })).response.status).toBe(200);
     for (const [participant, answer] of [
       [host, "먼저 제출한 답은 나가도 살아남는다"],
       [second, "방장 권한은 다음 사람에게 넘어간다"],
@@ -4063,7 +4103,7 @@ describe("browser multiplayer prototype", () => {
       ]),
     );
 
-    const judged = await action(second, "judge");
+    const judged = await autoJudgedResults(second);
     expect(judged.response.status).toBe(200);
     expect(judged.body.state).toBe("RESULTS");
     expect(judged.body.results).toEqual(
@@ -4086,7 +4126,7 @@ describe("browser multiplayer prototype", () => {
         expect.objectContaining({ participantId: second.participantId, isHost: true }),
       ]),
     );
-    expect((await action(second, "start", { gameId: "SAL" })).response.status).toBe(200);
+    expect((await action(second, "start", { gameId: "PIC" })).response.status).toBe(200);
   });
 
   it("releases a twelve-player seat when a participant leaves", async () => {
@@ -4269,7 +4309,7 @@ describe("browser multiplayer prototype", () => {
         expect.objectContaining({ participantId: late.participantId, isHost: false }),
       ]),
     );
-    expect((await action(host, "start", { gameId: "SAL" })).response.status).toBe(200);
+    expect((await action(host, "start", { gameId: "PIC" })).response.status).toBe(200);
   });
 
   it("preserves a successor when the host explicitly leaves while everyone is disconnected", async () => {
@@ -4424,7 +4464,7 @@ describe("browser multiplayer prototype", () => {
     expect(duplicate.response.status).toBe(200);
     expect(duplicate.body.serverSeq).toBe(ended.body.serverSeq);
     expect(duplicate.body.standings).toEqual(ended.body.standings);
-    expect((await action(host, "start", { gameId: "SAL" })).body).toEqual({
+    expect((await action(host, "start", { gameId: "PIC" })).body).toEqual({
       error: "INVALID_STATE",
     });
 

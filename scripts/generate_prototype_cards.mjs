@@ -45,20 +45,6 @@ function tableCells(line) {
   return line.slice(1, -1).split("|").map((cell) => cell.trim());
 }
 
-function parseSal(section) {
-  const rows = [];
-  for (const line of section.split("\n")) {
-    if (!/^\| SAL-[0-9]{3} \|/.test(line)) continue;
-    const cells = tableCells(line);
-    if (cells.length !== 3) fail(`SAL row has ${cells.length} columns: ${line}`);
-    const [id, version, prompt] = cells;
-    if (!id || !version || !prompt) fail(`SAL row has an empty field: ${line}`);
-    rows.push({ id, version: parseVersion(version, id), prompt });
-  }
-  assertSequentialIds(rows, "SAL", 100);
-  return rows;
-}
-
 function parseBalance(section) {
   const rows = [];
   for (const line of section.split("\n")) {
@@ -105,11 +91,9 @@ function parseLiar(section) {
   return rows;
 }
 
-function generatedSource(salCards, actCards, liarCards, balanceCards) {
+function generatedSource(actCards, liarCards, balanceCards) {
   return `/* This file is generated from the frozen PRD by scripts/generate_prototype_cards.mjs. */
 /* All entries remain private-playtest candidates; generation does not enable them for launch. */
-
-export const GENERATED_PROTOTYPE_SAL_CARDS = ${JSON.stringify(salCards, null, 2)} as const;
 
 export const GENERATED_PROTOTYPE_ACT_CARDS = ${JSON.stringify(actCards, null, 2)} as const;
 
@@ -120,11 +104,6 @@ export const GENERATED_PROTOTYPE_BAL_CARDS = ${JSON.stringify(balanceCards, null
 }
 
 const prd = await readFile(prdPath, "utf8");
-const salCards = parseSal(sectionBetween(
-  prd,
-  "## 33. 이걸 살리네 카드 100장",
-  "## 34. AI 연기대결 카드 40장",
-));
 const actCards = parseAct(sectionBetween(
   prd,
   "## 34. AI 연기대결 카드 40장",
@@ -140,13 +119,13 @@ const balanceCards = parseBalance(sectionBetween(
   "## 36. AI 밸런스 재판 카드 60장",
   "## 37. 최종 요약",
 ));
-const output = generatedSource(salCards, actCards, liarCards, balanceCards);
+const output = generatedSource(actCards, liarCards, balanceCards);
 
 if (process.argv.includes("--check")) {
   const current = await readFile(outputPath, "utf8").catch(() => "");
   if (current !== output) fail("generated card file is stale; run npm run generate:prototype-cards");
-  console.log(`PROTOTYPE_CARD_SNAPSHOT=PASS SAL=${salCards.length} ACT=${actCards.length} LIAR=${liarCards.length} FROZEN_BAL=${balanceCards.length}`);
+  console.log(`PROTOTYPE_CARD_SNAPSHOT=PASS ACT=${actCards.length} LIAR=${liarCards.length} FROZEN_BAL=${balanceCards.length}`);
 } else {
   await writeFile(outputPath, output, "utf8");
-  console.log(`Generated ${salCards.length} SAL, ${actCards.length} ACT, ${liarCards.length} LIAR, and ${balanceCards.length} frozen BAL cards.`);
+  console.log(`Generated ${actCards.length} ACT, ${liarCards.length} LIAR, and ${balanceCards.length} frozen BAL cards.`);
 }
