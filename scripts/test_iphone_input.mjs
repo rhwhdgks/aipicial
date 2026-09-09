@@ -26,7 +26,7 @@ try {
 
   // Snapshot mutations below are deliberately browser-local, synchronous fixtures.
   // No synthetic answer is sent to the server and no production room is touched.
-  const checks = await page.evaluate(() => {
+  const checks = await page.evaluate(async () => {
     const checks = [];
     const check = (name, passed, actual) => checks.push({ name, passed: !!passed, actual });
     const getAnswer = () => document.getElementById('answer');
@@ -110,15 +110,47 @@ try {
     };
     try {
       for (const gameId of ['NAM', 'PIC', 'COOK', 'BAL']) {
-        app.snapshot = { ...structuredClone(original), gameId, roundId: `viewport-regression-${gameId}`, deadlineMs: Date.now() + 600000, myChoice: 'A' };
+        app.snapshot = {
+          ...structuredClone(original), gameId, roundId: `viewport-regression-${gameId}`,
+          deadlineMs: Date.now() + 600000, myChoice: 'A',
+          prompt: gameId === 'COOK' ? '고추잡채' : gameId === 'NAM' ? '성은 ‘마’. 성까지 포함한 전체 이름을 써 주세요!' : original.prompt,
+          pictureUrl: gameId === 'PIC' ? '/dev/assets/naming/PIC01.webp' : null,
+          cookForbiddenIngredient: gameId === 'COOK' ? '고추' : null,
+          optionA: '평생 모든 음식 무료지만 메뉴는 랜덤',
+          optionB: '원하는 음식만 먹지만 매번 직접 요리',
+        };
         render();
+        if (gameId === 'PIC') {
+          const picture = document.querySelector('.naming-picture');
+          await picture.decode();
+          check('PIC fixture loads the actual local game image', picture.naturalWidth > 0 && picture.naturalHeight > 0);
+        }
         getAnswer().focus({ preventScroll: true });
         for (const offsetTop of [0, 80]) {
           model.offsetTop = offsetTop;
           updateAnswerViewport();
           check(`${gameId} keyboard model opens at offset ${offsetTop}`, keyboardOpen());
-          for (const selector of ['.answer-composer', '#answer', '#submit', '#answerTimer']) {
+          for (const selector of ['.prompt-card', '.answer-composer', '#answer', '#submit', '#answerTimer']) {
             checkBounds(`${gameId} ${selector} inside 360px visual viewport at offset ${offsetTop}`, selector);
+          }
+          const promptBounds = document.querySelector('.prompt-card').getBoundingClientRect();
+          const composerBounds = document.querySelector('.answer-composer').getBoundingClientRect();
+          check(`${gameId} question is above input without overlap at offset ${offsetTop}`,
+            promptBounds.top >= model.offsetTop - 1 && promptBounds.bottom <= composerBounds.top + 1,
+            { questionTop: promptBounds.top, questionBottom: promptBounds.bottom, inputTop: composerBounds.top });
+          const questionSelectors = gameId === 'PIC' ? ['.naming-picture'] : gameId === 'NAM' ? ['.naming-surname']
+            : gameId === 'COOK' ? ['.prompt-card .prompt', '.cook-forbidden strong'] : ['.balance-answer-option:first-child span', '.balance-answer-option:last-child span'];
+          for (const selector of questionSelectors) {
+            checkBounds(`${gameId} question content ${selector} visible at offset ${offsetTop}`, selector);
+            const bounds = document.querySelector(selector).getBoundingClientRect();
+            check(`${gameId} ${selector} is not covered by input at offset ${offsetTop}`, bounds.bottom <= composerBounds.top + 1,
+              { questionBottom: bounds.bottom, inputTop: composerBounds.top });
+          }
+          if (gameId === 'PIC') {
+            const picture = document.querySelector('.naming-picture');
+            check(`PIC retains a usable contained image at offset ${offsetTop}`,
+              picture.getBoundingClientRect().height >= 80 && getComputedStyle(picture).objectFit === 'contain',
+              { height: picture.getBoundingClientRect().height, objectFit: getComputedStyle(picture).objectFit });
           }
           check(`${gameId} keyboard timer has countdown text at offset ${offsetTop}`, /남은 .+초/.test(document.getElementById('answerTimer').textContent));
         }
@@ -128,16 +160,17 @@ try {
         checkBounds(`${gameId} focused submit remains visible`, '#submit');
         getAnswer().focus({ preventScroll: true });
         input(getAnswer(), '초안보존');
-        document.getElementById('promptPeek').click();
-        check(`${gameId} problem peek closes keyboard dock`, !keyboardOpen());
-        check(`${gameId} problem peek preserves draft and input`, getAnswer().value === '초안보존' && app.answerDraft === '초안보존');
-        getAnswer().focus({ preventScroll: true });
+        const draftingNode = getAnswer();
+        check(`${gameId} no question open/close control is needed`, !document.getElementById('promptPeek'));
+        render();
         updateAnswerViewport();
-        check(`${gameId} returning to input reopens keyboard dock`, keyboardOpen());
+        check(`${gameId} simultaneous question and input survives snapshot update`, keyboardOpen() && getAnswer() === draftingNode);
+        check(`${gameId} simultaneous view preserves focused draft`, document.activeElement === draftingNode && draftingNode.value === '초안보존' && app.answerDraft === '초안보존');
         getAnswer().blur();
         updateAnswerViewport();
         check(`${gameId} blur exits keyboard mode`, !keyboardOpen());
         check(`${gameId} blur restores composer flow`, getComputedStyle(document.querySelector('.answer-composer')).position !== 'fixed');
+        check(`${gameId} blur restores question flow`, getComputedStyle(document.querySelector('.prompt-card')).position !== 'fixed');
         check(`${gameId} blur clears placeholder height`, document.querySelector('.answer-composer-slot').style.minHeight === '');
         model.scale = 1.5;
         getAnswer().focus({ preventScroll: true });

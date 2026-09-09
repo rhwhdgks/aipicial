@@ -14,10 +14,11 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 
 ## Theme
 
-- Paper: warm charcoal, `oklch(14% 0.014 32)`
+- Paper: warm charcoal, `oklch(22% 0.014 32)`
+- 브라우저 표면은 paper 22% → 카드 27% → 강조 표면 31%로 구분한다. 기존 먹색·빨강 계열을 유지하면서 거의 검게 뭉치던 배경을 밝힌다. 네이티브 iOS 색상 적용은 별도 확인 대상이다.
 - Ink: warm off-white, `oklch(96% 0.008 80)`
 - Accent: signal red, `oklch(55% 0.220 29)`, viewport의 약 3% 이하
-- Accent text: 작은 글자에는 대비를 확보한 `oklch(64% 0.200 29)`만 사용한다. 버튼·선·큰 제목의 signal red와 역할을 분리한다.
+- Accent text: 작은 글자에는 대비를 확보한 `oklch(70% 0.180 29)`만 사용한다. 버튼·선·큰 제목의 signal red와 역할을 분리한다.
 - Operational states: 연결·완료는 `oklch(76% 0.105 162)`, 주의·점수는 `oklch(82% 0.115 86)`로 제한한다.
 - Depth: 밝기 차이와 hairline만 사용. 광원, 글래스, 컬러 그림자는 사용하지 않는다.
 
@@ -58,6 +59,7 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 - 라운드 진행 중에는 워드마크와 초대 버튼을 접고, 방 코드·연결 상태·나가기만 48px 경기 바에 남긴다.
 - A/B, 성공/실패는 글자와 형태를 함께 사용하고 색만으로 구분하지 않는다.
 - 결과 화면은 서버가 확정한 `#1`과 공동 1위만 크게 쓴다. 연습판에는 승자 표시 대신 `연습`을 쓴다.
+- 점수 결과 행·대표 결과·순차 공개에는 점수대 색에서 paper-2로 옅어지는 정적인 그라데이션을 허용한다. 숫자와 판정 문구는 단색으로 유지하며 다른 화면의 배경에는 확장하지 않는다.
 - 상태·판정·결과 레이블은 ACT/BAL과 AI 같은 제품 코드를 제외하고 한국어를 기본으로 한다.
 
 ## What pages MUST share
@@ -78,15 +80,15 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 
 ```css
 @theme {
-  --color-paper: oklch(14% 0.014 32);
-  --color-paper-2: oklch(18% 0.016 32);
-  --color-paper-3: oklch(22% 0.018 32);
-  --color-rule: oklch(31% 0.018 32);
-  --color-rule-2: oklch(43% 0.018 32);
-  --color-muted: oklch(72% 0.012 45);
+  --color-paper: oklch(22% 0.014 32);
+  --color-paper-2: oklch(27% 0.016 32);
+  --color-paper-3: oklch(31% 0.018 32);
+  --color-rule: oklch(39% 0.018 32);
+  --color-rule-2: oklch(58% 0.018 32);
+  --color-muted: oklch(76% 0.012 45);
   --color-ink: oklch(96% 0.008 80);
   --color-accent: oklch(55% 0.220 29);
-  --color-accent-text: oklch(64% 0.200 29);
+  --color-accent-text: oklch(70% 0.180 29);
   --color-accent-strong: oklch(49% 0.220 29);
   --color-positive: oklch(76% 0.105 162);
   --color-warning: oklch(82% 0.115 86);
@@ -109,10 +111,10 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 {
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "color": {
-    "paper": { "$value": "oklch(14% 0.014 32)", "$type": "color" },
+    "paper": { "$value": "oklch(22% 0.014 32)", "$type": "color" },
     "ink": { "$value": "oklch(96% 0.008 80)", "$type": "color" },
     "accent": { "$value": "oklch(55% 0.220 29)", "$type": "color" },
-    "accentText": { "$value": "oklch(64% 0.200 29)", "$type": "color" },
+    "accentText": { "$value": "oklch(70% 0.180 29)", "$type": "color" },
     "accentStrong": { "$value": "oklch(49% 0.220 29)", "$type": "color" },
     "positive": { "$value": "oklch(76% 0.105 162)", "$type": "color" },
     "warning": { "$value": "oklch(82% 0.115 86)", "$type": "color" },
@@ -135,18 +137,18 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 
 ```css
 :root {
-  --background: 14% 0.014 32;
+  --background: 22% 0.014 32;
   --foreground: 96% 0.008 80;
-  --card: 18% 0.016 32;
+  --card: 27% 0.016 32;
   --card-foreground: 96% 0.008 80;
   --primary: 55% 0.220 29;
   --primary-foreground: 97% 0.008 80;
-  --secondary: 22% 0.018 32;
+  --secondary: 31% 0.018 32;
   --secondary-foreground: 88% 0.009 70;
-  --muted: 31% 0.018 32;
-  --muted-foreground: 72% 0.012 45;
-  --border: 31% 0.018 32;
-  --input: 43% 0.018 32;
+  --muted: 39% 0.018 32;
+  --muted-foreground: 76% 0.012 45;
+  --border: 39% 0.018 32;
+  --input: 58% 0.018 32;
   --ring: 90% 0.120 95;
   --radius: 0.5rem;
 }

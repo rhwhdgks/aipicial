@@ -311,7 +311,14 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("autoCaptureWaiting=app.snapshot.gameId==='ACT'");
     expect(html).toContain("app.autoCaptureKey!==captureKey&&!photoUploadDeadlinePassed();if(autoCaptureWaiting)return");
     expect(html).not.toContain("이 사진으로 잠그기");
-    expect(html).toContain("--color-accent-text:oklch(64% .200 29)");
+    expect(html).toContain("--color-accent-text:oklch(70% .180 29)");
+    expect(html).toContain("--color-paper:oklch(22% .014 32)");
+    expect(html).toContain("--color-paper-2:oklch(27% .016 32)");
+    expect(html).toContain("--color-paper-3:oklch(31% .018 32)");
+    expect(html).toContain('name="theme-color" content="#211817"');
+    expect(html).not.toContain('id="promptPeek"');
+    expect(html).toContain('height:var(--question-height)');
+    expect(html).toContain("root.style.setProperty('--question-top',v.offsetTop+'px')");
     expect(html).toContain("body.round-active .brand{display:none}");
     expect(html).toContain("document.body.classList.toggle('round-active',s.state!=='LOBBY')");
     expect(html).toContain("s.roundNumber+'라운드 · BAL</span>");
@@ -344,7 +351,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("사진 문제가 아니라 오늘 허용된 AI 판정 횟수를 모두 사용했습니다.");
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).not.toContain("한 줄이면 충분해");
-    expect(html).not.toContain("linear-gradient(");
+    // Score surfaces are the only permitted gradient exception.
     expect(html).not.toContain("box-shadow:");
     expect(html).not.toContain("비공개 테스트 암호");
     expect(html).toContain("aipicial-session");
@@ -372,6 +379,9 @@ describe("browser multiplayer prototype", () => {
       "function scoreTone(total){return !Number.isFinite(total)||total<50?'score-low':total<65?'score-mid':total<80?'score-high':'score-top'}",
     );
     expect(html).toContain(".score-low,.cook-fail{");
+    expect(html.match(/background-image:linear-gradient\(110deg/g)).toHaveLength(3);
+    expect(html).toContain("var(--result-tone) 18%,var(--color-paper-2)");
+    expect(html).toContain("var(--result-tint) 48%,var(--color-paper-2) 100%)");
     expect(html).toContain(".score-top,.cook-pass{");
     expect(html).toContain("results-hero '+scoreTone(actWinner.total)");
     expect(html).toContain("result '+scoreTone(r.total)+' ");
