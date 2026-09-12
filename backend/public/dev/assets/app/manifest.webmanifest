@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "AI피셜",
+  "short_name": "AI피셜",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#211817",
+  "theme_color": "#211817",
+  "icons": [
+    { "src": "/dev/assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/dev/assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

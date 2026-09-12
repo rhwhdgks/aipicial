@@ -270,7 +270,9 @@ export async function handlePrototypeRequest(
   if (env.ENVIRONMENT_MODE !== "development") return null;
   const url = new URL(request.url);
   if ((request.method === "GET" || request.method === "HEAD") &&
-      PROTOTYPE_PIC_CARDS.some((card) => card.imageUrl === url.pathname)) {
+      (PROTOTYPE_PIC_CARDS.some((card) => card.imageUrl === url.pathname) ||
+       ["/dev/assets/app/manifest.webmanifest", "/dev/assets/app/apple-touch-icon.png",
+        "/dev/assets/app/icon-192.png", "/dev/assets/app/icon-512.png"].includes(url.pathname))) {
     return env.STATIC_ASSETS.fetch(request);
   }
   if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/dev")) {
