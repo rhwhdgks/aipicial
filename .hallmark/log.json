@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-09-12",
+    "scope": "app",
+    "macrostructure": "Workbench",
+    "theme": "Sport",
+    "enrichment": "none",
+    "brief": "Entry and six-game lobby refinement; preserve gameplay and locked tokens"
+  },
+  {
     "date": "2026-08-13",
     "scope": "app",
     "macrostructure": "Workbench",

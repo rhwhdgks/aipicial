@@ -354,7 +354,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("AI BALANCE VERDICT");
     expect(html).toContain("design-system: design.md");
     expect(html).toContain("AI 연기대결");
-    expect(html).toContain("오늘의 AI 테스트 한도 소진");
+    expect(html).toContain("오늘의 판정 한도에 도달했어요");
     expect(html).toContain("사진 문제가 아니라 오늘 허용된 AI 판정 횟수를 모두 사용했습니다.");
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).not.toContain("한 줄이면 충분해");
@@ -381,7 +381,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
     expect(html).toContain('.feedback{display:grid;grid-template-columns:1fr;align-items:start');
     expect(html).toContain('font-size:var(--text-base);font-weight:650');
-    expect(html).toContain('.feedback:before{content:"AI 평가"');
+    expect(html).not.toContain('.feedback:before{content:"AI 평가"');
+    expect(html).toContain("var judgingTitle='판정 중…'");
+    expect(html).not.toContain('종료 순간의 점수와 공동 순위가 서버에 고정됐어요.');
+    expect(html).not.toContain("주제 전달 '+r.topicClear");
     expect(html).toContain(
       "function scoreTone(total){return !Number.isFinite(total)||total<50?'score-low':total<65?'score-mid':total<80?'score-high':'score-top'}",
     );
@@ -473,19 +476,19 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("금지 재료가 있다면 결과에서 탈락해요");
     expect(html).toContain("한 명씩 재료 판정 공개");
     expect(html).toContain("금지 재료 탈락 · 0점");
-    expect(html).toContain("이 음식에 어울리는 재료인지 보고 있어요");
+    expect(html).not.toContain("이 음식에 어울리는 재료인지 보고 있어요");
     expect(html).toContain("app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000");
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).toContain("둘 중 더 나은 쪽을 골라라");
     expect(html).not.toContain("둘 중 하나를 골라라");
     expect(html).toContain("같은 쪽을 골라도 괜찮아요");
-    expect(html).toContain("진영 승패 없이 각 의견을 AI 점수순으로 세웠어요");
+    expect(html).toContain("모두 같은 선택! 개인 순위를 확인하세요.");
     expect(html).not.toContain("AI의 주장을 반박하세요");
     expect(html).not.toContain("AI 반론전");
-    expect(html).toContain("유효 선택자 전원의 AI 평균 점수");
+    expect(html).toContain("평균 점수가 높은 쪽이 이겨요.");
     expect(html).toContain('class="balance-average" aria-label="진영 평균 점수"');
-    expect(html).toContain('<span>AI 평가 총점</span><strong>');
-    expect(html).toContain('class="scoreline balance-scoreline"');
+    expect(html).toContain('<span>총점</span><strong>');
+    expect(html).not.toContain('class="scoreline balance-scoreline"');
     expect(html).toContain('.balance-verdict-option span{display:block;min-width:0');
     expect(html).toContain('overflow-wrap:anywhere;word-break:keep-all');
     expect(html).toContain('.balance-scoreline{grid-template-columns:repeat(4,minmax(0,1fr))}');
@@ -504,7 +507,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('<textarea id="answer" maxlength=');
     expect(html).toContain("new Intl.Segmenter('ko',{granularity:'grapheme'})");
     expect(html).toContain("trimAnswerGraphemes(answer.value,maximum)");
-    expect(html).toContain("창의성 <b>'+r.novelAngle");
+    expect(html).not.toContain("창의성 <b>'+r.novelAngle");
     expect(html).toContain("1인 플레이는 누적 순위에 반영되지 않아요");
     expect(html).not.toContain("혼자 테스트 중이에요");
     expect(html).not.toContain("연습판");
