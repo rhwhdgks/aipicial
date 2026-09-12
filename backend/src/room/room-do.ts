@@ -299,6 +299,8 @@ const ACTIVE_STAGED_VISIBILITY_STATES = [
 ] as const;
 
 export class RoomDurableObject extends DurableObject<Env> {
+  private prototypePhotoCleanupInFlight: Promise<void> | null = null;
+  private prototypePhotoCleanupContinuation: Promise<void> | null = null;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     // Cloudflare answers heartbeat frames without waking this hibernating DO.
@@ -3569,9 +3571,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     );
     if ("terminal" in prepared) {
       if (prepared.terminal.status === "OK") {
-        await this.deletePendingPrototypePhotos();
         await this.rescheduleAlarm();
         await this.broadcastPrototypeSnapshot();
+        this.continuePrototypePhotoCleanup();
       } else if (prepared.terminal.status === "WAITING_FOR_ANSWERS") {
         await this.rescheduleAlarm();
       }
@@ -3639,9 +3641,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     );
     if (transmissionGate !== "ACTIVE") {
       if (transmissionGate !== "INVALID") {
-        await this.deletePendingPrototypePhotos();
         await this.rescheduleAlarm();
         await this.broadcastPrototypeSnapshot();
+        this.continuePrototypePhotoCleanup();
         return {
           status: "OK",
           snapshot: this.prototypeSnapshot(input.participantId)!,
@@ -4006,9 +4008,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     const resultCommitMs = Date.now() - resultCommitStartedAtMs;
     const postCommitStartedAtMs = Date.now();
     if (result.status === "OK") {
-      await this.deletePendingPrototypePhotos();
       await this.rescheduleAlarm();
       await this.broadcastPrototypeSnapshot();
+      this.continuePrototypePhotoCleanup();
     }
     const postCommitMs = Date.now() - postCommitStartedAtMs;
     const roundOutcome = result.status === "OK"
@@ -4909,7 +4911,18 @@ export class RoomDurableObject extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.advanceOverdueWithinTransaction(serverNowMs, true);
     });
-    await this.deletePendingPrototypePhotos();
+    const beforeCleanupGame = this.prototypeGame();
+    const photoFlowActive = (beforeCleanupGame.game_id === "ACT" || beforeCleanupGame.game_id === "OBJ") &&
+      (beforeCleanupGame.state === "CAPTURING" || beforeCleanupGame.state === "JUDGING" ||
+        beforeCleanupGame.state === "RESULTS");
+    if (photoFlowActive) {
+      // Retained objects must not hold up capture, judge expiry, or result
+      // visibility transitions. Arm durable recovery before background I/O.
+      await this.rescheduleAlarm();
+      this.continuePrototypePhotoCleanup();
+    } else {
+      await this.deletePendingPrototypePhotos();
+    }
 
     const game = this.prototypeGame();
     if (
@@ -6292,7 +6305,39 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
   }
 
-  private async deletePendingPrototypePhotos(): Promise<void> {
+  /** Call only after rescheduleAlarm has persisted recovery for pending rows. */
+  private continuePrototypePhotoCleanup(): void {
+    if (this.prototypePhotoCleanupContinuation !== null) return;
+    if (this.prototypePhotoCleanupInFlight === null && this.ctx.storage.sql.exec(
+      `SELECT 1 FROM prototype_photos WHERE state = 'DELETE_PENDING'
+       UNION ALL SELECT 1 FROM prototype_photo_tombstones WHERE next_delete_at_ms <= ? LIMIT 1`,
+      Date.now(),
+    ).toArray().length === 0) return;
+    const continuation = this.deletePendingPrototypePhotos()
+      .catch(() => {
+        // R2 errors normally back off inside cleanup. Unexpected storage errors
+        // still have the already-armed durable alarm as their recovery owner.
+        console.warn("prototype_photo_cleanup_deferred");
+      })
+      .then(() => this.rescheduleAlarm())
+      .catch(() => {
+        console.warn("prototype_photo_cleanup_reschedule_failed");
+      })
+      .finally(() => { this.prototypePhotoCleanupContinuation = null; });
+    this.prototypePhotoCleanupContinuation = continuation;
+    this.ctx.waitUntil(continuation);
+  }
+
+  private deletePendingPrototypePhotos(): Promise<void> {
+    if (this.prototypePhotoCleanupInFlight !== null) return this.prototypePhotoCleanupInFlight;
+    const cleanup = this.runPrototypePhotoCleanup().finally(() => {
+      this.prototypePhotoCleanupInFlight = null;
+    });
+    this.prototypePhotoCleanupInFlight = cleanup;
+    return cleanup;
+  }
+
+  private async runPrototypePhotoCleanup(): Promise<void> {
     const pending = this.ctx.storage.sql
       .exec<{ upload_id: string; object_key: string }>(
         `SELECT upload_id, object_key FROM prototype_photos

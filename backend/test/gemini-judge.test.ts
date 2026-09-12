@@ -1164,6 +1164,9 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).not.toContain("attractiveness score");
     expect(requestBody).not.toContain("Most casual photos belong here");
     expect(requestBody).toContain("Choose the three criterion scores independently");
+    expect(requestBody).toContain("Return observation as exactly one factual Korean sentence, aiming for at most 40 characters");
+    expect(requestBody).toContain("Return feedback as exactly one Korean sentence, aiming for at most 60 characters");
+    expect(requestBody).toContain("These length targets apply only to ALLOW prose");
     expect(requestBody).toContain("Never default to 60, a band midpoint, or a multiple of five");
     expect(requestBody).toContain("Do not choose a target total and reverse-engineer");
     expect(requestBody).toContain("90..100: exceptional and very rare");
@@ -1201,6 +1204,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(scoreSchema.properties.observation.type).toBe("string");
     expect(scoreSchema.properties.feedback.type).toBe("string");
     expect(generationConfig.maxOutputTokens).toBe(512);
+    expect(generationConfig.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
     expect(generationConfig.mediaResolution).toBe(PROTOTYPE_ACT_MEDIA_RESOLUTION);
     expect(generationConfig.temperature).toBeUndefined();
   });

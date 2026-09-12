@@ -4138,6 +4138,136 @@ describe("browser multiplayer prototype", () => {
     expect(result.body).toEqual({ error: "UNAUTHORIZED" });
   });
 
+  it.each(["ACT", "OBJ"])("does not queue %s judging or results behind slow photo cleanup and durably retries", async (gameId) => {
+    const host = await create("사진속도방장");
+    const second = await join(host.roomCode, "사진속도둘째");
+    await join(host.roomCode, "사진미제출");
+    expect((await action(host, "start", { gameId })).response.status).toBe(200);
+    await advanceActPreparation(host);
+    for (const participant of [host, second]) {
+      await action(participant, "photo-consent", { accepted: true });
+      expect((await uploadPhoto(participant)).response.status).toBe(200);
+    }
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (instance, state) => {
+      const mutable = instance as unknown as { env: Env; prototypePhotoCleanupInFlight: Promise<void> | null; prototypePhotoCleanupContinuation: Promise<void> | null };
+      const originalEnv = mutable.env;
+      mutable.env = { ...originalEnv, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-key" };
+      const objectKey = `cleanup-backlog-${gameId}`;
+      await env.PROTOTYPE_PHOTOS.put(objectKey, tinyJpeg);
+      state.storage.sql.exec(
+        `INSERT INTO prototype_photos(round_id, participant_id, upload_id, object_key, byte_size, state, created_at_ms)
+         VALUES ('old-round', ?, ?, ?, 4, 'DELETE_PENDING', ?)`,
+        host.participantId, objectKey, objectKey, Date.now() - 100_000,
+      );
+      const now = Date.now();
+      state.storage.sql.exec("UPDATE prototype_game SET started_at_ms = ?, deadline_ms = ?", now - 100_000, now - 1);
+      state.storage.sql.exec("UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'", now - 1);
+      let releaseDelete!: () => void;
+      const blockedDelete = new Promise<void>((resolve) => { releaseDelete = resolve; });
+      const originalDelete = env.PROTOTYPE_PHOTOS.delete.bind(env.PROTOTYPE_PHOTOS);
+      let deleteCalls = 0;
+      let providerCalls = 0;
+      const deleteSpy = vi.spyOn(env.PROTOTYPE_PHOTOS, "delete").mockImplementation(async (key) => {
+        if (key === objectKey) {
+          deleteCalls += 1;
+          if (deleteCalls === 1) {
+            await blockedDelete;
+            throw new Error("simulated R2 outage");
+          }
+        }
+        return originalDelete(key);
+      });
+      vi.stubGlobal("fetch", async () => {
+        providerCalls += 1;
+        return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({
+          scores: [host, second].map((participant) => gameId === "ACT" ? {
+            participantId: participant.participantId, topicClear: 40, expression: 25, creativeFun: 8,
+            observation: "자세와 시선이 주제를 향합니다.", feedback: "장면의 핵심이 전달됩니다.", safetyFlag: "ALLOW",
+          } : {
+            participantId: participant.participantId, objectName: "컵", englishName: "cup", objectKind: "컵",
+            matchesCondition: false, reason: "조건과 다른 물건입니다.", safetyFlag: "ALLOW",
+          }),
+        }) }] } }] });
+      });
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          instance.alarm(),
+          new Promise<never>((_resolve, reject) => {
+            timeout = setTimeout(() => reject(new Error("photo cleanup blocked judging")), 2_000);
+          }),
+        ]);
+        expect(providerCalls).toBe(1);
+        expect(deleteCalls).toBe(1); // End-of-judge cleanup joins the same operation.
+        expect(state.storage.sql.exec<{ state: string; round_outcome: string }>(
+          "SELECT state, round_outcome FROM prototype_game",
+        ).toArray()[0]).toMatchObject({ state: "RESULTS", round_outcome: "SCORED" });
+        expect(await instance.getPrototypeSnapshot(host.participantId)).toMatchObject({ state: "RESULTS" });
+        expect(await state.storage.getAlarm()).not.toBeNull();
+        expect(state.storage.sql.exec<{ state: string }>(
+          "SELECT state FROM prototype_photos WHERE object_key = ?", objectKey,
+        ).toArray()[0]?.state).toBe("DELETE_PENDING");
+        expect(await env.PROTOTYPE_PHOTOS.head(objectKey)).not.toBeNull();
+        // Even if R2 still holds the bytes, a pending current-round photo is
+        // inaccessible during its otherwise valid result visibility window.
+        state.storage.sql.exec("UPDATE prototype_game SET judged_at_ms = ?", Date.now() - 100_000);
+        state.storage.sql.exec("UPDATE prototype_photos SET state = 'DELETE_PENDING' WHERE participant_id = ? AND round_id != 'old-round'", host.participantId);
+        expect(await instance.getPrototypePhotoObjectKey({
+          requesterParticipantId: host.participantId, targetParticipantId: host.participantId, serverNowMs: Date.now(),
+        })).toEqual({ status: "NOT_FOUND" });
+        // A hung cleanup must not delay the durable judge deadline either.
+        // Force that boundary while retaining the same unresolved R2 request.
+        const cleanupContinuation = mutable.prototypePhotoCleanupContinuation;
+        const expiredAtMs = Date.now() - 1;
+        state.storage.sql.exec("UPDATE prototype_game SET state = 'JUDGING', deadline_ms = ?", expiredAtMs);
+        state.storage.sql.exec(
+          `UPDATE due_events SET event_kind = 'PROTOTYPE_ACT_JUDGE_DEADLINE',
+            canonical_priority = 50, ordinal = 1, due_at_ms = ?
+            WHERE event_kind = 'PROTOTYPE_PHOTO_EXPIRE'`, expiredAtMs,
+        );
+        if (timeout !== undefined) clearTimeout(timeout);
+        await Promise.race([
+          (async () => {
+            await instance.alarm();
+            // Repeated RESULTS alarms neither await the hanging request nor
+            // attach additional waitUntil continuations to it.
+            await instance.alarm();
+          })(),
+          new Promise<never>((_resolve, reject) => {
+            timeout = setTimeout(() => reject(new Error("cleanup blocked judge deadline")), 2_000);
+          }),
+        ]);
+        expect(await instance.getPrototypeSnapshot(host.participantId)).toMatchObject({
+          state: "RESULTS", roundOutcome: "VOID_PHOTO_AI_FAILURE",
+        });
+        expect(await state.storage.getAlarm()).not.toBeNull();
+        expect(mutable.prototypePhotoCleanupContinuation).toBe(cleanupContinuation);
+        expect(deleteCalls).toBe(1);
+        releaseDelete();
+        await mutable.prototypePhotoCleanupContinuation;
+        expect(state.storage.sql.exec<{ state: string }>(
+          "SELECT state FROM prototype_photos WHERE object_key = ?", objectKey,
+        ).toArray()[0]?.state).toBe("DELETE_PENDING");
+        // The next durable alarm retries after the failed background attempt.
+        await instance.alarm();
+        await mutable.prototypePhotoCleanupContinuation;
+        expect(deleteCalls).toBe(2);
+        expect(await env.PROTOTYPE_PHOTOS.head(objectKey)).toBeNull();
+        expect(state.storage.sql.exec<{ state: string }>(
+          "SELECT state FROM prototype_photos WHERE object_key = ?", objectKey,
+        ).toArray()[0]?.state).toBe("DELETED");
+      } finally {
+        if (timeout !== undefined) clearTimeout(timeout);
+        releaseDelete();
+        await mutable.prototypePhotoCleanupContinuation;
+        deleteSpy.mockRestore();
+        vi.unstubAllGlobals();
+        mutable.env = originalEnv;
+      }
+    });
+  });
+
   it("keeps production config fail-closed", async () => {
     expect(env.ENVIRONMENT_MODE).toBe("development");
     const disabledEnv: Env = {
