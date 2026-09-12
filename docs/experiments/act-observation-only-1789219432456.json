@@ -1,0 +1,34 @@
+{
+  "startedAt": "2026-09-12T13:23:52.455Z",
+  "experimental": true,
+  "providerModel": "gemini-3.5-flash-lite",
+  "prompt": "사진마다 눈의 시선 방향, 입의 열림 또는 닫힘, 손의 위치, 몸의 자세 중 실제로 보이는 단서만 짧은 한국어 문장으로 관찰하라. 감정, 의도, 상황, 배역을 추측하지 말고 보이지 않거나 애매한 단서는 모른다고 하라. 신원, 외모 평가, 성격, 건강 상태는 언급하지 않는다. 점수나 연기 평가는 하지 않는다. 각 participantId에 observation 한 개를 반환한다.",
+  "maxHttpCalls": 1,
+  "limitation": "Synthetic images, one topic-free visual observation sample. Does not validate a two-stage judging architecture or production quality.",
+  "fixtures": [
+    {
+      "participantId": "p1",
+      "path": "tests/fixtures/photo-latency/actor-ice.jpg",
+      "sha256": "c98cc6d0c5078d2f4e5b4be66a8200911443ada20794a2668d87bbbd8bb0ed88"
+    },
+    {
+      "participantId": "p2",
+      "path": "tests/fixtures/photo-latency/actor-neutral.jpg",
+      "sha256": "726f9018fff2d528f1641d7e189ef83c485289a450b0a256b1f26fc2f66031a5"
+    }
+  ],
+  "httpStatus": 200,
+  "results": [
+    {
+      "participantId": "p1",
+      "observation": "시선은 카메라 왼쪽을 향하고 있으며, 입은 벌려져 있고, 한쪽 손은 목 뒤를 잡고 다른 손은 앞으로 구부리고 있으며, 몸은 정면에서 약간 비틀려 있다."
+    },
+    {
+      "participantId": "p2",
+      "observation": "시선은 정면을 향하고 있으며, 입은 다물어져 있고, 양손은 허벅지 옆에 내려져 있으며, 몸은 정면을 향해 서 있다."
+    }
+  ],
+  "ok": true,
+  "wallMs": 2254,
+  "finishedAt": "2026-09-12T13:23:54.711Z"
+}

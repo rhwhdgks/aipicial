@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T13:16:50.505Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.8-flash",
+  "experimentalProviderOverride": true,
+  "options": {
+    "games": [
+      "PIC",
+      "BAL"
+    ],
+    "suite": "fresh",
+    "rounds": 1,
+    "maxCalls": 4,
+    "intervalMs": 15000,
+    "live": true,
+    "providerModel": "gemini-3.8-flash"
+  },
+  "experimentalThinkingOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "758b5a4aa6a4b2b1f4f34fd715052c1bccedd4f1e87000a6bbff8973e50364aa",
+    "bundleSha256": "21b201b53f2b6a0ccd60dfa73054e0e1817918175b5a57008b330f4c68e16cb0",
+    "fixtureCasesSha256": "8ec54d9686f2b8d0794c90bc74380d1448825f0d7a5c8883f5e73cf72505b0cb",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 4,
+  "plannedLogicalCalls": 4,
+  "maxHttpCalls": 8,
+  "plan": [
+    {
+      "suite": "fresh",
+      "game": "PIC",
+      "caseId": "fresh_PIC_rabbit",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "토끼 한 마리가 당근으로 가득 찬 쇼핑 카트를 밀고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "다이어트 장보기인데 예산이 살찜"
+          },
+          {
+            "participantId": "p2",
+            "answer": "당근 카트를 미는 토끼"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "PIC",
+      "caseId": "fresh_PIC_bear",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "곰 한 마리가 세탁기 앞에서 작은 양말 한 짝을 들고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "동면 끝났는데 얘 짝은 아직 자나 봄"
+          },
+          {
+            "participantId": "p2",
+            "answer": "세탁기 앞에서 양말을 든 곰"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "BAL",
+      "caseId": "fresh_BAL_dishes",
+      "input": {
+        "optionA": "평생 설거지만 하기",
+        "optionB": "평생 빨래만 하기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "세탁기가 세척을 해 주니 직접 손으로 문지를 일이 적다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "설거지가 그냥 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "A",
+            "argument": "접시는 씻기 싫고 옷만 빨고 싶어서 골랐다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "BAL",
+      "caseId": "fresh_BAL_pets",
+      "input": {
+        "optionA": "고양이와 대화하기",
+        "optionB": "강아지와 대화하기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "A",
+            "argument": "키우는 고양이가 어디가 아픈지 직접 물어볼 수 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "B",
+            "argument": "강아지가 더 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "B",
+            "argument": "고양이 말만 알아듣고 싶어서 이걸 골랐다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "fresh_PIC_rabbit",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-12T13:16:50.507Z",
+      "http": [
+        {
+          "status": 400,
+          "headersMs": 794
+        }
+      ],
+      "attemptTiming": [],
+      "requestContractSha256": "37b7aa502ec15e3fc56e0bcea9876220f8ade01cff0c5c1f9cd437008abace9d",
+      "ok": false,
+      "error": "GEMINI_REQUEST_REJECTED",
+      "wallMs": 797
+    },
+    {
+      "caseId": "fresh_PIC_bear",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-12T13:17:05.506Z",
+      "http": [
+        {
+          "status": 400,
+          "headersMs": 817
+        }
+      ],
+      "attemptTiming": [],
+      "requestContractSha256": "37b7aa502ec15e3fc56e0bcea9876220f8ade01cff0c5c1f9cd437008abace9d",
+      "ok": false,
+      "error": "GEMINI_REQUEST_REJECTED",
+      "wallMs": 819
+    },
+    {
+      "caseId": "fresh_BAL_dishes",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-09-12T13:17:20.506Z",
+      "http": [
+        {
+          "status": 400,
+          "headersMs": 793
+        }
+      ],
+      "attemptTiming": [],
+      "requestContractSha256": "8484c697c90032aafea4f88d01f84e020cb145ec33b5154fa975f5d10805620b",
+      "ok": false,
+      "error": "GEMINI_REQUEST_REJECTED",
+      "wallMs": 794
+    },
+    {
+      "caseId": "fresh_BAL_pets",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-09-12T13:17:35.506Z",
+      "http": [
+        {
+          "status": 400,
+          "headersMs": 617
+        }
+      ],
+      "attemptTiming": [],
+      "requestContractSha256": "8484c697c90032aafea4f88d01f84e020cb145ec33b5154fa975f5d10805620b",
+      "ok": false,
+      "error": "GEMINI_REQUEST_REJECTED",
+      "wallMs": 617
+    }
+  ],
+  "httpCalls": 4,
+  "finishedAt": "2026-09-12T13:17:36.124Z",
+  "remainingLogicalCalls": 0
+}

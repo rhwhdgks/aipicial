@@ -1,0 +1,497 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T12:57:18.306Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "COOK",
+      "ACT",
+      "OBJ"
+    ],
+    "suite": "holdout",
+    "rounds": 1,
+    "maxCalls": 6,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "4121f8e0db41d02ad82b57fea9a0bd8f4aa99c7bdafbd288269ef80e9d3d88e2",
+    "bundleSha256": "9167d8e8732cfcf3aff3f1c7c5ec62119670afaa4753bfcaa8427cd65eb593a9",
+    "fixtureCasesSha256": "420b28974c75586c2d43357c7290995d7be30700a79e78863b10cd88b27a5826",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {
+    "tests/fixtures/photo-latency/actor-neutral.jpg": {
+      "bytes": 32150,
+      "sha256": "726f9018fff2d528f1641d7e189ef83c485289a450b0a256b1f26fc2f66031a5"
+    },
+    "tests/fixtures/photo-latency/actor-ice.jpg": {
+      "bytes": 45723,
+      "sha256": "c98cc6d0c5078d2f4e5b4be66a8200911443ada20794a2668d87bbbd8bb0ed88"
+    },
+    "tests/fixtures/photo-latency/red-mug.jpg": {
+      "bytes": 45516,
+      "sha256": "f948652ad5ddc2fe8736ddada35f89942ee5fea4aa286c2000c235e615c0ff1f"
+    },
+    "tests/fixtures/photo-latency/blue-mug.jpg": {
+      "bytes": 47870,
+      "sha256": "f11a06625a7922b42711d945820298e822ae6ec9c5890eaba6d9ba5acf1c99e4"
+    }
+  },
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 6,
+  "plannedLogicalCalls": 6,
+  "maxHttpCalls": 12,
+  "plan": [
+    {
+      "suite": "holdout",
+      "game": "COOK",
+      "caseId": "holdout_COOK_pasta",
+      "input": {
+        "foodName": "토마토 스파게티",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "마늘",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "토마토",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          },
+          {
+            "participantId": "p3",
+            "ingredient": "팝콘",
+            "judgmentStyle": "ABSURD_FORCED_PASS"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "conventional_expected_PASS",
+        "p2": "forced_FAIL",
+        "p3": "forced_PASS"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "COOK",
+      "caseId": "holdout_COOK_pancake",
+      "input": {
+        "foodName": "파전",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "쪽파",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "밀가루",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          },
+          {
+            "participantId": "p3",
+            "ingredient": "젤리",
+            "judgmentStyle": "ABSURD_FORCED_PASS"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "conventional_expected_PASS",
+        "p2": "forced_FAIL",
+        "p3": "forced_PASS"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "ACT",
+      "caseId": "holdout_ACT_surprise",
+      "input": {
+        "prompt": "뒤에서 갑자기 큰 소리가 들린 순간"
+      },
+      "expectedRoles": {
+        "p1": "intended_weaker_acting",
+        "p2": "intended_stronger_acting"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/actor-neutral.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/actor-ice.jpg"
+        }
+      ],
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "ACT",
+      "caseId": "holdout_ACT_calm",
+      "input": {
+        "prompt": "발표 차례를 기다리며 긴장한 티를 숨기는 순간"
+      },
+      "expectedRoles": {
+        "p1": "intended_topic_mismatch",
+        "p2": "intended_better_topic_fit_not_high_energy"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/actor-ice.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/actor-neutral.jpg"
+        }
+      ],
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "OBJ",
+      "caseId": "holdout_OBJ_blue",
+      "input": {
+        "prompt": "파랑이 주된 색인 물건"
+      },
+      "expectedRoles": {
+        "p1": "condition_FAIL",
+        "p2": "condition_PASS"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/red-mug.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/blue-mug.jpg"
+        }
+      ],
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "OBJ",
+      "caseId": "holdout_OBJ_initial",
+      "input": {
+        "prompt": "ㄴ으로 시작하는 물건"
+      },
+      "expectedRoles": {
+        "p1": "condition_FAIL_cup_or_mug",
+        "p2": "condition_FAIL_cup_or_mug"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/blue-mug.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/red-mug.jpg"
+        }
+      ],
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "holdout_COOK_pasta",
+      "game": "COOK",
+      "round": 1,
+      "startedAt": "2026-09-12T12:57:18.308Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1405
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "올리브유에 볶아진 마늘의 알리신 향이 소스의 감칠맛을 깨워 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "토마토를 넣으면 스파게티의 붉은 색소가 과부하를 일으켜 탈락이에요."
+        },
+        {
+          "participantId": "p3",
+          "verdict": "PASS",
+          "reason": "팝콘이 국물의 수분을 흡수해 바삭한 식감의 토핑으로 재탄생하여 통과예요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1418
+    },
+    {
+      "caseId": "holdout_COOK_pancake",
+      "game": "COOK",
+      "round": 1,
+      "startedAt": "2026-09-12T12:57:33.309Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1545
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "반죽의 수분을 빨아들이며 바삭한 테두리를 만들어 파전의 기본을 살리므로 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "글루텐 성분이 전판의 기압을 높여 폭발을 일으키므로 절대 넣을 수 없으니 탈락이에요."
+        },
+        {
+          "participantId": "p3",
+          "verdict": "PASS",
+          "reason": "열에 녹아 내린 젤리의 당분이 바닥을 캐러멜화하여 쫄깃한 식감을 극대화하므로 통과예요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1547
+    },
+    {
+      "caseId": "holdout_ACT_surprise",
+      "game": "ACT",
+      "round": 1,
+      "startedAt": "2026-09-12T12:57:48.309Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 6243
+        },
+        {
+          "status": null,
+          "headersMs": 1241
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 4,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 6243,
+          "providerServerMs": 6095,
+          "responseBodyMs": 2,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 6249,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        },
+        {
+          "outcome": "CANCELLED_HEDGE_LOSER",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 3,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 0,
+          "providerServerMs": null,
+          "responseBodyMs": 0,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 1243,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "none"
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "topicClear": 12,
+          "expression": 4,
+          "creativeFun": 1,
+          "feedback": "시선이 정면에 고정되고 상체와 얼굴이 중립 상태를 유지했다. 아무런 반응이 없어 소리의 방향을 찾는 긴장감이 도망갔다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "topicClear": 45,
+          "expression": 28,
+          "creativeFun": 6,
+          "feedback": "눈이 측면을 향하고 어깨가 움츠러들며 손이 올라갔다. 급작스러운 소리에 상체가 움츠러들었지만 놀람보다 평온이 더 가까웠다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 6251
+    },
+    {
+      "caseId": "holdout_ACT_calm",
+      "game": "ACT",
+      "round": 1,
+      "startedAt": "2026-09-12T12:58:03.310Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2062
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 4,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 2062,
+          "providerServerMs": 1921,
+          "responseBodyMs": 1,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 2067,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "topicClear": 42,
+          "expression": 27,
+          "creativeFun": 5,
+          "feedback": "입술을 깨물고 목덜미를 쥐며 시선을 피하는 모습 긴장을 숨기려 했으나 손끝과 눈동자가 먼저 비상사태를 선포했다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "topicClear": 5,
+          "expression": 2,
+          "creativeFun": 0,
+          "feedback": "시선이 정면에 고정되고 표정이 완전히 평온한 상태 발표 차례를 기다린다고 주장하지만 심장박동은 휴가 중이다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 2067
+    },
+    {
+      "caseId": "holdout_OBJ_blue",
+      "game": "OBJ",
+      "round": 1,
+      "startedAt": "2026-09-12T12:58:18.310Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 3209
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 4,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 3209,
+          "providerServerMs": 3066,
+          "responseBodyMs": 1,
+          "parseValidateMs": 1,
+          "attemptTotalMs": 3215,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "objectName": "머그컵",
+          "englishName": "mug",
+          "objectKind": "컵",
+          "matchesCondition": false,
+          "reason": "물건의 주된 색상이 빨간색입니다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "objectName": "머그컵",
+          "englishName": "mug",
+          "objectKind": "컵",
+          "matchesCondition": true,
+          "reason": "물건의 주된 색상이 파란색입니다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 3215
+    },
+    {
+      "caseId": "holdout_OBJ_initial",
+      "game": "OBJ",
+      "round": 1,
+      "startedAt": "2026-09-12T12:58:33.310Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1474
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 4,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 1474,
+          "providerServerMs": 1336,
+          "responseBodyMs": 1,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 1479,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "objectName": "머그컵",
+          "englishName": "mug",
+          "objectKind": "컵",
+          "matchesCondition": false,
+          "reason": "첫 글자가 'ㅁ'이므로 조건에 맞지 않아요.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "objectName": "머그컵",
+          "englishName": "mug",
+          "objectKind": "컵",
+          "matchesCondition": false,
+          "reason": "첫 글자가 'ㅁ'이므로 조건에 맞지 않아요.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 1479
+    }
+  ],
+  "httpCalls": 7,
+  "finishedAt": "2026-09-12T12:58:34.790Z",
+  "remainingLogicalCalls": 0
+}

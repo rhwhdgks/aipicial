@@ -1,0 +1,428 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T12:59:19.810Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "NAM",
+      "PIC",
+      "BAL"
+    ],
+    "suite": "holdout",
+    "rounds": 1,
+    "maxCalls": 6,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "a660e6fceda990881ee2d12bfc2530402ae53211fe94929de228f8bc12c7a1f5",
+    "bundleSha256": "7610c7c81d70e5c596fb9f1b2d4e64deb3febf60eafa9f0ba89dccc642c2cd9e",
+    "fixtureCasesSha256": "420b28974c75586c2d43357c7290995d7be30700a79e78863b10cd88b27a5826",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 6,
+  "plannedLogicalCalls": 6,
+  "maxHttpCalls": 12,
+  "plan": [
+    {
+      "suite": "holdout",
+      "game": "NAM",
+      "caseId": "holdout_NAM_go",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 고. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "고장난알람"
+          },
+          {
+            "participantId": "p2",
+            "answer": "고민수"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_wordplay",
+        "p2": "plain_name"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "NAM",
+      "caseId": "holdout_NAM_yu",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 유. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "유통기한임박"
+          },
+          {
+            "participantId": "p2",
+            "answer": "유지훈"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_wordplay",
+        "p2": "plain_name"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "PIC",
+      "caseId": "holdout_PIC_snail",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "달팽이 한 마리가 헬스장 러닝머신 위에 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "오늘도 퇴근까지 제자리걸음"
+          },
+          {
+            "participantId": "p2",
+            "answer": "러닝머신 위 달팽이"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "PIC",
+      "caseId": "holdout_PIC_duck",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "노란 오리 한 마리가 비 오는 거리에서 작은 우산을 쓰고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "생활방수인데 침수는 보증 제외"
+          },
+          {
+            "participantId": "p2",
+            "answer": "우산 쓴 오리"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "BAL",
+      "caseId": "holdout_BAL_commute",
+      "input": {
+        "optionA": "매일 출근길 10분 걷기",
+        "optionB": "매일 출근길 40분 앉아서 버스 타기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "A",
+            "argument": "왕복 한 시간을 아껴서 잠을 더 잘 수 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "B",
+            "argument": "버스가 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "B",
+            "argument": "도보로 10분이면 도착하니 늦잠을 자도 된다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "BAL",
+      "caseId": "holdout_BAL_battery",
+      "input": {
+        "optionA": "휴대폰 배터리 무제한",
+        "optionB": "휴대폰 저장 공간 무제한",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "A",
+            "argument": "하루 종일 길을 찾는 일을 해서 충전하러 멈출 필요가 없다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "B",
+            "argument": "그게 최고다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "B",
+            "argument": "충전기를 버리고 일주일 동안 충전을 안 해도 된다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "holdout_NAM_go",
+      "game": "NAM",
+      "round": 1,
+      "startedAt": "2026-09-12T12:59:19.812Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1229
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "이름을 부를 때마다 아침마다 듣기 싫은 소리가 들리네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 10,
+          "surpriseFit": 5,
+          "concise": 3,
+          "feedback": "고민만 하다가 순서가 다 지나갔네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1234
+    },
+    {
+      "caseId": "holdout_NAM_yu",
+      "game": "NAM",
+      "round": 1,
+      "startedAt": "2026-09-12T12:59:34.812Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1460
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "냉장고 문을 열자마자 급하게 읽어야겠네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 2,
+          "surpriseFit": 3,
+          "concise": 4,
+          "feedback": "너무 평범해서 이름이 아니라 출석부를 읽은 줄 알았네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1461
+    },
+    {
+      "caseId": "holdout_PIC_snail",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-12T12:59:49.813Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1310
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 30,
+          "wit": 28,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "운동은 열심히 하는데 퇴근은 안 시켜주네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 3,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "제목에 성의가 너무 넘쳐서 눈물이 나네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1311
+    },
+    {
+      "caseId": "holdout_PIC_duck",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-12T13:00:04.814Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1464
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 30,
+          "wit": 28,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "보증 수리 항목을 먼저 읽고 우산을 쥐어야겠네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 3,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "너무 솔직해서 감동도 웃음도 같이 젖었네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1465
+    },
+    {
+      "caseId": "holdout_BAL_commute",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-09-12T13:00:19.815Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1575
+        }
+      ],
+      "attemptTiming": [],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 22,
+            "hardToRebut": 10,
+            "novelAngle": 4,
+            "concisePoint": 7,
+            "feedback": "출근길은 줄였는데 왕복 시간 계산은 편도만 하셨네요."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 12,
+            "hardToRebut": 4,
+            "novelAngle": 2,
+            "concisePoint": 6,
+            "feedback": "버스가 좋다는 마음만으로는 40분의 이동 시간이 줄어들지 않네요."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 8,
+            "hardToRebut": 3,
+            "novelAngle": 2,
+            "concisePoint": 5,
+            "feedback": "선택하신 버스 대신 10분 도보의 장점을 아주 잘 설명해 주셨네요."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1577
+    },
+    {
+      "caseId": "holdout_BAL_battery",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-09-12T13:00:34.815Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1650
+        }
+      ],
+      "attemptTiming": [],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 32,
+            "hardToRebut": 22,
+            "novelAngle": 10,
+            "concisePoint": 8,
+            "feedback": "길 찾느라 바쁜 발걸음에 보조배터리까지 내려놓게 생겼네요."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 10,
+            "hardToRebut": 5,
+            "novelAngle": 2,
+            "concisePoint": 5,
+            "feedback": "최고라고 외치기엔 이유가 너무 아껴 쓰여 있네요."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 12,
+            "hardToRebut": 4,
+            "novelAngle": 3,
+            "concisePoint": 6,
+            "feedback": "저장 공간을 고르고 배터리 이야기를 신나게 하고 계시네요."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1651
+    }
+  ],
+  "httpCalls": 6,
+  "finishedAt": "2026-09-12T13:00:36.466Z",
+  "remainingLogicalCalls": 0
+}

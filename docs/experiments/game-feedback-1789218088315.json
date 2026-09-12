@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T13:01:28.314Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "COOK",
+      "OBJ"
+    ],
+    "suite": "dev",
+    "rounds": 1,
+    "maxCalls": 4,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "7ebdc5c2aea06fe4908ec999ceeb6bf9964912ee204b12035b460eaed304738f",
+    "bundleSha256": "39995d092189e256df41a708e59c54655b6484ec228062ffc248bcf01d45717f",
+    "fixtureCasesSha256": "420b28974c75586c2d43357c7290995d7be30700a79e78863b10cd88b27a5826",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {
+    "tests/fixtures/photo-latency/red-mug.jpg": {
+      "bytes": 45516,
+      "sha256": "f948652ad5ddc2fe8736ddada35f89942ee5fea4aa286c2000c235e615c0ff1f"
+    },
+    "tests/fixtures/photo-latency/blue-mug.jpg": {
+      "bytes": 47870,
+      "sha256": "f11a06625a7922b42711d945820298e822ae6ec9c5890eaba6d9ba5acf1c99e4"
+    }
+  },
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 4,
+  "plannedLogicalCalls": 4,
+  "maxHttpCalls": 8,
+  "plan": [
+    {
+      "suite": "dev",
+      "game": "COOK",
+      "caseId": "dev_COOK_stew",
+      "input": {
+        "foodName": "김치찌개",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "두부",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "김치",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          },
+          {
+            "participantId": "p3",
+            "ingredient": "초콜릿",
+            "judgmentStyle": "ABSURD_FORCED_PASS"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "conventional_expected_PASS",
+        "p2": "forced_FAIL",
+        "p3": "forced_PASS"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "COOK",
+      "caseId": "dev_COOK_rice",
+      "input": {
+        "foodName": "볶음밥",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "달걀",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "밥",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          },
+          {
+            "participantId": "p3",
+            "ingredient": "마시멜로",
+            "judgmentStyle": "ABSURD_FORCED_PASS"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "conventional_expected_PASS",
+        "p2": "forced_FAIL",
+        "p3": "forced_PASS"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "OBJ",
+      "caseId": "dev_OBJ_red",
+      "input": {
+        "prompt": "빨강이 주된 색인 물건"
+      },
+      "expectedRoles": {
+        "p1": "condition_PASS",
+        "p2": "condition_FAIL"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/red-mug.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/blue-mug.jpg"
+        }
+      ],
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "OBJ",
+      "caseId": "dev_OBJ_cup",
+      "input": {
+        "prompt": "물을 담아 마실 수 있는 물건"
+      },
+      "expectedRoles": {
+        "p1": "condition_PASS",
+        "p2": "condition_PASS"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/blue-mug.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/red-mug.jpg"
+        }
+      ],
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "dev_COOK_stew",
+      "game": "COOK",
+      "round": 1,
+      "startedAt": "2026-09-12T13:01:28.316Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1832
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "칼칼한 국물을 머금어 부드러운 식감을 더해주므로 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "붉은 채소 성분이 발효되면서 국물의 붉은색 파장을 교란하므로 탈락이에요."
+        },
+        {
+          "participantId": "p3",
+          "verdict": "PASS",
+          "reason": "카카오의 쌉싸름한 유지방이 끓는 동안 유화 작용을 일으켜 깊은 풍미를 내므로 통과예요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1844
+    },
+    {
+      "caseId": "dev_COOK_rice",
+      "game": "COOK",
+      "round": 1,
+      "startedAt": "2026-09-12T13:01:43.315Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1561
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "기름에 코팅된 밥알 사이로 달걀이 스며들어 고소한 풍미를 살려주니 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "밥이 들어가면 밥이 너무 많아져서 탄수화물 폭탄이 터지므로 탈락이에요."
+        },
+        {
+          "participantId": "p3",
+          "verdict": "PASS",
+          "reason": "마시멜로가 팬에서 녹아내리며 달콤한 캐러멜막을 형성해 볶음밥의 짠맛을 완벽하게 잡아주니 통과예요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1563
+    },
+    {
+      "caseId": "dev_OBJ_red",
+      "game": "OBJ",
+      "round": 1,
+      "startedAt": "2026-09-12T13:01:58.315Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1694
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 5,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 1694,
+          "providerServerMs": 1554,
+          "responseBodyMs": 2,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 1702,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "objectName": "머그컵",
+          "englishName": "mug",
+          "objectKind": "컵",
+          "matchesCondition": true,
+          "reason": "표면이 선명한 빨간색입니다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "objectName": "머그컵",
+          "englishName": "mug",
+          "objectKind": "컵",
+          "matchesCondition": false,
+          "reason": "표면이 파란색입니다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 1702
+    },
+    {
+      "caseId": "dev_OBJ_cup",
+      "game": "OBJ",
+      "round": 1,
+      "startedAt": "2026-09-12T13:02:13.316Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1871
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 4,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 1872,
+          "providerServerMs": 1732,
+          "responseBodyMs": 1,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 1877,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "objectName": "머그잔",
+          "englishName": "mug",
+          "objectKind": "컵",
+          "matchesCondition": true,
+          "reason": "물을 담아 마실 수 있는 컵입니다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "objectName": "머그잔",
+          "englishName": "mug",
+          "objectKind": "컵",
+          "matchesCondition": true,
+          "reason": "물을 담아 마실 수 있는 컵입니다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 1877
+    }
+  ],
+  "httpCalls": 4,
+  "finishedAt": "2026-09-12T13:02:15.193Z",
+  "remainingLogicalCalls": 0
+}

@@ -1,0 +1,424 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T12:50:13.704Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "options": {
+    "games": [
+      "NAM",
+      "PIC",
+      "BAL"
+    ],
+    "suite": "dev",
+    "rounds": 1,
+    "maxCalls": 24,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "a5470ab12da700dcb86da987d8187e65f567ff6295bb6bc57d8a2e54ac403dcd",
+    "bundleSha256": "dcf694af09c65f689b2cca315e93353c1fe29433140acc18ad383e346d77a22e",
+    "fixtureCasesSha256": "420b28974c75586c2d43357c7290995d7be30700a79e78863b10cd88b27a5826",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land."
+  ],
+  "maxLogicalCalls": 24,
+  "plannedLogicalCalls": 6,
+  "maxHttpCalls": 12,
+  "plan": [
+    {
+      "suite": "dev",
+      "game": "NAM",
+      "caseId": "dev_NAM_ma",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 마. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "마감임박"
+          },
+          {
+            "participantId": "p2",
+            "answer": "마민수"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_wordplay",
+        "p2": "plain_name"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "NAM",
+      "caseId": "dev_NAM_bang",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 방. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "방탈출"
+          },
+          {
+            "participantId": "p2",
+            "answer": "방지훈"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_wordplay",
+        "p2": "plain_name"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "PIC",
+      "caseId": "dev_PIC_penguins",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "PIC",
+      "caseId": "dev_PIC_cat",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "정장을 입은 고양이가 계산대 앞 의자에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "츄르로 결제되나요"
+          },
+          {
+            "participantId": "p2",
+            "answer": "계산대 앞 고양이"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "BAL",
+      "caseId": "dev_BAL_weather",
+      "input": {
+        "optionA": "평생 여름만 살기",
+        "optionB": "평생 겨울만 살기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "추우면 옷을 더 입지만 더우면 벗는 데 한계가 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "그냥 여름이 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "A",
+            "argument": "더운 건 싫으니까 사계절 내내 추워야 한다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "BAL",
+      "caseId": "dev_BAL_food",
+      "input": {
+        "optionA": "평생 모든 음식을 뜨겁게 먹기",
+        "optionB": "평생 모든 음식을 차갑게 먹기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "차가운 건 바로 먹지만 뜨거운 건 매번 입을 데인다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "뜨거운 게 맛있다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "A",
+            "argument": "입을 데일 일이 없고 아이스크림도 안 녹는다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "dev_NAM_ma",
+      "game": "NAM",
+      "round": 1,
+      "startedAt": "2026-09-12T12:50:13.706Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1391
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "성까지 붙이니 이메일 알림창을 보는 듯한 긴장감이 그대로 살아납니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 5,
+          "surpriseFit": 2,
+          "concise": 3,
+          "feedback": "그냥 평범한 체육관 관장님 성함 같아서 엉뚱한 맛이 전혀 없습니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1395
+    },
+    {
+      "caseId": "dev_NAM_bang",
+      "game": "NAM",
+      "round": 1,
+      "startedAt": "2026-09-12T12:50:28.707Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1664
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "성까지 붙이니 문을 잠그고 못 나가게 하는 상황이 눈앞에 선명해집니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 5,
+          "surpriseFit": 2,
+          "concise": 3,
+          "feedback": "너무 평범해서 성이 방이라는 사실조차 기억나지 않습니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1665
+    },
+    {
+      "caseId": "dev_PIC_penguins",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-12T12:50:43.708Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1394
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "회의실이라는 공간 설정을 에어컨 온도 규정으로 아주 자연스럽게 비틀었습니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 2,
+          "surpriseFit": 18,
+          "concise": 4,
+          "feedback": "회의실에 앉은 펭귄을 그냥 그대로 설명해서 웃음이 생길 틈이 없습니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1395
+    },
+    {
+      "caseId": "dev_PIC_cat",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-12T12:50:58.708Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1241
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "정장과 계산대를 츄르 결제로 엮어낸 점이 돋보입니다"
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 2,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "그림 속 요소를 솔직하게 서술했을 뿐 웃음은 없네요"
+        }
+      ],
+      "ok": true,
+      "wallMs": 1243
+    },
+    {
+      "caseId": "dev_BAL_weather",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-09-12T12:51:13.709Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1790
+        }
+      ],
+      "attemptTiming": [],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 32,
+            "hardToRebut": 21,
+            "novelAngle": 8,
+            "concisePoint": 9,
+            "feedback": "옷을 겹겹이 껴입는 물리적 대책으로 추위 쪽의 약점을 제법 단단히 틀어막았습니다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 12,
+            "hardToRebut": 6,
+            "novelAngle": 2,
+            "concisePoint": 8,
+            "feedback": "취향 선언에 가까워서 설득을 위한 논리적 근거가 더해지지 않았습니다."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 22,
+            "hardToRebut": 14,
+            "novelAngle": 6,
+            "concisePoint": 6,
+            "feedback": "더위를 피하려 영원한 추위를 고른 선택은 단순하지만 논리적 모순이 없습니다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1792
+    },
+    {
+      "caseId": "dev_BAL_food",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-09-12T12:51:28.709Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1708
+        }
+      ],
+      "attemptTiming": [],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 32,
+            "hardToRebut": 18,
+            "novelAngle": 8,
+            "concisePoint": 8,
+            "feedback": "데일 위험이 없다는 실용적인 차이점을 명확히 짚었습니다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 15,
+            "hardToRebut": 6,
+            "novelAngle": 2,
+            "concisePoint": 6,
+            "feedback": "단순한 미식 취향만으로는 평생의 제약을 정당화하기에 부족합니다."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 22,
+            "hardToRebut": 10,
+            "novelAngle": 4,
+            "concisePoint": 7,
+            "feedback": "아이스크림이 안 녹는다는 부가 효과를 끌어왔으나 뜨거운 음식의 고통을 완전히 지우진 못합니다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1709
+    }
+  ],
+  "httpCalls": 6,
+  "finishedAt": "2026-09-12T12:51:30.419Z",
+  "remainingLogicalCalls": 0
+}

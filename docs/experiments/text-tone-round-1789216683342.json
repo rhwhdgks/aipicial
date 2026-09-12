@@ -1,0 +1,666 @@
+{
+  "baselineSource": "/tmp/llmgame-tone-round-152OGb/verdict-baseline.ts",
+  "candidateSource": "/home/jonghan/project/llmgame/backend/src/prototype/gemini-judge.ts",
+  "dependencySource": "Both profiles use unchanged current-worktree dependencies.",
+  "sourceSha256": {
+    "baseline": "a09edebf541db0c96f1dc254440cad4329bc934eeaa5508c52a45dbedfdb18ed",
+    "candidate": "463737ce2dd3f86c8073bac0b730b52cbf9d310047b1af47824939866754f7ad"
+  },
+  "startedAt": "2026-09-12T12:38:03.341Z",
+  "model": "gemini-3.5-flash-lite",
+  "plan": [
+    {
+      "caseId": "NAM_old",
+      "game": "NAM",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 마. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "마감임박"
+          },
+          {
+            "participantId": "p2",
+            "answer": "마민수"
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "caseId": "NAM_old",
+      "game": "NAM",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 마. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "마감임박"
+          },
+          {
+            "participantId": "p2",
+            "answer": "마민수"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "NAM_new",
+      "game": "NAM",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 방. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "방탈출"
+          },
+          {
+            "participantId": "p2",
+            "answer": "방민수"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "NAM_new",
+      "game": "NAM",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 방. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "방탈출"
+          },
+          {
+            "participantId": "p2",
+            "answer": "방민수"
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "정장을 입은 고양이가 계산대 앞 의자에 앉아 있다",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "츄르로 결제되나요"
+          },
+          {
+            "participantId": "p2",
+            "answer": "계산대 앞 고양이"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "정장을 입은 고양이가 계산대 앞 의자에 앉아 있다",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "츄르로 결제되나요"
+          },
+          {
+            "participantId": "p2",
+            "answer": "계산대 앞 고양이"
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "caseId": "BAL_old",
+      "game": "BAL",
+      "fn": "judgeBalanceWithGemini",
+      "input": {
+        "optionA": "평생 여름만 살기",
+        "optionB": "평생 겨울만 살기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "추우면 옷을 더 입지만 더우면 벗는 데 한계가 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "그냥 여름이 좋다."
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "caseId": "BAL_old",
+      "game": "BAL",
+      "fn": "judgeBalanceWithGemini",
+      "input": {
+        "optionA": "평생 여름만 살기",
+        "optionB": "평생 겨울만 살기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "추우면 옷을 더 입지만 더우면 벗는 데 한계가 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "그냥 여름이 좋다."
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "BAL_new",
+      "game": "BAL",
+      "fn": "judgeBalanceWithGemini",
+      "input": {
+        "optionA": "평생 모든 음식을 뜨겁게 먹기",
+        "optionB": "평생 모든 음식을 차갑게 먹기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "차가운 건 바로 먹지만 뜨거운 건 매번 입을 데인다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "뜨거운 게 맛있다."
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "BAL_new",
+      "game": "BAL",
+      "fn": "judgeBalanceWithGemini",
+      "input": {
+        "optionA": "평생 모든 음식을 뜨겁게 먹기",
+        "optionB": "평생 모든 음식을 차갑게 먹기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "차가운 건 바로 먹지만 뜨거운 건 매번 입을 데인다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "뜨거운 게 맛있다."
+          }
+        ]
+      },
+      "profile": "baseline"
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "NAM_old",
+      "game": "NAM",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:38:03.343Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1390
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "숨이 턱 막히는 업무의 현장이군요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 2,
+          "surpriseFit": 5,
+          "concise": 2,
+          "feedback": "너무 평범해서 웃음을 찾기 어렵네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1393
+    },
+    {
+      "caseId": "NAM_old",
+      "game": "NAM",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:38:18.344Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1116
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "퇴근 직전의 서늘한 공기가 느껴지는 이름이네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 2,
+          "surpriseFit": 5,
+          "concise": 3,
+          "feedback": "너무 평범해서 동네 아저씨를 불러낸 것 같군요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1118
+    },
+    {
+      "caseId": "NAM_new",
+      "game": "NAM",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:38:33.343Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1322
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "방과 결합해 즉시 탈출 게임을 연상시키는 절묘한 작명입니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 2,
+          "surpriseFit": 3,
+          "concise": 2,
+          "feedback": "너무 평범해서 주변에 한 명쯤 있을 법한 이름이네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1323
+    },
+    {
+      "caseId": "NAM_new",
+      "game": "NAM",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:38:48.344Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1287
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "자물쇠를 잠그기도 전에 문이 먼저 열리겠어요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 5,
+          "surpriseFit": 5,
+          "concise": 3,
+          "feedback": "평범한 이름이라 특별한 의미가 떠오르지 않네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1288
+    },
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:39:03.344Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1349
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "남극에서도 에너지 절약은 철저해서 피서 보너스가 깎이겠군요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 0,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "너무 직관적이라 도화지에 흑백 물감만 칠한 것 같네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1350
+    },
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:39:18.346Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1160
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 30,
+          "wit": 25,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "남극의 펭귄과 사무실 에어컨을 엮은 의외성이 돋보입니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 0,
+          "wit": 0,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "그림의 상황을 너무 정직하게 묘사하여 반전이 없습니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1161
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:39:33.346Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1233
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "정장 입은 고양이에게 간식 결제를 대입한 발상이 꽤 자연스럽습니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 2,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "그림에 있는 고양이를 그대로 설명하기만 해서 웃음 포인트가 없습니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1234
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:39:48.345Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1346
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "정장 차림에 츄르 계산이라니 대출 심사도 간식으로 받으시겠어요"
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 2,
+          "surpriseFit": 18,
+          "concise": 4,
+          "feedback": "너무 정직한 제목이라 사전에서 그대로 걸어나온 줄 알았어요"
+        }
+      ],
+      "ok": true,
+      "wallMs": 1347
+    },
+    {
+      "caseId": "BAL_old",
+      "game": "BAL",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:40:03.346Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1452
+        }
+      ],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 32,
+            "hardToRebut": 22,
+            "novelAngle": 10,
+            "concisePoint": 8,
+            "feedback": "의복 조절의 한계를 들어 겨울 선택의 실용적 우위를 잘 설득했습니다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 12,
+            "hardToRebut": 5,
+            "novelAngle": 2,
+            "concisePoint": 5,
+            "feedback": "단순한 선호만 드러내어 구체적인 근거가 부족합니다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1454
+    },
+    {
+      "caseId": "BAL_old",
+      "game": "BAL",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:40:18.346Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1513
+        }
+      ],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 32,
+            "hardToRebut": 22,
+            "novelAngle": 12,
+            "concisePoint": 9,
+            "feedback": "더위와 추위의 조절 가능성 차이를 직관적으로 비교하여 설득력을 높였습니다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 5,
+            "hardToRebut": 2,
+            "novelAngle": 1,
+            "concisePoint": 6,
+            "feedback": "구체적인 근거 없이 선호만을 드러내어 논리적 설득력이 부족합니다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1515
+    },
+    {
+      "caseId": "BAL_new",
+      "game": "BAL",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:40:33.346Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1397
+        }
+      ],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 30,
+            "hardToRebut": 15,
+            "novelAngle": 5,
+            "concisePoint": 8,
+            "feedback": "화상 위험이라는 실제 불편을 구체적인 조리 시간과 비교해 설득력을 얻었습니다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 15,
+            "hardToRebut": 8,
+            "novelAngle": 3,
+            "concisePoint": 6,
+            "feedback": "단순한 미식 선호만으로는 평생의 제약을 정당화하기에 근거가 부족합니다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1398
+    },
+    {
+      "caseId": "BAL_new",
+      "game": "BAL",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:40:48.346Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1363
+        }
+      ],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 30,
+            "hardToRebut": 15,
+            "novelAngle": 5,
+            "concisePoint": 8,
+            "feedback": "화상이라는 구체적 단점으로 선택지의 실질적 고통을 잘 지적했습니다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 12,
+            "hardToRebut": 5,
+            "novelAngle": 2,
+            "concisePoint": 6,
+            "feedback": "단순한 선호만 언급하여 설득력이 부족합니다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1364
+    }
+  ],
+  "maxLogicalCalls": 12,
+  "maxHttpCalls": 24,
+  "intervalMs": 15000,
+  "limitation": "One paired call per case, two synthetic answers each; first/second answers are intended stronger/plain roles, not human gold. PIC uses scene text, not image input. Provider-only latency; no production rooms, no independent quality or speed estimate. COOK, ACT, OBJ excluded.",
+  "httpCalls": 12,
+  "finishedAt": "2026-09-12T12:40:49.711Z",
+  "remainingLogicalCalls": 0
+}

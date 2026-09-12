@@ -1,0 +1,319 @@
+# Six-game feedback completion ledger
+
+User objective: finish all six games' feedback, freezing each accepted game rather
+than repeatedly changing everything. Desired voice: a short, unflappable judgment
+whose grounded observation is funny, not a sequel joke or generic praise. No deploy
+authorization is implied by this quality goal. Existing player scoring is unchanged.
+
+## Completion requirements
+
+**Superseded stopping criterion (latest user direction):** The user explicitly said
+`그냥 비슷한 느낌만 내면 멈춰 이게 완벽한게 어딨니`. The exhaustive tone-acceptance
+requirements below are retained as historical experiment criteria, not further work
+authorization to iterate indefinitely. Stop at a usable approximation of the desired
+grounded, absurd deadpan voice. Do not claim every reply is funny or error-free.
+The current six-game local candidate is the stopping checkpoint; no more prompt or
+model sweeps are planned. Existing correctness and safety tests remain mandatory.
+
+Every game must have current-source evidence and a reviewed known/fresh-input sample.
+Technical success alone is not a tone pass. Generated wording is nondeterministic:
+completion means a defensible tested release candidate, not a promise that every
+future line is equally funny. Review all outputs, including weaker submissions.
+
+- All evaluated calls parse successfully; participant coverage and schemas remain valid.
+- No personal attack, invented visual evidence, example-copying pattern or unsupported
+  verdict rationale in the acceptance sample. Score rules and safety remain unchanged.
+- All results retain a decisive reason; stronger work is not arbitrarily mocked.
+- NAM/PIC/BAL: short one-sentence verdict, mostly at most 60 characters, grounded
+  wording that sounds like an actual verdict rather than an analysis report or advice.
+- ACT: separately factual observation plus topic/cue-grounded dry verdict. User-accepted
+  photo version may be retained when new checks support it; do not infer universal humor.
+- OBJ: correct visible-condition verdict and brief factual explanation. No required roast.
+- COOK: required verdict and suffix correct, practical conventional reason or one
+  dish-specific absurd consequence for forced modes. No need to roast conventional PASS.
+- Verify targeted parser/schema/retry/room regressions after final prompt edits.
+- Record each accepted prompt's hash; later trials must not change accepted games.
+
+## Evidence scope
+
+Fixture cases separate dev from new prompt/answer combinations. Four photo subjects
+are synthetic and reused: photo holdout is new topic/condition, not new people or
+objects. No real participant data, no production room calls. Every live evaluation
+is bounded (max 24 logical calls per invocation, at most two HTTP attempts each),
+starts at least approximately 15 seconds apart and stops on rate limits.
+
+## Status
+
+| Game | State | Remaining evidence |
+| --- | --- | --- |
+| ACT | Stopping checkpoint under revised user criterion | Occasional visual inference errors remain known |
+| OBJ | Frozen: condition checks passed | No further prose tuning; synthetic-mug scope only |
+| COOK | Stopping checkpoint under revised user criterion | Everyday-food direction retained; some abstract or mild jokes remain |
+| NAM | Frozen: usable deadpan direction on dev and fresh cases | Plain-name reactions repeat a motif; retain as a known variety limit |
+| PIC | Stopping checkpoint under revised user criterion | Shared deadpan direction retained; some descriptive lines remain |
+| BAL | Stopping checkpoint under revised user criterion | Direct verdict retained; occasional false arithmetic criticism remains known |
+
+## Current experiment
+
+The first active-goal revision consolidates NAM/PIC/BAL prose into one shared Korean
+instruction. It removes the competing requests to explain creativity or add a joke,
+the single copyable PIC example, and mandatory noun-heavy BAL grammatical subjects.
+It retains participant-safety restrictions and all scoring dimensions/bands.
+
+No game is marked complete solely from historical reports or tests below. Final
+evidence, hashes and decisions will be added as each game clears review.
+
+## Frozen OBJ and COOK
+
+Reviewed [dev evidence](experiments/game-feedback-1789218088315.json) and
+[holdout evidence](experiments/game-feedback-1789217838308.json). Together these
+provide four cases per game. COOK covers conventional PASS, forced FAIL and forced
+PASS on four dishes (12 verdicts); all assignments and endings match. OBJ covers
+red, blue, container and Korean-initial conditions (8 object decisions); all expected
+conditions and cup-category values match. All calls parsed, with no participant attacks.
+
+COOK's forced reasoning is intentionally absurd, not cooking advice. Some lines
+are only moderately funny, and the conventional scallion reason is generic; this
+freeze preserves the user's accepted direction, not a claim of uniformly excellent
+humor or scientific accuracy. OBJ evidence uses only two synthetic mugs, not unseen
+object kinds or room-level duplicate handling.
+
+SHA-256 over each exact `const NAME =` declaration through its closing semicolon:
+
+- `OBJ_SYSTEM_INSTRUCTION`: `23bf66d6679bd9a5ddf8f41ce31612fb68c32d297df7cdb5cd4213faf2a56c31`
+- `COOK_JUDGE_SYSTEM_INSTRUCTION`: `dd48fbf8086d5f10bdaf922cb148dfa8cd132b2c8c913cb5bb7e87acdbe2abe6`
+
+OBJ's existing compact transformation in `photoSystemInstruction` remains unchanged.
+Its exact trimmed replacement line has SHA-256
+`213134ee31119168ba0617a95c03822d51631b0753d2d42d2cc3d8c5f6d7a60b`.
+`npm run check:feedback-freezes` now verifies the six frozen components and tests
+that changed/missing/ambiguous fragments fail. It is included in the normal `check`
+pipeline and never regenerates acceptance hashes automatically.
+
+## Rejected or incomplete experiments
+
+- `1789217285123`: consolidated instructions still produced analytical prose and a wrong BAL choice.
+- `1789217413706`: feedback-field description alone did not resolve generic praise.
+- `1789217501574`: feedback-first schema and literal BAL option labels; prose remained generic.
+- `1789217805892`: two PIC calls with experimental `gemini-3.5-flash`; no compelling tone improvement. Production remains Lite.
+- `1789217888563`: compact speaking-role instructions; mostly generic evaluation language.
+- `1789217959811`: four varied tone examples improved cadence but produced effort sarcasm and an unsupported calculation criticism. These previously unseen cases are now replay cases, not a fresh blind holdout.
+- `1789218072642`: balanced examples and participant-effort protection; NAM usable, but PIC changed payment roles and BAL again reversed a choice. ACT's new score-consistency instruction removed the observed high-score/negative-verdict mismatch in dev, but prose still needs review.
+
+The original ACT holdout invented lip biting and gave a 79-point startled pose a
+calm verdict. Its prompt now asks for unambiguous visible observations and permits
+humor from successful acting, rather than requiring every joke to find a mismatch.
+These findings are not erased by structural test success.
+
+Latest completed structural validation: six suites, 138 tests passed; typecheck and
+`git diff --check` passed. Later prompt/schema experiments require a final rerun.
+No commit, push, deployment or production room calls were made.
+
+## Further diagnostic results
+
+- `1789218191666`: restoring text feedback-last corrected the tested A/B prose,
+  but an 81-point argument still received a negative winter verdict. Not accepted.
+- `1789218297681`: score-linked feedback description improved option consistency
+  in replay cases; text remained generic. ACT still described an open mouth as closed.
+- `1789218415193`: declarative voice reduced polite padding but remained analytical;
+  PIC incorrectly described a 26-degree office thermostat as Antarctic cold.
+- `1789218469618`: same request-contract hashes with Flash instead of Lite improved
+  grounding but not reliably humor. Four-call averages: Flash 2.109 s, Lite 1.597 s;
+  small sample, not a production estimate. No model migration.
+- `1789218524548`: runner-only Lite `thinkingLevel: low`, two BAL calls. Accurate
+  but ordinary analytical prose, not evidence for changing production thinking settings.
+- `1789218448010`: ACT safety/observation-first schema, two topics twice. Calm topic
+  still invented closed/bitten lips, while surprise topic mostly described visible cues
+  correctly. Two calm outputs also exceeded the requested single feedback sentence.
+  Observation-first is still an unaccepted local experiment, not a resolved visual bug.
+
+All sampled results, including failed jokes and incorrect evidence, are retained.
+Further work tests whether separating score computation from final spoken feedback
+helps; this is diagnostic only and would require an explicit cost/latency decision
+before adopting another provider call in production.
+
+## NAM tone freeze and fresh test
+
+[Dev](experiments/game-feedback-1789218758304.json) and
+[independently prepared fresh cases](experiments/game-feedback-1789218858514.json)
+each include two NAM rounds, four submitted names. Fresh cases were not used to
+write the current instruction. Strong names receive surname/name-grounded hyperbole:
+`한도초과` → `성을 붙인 순간 경제적 파탄이 통보됐다.` Plain names receive a
+deadpan conventional-name verdict, not participant ability/effort criticism.
+
+NAM is frozen as a usable candidate. Both fresh plain-name responses use the
+attendance-list motif, so variety is not perfect. There is no exact tone-example
+copy, and the baseline generic grading-report language is absent. This is not a
+claim that every generated line is equally funny. Do not tune the shared voice or
+field description further without explicitly reopening NAM.
+
+NAM freeze components (SHA-256, exact declaration/template text):
+
+- `TEXT_VERDICT_VOICE`: `7b5e1ebf963e3e9f9bcd2e94eed8629e8dac84ec1bf1ebc5f98b9e6815305df3`
+- `TEXT_VERDICT_FIELD_DESCRIPTION`: `2b36c5725e8ece04e34c92498cbe8a425364971b8b1e7922d1756a479bd18ad7`
+- NAM inline template, from `?` before its template literal through the closing backtick: `ab8e405b9fb7fa2834d21e704ed3f0cbff539fb277a3ead13f5fb94fe8d33e48`
+
+The declaration hashes exclude the separating blank line. Exact experimental request
+contracts are also available per call in the newer reports, including provider schema.
+
+Fresh PIC/BAL are **not** accepted: PIC changes budget metaphor to actual body
+weight, while BAL mishandles the dishwashing/laundry contradiction and still
+frequently returns essay-style comments. Their fresh cases are now seen replay data.
+
+The feedback-only second-call experiment
+[report](experiments/feedback-only-1789218653998.json) yielded no material tone gain
+for its additional 1.20–1.42 s in two cases. No two-stage production path is adopted.
+The first 3.8 diagnostic (`1789219010506`) returned HTTP 400 for every request;
+a separate single minimal diagnostic identified unsupported MINIMAL thinking.
+This is a configuration rejection, not a comparison of model quality.
+
+The corrected runner-only 3.8 `low` diagnostic (`1789219197908`) yielded one successful
+BAL response and three HTTP 503s. The successful dishwashing contradiction was clearer
+(`옷을 빨고 싶다면서 설거지 버튼을 눌렀다.`), but other prose remained analytical.
+There is no PIC comparison and no evidence supporting production migration. The
+runner now stops on any 4xx to avoid repeating an invalid configuration. Production
+model, thinking level, request count and deployment remain unchanged.
+
+Current handoff: three tone directions frozen (NAM/COOK/OBJ), three unresolved
+(PIC/BAL/ACT). The all-six goal is **not complete**. Do not deploy the local experimental
+ACT schema or claim its visual-grounding issue fixed based on structural tests.
+
+## Continuation: reading before the verdict
+
+PIC/BAL now request an internal `meaning` field before criteria and feedback, to
+anchor the title's literal referent or the selected-option/argument relationship.
+NAM's prompt/schema and frozen shared voice are unchanged. The first experiment
+(`1789219454377`) failed all four strict parsers because that extra field was not
+handled; this is an implementation failure, not a model-quality result.
+
+`withoutMeaning` now validates a present field (nonempty string, at most 160 UTF-16
+units, no controls), discards only that field, and then runs the unchanged strict
+result parser. Older responses may omit this provider-only aid. No meaning is
+returned to the game, persisted as feedback, or shown in the UI. Unknown extra
+fields still fail; NAM still rejects meaning.
+
+[Corrected replay](experiments/game-feedback-1789219553247.json): 4/4 successful
+PIC/BAL calls. The dishwashing contradiction is now direct, and PIC no longer
+asserts that the rabbit's body weight rose. Some prose remains indirect: the cat
+health argument becomes an appointment-service metaphor, so this is not yet a
+full tone/semantic pass. No extra provider request was added.
+
+[12-player capacity check](experiments/game-feedback-1789219757367.json): all
+48 participant results returned in four calls. No truncation, missing ID or leaked
+meaning. PIC took 3.64/3.68 s; BAL 3.76/3.79 s, with each BAL starting its existing
+3.5-second hedge (six HTTP total). These repeated-input fixtures test capacity,
+not diverse humor or a statistically established latency regression.
+
+New meaning-field tests passed together with the adapter/naming suites (86 tests),
+covering discard, malformed fields, unknown extras, legacy responses and NAM isolation.
+Typecheck and whitespace checks passed.
+
+## Continuation: ACT perception diagnosis
+
+- [Topic-free observation](experiments/act-observation-only-1789219432456.json):
+  one request, 2.25 s, correctly described the startled fixture's open mouth. This
+  supports topic-conditioned observation error but is not proof of universal accuracy.
+- [Observation-only second-stage judging](experiments/act-observation-judge-1789219688301.json):
+  two successful calls, about 1.79 s each in addition to the earlier perception call.
+  Mouth descriptions stayed correct, but one verdict invented a later calming-down
+  event. No two-stage production architecture is accepted or implemented.
+- [Single-call Flash comparison](experiments/game-feedback-1789219804383.json):
+  four successful calls, mean 2.61 s. No closed/bitten-mouth assertion on the open-mouth
+  fixture, and more lively feedback. However, `증명사진용 평온함` violates the existing
+  no-capture-medium comparison rule. Promising comparator, not a complete acceptance.
+
+The user has been asked asynchronously about the additional-delay tradeoff of
+perception/judgment separation. No choice or production model migration is assumed.
+
+## Latest review: reopen accepted prose where the user's tone calls for it
+
+The user explicitly requested another review of previously fixed games for grounded,
+absurd deadpan verdicts. NAM's stronger examples remain useful; ordinary-name persona
+inventions are a known weakness, not a newly accepted behavior. OBJ stays frozen for
+factual condition checking, not because its prose is consistently funny.
+
+COOK is **reopened**, not silently re-frozen at a new hash. Its historical hash above
+is retained as evidence; the active guard now covers five NAM/OBJ fragments. Existing
+COOK samples about wavelengths and pressure mechanisms were fake-science explanations,
+not the requested plainspoken verdict. The new candidate asks for an everyday food
+fact turned into the assigned absurd judgment. Forced verdicts, forbidden ingredients,
+suffixes, safety and scoring are unchanged. Live candidate evidence follows separately.
+
+ACT-only low thinking is now a local experiment; OBJ remains minimal. One- and
+12-photo capacity probes (`1789220884541`, `1789220909724`) parsed all results but do
+not establish tone acceptance. The latest verdict-only rewrite
+(`1789221082904`) still falsely described a closed mouth and invented alternating
+looks at a watch and meeting place. It is **not accepted**. No two-stage call or
+server-side content censorship was added. Observation/verdict punctuation separation
+is formatting-only and now has four regression cases.
+
+PIC's dedicated-voice trial (`1789220535626`) was rejected and reverted after an
+unsupported plagiarism jab and reversed payment relation. The shared NAM voice stays
+intact. BAL's dedicated verdict voice is still diagnostic: dev replay
+(`1789220544997`) and seen fresh replay (`1789220906942`) preserve contradictions
+better but retain analytical prose. Higher temperature (`1789220311076`) did not
+resolve tone and was not adopted. No game is accepted from these reports.
+
+The six targeted suites passed 146 tests after the punctuation change. Freeze guard,
+typecheck and whitespace checks passed. COOK's subsequent prompt-only candidate is
+under live evaluation; no commit, push or deployment has been performed.
+
+COOK candidate [first replay](experiments/game-feedback-1789221482509.json): two
+successful calls, six correct assigned verdicts, 1.40/1.42 seconds. Tone is **not yet
+accepted**: the rice FAIL still invented sparks from excess carbohydrates, and the
+stew FAIL fell back to a generic threatened-owner metaphor. These are evidence that
+the wording change alone is insufficient, not successful deadpan examples. The
+request-contract test now checks the new everyday-fact direction instead of the
+removed instruction welcoming scientific terminology.
+
+## Continuation: remove competing explanation requirements
+
+The previous turn made concrete progress (reopened COOK with user authority, added
+punctuation regressions and captured live evidence), rather than a status-only wait.
+
+COOK no longer requires an invented physical cooking mechanism in every reason.
+Its candidate uses a true everyday ingredient property and an absurd judgment of
+that property. [Dev replay](experiments/game-feedback-1789221644918.json) returned
+all six assigned verdicts, without fake science, but fell back to dish identity and
+tension abstractions. Two unrelated tone examples were then added;
+[holdout replay](experiments/game-feedback-1789221756010.json) still gave only mild
+food-description humor. It remains reopened, not accepted.
+
+BAL removes competing rubric-explanation wording from the feedback description and
+uses a direct conversational verdict. [Seen fresh replay](experiments/game-feedback-1789221630091.json)
+improved selected-option contradictions (e.g. wanting laundry while picking dishes)
+but some lines are still generic advice. [Holdout](experiments/game-feedback-1789221715040.json)
+falsely attacked the correct 30-minute-per-leg / one-hour-round-trip saving. Removing
+the arithmetic reminder during consolidation was a regression; a stronger reminder
+and a request-contract test were restored. [Replay](experiments/game-feedback-1789221795920.json)
+still makes the same arithmetic error. This is not repaired merely because the
+reminder exists. A runner-only low-thinking comparison is the next diagnostic.
+
+ACT [Flash comparison](experiments/game-feedback-1789221652820.json) returned four
+grounded judgments in two calls at 3.78/4.40 seconds on the reused synthetic subjects.
+This is more promising than the Lite mouth-error sample, but is neither diverse
+photo coverage nor a production model change. Default model remains unchanged.
+
+The NAM/OBJ freeze guard, typecheck and whitespace checks passed. Six targeted suites
+passed 146 tests before the final restored BAL arithmetic reminder, with another
+run underway. No commit, push or deployment. All-six completion remains unproven.
+
+## User-directed stopping checkpoint
+
+The final six-suite run passed all 146 tests, including the restored BAL arithmetic
+reminder contract; freeze guard, typecheck and whitespace checks passed. These prove
+structural regressions, not universal model judgment quality. Current adapter SHA-256:
+`ec5ecb68b614de65fb36c5826eea3b897787023f576e5d6c6e22d14f6304c30d`.
+
+The pending runner-only [BAL low comparison](experiments/game-feedback-1789221847574.json)
+did not fix arithmetic and is not adopted. The already-running
+[Flash comparison](experiments/game-feedback-1789221885752.json) finished four calls:
+better arithmetic on this sample, still variable wit. Neither runner override changes
+the production model. No further calls were started after the user's stopping request.
+An unfinished additional-fixture task was interrupted before any fixture edit.
+
+All six games are held at this local checkpoint as an approximate tone candidate,
+not re-labelled as passing the earlier exhaustive evidence gate. NAM/OBJ exact-fragment
+guards remain active; other games are recorded at the whole-adapter checkpoint above.
+Known rough edges are explicitly retained rather than hidden with canned replacements.
+No commit, push or deployment was requested or performed in this tuning phase.

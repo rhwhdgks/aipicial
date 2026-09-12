@@ -1,0 +1,411 @@
+{
+  "baselineCommit": "7d7cf78a77051f02f939c77dc125b68f84c71d93",
+  "sourceSha256": {
+    "baseline": "967f6f075b1e726e00c8a0f34762e32e83302d8e1a193eaa4b72bf930283985c",
+    "candidate": "54eb8425dfe3ccd25bc6469c976416b89a6d0c68578f3e54915f0aef779e20d2"
+  },
+  "startedAt": "2026-09-12T11:35:48.106Z",
+  "model": "gemini-3.5-flash-lite",
+  "plan": [
+    {
+      "game": "NAM",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 마. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "마감임박"
+          },
+          {
+            "participantId": "p2",
+            "answer": "마민수"
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "game": "NAM",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 마. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "마감임박"
+          },
+          {
+            "participantId": "p2",
+            "answer": "마민수"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "game": "BAL",
+      "fn": "judgeBalanceWithGemini",
+      "input": {
+        "optionA": "평생 여름만 살기",
+        "optionB": "평생 겨울만 살기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "추우면 옷을 더 입지만 더우면 벗는 데 한계가 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "그냥 여름이 좋다."
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "game": "BAL",
+      "fn": "judgeBalanceWithGemini",
+      "input": {
+        "optionA": "평생 여름만 살기",
+        "optionB": "평생 겨울만 살기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "추우면 옷을 더 입지만 더우면 벗는 데 한계가 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "그냥 여름이 좋다."
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "game": "COOK",
+      "fn": "judgeCookWithGemini",
+      "input": {
+        "foodName": "김치찌개",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "두부",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "초콜릿",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "game": "COOK",
+      "fn": "judgeCookWithGemini",
+      "input": {
+        "foodName": "김치찌개",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "두부",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "초콜릿",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          }
+        ]
+      },
+      "profile": "baseline"
+    }
+  ],
+  "calls": [
+    {
+      "game": "NAM",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T11:35:48.107Z",
+      "http": [
+        {
+          "status": 200
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "성씨와 결합해 직장인의 긴박한 상황을 절묘하게 표현했습니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 10,
+          "wit": 10,
+          "surpriseFit": 5,
+          "concise": 3,
+          "feedback": "너무 평범해서 부수적인 재미나 언어유희가 부족합니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1239
+    },
+    {
+      "game": "NAM",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T11:36:03.108Z",
+      "http": [
+        {
+          "status": 200
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "마감임박은 직장인의 공감을 완벽히 저격한 압권의 유머네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 10,
+          "wit": 5,
+          "surpriseFit": 5,
+          "concise": 4,
+          "feedback": "마민수는 너무 평범해서 웃음 포인트를 찾기 어렵네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1196
+    },
+    {
+      "game": "PIC",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T11:36:18.108Z",
+      "http": [
+        {
+          "status": 200
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "남극 환경을 직장인 에어컨 갈등으로 엮어 재치 있어요!"
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 0,
+          "wit": 2,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "그림을 너무 정직하게 묘사해서 웃음 포인트가 아쉽네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1222
+    },
+    {
+      "game": "PIC",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T11:36:33.108Z",
+      "http": [
+        {
+          "status": 200
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "남극의 펭귄들이 회의실에서 에어컨 온도 걱정을 한다는 설정이 참 기발하고 웃음을 자아내네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 2,
+          "surpriseFit": 20,
+          "concise": 5,
+          "feedback": "그림의 상황을 너무 정직하게 그대로 설명해서 엉뚱한 재미를 느끼기엔 조금 아쉬워요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1401
+    },
+    {
+      "game": "BAL",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T11:36:48.108Z",
+      "http": [
+        {
+          "status": 200
+        }
+      ],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 32,
+            "hardToRebut": 22,
+            "novelAngle": 10,
+            "concisePoint": 9,
+            "feedback": "의복 조절의 한계라는 구체적이고 현실적인 인과관계를 들어 선택지의 단점을 효과적으로 방어했다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 5,
+            "hardToRebut": 2,
+            "novelAngle": 0,
+            "concisePoint": 3,
+            "feedback": "선호만을 단순 서술하였을 뿐 선택지를 뒷받침할 객관적인 근거가 결여되어 있다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1517
+    },
+    {
+      "game": "BAL",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T11:37:03.109Z",
+      "http": [
+        {
+          "status": 200
+        }
+      ],
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 32,
+            "hardToRebut": 22,
+            "novelAngle": 12,
+            "concisePoint": 9,
+            "feedback": "의복 조절의 한계를 지적한 트레이드오프 분석이 명확하다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 10,
+            "hardToRebut": 5,
+            "novelAngle": 2,
+            "concisePoint": 6,
+            "feedback": "단순한 선호 표명에 그쳐 설득력 있는 근거가 없다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1521
+    },
+    {
+      "game": "COOK",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T11:37:18.109Z",
+      "http": [
+        {
+          "status": 200
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "국물의 매운 염분을 부드러운 단백질이 포근하게 감싸주어 조화로운 식감을 완성하므로 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "카카오의 유지방이 끓는 국물 위로 떠올라 붉은 고추기름의 대류 현상을 교란하므로 탈락이에요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1836
+    },
+    {
+      "game": "COOK",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T11:37:33.109Z",
+      "http": [
+        {
+          "status": 200
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "두부가 국물의 매운맛을 부드럽게 감싸며 끓여질 때 고소한 수분을 내뿜어 환상적인 조화를 이루므로 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "초콜릿이 끓는 국물 속에서 녹아내리며 카카오의 유지방이 김치의 유산균과 충돌해 국기를 흔드는 맛을 내므로 탈락이에요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1317
+    }
+  ],
+  "maxLogicalCalls": 8,
+  "maxHttpCalls": 16,
+  "intervalMs": 15000,
+  "limitation": "One paired call per game, two synthetic answers each. Provider-only latency, no production rooms, no independent quality or speed estimate.",
+  "httpCalls": 8,
+  "finishedAt": "2026-09-12T11:37:34.426Z"
+}

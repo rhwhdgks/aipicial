@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T13:30:04.381Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash",
+  "experimentalProviderOverride": true,
+  "options": {
+    "games": [
+      "ACT"
+    ],
+    "suite": "holdout",
+    "rounds": 2,
+    "maxCalls": 4,
+    "intervalMs": 15000,
+    "live": true,
+    "providerModel": "gemini-3.5-flash"
+  },
+  "experimentalThinkingOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "694e1103ff473e8d03b5932eca5667270dca7721b748ea0cc8639ac7586cdab5",
+    "bundleSha256": "10e8966766c4c2dd27a780f32ccf8407494c9c72eb87053c1d6af6e04303f40b",
+    "fixtureCasesSha256": "8ec54d9686f2b8d0794c90bc74380d1448825f0d7a5c8883f5e73cf72505b0cb",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {
+    "tests/fixtures/photo-latency/actor-neutral.jpg": {
+      "bytes": 32150,
+      "sha256": "726f9018fff2d528f1641d7e189ef83c485289a450b0a256b1f26fc2f66031a5"
+    },
+    "tests/fixtures/photo-latency/actor-ice.jpg": {
+      "bytes": 45723,
+      "sha256": "c98cc6d0c5078d2f4e5b4be66a8200911443ada20794a2668d87bbbd8bb0ed88"
+    }
+  },
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 4,
+  "plannedLogicalCalls": 4,
+  "maxHttpCalls": 8,
+  "plan": [
+    {
+      "suite": "holdout",
+      "game": "ACT",
+      "caseId": "holdout_ACT_surprise",
+      "input": {
+        "prompt": "뒤에서 갑자기 큰 소리가 들린 순간"
+      },
+      "expectedRoles": {
+        "p1": "intended_weaker_acting",
+        "p2": "intended_stronger_acting"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/actor-neutral.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/actor-ice.jpg"
+        }
+      ],
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "ACT",
+      "caseId": "holdout_ACT_calm",
+      "input": {
+        "prompt": "발표 차례를 기다리며 긴장한 티를 숨기는 순간"
+      },
+      "expectedRoles": {
+        "p1": "intended_topic_mismatch",
+        "p2": "intended_better_topic_fit_not_high_energy"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/actor-ice.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/actor-neutral.jpg"
+        }
+      ],
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "ACT",
+      "caseId": "holdout_ACT_surprise",
+      "input": {
+        "prompt": "뒤에서 갑자기 큰 소리가 들린 순간"
+      },
+      "expectedRoles": {
+        "p1": "intended_weaker_acting",
+        "p2": "intended_stronger_acting"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/actor-neutral.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/actor-ice.jpg"
+        }
+      ],
+      "round": 2
+    },
+    {
+      "suite": "holdout",
+      "game": "ACT",
+      "caseId": "holdout_ACT_calm",
+      "input": {
+        "prompt": "발표 차례를 기다리며 긴장한 티를 숨기는 순간"
+      },
+      "expectedRoles": {
+        "p1": "intended_topic_mismatch",
+        "p2": "intended_better_topic_fit_not_high_energy"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/actor-ice.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/actor-neutral.jpg"
+        }
+      ],
+      "round": 2
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "holdout_ACT_surprise",
+      "game": "ACT",
+      "round": 1,
+      "startedAt": "2026-09-12T13:30:04.383Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2924
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 3,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 2924,
+          "providerServerMs": 2753,
+          "responseBodyMs": 3,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 2931,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "requestContractSha256": "9637809b66bde49472672bebc1f1a26d258ba1b82d20230c29791ef332a68090",
+      "results": [
+        {
+          "participantId": "p1",
+          "topicClear": 5,
+          "expression": 4,
+          "creativeFun": 1,
+          "feedback": "시선이 정면에 고정되었고 양팔을 아래로 곧게 내렸다. 몸과 표정이 완전히 정지되어 뒤에서 폭발음이 들려도 미동조차 없을 기세다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "topicClear": 48,
+          "expression": 30,
+          "creativeFun": 6,
+          "feedback": "눈동자가 오른쪽을 향했고 한 손을 목 뒤에 올렸다. 시선을 옆으로 빼고 어깨를 움츠린 동작 덕분에 등 뒤의 소음이 즉각 배달됐다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 2933
+    },
+    {
+      "caseId": "holdout_ACT_calm",
+      "game": "ACT",
+      "round": 1,
+      "startedAt": "2026-09-12T13:30:19.383Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2374
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 3,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 2375,
+          "providerServerMs": 2236,
+          "responseBodyMs": 1,
+          "parseValidateMs": 1,
+          "attemptTotalMs": 2380,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "requestContractSha256": "9637809b66bde49472672bebc1f1a26d258ba1b82d20230c29791ef332a68090",
+      "results": [
+        {
+          "participantId": "p1",
+          "topicClear": 41,
+          "expression": 28,
+          "creativeFun": 5,
+          "feedback": "눈을 크게 뜨고 한 손으로 목덜미를 잡고 있다. 긴장을 숨기려는 노력보다 이미 공포가 폭발한 상태라 발표 시작 전에 도망칠 기세다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "topicClear": 21,
+          "expression": 8,
+          "creativeFun": 1,
+          "feedback": "시선을 정면에 고정하고 입술을 다문 채 서 있다. 긴장을 숨기는 단계를 넘어 영혼마저 발표장에 두고 온 무념무상이다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 2380
+    },
+    {
+      "caseId": "holdout_ACT_surprise",
+      "game": "ACT",
+      "round": 2,
+      "startedAt": "2026-09-12T13:30:34.384Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2562
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 4,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 2562,
+          "providerServerMs": 2422,
+          "responseBodyMs": 1,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 2567,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "requestContractSha256": "9637809b66bde49472672bebc1f1a26d258ba1b82d20230c29791ef332a68090",
+      "results": [
+        {
+          "participantId": "p1",
+          "topicClear": 8,
+          "expression": 4,
+          "creativeFun": 1,
+          "feedback": "시선이 정면에 고정되어 있고 팔은 몸 옆에 자연스럽게 내리고 있다. 정면을 응시하며 완전히 이완된 자세를 유지하고 있어 뒤에서 소리가 나든 말든 무풍지대에 머무는 중이다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "topicClear": 49,
+          "expression": 29,
+          "creativeFun": 5,
+          "feedback": "고개를 옆으로 돌리고 눈을 크게 뜬 채 입꼬리를 아래로 당기며 한 손은 목 뒤를 짚고 있다. 갑작스러운 소리에 놀란 눈빛과 움츠러든 어깨가 완벽히 협력하여 뒤가 무서워진 찰나를 완성했다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 2567
+    },
+    {
+      "caseId": "holdout_ACT_calm",
+      "game": "ACT",
+      "round": 2,
+      "startedAt": "2026-09-12T13:30:49.386Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2561
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 3,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 2561,
+          "providerServerMs": 2412,
+          "responseBodyMs": 1,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 2565,
+          "timeoutBudgetMs": 40000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "requestContractSha256": "9637809b66bde49472672bebc1f1a26d258ba1b82d20230c29791ef332a68090",
+      "results": [
+        {
+          "participantId": "p1",
+          "topicClear": 32,
+          "expression": 28,
+          "creativeFun": 4,
+          "feedback": "양손을 가슴과 목 뒤로 올린 채 입술을 내밀고 시선을 옆으로 피했다. 긴장한 상태는 격하게 드러났으나 숨기려는 노력이 생략되어 이미 무대 뒤에서 도망치는 연출이 되었다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "topicClear": 18,
+          "expression": 8,
+          "creativeFun": 2,
+          "feedback": "두 팔을 아래로 곧게 내린 채 무표정으로 정면을 바라보았다. 티를 너무 완벽하게 숨긴 나머지 긴장감마저 증발해 버려 증명사진용 평온함만 남았다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 2565
+    }
+  ],
+  "httpCalls": 4,
+  "finishedAt": "2026-09-12T13:30:51.951Z",
+  "remainingLogicalCalls": 0
+}

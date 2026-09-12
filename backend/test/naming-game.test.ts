@@ -299,13 +299,49 @@ describe("absurd naming contest", () => {
       });
       expect(sent.systemInstruction.parts[0].text).toContain("absurd naming contest");
       expect(sent.systemInstruction.parts[0].text).toContain(gameId === "PIC" ? "visual clue" : "surname-plus-name");
+      expect(sent.systemInstruction.parts[0].text).toContain("aiming for at most 60 characters including spaces");
+      expect(sent.systemInstruction.parts[0].text).toContain("This is a prose target only");
+      const instruction = sent.systemInstruction.parts[0].text as string;
+      expect(instruction.match(/채점은 이미 끝났다/gu)).toHaveLength(1);
+      expect(instruction).toContain("반박하기 힘든 마지막 한마디만 남긴다");
+      expect(instruction).toContain("없는 사실이나 결점을 만들지 않는다");
+      expect(instruction).toContain("농담의 뒷이야기를 이어 쓰지 않는다");
+      expect(instruction).toContain("잘한 답은 인정하고");
+      expect(instruction).toContain("겨냥하는 것은 참가자가 아니라 제출물이다");
+      expect(instruction).toContain("짧고 태연한 단정형 한국어");
+      expect(instruction).toMatch(/never change criterion scores, (?:surname rules|visual grounding) or safety handling/u);
+      if (gameId === "NAM") {
+        expect(instruction).toContain("성까지 읽었을 때 생기는 말맛·뜻·엉뚱함");
+        expect(instruction).toContain("없는 인물의 사연을 만들지 않는다");
+      }
+      expect(sent.systemInstruction.parts[0].text).toMatch(/exactly one (?:playful )?Korean feedback sentence/u);
+      expect(instruction).not.toContain("short playful remark into that same sentence");
+      expect(instruction).not.toContain("제목을 기다렸는데 사물 인식 결과가 왔네요");
+      expect(sent.generationConfig.responseJsonSchema.properties.scores.items.properties).toMatchObject({
+        goalFlip: { minimum: 0, maximum: 40 }, wit: { minimum: 0, maximum: 35 },
+        surpriseFit: { minimum: 0, maximum: 20 }, concise: { minimum: 0, maximum: 5 },
+        feedback: { type: "string" },
+      });
+      expect(sent.generationConfig.responseJsonSchema.properties.scores.items.properties.feedback.maxLength).toBeUndefined();
+      const scoreProperties = sent.generationConfig.responseJsonSchema.properties.scores.items.properties;
+      expect(Object.keys(scoreProperties)).toEqual([
+        "participantId", ...(gameId === "PIC" ? ["meaning"] : []), "goalFlip", "wit", "surpriseFit", "concise", "feedback",
+      ]);
+      expect(scoreProperties.feedback.description).toContain("예능 심판이 내리는 마지막 한 방");
+      expect(scoreProperties.feedback.description).toContain("바로 앞에서 매긴 점수의 핵심 이유");
+      expect(scoreProperties.feedback.description).toContain("고득점이면 먹힌 부분에 태연하게 항복하고, 저득점이면 실제 허점을 찌른다");
+      expect(scoreProperties.feedback.description).toContain("높은 점수를 주고 딴지를 걸거나 낮은 점수를 주고 칭찬하지 않는다");
       if (gameId === "PIC") {
+        expect(instruction).toContain("그림의 실제 단서와 제목이 만나는 지점");
+        expect(instruction).toContain("그림 밖의 사실을 만들지 않는다");
+        expect(instruction).toContain("다른 제출물의 농담을 빌려오지 않는다");
         expect(sent.contents[0].parts[0].text).toContain("펭귄 세 마리");
         const rubric = sent.systemInstruction.parts[0].text;
         expect(rubric).toContain("same 100-point rubric");
         expect(rubric).toContain("Equally strong or equivalent jokes may tie");
         expect(rubric).toContain("random unrelated nonsense");
-        expect(rubric).toContain("one brief, playful Korean feedback sentence");
+        expect(rubric).toContain("제출 내용의 구체적인 말을 잡아");
+        expect(rubric).not.toContain("The sample demonstrates voice only");
         expect(rubric).toContain("The server, not you, calculates totals, ties, ranks, and stars");
         expect(sent.generationConfig.responseJsonSchema.properties.scores.items.properties).toMatchObject({
           goalFlip: { minimum: 0, maximum: 40 }, wit: { minimum: 0, maximum: 35 },

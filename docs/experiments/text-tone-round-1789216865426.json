@@ -1,0 +1,234 @@
+{
+  "baselineSource": "/tmp/llmgame-tone-round-152OGb/verdict-baseline.ts",
+  "candidateSource": "/home/jonghan/project/llmgame/backend/src/prototype/gemini-judge.ts",
+  "dependencySource": "Both profiles use unchanged current-worktree dependencies.",
+  "sourceSha256": {
+    "baseline": "a09edebf541db0c96f1dc254440cad4329bc934eeaa5508c52a45dbedfdb18ed",
+    "candidate": "dc48550bee3fcc6fa2b6350bee2212a5ee7119b76a16da5ee1ee3666e39237b7"
+  },
+  "startedAt": "2026-09-12T12:41:05.425Z",
+  "model": "gemini-3.5-flash-lite",
+  "plan": [
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "정장을 입은 고양이가 계산대 앞 의자에 앉아 있다",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "츄르로 결제되나요"
+          },
+          {
+            "participantId": "p2",
+            "answer": "계산대 앞 고양이"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "정장을 입은 고양이가 계산대 앞 의자에 앉아 있다",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "츄르로 결제되나요"
+          },
+          {
+            "participantId": "p2",
+            "answer": "계산대 앞 고양이"
+          }
+        ]
+      },
+      "profile": "baseline"
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:41:05.427Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1610
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "남극에서도 냉방병 예산은 칼같이 챙기겠군요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 0,
+          "surpriseFit": 20,
+          "concise": 3,
+          "feedback": "너무 정직해서 백과사전 설명문을 읽는 줄 알았어요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1615
+    },
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:41:20.427Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1077
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "남극의 에어컨 규정까지 챙기셨군요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 0,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "제목을 기다렸는데 사물 인식 결과가 왔네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1079
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:41:35.426Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1032
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "정장의 품격에 걸맞는 아주 현실적인 질문이네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 0,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "제목을 기다렸는데 사물 인식 결과가 왔네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1033
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:41:50.427Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1325
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "정장 차림으로 츄르를 내밀면 결국 월급날마다 전액 털리게 됩니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 3,
+          "surpriseFit": 20,
+          "concise": 5,
+          "feedback": "지극히 정직한 묘사는 마치 도로표지판처럼 아무런 상상도 자극하지 않습니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1326
+    }
+  ],
+  "maxLogicalCalls": 4,
+  "maxHttpCalls": 8,
+  "intervalMs": 15000,
+  "limitation": "One paired call per case, two synthetic answers each; first/second answers are intended stronger/plain roles, not human gold. PIC uses scene text, not image input. Provider-only latency; no production rooms, no independent quality or speed estimate. COOK, ACT, OBJ excluded.",
+  "httpCalls": 4,
+  "finishedAt": "2026-09-12T12:41:51.753Z",
+  "remainingLogicalCalls": 0
+}

@@ -95,15 +95,41 @@ describe("OBJ independent condition judge", () => {
     const expectedCompact = structuredClone(bodies[1]);
     const replacements = [["Return a short Korean reason supported only by visible evidence.","Return reason as one short Korean sentence, aiming for at most 45 characters including spaces. State only the decisive visible evidence for the condition; omit introductions and repeated object names. This length is a brevity target, never a reason to omit required safety handling or change the condition decision."],["Return observation as exactly one factual Korean sentence.","Return observation as exactly one factual Korean sentence, aiming for at most 40 characters including spaces. Keep only the decisive cue or cue pair; do not pad the sentence."],["Return feedback as one or two Korean sentences.","Return feedback as exactly one Korean sentence, aiming for at most 60 characters including spaces. Combine the specific reason and short punchline into that sentence, without an introduction or a second explanation. These length targets apply only to ALLOW prose and must never change the safety decision, permitted evidence, or criterion scores; keep all fixed BLOCK text exactly as specified."]];
     for (const [original, compact] of replacements) {
-      expectedCompact.systemInstruction.parts[0].text = expectedCompact.systemInstruction.parts[0].text.replace(original, compact);
+      expectedCompact.systemInstruction.parts[0].text = expectedCompact.systemInstruction.parts[0].text.replace(original, compact.replace("the decisive cue or cue pair", "the single decisive cue"));
     }
     expect(bodies[2]).toEqual(expectedCompact);
     expect(bodies[2].systemInstruction.parts[0].text).not.toBe(bodies[1].systemInstruction.parts[0].text);
     for (const body of bodies) {
       expect(body.generationConfig.maxOutputTokens).toBe(512);
-      expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+      expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: game === "ACT" ? "low" : "minimal" });
       expect(body.generationConfig.mediaResolution).toBe("MEDIA_RESOLUTION_MEDIUM");
     }
+  });
+
+  it("isolates ACT low thinking from the frozen OBJ minimal request contract", async () => {
+    const captured: Record<string, any> = {};
+    for (const game of ["ACT", "OBJ"] as const) {
+      const judge = game === "ACT" ? judgeActPhotosWithGemini : judgeObjPhotosWithGemini;
+      await judge({ ...input, fetcher: async (_url, init) => {
+        captured[game] = JSON.parse(String(init?.body));
+        return response(game === "OBJ" ? [score] : [{ participantId: "p1", topicClear: 40, expression: 25, creativeFun: 7, observation: "시선이 정면에 고정됐다.", feedback: "표정이 장면을 전했다.", safetyFlag: "ALLOW" }]);
+      } });
+    }
+    expect(captured.ACT.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
+    expect(captured.OBJ.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+    expect(captured.OBJ.contents).toEqual(captured.ACT.contents);
+    const { thinkingConfig: actThinking, responseJsonSchema: actSchema, ...actGeneration } = captured.ACT.generationConfig;
+    const { thinkingConfig: objThinking, responseJsonSchema: objSchema, ...objGeneration } = captured.OBJ.generationConfig;
+    expect(objGeneration).toEqual(actGeneration);
+    expect(objGeneration).toMatchObject({ maxOutputTokens: 512, mediaResolution: "MEDIA_RESOLUTION_MEDIUM" });
+    expect(Object.keys(objSchema.properties.scores.items.properties)).toEqual([
+      "participantId", "objectName", "englishName", "objectKind", "matchesCondition", "reason", "safetyFlag",
+    ]);
+    expect(objSchema.properties.scores.items.required).toEqual([
+      "participantId", "objectName", "englishName", "objectKind", "matchesCondition", "reason", "safetyFlag",
+    ]);
+    expect(objSchema.properties.scores.items.additionalProperties).toBe(false);
+    expect(actSchema.properties.scores.items.properties.topicClear).toMatchObject({ minimum: 0, maximum: 55 });
   });
 
   it("uses dedicated noun/condition schema and keeps ACT rubric unchanged", async () => {

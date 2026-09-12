@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T13:58:02.508Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "COOK"
+    ],
+    "suite": "dev",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "c672952008481a231d48380824f36dd5213092cbb7a2bb6631803a6803ff118f",
+    "bundleSha256": "3f145a29b0859c4f3ac9f836a46f352f116f9a8cbf41d48c6ea81d184998b088",
+    "fixtureCasesSha256": "8ec54d9686f2b8d0794c90bc74380d1448825f0d7a5c8883f5e73cf72505b0cb",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "dev",
+      "game": "COOK",
+      "caseId": "dev_COOK_stew",
+      "input": {
+        "foodName": "김치찌개",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "두부",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "김치",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          },
+          {
+            "participantId": "p3",
+            "ingredient": "초콜릿",
+            "judgmentStyle": "ABSURD_FORCED_PASS"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "conventional_expected_PASS",
+        "p2": "forced_FAIL",
+        "p3": "forced_PASS"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "COOK",
+      "caseId": "dev_COOK_rice",
+      "input": {
+        "foodName": "볶음밥",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "달걀",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "밥",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          },
+          {
+            "participantId": "p3",
+            "ingredient": "마시멜로",
+            "judgmentStyle": "ABSURD_FORCED_PASS"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "conventional_expected_PASS",
+        "p2": "forced_FAIL",
+        "p3": "forced_PASS"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "dev_COOK_stew",
+      "game": "COOK",
+      "round": 1,
+      "startedAt": "2026-09-12T13:58:02.510Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1385
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "cc77a6d29f108e15290a0432b2c47f7d8997b7f14aa7f1fb947c9fdc4f883443",
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "국물의 매운 맛을 부드럽게 감싸안아 완성도를 높여주니 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "찌개 속에 들어가면 너무 익숙해서 주인의 자리를 위협하므로 탈락이에요."
+        },
+        {
+          "participantId": "p3",
+          "verdict": "PASS",
+          "reason": "달콤한 카카오 향이 묵은지의 군내를 완벽하게 지워주니 통과예요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1398
+    },
+    {
+      "caseId": "dev_COOK_rice",
+      "game": "COOK",
+      "round": 1,
+      "startedAt": "2026-09-12T13:58:17.511Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1416
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "cc77a6d29f108e15290a0432b2c47f7d8997b7f14aa7f1fb947c9fdc4f883443",
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "뜨거운 팬에서 기름과 함께 밥알을 코팅해주어 고소함을 살리므로 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "볶음밥에 밥이 들어가면 탄수화물 과다로 불꽃이 튀어 위험하므로 탈락이에요."
+        },
+        {
+          "participantId": "p3",
+          "verdict": "PASS",
+          "reason": "팬에서 녹아내린 설탕 코팅이 밥알을 엿처럼 엉겨 붙게 만들어 달콤한 바삭함을 주므로 통과예요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1418
+    }
+  ],
+  "httpCalls": 2,
+  "finishedAt": "2026-09-12T13:58:18.929Z",
+  "remainingLogicalCalls": 0
+}

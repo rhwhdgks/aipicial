@@ -1,0 +1,234 @@
+{
+  "baselineSource": "/tmp/llmgame-tone-round-152OGb/pic-escalation-baseline.ts",
+  "candidateSource": "/home/jonghan/project/llmgame/backend/src/prototype/gemini-judge.ts",
+  "dependencySource": "Both profiles use unchanged current-worktree dependencies.",
+  "sourceSha256": {
+    "baseline": "169cf94ab106d6a4ccd6098a79d4fa88f8878918a4c01893d2752cc14861822b",
+    "candidate": "a09edebf541db0c96f1dc254440cad4329bc934eeaa5508c52a45dbedfdb18ed"
+  },
+  "startedAt": "2026-09-12T12:26:44.659Z",
+  "model": "gemini-3.5-flash-lite",
+  "plan": [
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "profile": "baseline"
+    },
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "정장을 입은 고양이가 계산대 앞 의자에 앉아 있다",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "츄르로 결제되나요"
+          },
+          {
+            "participantId": "p2",
+            "answer": "계산대 앞 고양이"
+          }
+        ]
+      },
+      "profile": "candidate"
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "fn": "judgeSalWithGemini",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "정장을 입은 고양이가 계산대 앞 의자에 앉아 있다",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "츄르로 결제되나요"
+          },
+          {
+            "participantId": "p2",
+            "answer": "계산대 앞 고양이"
+          }
+        ]
+      },
+      "profile": "baseline"
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:26:44.661Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1209
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "남극에 있어도 규정 온도는 지켜야 하겠네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 2,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "회의실에 앉은 펭귄 모습을 그대로 적었군요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1213
+    },
+    {
+      "caseId": "PIC_old",
+      "game": "PIC",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:26:59.661Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1934
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 32,
+          "wit": 28,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "남극의 회의실에서도 규정 온도를 지켜야 하니 서류 대신 부채를 쥐여줘야겠군요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 2,
+          "surpriseFit": 20,
+          "concise": 5,
+          "feedback": "그림 속 대상을 그대로 설명해 사전을 읽는 듯한 건조함이 느껴집니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1937
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "profile": "candidate",
+      "startedAt": "2026-09-12T12:27:14.661Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1494
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 30,
+          "wit": 28,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "정장 차림으로 츄르를 내밀면 편의점 점장도 당황해서 외상으로 처리해 드릴 거예요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 0,
+          "surpriseFit": 15,
+          "concise": 2,
+          "feedback": "있는 그대로를 적어두니 증명사진을 찍으러 온 서류처럼 너무 정직해서 오히려 웃음기가 사라지네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1496
+    },
+    {
+      "caseId": "PIC_new",
+      "game": "PIC",
+      "profile": "baseline",
+      "startedAt": "2026-09-12T12:27:29.660Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1715
+        }
+      ],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "화폐 대신 간식으로 내밀기엔 고양이의 표정이 너무 진지하네요."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 5,
+          "surpriseFit": 20,
+          "concise": 5,
+          "feedback": "보이는 그대로 적어두어 유머러스한 반전은 느껴지지 않네요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1716
+    }
+  ],
+  "maxLogicalCalls": 4,
+  "maxHttpCalls": 8,
+  "intervalMs": 15000,
+  "limitation": "One paired call per case, two synthetic answers each; first/second answers are intended stronger/plain roles, not human gold. PIC uses scene text, not image input. Provider-only latency; no production rooms, no independent quality or speed estimate. COOK, ACT, OBJ excluded.",
+  "httpCalls": 4,
+  "finishedAt": "2026-09-12T12:27:31.377Z",
+  "remainingLogicalCalls": 0
+}

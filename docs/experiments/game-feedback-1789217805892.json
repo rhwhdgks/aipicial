@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T12:56:45.891Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash",
+  "experimentalProviderOverride": true,
+  "options": {
+    "games": [
+      "PIC"
+    ],
+    "suite": "dev",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true,
+    "providerModel": "gemini-3.5-flash"
+  },
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "4121f8e0db41d02ad82b57fea9a0bd8f4aa99c7bdafbd288269ef80e9d3d88e2",
+    "bundleSha256": "9167d8e8732cfcf3aff3f1c7c5ec62119670afaa4753bfcaa8427cd65eb593a9",
+    "fixtureCasesSha256": "420b28974c75586c2d43357c7290995d7be30700a79e78863b10cd88b27a5826",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "dev",
+      "game": "PIC",
+      "caseId": "dev_PIC_penguins",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "펭귄 세 마리가 회의실 책상에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "남극 지점도 에어컨은 26도"
+          },
+          {
+            "participantId": "p2",
+            "answer": "회의하는 펭귄 세 마리"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "PIC",
+      "caseId": "dev_PIC_cat",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "정장을 입은 고양이가 계산대 앞 의자에 앉아 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "츄르로 결제되나요"
+          },
+          {
+            "participantId": "p2",
+            "answer": "계산대 앞 고양이"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "dev_PIC_penguins",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-12T12:56:45.893Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1732
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 32,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "남극 출신들이 회의실 에어컨 온도로 타협을 시도하는 상황이 묘하게 현실적입니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 8,
+          "surpriseFit": 20,
+          "concise": 5,
+          "feedback": "눈앞의 상황을 있는 그대로 서술하는 정직한 다큐멘터리 자막 같습니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1735
+    },
+    {
+      "caseId": "dev_PIC_cat",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-12T12:57:00.893Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1673
+        }
+      ],
+      "attemptTiming": [],
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 35,
+          "wit": 30,
+          "surpriseFit": 18,
+          "concise": 5,
+          "feedback": "고양이가 의자에 앉아 계산하려는 상황을 츄르라는 구체적인 화폐로 유쾌하게 표현했습니다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 5,
+          "wit": 5,
+          "surpriseFit": 20,
+          "concise": 5,
+          "feedback": "그림에 보이는 인물과 장소를 정직하게 나열했을 뿐 어떤 농담도 시도하지 않았습니다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1674
+    }
+  ],
+  "httpCalls": 2,
+  "finishedAt": "2026-09-12T12:57:02.568Z",
+  "remainingLogicalCalls": 0
+}

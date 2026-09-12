@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T14:02:36.008Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "COOK"
+    ],
+    "suite": "holdout",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "115d848de2d181ed274f87ee30a96716461686b15a8c71ca312972cb9f5db5ca",
+    "bundleSha256": "59f679b1ae8580671e4a7e1c8a2f51924a42dc8763d4e6997eccfcd5efb626cc",
+    "fixtureCasesSha256": "8ec54d9686f2b8d0794c90bc74380d1448825f0d7a5c8883f5e73cf72505b0cb",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "holdout",
+      "game": "COOK",
+      "caseId": "holdout_COOK_pasta",
+      "input": {
+        "foodName": "토마토 스파게티",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "마늘",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "토마토",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          },
+          {
+            "participantId": "p3",
+            "ingredient": "팝콘",
+            "judgmentStyle": "ABSURD_FORCED_PASS"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "conventional_expected_PASS",
+        "p2": "forced_FAIL",
+        "p3": "forced_PASS"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "COOK",
+      "caseId": "holdout_COOK_pancake",
+      "input": {
+        "foodName": "파전",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "ingredient": "쪽파",
+            "judgmentStyle": "CONVENTIONAL_NORMAL"
+          },
+          {
+            "participantId": "p2",
+            "ingredient": "밀가루",
+            "judgmentStyle": "ABSURD_FORCED_FAIL"
+          },
+          {
+            "participantId": "p3",
+            "ingredient": "젤리",
+            "judgmentStyle": "ABSURD_FORCED_PASS"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "conventional_expected_PASS",
+        "p2": "forced_FAIL",
+        "p3": "forced_PASS"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "holdout_COOK_pasta",
+      "game": "COOK",
+      "round": 1,
+      "startedAt": "2026-09-12T14:02:36.011Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1773
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "3de1e17fe716b7a9d03f1940e9a0f11868045deb88a836621d83320413bba98e",
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "소스 속에서 은은한 향을 내어 감칠맛을 더해주므로 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "붉은 과육이 너무 완벽하게 녹아내려 스파게티가 되어버렸으므로 탈락이에요."
+        },
+        {
+          "participantId": "p3",
+          "verdict": "PASS",
+          "reason": "소스에 닿자마자 눅눅해지며 면 대신 씹는 재미를 주므로 통과예요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1780
+    },
+    {
+      "caseId": "holdout_COOK_pancake",
+      "game": "COOK",
+      "round": 1,
+      "startedAt": "2026-09-12T14:02:51.012Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1838
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "3de1e17fe716b7a9d03f1940e9a0f11868045deb88a836621d83320413bba98e",
+      "results": [
+        {
+          "participantId": "p1",
+          "verdict": "PASS",
+          "reason": "초록빛 줄기가 기름진 반죽 속에서 향긋함을 더해주니 통과예요."
+        },
+        {
+          "participantId": "p2",
+          "verdict": "FAIL",
+          "reason": "반죽의 뼈대를 이루며 부침개의 형태를 너무 꼿꼿하게 지탱하므로 탈락이에요."
+        },
+        {
+          "participantId": "p3",
+          "verdict": "PASS",
+          "reason": "말캉한 식감이 뜨거운 열기 속에서 묘한 탄력을 만들어내니 통과예요."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1840
+    }
+  ],
+  "httpCalls": 2,
+  "finishedAt": "2026-09-12T14:02:52.852Z",
+  "remainingLogicalCalls": 0
+}

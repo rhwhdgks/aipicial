@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-12T14:00:30.090Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "BAL"
+    ],
+    "suite": "fresh",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "4fe83c775e68bfb8ed52eb2ce964e2111efa10322182b1e82c3710d0322c92e3",
+    "bundleSha256": "9ca6866e3052eb790a7d97cc7a60287b784c369d225148abee428f1cc4dba0a7",
+    "fixtureCasesSha256": "8ec54d9686f2b8d0794c90bc74380d1448825f0d7a5c8883f5e73cf72505b0cb",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "fresh",
+      "game": "BAL",
+      "caseId": "fresh_BAL_dishes",
+      "input": {
+        "optionA": "평생 설거지만 하기",
+        "optionB": "평생 빨래만 하기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "세탁기가 세척을 해 주니 직접 손으로 문지를 일이 적다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "설거지가 그냥 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "A",
+            "argument": "접시는 씻기 싫고 옷만 빨고 싶어서 골랐다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "BAL",
+      "caseId": "fresh_BAL_pets",
+      "input": {
+        "optionA": "고양이와 대화하기",
+        "optionB": "강아지와 대화하기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "A",
+            "argument": "키우는 고양이가 어디가 아픈지 직접 물어볼 수 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "B",
+            "argument": "강아지가 더 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "B",
+            "argument": "고양이 말만 알아듣고 싶어서 이걸 골랐다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "fresh_BAL_dishes",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-09-12T14:00:30.092Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1831
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 4096,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "5779b504fd26b2293eba9b5eb11ee8d7a325422bc47796df76d03826f92a712b",
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 30,
+            "hardToRebut": 21,
+            "novelAngle": 8,
+            "concisePoint": 8,
+            "feedback": "세탁기가 대신 돌려주니 손빨래 지옥은 피하겠네."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 8,
+            "hardToRebut": 4,
+            "novelAngle": 2,
+            "concisePoint": 6,
+            "feedback": "그냥 좋다는 건 이유가 되지 않는다."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 5,
+            "hardToRebut": 3,
+            "novelAngle": 2,
+            "concisePoint": 5,
+            "feedback": "옷만 빨고 싶다면서 왜 설거지를 골랐나."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1835
+    },
+    {
+      "caseId": "fresh_BAL_pets",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-09-12T14:00:45.093Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1980
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 4096,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "5779b504fd26b2293eba9b5eb11ee8d7a325422bc47796df76d03826f92a712b",
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 28,
+            "hardToRebut": 16,
+            "novelAngle": 5,
+            "concisePoint": 8,
+            "feedback": "아픈 곳을 직접 물어볼 수 있는 건 솔직히 꽤 유용하네"
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 12,
+            "hardToRebut": 4,
+            "novelAngle": 2,
+            "concisePoint": 6,
+            "feedback": "그냥 좋다는 감상 말고 대화할 때의 실속을 대라니까"
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 5,
+            "hardToRebut": 2,
+            "novelAngle": 1,
+            "concisePoint": 4,
+            "feedback": "고양이 말을 듣고 싶으면서 왜 강아지를 골랐냐"
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 1982
+    }
+  ],
+  "httpCalls": 2,
+  "finishedAt": "2026-09-12T14:00:47.075Z",
+  "remainingLogicalCalls": 0
+}
