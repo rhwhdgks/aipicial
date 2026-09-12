@@ -396,7 +396,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("results-hero '+scoreTone(actWinner.total)");
     expect(html).toContain("result '+scoreTone(r.total)+' ");
     expect(html).toContain("r.passed?'cook-pass ':'cook-fail '");
-    expect(html).toContain("balance-average-item '+scoreTone(s.balanceAverageScoreA)");
+    expect(html).not.toContain('class="balance-average"');
     expect(html).toContain("reveal-stage '+tone+'");
     expect(html).toContain('.timer:before{content:"남은 시간"');
     expect(html).toContain('class="panel play-panel"');
@@ -453,7 +453,7 @@ describe("browser multiplayer prototype", () => {
     expect(capturingMarkup).not.toContain('표정으로 보여주세요');
     expect(capturingMarkup).not.toContain('안 누르면 자동 촬영');
     expect(html).toContain('class="status-count"');
-    expect(html).toContain('내 선택 · 잠금 완료');
+    expect(html).toContain('내 선택 · 확정');
     expect(html).toContain('.scoreline{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))');
     expect(html).toContain('.chip{display:flex;align-items:center;min-height:44px');
     expect(html).toContain('function roundStatus(label,done,total,completeLabel,pendingLabel)');
@@ -482,18 +482,18 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("둘 중 더 나은 쪽을 골라라");
     expect(html).not.toContain("둘 중 하나를 골라라");
     expect(html).toContain("같은 쪽을 골라도 괜찮아요");
-    expect(html).toContain("모두 같은 선택! 개인 순위를 확인하세요.");
+    expect(html).not.toContain("모두 같은 선택! 개인 순위를 확인하세요.");
     expect(html).not.toContain("AI의 주장을 반박하세요");
     expect(html).not.toContain("AI 반론전");
-    expect(html).toContain("평균 점수가 높은 쪽이 이겨요.");
-    expect(html).toContain('class="balance-average" aria-label="진영 평균 점수"');
+    expect(html).not.toContain("평균 점수가 높은 쪽이 이겨요.");
+    expect(html).not.toContain('aria-label="진영 평균 점수"');
     expect(html).toContain('<span>총점</span><strong>');
     expect(html).not.toContain('class="scoreline balance-scoreline"');
     expect(html).toContain('.balance-verdict-option span{display:block;min-width:0');
     expect(html).toContain('overflow-wrap:anywhere;word-break:keep-all');
     expect(html).toContain('.balance-scoreline{grid-template-columns:repeat(4,minmax(0,1fr))}');
     expect(html).toContain('.balance-scoreline{grid-template-columns:repeat(2,minmax(0,1fr))}');
-    expect(html).toContain("'+averageText+'<div class=\"balance-verdict-options\">'");
+    expect(html).not.toContain("'+averageText+'<div class=\"balance-verdict-options\">'");
     const balanceResultMarkupStart = html.indexOf("var scoreSummary=choiceMissing");
     const balanceResultMarkup = html.slice(
       balanceResultMarkupStart,
@@ -512,7 +512,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("혼자 테스트 중이에요");
     expect(html).not.toContain("연습판");
     expect(html).toContain(
-      "completedBalancePractice=balancePractice&&s.roundOutcome==='BAL_UNANIMOUS'",
+      "completedBalancePractice=balancePractice&&s.roundOutcome==='SCORED'",
     );
     expect(html).toContain("balance-verdict-options");
     expect(html).not.toContain("aiOpponent=!!s.prompt&&!!s.myChoice");
@@ -662,9 +662,20 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("로컬 비공개 저장소");
     expect(html).toContain("주제를 얼굴·손·상반신으로 연기 · 실제 소품 금지");
     expect(html).not.toContain("위험한 소품은 넣지 마세요");
-    expect(html).toContain("모든 사진이 도착해 자동 판정을 시작해요.");
-    expect(html).toContain("모든 답변이 도착해 자동 판정을 시작해요.");
-    expect(html).toContain("내 편을 이기게 할 한 문장");
+    expect(html).not.toContain('<summary>판정 시점</summary>');
+    expect(html).not.toContain('<summary>점수 안내</summary>');
+    expect(html).not.toContain('읽히는 글자는 담지 마세요');
+    expect(html).toContain('사람·개인정보는 담지 마세요.');
+    expect(html).toContain('닉네임·답변·게임 사진은');
+    expect(html).toContain('뒤 공개 종료');
+    expect(html).not.toContain('뒤 자동 삭제');
+    expect(html).not.toContain('이번 게임의 최종 1위예요.');
+    for (const label of ['재료 제출', '제목 제출', '이름 제출', '답변 제출']) {
+      expect(html).toContain(label);
+    }
+    expect(html).not.toContain('이 답변으로 잠그기');
+    expect(html).toContain("내 선택을 설득할 한 문장");
+    expect(html).not.toContain("내 편을 이기게 할 한 문장");
     expect(html).toContain("내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.");
     expect(html).toContain("두 선택지를 비교해 한 줄로 밀어붙이세요");
     expect(html).toContain("balance-options balance-answer-options");
@@ -682,8 +693,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("function photoUploadDeadlinePassed()");
     expect(html).toContain("Number.isFinite(app.snapshot.photoUploadDeadlineMs)");
     expect(html).toContain("사진 제출 시간이 끝났어요");
-    expect(html).toContain("새 카메라·사진 선택·제출은 잠겼어요.");
-    expect(html).toContain("업로드 접수 결과를 확인 중이에요");
+    expect(html).toContain("결과를 기다려주세요.");
+    expect(html).toContain("사진 전송 확인 중…");
     expect(html).toContain("app.photoUploadInFlight=true");
     expect(html).toContain("app.photoUploadUncertain=uncertain");
     expect(html).toContain("if(app.busy||app.photoUploadUncertain||!app.photoBlob)return");
@@ -1626,10 +1637,10 @@ describe("browser multiplayer prototype", () => {
     });
     const judged = await completeResultReveal(host);
     expect(judged.body.state).toBe("RESULTS");
-    expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(judged.body.roundOutcome);
+    expect(judged.body.roundOutcome).toBe("SCORED");
     expect(judged.body.resultRevealAtMs).toEqual(expect.any(Number));
-    expect(judged.body.balanceAverageScoreA).toEqual(expect.any(Number));
-    expect(judged.body.balanceAverageScoreB).toEqual(expect.any(Number));
+    expect(judged.body.balanceAverageScoreA).toBeNull();
+    expect(judged.body.balanceAverageScoreB).toBeNull();
     expect(judged.body.balanceIsPractice).toBe(false);
     expect(judged.body.results).toHaveLength(3);
     expect(judged.body.results[0]).toMatchObject({
@@ -1642,34 +1653,12 @@ describe("browser multiplayer prototype", () => {
       isRepresentative: expect.any(Boolean),
       stars: expect.any(Number),
     });
-    expect(judged.body.results.filter((row: any) => row.side === "A" && row.isRepresentative))
-      .not.toHaveLength(0);
-    expect(judged.body.results.filter((row: any) => row.side === "B" && row.isRepresentative))
-      .not.toHaveLength(0);
+    expect(judged.body.results.every((row: any) => !row.isRepresentative)).toBe(true);
     expect(judged.body.results.every((row: any) => row.total <= 79)).toBe(true);
-    const average = (side: "A" | "B") => {
-      const rows = judged.body.results.filter((row: any) => row.side === side);
-      return Math.round(
-        (rows.reduce((sum: number, row: any) => sum + row.total, 0) * 100) / rows.length,
-      ) / 100;
-    };
-    expect(judged.body.balanceAverageScoreA).toBe(average("A"));
-    expect(judged.body.balanceAverageScoreB).toBe(average("B"));
-    expect(judged.body.roundOutcome).toBe(
-      average("A") === average("B")
-        ? "BAL_TIE"
-        : average("A") > average("B") ? "BAL_A_WINS" : "BAL_B_WINS",
-    );
-    const winningSide = judged.body.roundOutcome === "BAL_A_WINS"
-      ? "A"
-      : judged.body.roundOutcome === "BAL_B_WINS" ? "B" : null;
     for (const row of judged.body.results) {
-      const expectedStars = winningSide === null
-        ? row.isRepresentative ? 3 : 1
-        : row.side === winningSide
-          ? row.isRepresentative ? 5 : 2
-          : row.isRepresentative ? 3 : 1;
-      expect(row.stars).toBe(expectedStars);
+      const rank = 1 + judged.body.results.filter((other: any) => other.total > row.total).length;
+      expect(row.competitionRank).toBe(rank);
+      expect(row.stars).toBe([5, 3, 2][rank - 1] ?? 1);
     }
   });
 
@@ -1700,18 +1689,18 @@ describe("browser multiplayer prototype", () => {
 
     expect(judged.response.status).toBe(200);
     expect(judged.body.state).toBe("RESULTS");
-    expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(judged.body.roundOutcome);
+    expect(judged.body.roundOutcome).toBe("SCORED");
     expect(judged.body.results).toHaveLength(2);
     expect(judged.body.results).toEqual(expect.arrayContaining([
       expect.objectContaining({
         participantId: host.participantId,
         side: "A",
-        isRepresentative: true,
+        isRepresentative: false,
       }),
       expect.objectContaining({
         participantId: second.participantId,
         side: "B",
-        isRepresentative: true,
+        isRepresentative: false,
       }),
     ]));
   });
@@ -1773,7 +1762,7 @@ describe("browser multiplayer prototype", () => {
     await action(host, "answer", { answer: "A는 매일 바로 쓸 수 있어서 좋다" });
     await action(second, "answer", { answer: "B는 오래 쓸수록 이득이 더 커진다" });
     const awarded = await completeResultReveal(host);
-    expect(["BAL_A_WINS", "BAL_B_WINS", "BAL_TIE"]).toContain(awarded.body.roundOutcome);
+    expect(awarded.body.roundOutcome).toBe("SCORED");
 
     expect((await action(host, "leave")).body).toEqual({ left: true });
     const late = await join(host.roomCode, "새입장관전자");
@@ -1849,16 +1838,16 @@ describe("browser multiplayer prototype", () => {
 
     expect(judged.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: "BAL_A_WINS",
-      balanceAverageScoreB: 0,
+      roundOutcome: "SCORED",
+      balanceAverageScoreB: null,
     });
-    expect(judged.body.balanceAverageScoreA).toBeGreaterThan(0);
+    expect(judged.body.balanceAverageScoreA).toBeNull();
     expect(judged.body.results).toEqual(expect.arrayContaining([
       expect.objectContaining({
         participantId: host.participantId,
         side: "A",
         submitted: true,
-        isRepresentative: true,
+        isRepresentative: false,
         stars: 5,
       }),
       expect.objectContaining({
@@ -1871,7 +1860,7 @@ describe("browser multiplayer prototype", () => {
     ]));
   });
 
-  it("awards the documented representative points when side averages tie", async () => {
+  it("awards tied first place equally across opposite choices", async () => {
     const host = await create("동률방장");
     const second = await join(host.roomCode, "동률상대");
 
@@ -1885,12 +1874,12 @@ describe("browser multiplayer prototype", () => {
 
     expect(judged.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: "BAL_TIE",
+      roundOutcome: "SCORED",
     });
     expect(judged.body.balanceAverageScoreA).toBe(judged.body.balanceAverageScoreB);
     expect(judged.body.results).toHaveLength(2);
     expect(judged.body.results.every(
-      (row: any) => row.submitted && row.isRepresentative && row.stars === 3,
+      (row: any) => row.submitted && !row.isRepresentative && row.competitionRank === 1 && row.stars === 5,
     )).toBe(true);
   });
 
@@ -1919,7 +1908,7 @@ describe("browser multiplayer prototype", () => {
     const judged = await completeResultReveal(host);
     expect(judged.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: "BAL_UNANIMOUS",
+      roundOutcome: "SCORED",
       balanceAverageScoreA: null,
       balanceAverageScoreB: null,
       balanceIsPractice: false,
@@ -1931,7 +1920,7 @@ describe("browser multiplayer prototype", () => {
         participantId: host.participantId,
         submitted: true,
         competitionRank: 1,
-        isRepresentative: true,
+        isRepresentative: false,
         stars: 5,
       }),
       expect.objectContaining({
@@ -1984,7 +1973,7 @@ describe("browser multiplayer prototype", () => {
     const judged = await completeResultReveal(host);
     expect(judged.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: "BAL_UNANIMOUS",
+      roundOutcome: "SCORED",
     });
     expect(judged.body.results).toHaveLength(4);
     expect(judged.body.results.filter((row: any) => row.submitted === false)).toHaveLength(3);
@@ -2140,7 +2129,7 @@ describe("browser multiplayer prototype", () => {
     expect(revealed.body).toMatchObject({
       state: "RESULTS",
       judgeMode: "DETERMINISTIC_MOCK",
-      roundOutcome: expect.stringMatching(/^BAL_(A_WINS|B_WINS|TIE)$/u),
+      roundOutcome: "SCORED",
     });
   });
 
@@ -2238,7 +2227,7 @@ describe("browser multiplayer prototype", () => {
     const recovered = await completeResultReveal(host);
     expect(recovered.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: "BAL_UNANIMOUS",
+      roundOutcome: "SCORED",
       judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
       results: [expect.objectContaining({
         participantId: host.participantId,
@@ -3478,7 +3467,7 @@ describe("browser multiplayer prototype", () => {
     expect(finished.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
-      roundOutcome: "BAL_UNANIMOUS",
+      roundOutcome: "SCORED",
       prompt: null,
       balanceAverageScoreA: null,
       balanceAverageScoreB: null,
@@ -3493,12 +3482,10 @@ describe("browser multiplayer prototype", () => {
             ? rows.findIndex((candidate: any) => candidate.total === row.total) + 1
             : index + 1),
     );
-    expect(finished.body.results.filter((row: any) => row.isRepresentative))
-      .not.toHaveLength(0);
-    expect(finished.body.results.filter((row: any) => row.isRepresentative)
-      .every((row: any) => row.stars === 5)).toBe(true);
-    expect(finished.body.results.filter((row: any) => !row.isRepresentative)
-      .every((row: any) => row.stars === 1)).toBe(true);
+    expect(finished.body.results.every((row: any) => !row.isRepresentative)).toBe(true);
+    for (const row of finished.body.results) {
+      expect(row.stars).toBe([5, 3, 2][row.competitionRank - 1] ?? 1);
+    }
 
     const lobby = await action(host, "lobby");
     expect(lobby.body.state).toBe("LOBBY");
@@ -3537,7 +3524,7 @@ describe("browser multiplayer prototype", () => {
     )).toBe(true);
   });
 
-  it("counts a chosen-side argument omission as zero in the visible team average", async () => {
+  it("keeps an omission at zero without penalizing other answers on the same side", async () => {
     const host = await create("평균방장");
     const second = await join(host.roomCode, "평균둘");
     const missing = await join(host.roomCode, "평균미제출");
@@ -3573,11 +3560,14 @@ describe("browser multiplayer prototype", () => {
     });
     const sideA = judged.body.results.filter((row: any) => row.side === "A");
     expect(sideA).toHaveLength(3);
-    expect(judged.body.balanceAverageScoreA).toBe(
-      Math.round(
-        (sideA.reduce((sum: number, row: any) => sum + row.total, 0) * 100) / 3,
-      ) / 100,
-    );
+    expect(judged.body.balanceAverageScoreA).toBeNull();
+    expect(judged.body.balanceAverageScoreB).toBeNull();
+    expect(missingResult.competitionRank).toBeNull();
+    for (const row of judged.body.results.filter((candidate: any) => candidate.submitted)) {
+      const rank = 1 + judged.body.results.filter((other: any) => other.submitted && other.total > row.total).length;
+      expect(row.competitionRank).toBe(rank);
+      expect(row.stars).toBe([5, 3, 2][rank - 1] ?? 1);
+    }
   });
 
   it("keeps game start authority on the host", async () => {
@@ -3647,13 +3637,13 @@ describe("browser multiplayer prototype", () => {
     expect(soloBalanceJudged.body).toMatchObject({
       state: "RESULTS",
       gameId: "BAL",
-      roundOutcome: "BAL_UNANIMOUS",
+      roundOutcome: "SCORED",
       balanceIsPractice: true,
     });
     expect(soloBalanceJudged.body.results).toEqual([
       expect.objectContaining({
         participantId: balanceHost.participantId,
-        isRepresentative: true,
+        isRepresentative: false,
         stars: 0,
       }),
     ]);

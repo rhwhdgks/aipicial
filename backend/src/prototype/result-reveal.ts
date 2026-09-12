@@ -24,6 +24,7 @@ export function prototypeRoundUsesSequentialReveal(
   if (gameId === "COOK") return roundOutcome === "SCORED";
   if (gameId === "NAM" || gameId === "PIC") return roundOutcome === "SCORED";
   return gameId === "BAL" && (
+    roundOutcome === "SCORED" ||
     roundOutcome === "BAL_A_WINS" ||
     roundOutcome === "BAL_B_WINS" ||
     roundOutcome === "BAL_TIE" ||

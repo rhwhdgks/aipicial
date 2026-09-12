@@ -56,7 +56,7 @@ describe("text judge provider lease", () => {
     {
       gameId: "BAL" as const,
       displayName: "밸런스리스",
-      expectedOutcome: "BAL_UNANIMOUS",
+      expectedOutcome: "SCORED",
     },
     {
       gameId: "COOK" as const,

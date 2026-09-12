@@ -25,6 +25,7 @@ import {
   type PrototypeCookCriterion,
 } from "../prototype/cook-rules";
 import { normalizePrototypeAnswer } from "../prototype/answer-normalization";
+import { rankPrototypeBalanceScores } from "../prototype/balance-ranking";
 import {
   judgeActPhotosWithGemini,
   judgeObjPhotosWithGemini,
@@ -2636,50 +2637,14 @@ export class RoomDurableObject extends DurableObject<Env> {
       return;
     }
 
-    const choiceSides = [...new Set(choices.map((choice) => choice.side))];
-    const unanimousSide = choiceSides.length === 1 ? choiceSides[0]! : null;
     const scored = argumentsForRound.map((argument) => {
       const score = prototypeBalanceScore(argument.answer_text);
       return { ...argument, ...score, participant_id: argument.participant_id };
     });
-    const opinionMax = Math.max(...scored.map((row) => row.total));
-    const sideMax = (side: PrototypeBalanceSide) => Math.max(
-      ...scored.filter((row) => row.side === side).map((row) => row.total),
-    );
-    const maxA = unanimousSide === null ? sideMax("A") : null;
-    const maxB = unanimousSide === null ? sideMax("B") : null;
-    const sideAverageHundredths = (side: PrototypeBalanceSide): number => {
-      const sum = scored
-        .filter((row) => row.side === side)
-        .reduce((total, row) => total + row.total, 0);
-      const count = choices.filter((choice) => choice.side === side).length;
-      return Math.round((sum * 100) / count);
-    };
-    const averageA = unanimousSide === null ? sideAverageHundredths("A") : null;
-    const averageB = unanimousSide === null ? sideAverageHundredths("B") : null;
-    const outcome: PrototypeRoundOutcome = unanimousSide !== null
-      ? "BAL_UNANIMOUS"
-      : averageA === averageB
-        ? "BAL_TIE"
-        : averageA! > averageB! ? "BAL_A_WINS" : "BAL_B_WINS";
-    const winningSide: PrototypeBalanceSide | null = outcome === "BAL_A_WINS"
-      ? "A"
-      : outcome === "BAL_B_WINS" ? "B" : null;
-    const soloPractice = choices.length === 1;
+    const soloPractice = this.prototypeRosterCount(input.roundId) === 1;
     if (!soloPractice) this.lockPrototypeScoringRoster(input.roundId);
-    for (const entry of scored) {
-      const isRepresentative = unanimousSide !== null
-        ? entry.total === opinionMax
-        : entry.total === (entry.side === "A" ? maxA : maxB);
-      const stars = soloPractice
-        ? 0
-        : unanimousSide !== null
-          ? isRepresentative ? 5 : 1
-          : winningSide === null
-            ? isRepresentative ? 3 : 1
-            : entry.side === winningSide
-              ? isRepresentative ? 5 : 2
-              : isRepresentative ? 3 : 1;
+    for (const entry of rankPrototypeBalanceScores(scored, soloPractice)) {
+      const stars = entry.stars;
       this.ctx.storage.sql.exec(
         `INSERT INTO prototype_balance_results(
           round_id, participant_id, side, persuasive, hard_to_rebut,
@@ -2693,7 +2658,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         entry.novelAngle,
         entry.concisePoint,
         entry.total,
-        isRepresentative ? 1 : 0,
+        0,
         stars,
         entry.feedback,
       );
@@ -2729,7 +2694,7 @@ export class RoomDurableObject extends DurableObject<Env> {
               judge_model = NULL
         WHERE singleton_id = 1 AND round_id = ?`,
       input.serverNowMs,
-      outcome,
+      "SCORED",
       input.roundId,
     );
     this.ctx.storage.sql.exec(
@@ -4140,7 +4105,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       readonly requestedMode: "DETERMINISTIC_MOCK" | "GEMINI_PENDING";
       readonly choices: readonly BalanceChoice[];
       readonly arguments: readonly BalanceArgument[];
-      readonly unanimousSide: PrototypeBalanceSide | null;
+      readonly rosterCount: number;
     };
     const prepared = this.ctx.storage.transactionSync(
       (): PrototypeActionResult | PreparedBalanceJudge => {
@@ -4163,8 +4128,6 @@ export class RoomDurableObject extends DurableObject<Env> {
             game.round_id,
           )
           .toArray();
-        const choiceSides = [...new Set(choicesForRound.map((choice) => choice.side))];
-        const unanimousSide = choiceSides.length === 1 ? choiceSides[0]! : null;
         const argumentsForRound = this.ctx.storage.sql
           .exec<BalanceArgument>(
             `SELECT a.participant_id, a.answer_text, c.side, r.seat_ordinal
@@ -4238,7 +4201,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           requestedMode,
           choices: choicesForRound,
           arguments: argumentsForRound,
-          unanimousSide,
+          rosterCount: this.prototypeRosterCount(game.round_id),
         };
       },
     );
@@ -4394,33 +4357,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         total: score.persuasive + score.hardToRebut + score.novelAngle + score.concisePoint,
       };
     });
-    const opinionMax = Math.max(...scored.map((row) => row.total));
-    const sideMax = (side: PrototypeBalanceSide) => Math.max(
-      ...scored.filter((row) => row.side === side).map((row) => row.total),
-    );
-    const maxA = prepared.unanimousSide === null ? sideMax("A") : null;
-    const maxB = prepared.unanimousSide === null ? sideMax("B") : null;
-    const sideAverageHundredths = (side: PrototypeBalanceSide): number => {
-      const sideRows = scored.filter((row) => row.side === side);
-      const sum = sideRows.reduce((total, row) => total + row.total, 0);
-      const choiceCount = prepared.choices.filter((choice) => choice.side === side).length;
-      return Math.round((sum * 100) / choiceCount);
-    };
-    const averageA = prepared.unanimousSide === null ? sideAverageHundredths("A") : null;
-    const averageB = prepared.unanimousSide === null ? sideAverageHundredths("B") : null;
-    const outcome: PrototypeRoundOutcome = prepared.unanimousSide !== null
-      ? "BAL_UNANIMOUS"
-      : averageA === averageB
-        ? "BAL_TIE"
-        : averageA! > averageB!
-          ? "BAL_A_WINS"
-          : "BAL_B_WINS";
-    const winningSide: PrototypeBalanceSide | null = outcome === "BAL_A_WINS"
-      ? "A"
-      : outcome === "BAL_B_WINS"
-        ? "B"
-        : null;
-    const soloPractice = prepared.choices.length === 1;
+    const soloPractice = prepared.rosterCount === 1;
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const current = this.prototypeGame();
       if (
@@ -4441,19 +4378,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
       }
       if (!soloPractice) this.lockPrototypeScoringRoster(prepared.roundId);
-      for (const entry of scored) {
-        const isRepresentative = prepared.unanimousSide !== null
-          ? entry.total === opinionMax
-          : entry.total === (entry.side === "A" ? maxA : maxB);
-        const stars = soloPractice
-          ? 0
-          : prepared.unanimousSide !== null
-          ? isRepresentative ? 5 : 1
-          : winningSide === null
-            ? isRepresentative ? 3 : 1
-            : entry.side === winningSide
-              ? isRepresentative ? 5 : 2
-              : isRepresentative ? 3 : 1;
+      for (const entry of rankPrototypeBalanceScores(scored, soloPractice)) {
+        const stars = entry.stars;
         this.ctx.storage.sql.exec(
           `INSERT INTO prototype_balance_results(
             round_id, participant_id, side, persuasive, hard_to_rebut,
@@ -4467,7 +4393,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           entry.novelAngle,
           entry.concisePoint,
           entry.total,
-          isRepresentative ? 1 : 0,
+          0,
           stars,
           entry.feedback,
         );
@@ -4502,7 +4428,7 @@ export class RoomDurableObject extends DurableObject<Env> {
                 round_outcome = ?, judge_mode = ?, judge_model = ?
           WHERE singleton_id = 1`,
         Date.now(),
-        outcome,
+        "SCORED",
         finalJudgeMode,
         finalJudgeMode === "GEMINI_3_5_FLASH_LITE" ? PROTOTYPE_GEMINI_MODEL : null,
       );
@@ -5871,7 +5797,7 @@ export class RoomDurableObject extends DurableObject<Env> {
              LEFT JOIN prototype_answers a
                ON a.round_id = rr.round_id AND a.participant_id = rr.participant_id
             WHERE rr.round_id = ?
-            ORDER BY c.side, r.is_representative DESC, r.total DESC, rr.seat_ordinal`,
+            ORDER BY rr.seat_ordinal`,
           game.round_id,
         )
         .toArray()
@@ -5900,6 +5826,11 @@ export class RoomDurableObject extends DurableObject<Env> {
         : game.round_outcome === "BAL_B_WINS" ? "B" : null;
       results.sort((left, right) => {
         if (left.gameId !== "BAL" || right.gameId !== "BAL") return 0;
+        if (game.round_outcome === "SCORED") {
+          const submittedDifference = Number(right.choiceSubmitted && right.submitted) -
+            Number(left.choiceSubmitted && left.submitted);
+          return submittedDifference || right.total - left.total;
+        }
         const winningDifference = Number(right.side === winningSide) -
           Number(left.side === winningSide);
         if (winningSide !== null && winningDifference !== 0) return winningDifference;
@@ -5908,7 +5839,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         if (representativeDifference !== 0) return representativeDifference;
         return right.total - left.total;
       });
-      if (game.round_outcome === "BAL_UNANIMOUS") {
+      if (game.round_outcome === "SCORED" || game.round_outcome === "BAL_UNANIMOUS") {
         let submittedIndex = 0;
         let previousTotal: number | null = null;
         let previousRank = 0;

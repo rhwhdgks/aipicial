@@ -56,12 +56,12 @@ try {
           state: ['CAPTURING', 'FINAL_RESULTS'].includes(state) ? state : 'RESULTS',
           roundId: 'mobile-results-' + state, roundNumber: 12, requiredSubmissionCount: 12,
           resultRevealComplete: true, resultRevealAtMs: Date.now() - 600000,
-          roundOutcome: state === 'BAL' ? 'BAL_A_WINS' : 'SCORED',
+          roundOutcome: 'SCORED',
           deadlineMs: Date.now() + 600000, myPhotoConsentAccepted: true, meRoundEligible: true,
           photoRevealDeadlineMs: null, prompt: state === 'NAM' ? '성은 ‘마’. 성까지 포함한 전체 이름을 써 주세요!' : '처음 먹어본 고추잡채가 너무 매운 순간',
           pictureUrl: state === 'PIC' ? '/dev/assets/naming/PIC01.webp' : null,
           optionA: '평생 모든 음식을 무료로 먹지만 메뉴는 매번 무작위', optionB: '원하는 음식만 먹지만 매번 직접 재료부터 준비하기',
-          balanceAverageScoreA: 87.25, balanceAverageScoreB: 75.5,
+          balanceAverageScoreA: null, balanceAverageScoreB: null,
         };
         if (state === 'CAPTURING') app.snapshot.participants[0].submitted = false;
         render();

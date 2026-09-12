@@ -5,7 +5,14 @@ import {
   orderPrototypeResultRevealRows,
   projectPrototypeResultsForReveal,
   prototypeResultRevealStepMs,
+  prototypeRoundUsesSequentialReveal,
 } from "../src/prototype/result-reveal";
+
+it("reveals individual BAL scores sequentially but not void rounds", () => {
+  expect(prototypeRoundUsesSequentialReveal("BAL", "SCORED")).toBe(true);
+  expect(prototypeRoundUsesSequentialReveal("BAL", "VOID_MIN_ARGUMENTS")).toBe(false);
+  expect(prototypeRoundUsesSequentialReveal("BAL", "VOID_MIN_CHOICES")).toBe(false);
+});
 
 function act(
   participantId: string,

@@ -75,8 +75,9 @@ export interface PrototypeBalanceResultView {
   readonly novelAngle: number;
   readonly concisePoint: number;
   readonly total: number;
-  /** Personal opinion rank for BAL_UNANIMOUS; null for side verdicts and omissions. */
+  /** Individual competition rank for SCORED rounds; null for omissions or legacy side verdicts. */
   readonly competitionRank: number | null;
+  /** Legacy side-verdict field. New individual rounds always return false. */
   readonly isRepresentative: boolean;
   readonly stars: number;
   readonly feedback: string;
