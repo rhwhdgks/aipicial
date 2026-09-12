@@ -6,6 +6,7 @@ try { playwright = await import('playwright'); }
 catch { playwright = await import('/home/jonghan/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'); }
 const source = await readFile(new URL('../backend/src/prototype/web-page.ts', import.meta.url), 'utf8');
 const html = new Function('PROTOTYPE_ROOM_CODE_LENGTH', source.replace(/^import .*;\n/, '').replace('export function prototypePage(): string', 'function prototypePage()') + ';return prototypePage()')(4);
+assert.doesNotMatch(html, /모두 같은 순간에 결과를 봅니다/);
 const games = ['ACT', 'OBJ', 'BAL', 'COOK', 'NAM', 'PIC'];
 const prompts = { ACT: '뜨거운 커피를 마신 순간', OBJ: '빨간색 사물', BAL: '둘 중 더 나은 쪽', COOK: '김치찌개', NAM: '성은 ‘김’. 웃긴 이름을 지어 주세요.', PIC: '이 그림에 제목을 붙여 주세요.' };
 const person = { participantId: 'self', displayName: '테스터', connected: true, isHost: true, seatOrdinal: 1, submitted: false, roundEligible: true, totalStars: 0 };
