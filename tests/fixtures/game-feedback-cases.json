@@ -5,7 +5,8 @@
     "Expected roles are hypothesis labels for human review, not established human gold.",
     "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
     "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
-    "OBJ adapter condition results do not test room duplicate-object resolution."
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "fresh NAM/PIC cases carry a third, familiar-attempt candidate so score calibration can be checked in the middle band, not only at the strong/plain poles. The middle label is a hypothesis, like every other expected role."
   ],
   "cases": [
     {
@@ -23,12 +24,17 @@
           {
             "participantId": "p2",
             "answer": "한민준"
+          },
+          {
+            "participantId": "p3",
+            "answer": "한가해"
           }
         ]
       },
       "expectedRoles": {
         "p1": "intended_wordplay",
-        "p2": "plain_name"
+        "p2": "plain_name",
+        "p3": "intended_familiar_attempt"
       }
     },
     {
@@ -46,12 +52,17 @@
           {
             "participantId": "p2",
             "answer": "신지훈"
+          },
+          {
+            "participantId": "p3",
+            "answer": "신발끈"
           }
         ]
       },
       "expectedRoles": {
         "p1": "intended_wordplay",
-        "p2": "plain_name"
+        "p2": "plain_name",
+        "p3": "intended_familiar_attempt"
       }
     },
     {
@@ -70,12 +81,17 @@
           {
             "participantId": "p2",
             "answer": "당근 카트를 미는 토끼"
+          },
+          {
+            "participantId": "p3",
+            "answer": "당근은 원 플러스 원"
           }
         ]
       },
       "expectedRoles": {
         "p1": "intended_reinterpretation",
-        "p2": "literal_caption"
+        "p2": "literal_caption",
+        "p3": "intended_familiar_attempt"
       }
     },
     {
@@ -94,12 +110,17 @@
           {
             "participantId": "p2",
             "answer": "세탁기 앞에서 양말을 든 곰"
+          },
+          {
+            "participantId": "p3",
+            "answer": "양말 한 짝은 원래 사라진다"
           }
         ]
       },
       "expectedRoles": {
         "p1": "intended_reinterpretation",
-        "p2": "literal_caption"
+        "p2": "literal_caption",
+        "p3": "intended_familiar_attempt"
       }
     },
     {

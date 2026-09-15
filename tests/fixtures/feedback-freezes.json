@@ -5,9 +5,9 @@
   "note": "Expected hashes are explicit accepted checkpoints, never automatically regenerated. Constant hashes include the declaration through semicolon; NAM includes question mark through closing backtick; OBJ compact transform uses its trimmed exact replacement line.",
   "components": {
     "TEXT_VERDICT_VOICE": {"sha256": "7b5e1ebf963e3e9f9bcd2e94eed8629e8dac84ec1bf1ebc5f98b9e6815305df3", "documented": true},
-    "TEXT_VERDICT_FIELD_DESCRIPTION": {"sha256": "2b36c5725e8ece04e34c92498cbe8a425364971b8b1e7922d1756a479bd18ad7", "documented": true},
+    "TEXT_VERDICT_FIELD_DESCRIPTION": {"sha256": "203dc0a17e92fdc50a34dc5b8d24c3d088ad2453cdac110f1fa4b6df611ca7f9", "documented": true},
     "OBJ_SYSTEM_INSTRUCTION": {"sha256": "23bf66d6679bd9a5ddf8f41ce31612fb68c32d297df7cdb5cd4213faf2a56c31", "documented": true},
-    "NAM_INLINE_TEMPLATE": {"sha256": "ab8e405b9fb7fa2834d21e704ed3f0cbff539fb277a3ead13f5fb94fe8d33e48", "documented": true},
+    "NAM_INLINE_TEMPLATE": {"sha256": "8efb9571b1935642f31941aa6e4341647d23cda5c1282d4994fc0e89b6e59ec2", "documented": true},
     "OBJ_COMPACT_TRANSFORM": {"sha256": "213134ee31119168ba0617a95c03822d51631b0753d2d42d2cc3d8c5f6d7a60b", "documented": true}
   }
 }

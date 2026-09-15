@@ -317,3 +317,73 @@ not re-labelled as passing the earlier exhaustive evidence gate. NAM/OBJ exact-f
 guards remain active; other games are recorded at the whole-adapter checkpoint above.
 Known rough edges are explicitly retained rather than hidden with canned replacements.
 No commit, push or deployment was requested or performed in this tuning phase.
+
+## 2026-09-15: NAM/PIC score calibration
+
+Players reported that NAM and PIC scores did not vary. Neither prompt gave numeric
+bands: NAM listed only each criterion's maximum and PIC described low, middle and high
+ranges in words. On `gemini-3.5-flash-lite` both collapsed to two poles. A new
+familiar-attempt candidate — a joke that works but is predictable — scored anywhere
+from 24 to 87 on the unchanged prompt, and the middle band went almost unused. The
+existing fixtures never exposed this because every case paired a strong answer with a
+plain one, so separating two poles read as good discrimination.
+
+**Change.** Both prompts gain per-criterion numeric bands and a shared total-band
+consistency check that places a working but predictable joke in 50..64 and forbids
+picking a win or lose verdict before scoring. NAM's `goalFlip` now judges what reading
+the full name as a person conjures, and states that a real phrase beginning with the
+surname is the normal way to play. `TEXT_VERDICT_FIELD_DESCRIPTION` gains a middle case
+alongside the existing win and lose cases.
+
+**Fixtures.** Each `fresh` NAM/PIC case gains a third, familiar-attempt candidate. The
+first PIC pair (`토끼의 장보기 날`, `곰도 빨래는 한다`) was effectively a caption: the
+model labelled both a description in all four runs, so they were replaced with
+`당근은 원 플러스 원` and `양말 한 짝은 원래 사라진다` before being counted as evidence.
+
+**Iterations that did not hold.**
+[First calibration](experiments/game-feedback-1789452453113.json) filled the middle but
+pulled strong answers down. Removing the line `Only a few answers in a game should reach
+this` [did not restore them](experiments/game-feedback-1789452642264.json), so that
+hypothesis is rejected. The actual defect was NAM's own band `7..15 for a real word that
+merely starts with the surname`, which placed the winning pattern — 한도초과, 신용불량 —
+in the bottom range. It was replaced by the character-or-situation rubric above.
+
+**Evidence on the adopted prompt** (flash-lite, `fresh`, synthetic fixtures only):
+
+| | Before | Adopted |
+| --- | --- | --- |
+| NAM familiar attempt in 40..69 | 2/4 | 16/16 |
+| NAM familiar attempt range | 64-87 | 56-68 |
+| NAM strong answer range | 88-94 | 47-78 |
+| **NAM strong ≤ familiar attempt** | **0/4** | **5/16** |
+| PIC familiar attempt range | 24-32 (captions) | 38-52 |
+| PIC strong ≤ familiar ≤ caption order kept | — | 4/4 |
+
+[Before](experiments/game-feedback-1789452307402.json);
+adopted NAM pooled over
+[1](experiments/game-feedback-1789452792869.json),
+[2](experiments/game-feedback-1789452955644.json),
+[3](experiments/game-feedback-1789453062924.json),
+[4](experiments/game-feedback-1789453523301.json);
+adopted PIC from run 4, the only run with the corrected PIC fixtures. The middle verdict
+clause is visible there: `세탁기의 미스터리를 가져왔으나 웃음까지 가닿진 못했다`.
+
+**Accepted trade-off.** Spreading scores narrows the gap between tiers, so the model's
+existing variance reorders them more often: a strong NAM answer lost to a familiar
+attempt in 5 of 16 rounds, against none before. These pairs are deliberately far apart,
+so this is an upper bound on how often a clearly better answer loses; similar answers in
+real rounds will reshuffle more but less visibly. The user chose score variety and treats
+occasional upsets as acceptable party-game randomness. Unlike COOK's explicit 6:2:2 draw,
+this rate is not a setting and may move with the model. Revisit after live play if
+players read upsets as a broken judge rather than a lucky round.
+
+PIC shows no reordering on four runs, which is too few to claim it is immune.
+
+Accepted hashes: `TEXT_VERDICT_FIELD_DESCRIPTION`
+`203dc0a17e92fdc50a34dc5b8d24c3d088ad2453cdac110f1fa4b6df611ca7f9`,
+`NAM_INLINE_TEMPLATE`
+`8efb9571b1935642f31941aa6e4341647d23cda5c1282d4994fc0e89b6e59ec2`.
+Adapter SHA-256: `ba055b8aaa8b942be1b673afffb527fafce825e8235e72f67584eff5832959ac`.
+No production model change. The unreachable `SYSTEM_INSTRUCTION` fallback still names
+the removed 한줄로 살아남기; it is left in place because the NAM freeze guard uses it as
+its end marker.

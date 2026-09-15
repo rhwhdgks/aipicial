@@ -311,6 +311,8 @@ describe("absurd naming contest", () => {
       expect(instruction).toContain("짧고 태연한 단정형 한국어");
       expect(instruction).toMatch(/never change criterion scores, (?:surname rules|visual grounding) or safety handling/u);
       if (gameId === "NAM") {
+        // The winning pattern is a real phrase that starts with the surname, so the rubric must not penalise it.
+        expect(instruction).toContain("A real Korean word or phrase that happens to begin with the surname is the normal way to play, not a weakness");
         expect(instruction).toContain("성까지 읽었을 때 생기는 말맛·뜻·엉뚱함");
         expect(instruction).toContain("없는 인물의 사연을 만들지 않는다");
       }
@@ -329,7 +331,13 @@ describe("absurd naming contest", () => {
       ]);
       expect(scoreProperties.feedback.description).toContain("예능 심판이 내리는 마지막 한 방");
       expect(scoreProperties.feedback.description).toContain("바로 앞에서 매긴 점수의 핵심 이유");
-      expect(scoreProperties.feedback.description).toContain("고득점이면 먹힌 부분에 태연하게 항복하고, 저득점이면 실제 허점을 찌른다");
+      expect(scoreProperties.feedback.description).toContain("고득점이면 먹힌 부분에 태연하게 항복하고, 저득점이면 실제 허점을 찌르며");
+      expect(scoreProperties.feedback.description).toContain("중간 점수면 먹힌 부분과 아쉬운 지점을 한 문장에 함께 짚는다");
+      // Without numeric bands both games collapsed to two poles; see the 2026-09-15 ledger entry.
+      expect(instruction).toContain("Most submissions that contain a real joke belong here");
+      expect(instruction).toContain("never decide a win or lose verdict first and fill in scores to match it");
+      expect(instruction).toContain("Answers of different quality must receive different totals");
+      expect(instruction).not.toContain("Only a few answers in a game should reach this");
       expect(scoreProperties.feedback.description).toContain("높은 점수를 주고 딴지를 걸거나 낮은 점수를 주고 칭찬하지 않는다");
       if (gameId === "PIC") {
         expect(instruction).toContain("그림의 실제 단서와 제목이 만나는 지점");

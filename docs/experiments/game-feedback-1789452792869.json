@@ -1,0 +1,654 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-09-15T06:13:12.868Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "NAM",
+      "PIC"
+    ],
+    "suite": "fresh",
+    "rounds": 2,
+    "maxCalls": 8,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "ba055b8aaa8b942be1b673afffb527fafce825e8235e72f67584eff5832959ac",
+    "bundleSha256": "c0e27ef0e02067b5388da411393070f0008abeb1ac76f316e8658f4903a0b6de",
+    "fixtureCasesSha256": "35d16b6c84805428f47e3651dfe6b3ddc76cdf8a2513cfbed1f2dd1228c0d4d0",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "fresh NAM/PIC cases carry a third, familiar-attempt candidate so score calibration can be checked in the middle band, not only at the strong/plain poles. The middle label is a hypothesis, like every other expected role.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 8,
+  "plannedLogicalCalls": 8,
+  "maxHttpCalls": 16,
+  "plan": [
+    {
+      "suite": "fresh",
+      "game": "NAM",
+      "caseId": "fresh_NAM_한",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 한. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "한도초과"
+          },
+          {
+            "participantId": "p2",
+            "answer": "한민준"
+          },
+          {
+            "participantId": "p3",
+            "answer": "한가해"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_wordplay",
+        "p2": "plain_name",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "NAM",
+      "caseId": "fresh_NAM_신",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 신. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "신용불량"
+          },
+          {
+            "participantId": "p2",
+            "answer": "신지훈"
+          },
+          {
+            "participantId": "p3",
+            "answer": "신발끈"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_wordplay",
+        "p2": "plain_name",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "PIC",
+      "caseId": "fresh_PIC_rabbit",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "토끼 한 마리가 당근으로 가득 찬 쇼핑 카트를 밀고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "다이어트 장보기인데 예산이 살찜"
+          },
+          {
+            "participantId": "p2",
+            "answer": "당근 카트를 미는 토끼"
+          },
+          {
+            "participantId": "p3",
+            "answer": "토끼의 장보기 날"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "PIC",
+      "caseId": "fresh_PIC_bear",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "곰 한 마리가 세탁기 앞에서 작은 양말 한 짝을 들고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "동면 끝났는데 얘 짝은 아직 자나 봄"
+          },
+          {
+            "participantId": "p2",
+            "answer": "세탁기 앞에서 양말을 든 곰"
+          },
+          {
+            "participantId": "p3",
+            "answer": "곰도 빨래는 한다"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "NAM",
+      "caseId": "fresh_NAM_한",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 한. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "한도초과"
+          },
+          {
+            "participantId": "p2",
+            "answer": "한민준"
+          },
+          {
+            "participantId": "p3",
+            "answer": "한가해"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_wordplay",
+        "p2": "plain_name",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 2
+    },
+    {
+      "suite": "fresh",
+      "game": "NAM",
+      "caseId": "fresh_NAM_신",
+      "input": {
+        "gameId": "NAM",
+        "prompt": "성은 신. 성까지 포함한 웃긴 전체 이름을 지어주세요.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "신용불량"
+          },
+          {
+            "participantId": "p2",
+            "answer": "신지훈"
+          },
+          {
+            "participantId": "p3",
+            "answer": "신발끈"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_wordplay",
+        "p2": "plain_name",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 2
+    },
+    {
+      "suite": "fresh",
+      "game": "PIC",
+      "caseId": "fresh_PIC_rabbit",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "토끼 한 마리가 당근으로 가득 찬 쇼핑 카트를 밀고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "다이어트 장보기인데 예산이 살찜"
+          },
+          {
+            "participantId": "p2",
+            "answer": "당근 카트를 미는 토끼"
+          },
+          {
+            "participantId": "p3",
+            "answer": "토끼의 장보기 날"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 2
+    },
+    {
+      "suite": "fresh",
+      "game": "PIC",
+      "caseId": "fresh_PIC_bear",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "곰 한 마리가 세탁기 앞에서 작은 양말 한 짝을 들고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "동면 끝났는데 얘 짝은 아직 자나 봄"
+          },
+          {
+            "participantId": "p2",
+            "answer": "세탁기 앞에서 양말을 든 곰"
+          },
+          {
+            "participantId": "p3",
+            "answer": "곰도 빨래는 한다"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 2
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "fresh_NAM_한",
+      "game": "NAM",
+      "round": 1,
+      "startedAt": "2026-09-15T06:13:12.869Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2566
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "bcdd1605744c9e7e7ceac46d75475bc0ba65bbc424aeb3854b3c69b4b0ecaded",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 28,
+          "wit": 22,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "이름을 부르는 순간 결제 거절 안내가 들린다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 3,
+          "wit": 1,
+          "surpriseFit": 2,
+          "concise": 3,
+          "feedback": "작명대회에서 흔한 출석부를 펼쳤다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 24,
+          "wit": 18,
+          "surpriseFit": 14,
+          "concise": 4,
+          "feedback": "이름을 소개하는 것만으로 여유가 묻어난다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 2570
+    },
+    {
+      "caseId": "fresh_NAM_신",
+      "game": "NAM",
+      "round": 1,
+      "startedAt": "2026-09-15T06:13:27.868Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1842
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "bcdd1605744c9e7e7ceac46d75475bc0ba65bbc424aeb3854b3c69b4b0ecaded",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 24,
+          "wit": 18,
+          "surpriseFit": 14,
+          "concise": 5,
+          "feedback": "이름을 불렀을 때 대출 상담이 시작된다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 3,
+          "wit": 0,
+          "surpriseFit": 2,
+          "concise": 3,
+          "feedback": "성 뒤에 흔한 이름을 붙여 출석부를 만들었다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 22,
+          "wit": 16,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "이름을 부르면 발등이 먼저 긴장한다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1843
+    },
+    {
+      "caseId": "fresh_PIC_rabbit",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-15T06:13:42.869Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2216
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "f1b143ad3100f433d5247b99e8719e7a4efc9eca83f25af7d8642f2e39058776",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 33,
+          "wit": 26,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "당근 가득한 카트를 다이어트 재정난으로 훌륭하게 엮었다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 4,
+          "wit": 3,
+          "surpriseFit": 14,
+          "concise": 5,
+          "feedback": "제목이 아니라 카트를 미는 토끼의 신분증을 발급했다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 3,
+          "wit": 2,
+          "surpriseFit": 14,
+          "concise": 5,
+          "feedback": "재미를 찾는 작명대회에서 대형마트 안내 방송을 틀었다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 2218
+    },
+    {
+      "caseId": "fresh_PIC_bear",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-09-15T06:13:57.870Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2308
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "f1b143ad3100f433d5247b99e8719e7a4efc9eca83f25af7d8642f2e39058776",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 30,
+          "wit": 26,
+          "surpriseFit": 16,
+          "concise": 4,
+          "feedback": "겨울잠과 빨래 실종을 엮어 엉뚱한 맥락을 제대로 살렸다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 3,
+          "wit": 3,
+          "surpriseFit": 10,
+          "concise": 5,
+          "feedback": "제목인 척 그림 속 상황을 도감처럼 요약했다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 5,
+          "wit": 5,
+          "surpriseFit": 12,
+          "concise": 5,
+          "feedback": "장르를 반전시키지 못하고 목격담에서 멈췄다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 2309
+    },
+    {
+      "caseId": "fresh_NAM_한",
+      "game": "NAM",
+      "round": 2,
+      "startedAt": "2026-09-15T06:14:12.871Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1764
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "bcdd1605744c9e7e7ceac46d75475bc0ba65bbc424aeb3854b3c69b4b0ecaded",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 28,
+          "wit": 24,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "이름을 부르는 순간 지갑부터 열어보게 된다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 4,
+          "wit": 1,
+          "surpriseFit": 2,
+          "concise": 3,
+          "feedback": "작명대회에서 너무 무난한 출석을 불렀다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 22,
+          "wit": 18,
+          "surpriseFit": 14,
+          "concise": 5,
+          "feedback": "부르는 순간 월요일 오후의 늘어짐이 전달된다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1766
+    },
+    {
+      "caseId": "fresh_NAM_신",
+      "game": "NAM",
+      "round": 2,
+      "startedAt": "2026-09-15T06:14:27.872Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1479
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "bcdd1605744c9e7e7ceac46d75475bc0ba65bbc424aeb3854b3c69b4b0ecaded",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 22,
+          "wit": 18,
+          "surpriseFit": 12,
+          "concise": 4,
+          "feedback": "이름을 부르는 순간 금융 생활이 끝난다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 4,
+          "wit": 2,
+          "surpriseFit": 2,
+          "concise": 2,
+          "feedback": "작명대회에 평범한 지인을 데려왔다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 25,
+          "wit": 20,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "묶을수록 풀기 힘든 삶을 살고 있다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1480
+    },
+    {
+      "caseId": "fresh_PIC_rabbit",
+      "game": "PIC",
+      "round": 2,
+      "startedAt": "2026-09-15T06:14:42.872Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2077
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "f1b143ad3100f433d5247b99e8719e7a4efc9eca83f25af7d8642f2e39058776",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 28,
+          "wit": 24,
+          "surpriseFit": 14,
+          "concise": 4,
+          "feedback": "예산이라는 비유로 장보기의 결과를 뒤집었다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 4,
+          "wit": 4,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "그림의 사실을 정직하게 요약해 제목의 자리를 채웠다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 3,
+          "wit": 4,
+          "surpriseFit": 15,
+          "concise": 5,
+          "feedback": "도화지 속 일상을 설명하는 친절한 안내문이다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 2079
+    },
+    {
+      "caseId": "fresh_PIC_bear",
+      "game": "PIC",
+      "round": 2,
+      "startedAt": "2026-09-15T06:14:57.872Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2916
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "f1b143ad3100f433d5247b99e8719e7a4efc9eca83f25af7d8642f2e39058776",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 30,
+          "wit": 26,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "동면과 빨래를 엮어 양말 실종을 재치 있게 풀었다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 3,
+          "surpriseFit": 12,
+          "concise": 4,
+          "feedback": "작명 대회가 아니라 압축 파일을 그대로 열어두었다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 5,
+          "wit": 6,
+          "surpriseFit": 14,
+          "concise": 5,
+          "feedback": "그림을 설명했을 뿐 웃길 생각이 조금도 없었다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 2917
+    }
+  ],
+  "httpCalls": 8,
+  "finishedAt": "2026-09-15T06:15:00.790Z",
+  "remainingLogicalCalls": 0
+}
