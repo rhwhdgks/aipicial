@@ -7,6 +7,45 @@ function average(values: readonly number[]): number {
   return values.reduce((sum, value) => sum + nonNegative(value), 0) / values.length;
 }
 
+/** The subset of a result row the round score summary reads. */
+export interface PrototypeRoundScoreRow {
+  readonly total?: number;
+  readonly submitted?: boolean;
+  readonly excluded?: boolean;
+  readonly choiceSubmitted?: boolean;
+}
+
+export interface PrototypeRoundScoreSummary {
+  readonly average: number;
+  readonly minimum: number;
+  readonly maximum: number;
+  /** Rows the three values were computed from; 0 for pass/fail games and void rounds. */
+  readonly count: number;
+}
+
+/**
+ * Summarises the scored totals of a round for the v1 ROUND_COMPLETED and
+ * JUDGE_FINISHED events. Callers must pass every result row, not the rows a
+ * sequential reveal has shown so far, or the round reads as unscored.
+ */
+export function prototypeRoundScoreSummary(
+  rows: readonly PrototypeRoundScoreRow[],
+): PrototypeRoundScoreSummary {
+  const totals = rows
+    .filter((row) =>
+      row.submitted !== false && row.excluded !== true && row.choiceSubmitted !== false
+    )
+    .map((row) => row.total)
+    .filter((total): total is number => typeof total === "number" && Number.isFinite(total));
+  if (totals.length === 0) return { average: 0, minimum: 0, maximum: 0, count: 0 };
+  return {
+    average: average(totals),
+    minimum: nonNegative(Math.min(...totals)),
+    maximum: nonNegative(Math.max(...totals)),
+    count: totals.length,
+  };
+}
+
 export interface PrototypeActJudgeTimingMetricInput {
   readonly gameId?: "ACT" | "OBJ";
   readonly roundNumber: number;

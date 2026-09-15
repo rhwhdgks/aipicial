@@ -200,6 +200,35 @@ describe("absurd naming contest", () => {
     });
   });
 
+  it("records the whole round's scores when RESULTS is reached before the reveal shows any row", async () => {
+    const host = await api("", identity("집계0"));
+    const players = [host];
+    for (let index = 1; index < 3; index++) players.push(await api(`/${host.roomCode}/join`, identity(`집계${index}`)));
+    const metrics: AnalyticsEngineDataPoint[] = [];
+    await runInDurableObject(prototypeRoomHandle(env as Env, host.roomCode), async (instance) => {
+      const target = instance as unknown as { env: Env; writeAnalyticsDataPoint: (point: AnalyticsEngineDataPoint) => void };
+      // writePrototypeMetric returns early without a binding, which is how this went unnoticed.
+      target.env = { ...target.env, PLAYTEST_METRICS: { writeDataPoint() {} } as unknown as AnalyticsEngineDataset };
+      target.writeAnalyticsDataPoint = point => metrics.push(point);
+    });
+    await action(host, "start", { gameId: "PIC" });
+    for (const [index, player] of players.entries()) await action(player, "answer", { answer: `남극 ${index}팀은 회식 중` });
+    const revealed = await results(host);
+    const completed = metrics.find(point => point.blobs?.[1] === "ROUND_COMPLETED");
+    expect(completed).toBeDefined();
+    const totals = revealed.results.map((row: any) => row.total as number);
+    const [, , , , , average, , minimum, maximum, count] = completed!.doubles!;
+    expect(count).toBe(3);
+    expect(average).toBeCloseTo(totals.reduce((sum: number, total: number) => sum + total, 0) / totals.length);
+    expect(minimum).toBe(Math.min(...totals));
+    expect(maximum).toBe(Math.max(...totals));
+    expect(average).toBeGreaterThan(0);
+    for (const answer of ["남극 0팀은 회식 중", "남극 1팀은 회식 중", "남극 2팀은 회식 중"]) {
+      expect(JSON.stringify(completed)).not.toContain(answer);
+    }
+    for (const player of players) expect(JSON.stringify(completed)).not.toContain(player.participantId);
+  });
+
   it("ends a real-AI naming round without invented scores when provider configuration is missing", async () => {
     const host = await api("", identity("실패"));
     const metrics: AnalyticsEngineDataPoint[] = [];

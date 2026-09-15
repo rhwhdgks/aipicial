@@ -18,7 +18,7 @@
 | --- | --- |
 | `blob1` | 계약 버전, 항상 `v1` |
 | `blob2` | 이벤트 이름 |
-| `blob3` | 게임 ID: `ACT`, `BAL`, `COOK` |
+| `blob3` | 게임 ID: `ACT`, `BAL`, `COOK`, `NAM`, `PIC`, `OBJ` |
 | `blob4` | 카드 ID; 사용 전이면 `NONE` |
 | `blob5` | 판정 모드 |
 | `blob6` | 라운드 결과; 판정 전이면 `NONE` |
@@ -30,7 +30,38 @@
 | `double5` | `JUDGE_FINISHED` 판정 소요 ms; 나머지는 `0` |
 | `double6` | 결과 row `total`의 평균; 결과 없음은 `0` |
 | `double7` | deterministic fallback이면 `1`, 아니면 `0` |
+| `double8` | 결과 row `total`의 최저; 결과 없음은 `0` |
+| `double9` | 결과 row `total`의 최고; 결과 없음은 `0` |
+| `double10` | `double6`·`double8`·`double9` 계산에 쓴 결과 row 수 |
 | `index1` | `v1:<event>:<game>` |
+
+### 라운드 점수 집계
+
+`double6`·`double8`·`double9`·`double10`은 미제출·안전 제외·선택 미제출 row를 빼고 `total`이 있는
+row만 센다. `total`이 없는 COOK·OBJ와 무효 라운드는 `double10`이 `0`이다.
+**평균이 `0`인지 점수가 없는 라운드인지는 `double10`으로만 구분한다.**
+
+평균만으로는 점수가 고르게 갈렸는지 알 수 없다. 한 라운드에 90·50·10점이 나와도, 셋 다 50점이어도
+평균은 50이다. 판정 점수가 몇 개 값에 뭉치는지는 `double9 - double8`로 본다.
+
+**2026-09-15 이전 데이터 주의.** 결과를 한 명씩 공개하는 순차 공개가 들어간 뒤로, 라운드가 RESULTS에
+들어서는 순간에는 아직 공개된 row가 없어 ACT·BAL·NAM·PIC의 `double6`이 실제 점수와 무관하게
+`0`으로 기록됐다. 이 날짜 이전의 `double6`은 사용하지 않는다. 이후로는 공개 진행과 관계없이 라운드
+전체 결과로 계산하며, 이 계산에 쓰는 전체 결과는 지표 기록에만 쓰고 클라이언트로 보내지 않는다.
+
+```sql
+-- 게임별 라운드 점수 폭 (2026-09-15 이후, 점수 있는 라운드만)
+SELECT blob3 AS game_id,
+       count() AS rounds,
+       AVG(double6) AS mean_of_round_averages,
+       AVG(double9 - double8) AS mean_spread,
+       MIN(double8) AS lowest,
+       MAX(double9) AS highest
+FROM aipicial_playtest_round_metrics_v1
+WHERE blob1 = 'v1' AND blob2 = 'ROUND_COMPLETED' AND double10 >= 2
+  AND timestamp >= toDateTime('2026-09-15 00:00:00')
+GROUP BY game_id;
+```
 
 ## v2 ACT 판정 지연 계약
 

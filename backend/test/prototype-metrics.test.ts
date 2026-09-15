@@ -5,9 +5,31 @@ import {
   prototypeActPhotoFailureDataPoint,
   prototypeActJudgeTimingDataPoint,
   prototypeConnectionDataPoint,
+  prototypeRoundScoreSummary,
 } from "../src/prototype/metrics";
 
 describe("prototype operational metrics", () => {
+  it("summarises only scored, submitted and included result rows", () => {
+    expect(prototypeRoundScoreSummary([
+      { total: 88 },
+      { total: 41 },
+      { total: 12 },
+      { total: 99, submitted: false },
+      { total: 99, excluded: true },
+      { total: 99, choiceSubmitted: false },
+      {},
+    ])).toEqual({ average: 47, minimum: 12, maximum: 88, count: 3 });
+  });
+
+  it("reports an unscored round as zero rows rather than a zero score", () => {
+    expect(prototypeRoundScoreSummary([])).toEqual({ average: 0, minimum: 0, maximum: 0, count: 0 });
+    // Pass/fail games carry no total, so count is what tells them apart from a real zero.
+    expect(prototypeRoundScoreSummary([{ submitted: true }, { submitted: true }]))
+      .toEqual({ average: 0, minimum: 0, maximum: 0, count: 0 });
+    expect(prototypeRoundScoreSummary([{ total: 0 }]))
+      .toEqual({ average: 0, minimum: 0, maximum: 0, count: 1 });
+  });
+
   it("stores anonymous v3 ACT Gemini attempt phases without request or provider data", () => {
     const point = prototypeActGeminiAttemptTimingDataPoint({
       outcome: "OK",

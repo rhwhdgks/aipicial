@@ -69,6 +69,7 @@ import {
   prototypeActPhotoFailureDataPoint,
   prototypeActJudgeTimingDataPoint,
   prototypeConnectionDataPoint,
+  prototypeRoundScoreSummary,
   type PrototypeActPhotoFailureKind,
   type PrototypeConnectionMetricEvent,
 } from "../prototype/metrics";
@@ -5491,6 +5492,9 @@ export class RoomDurableObject extends DurableObject<Env> {
   private prototypeSnapshot(
     participantId: string,
     serverNowMs = Date.now(),
+    // Metrics only: include every result row rather than the rows the
+    // sequential reveal has shown so far. Never send such a snapshot to a client.
+    unstagedForMetrics = false,
   ): PrototypeSnapshot | null {
     const room = this.readRoom();
     if (room === null || this.prototypeActor(participantId) === null) return null;
@@ -5971,7 +5975,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const resultRevealAtMs = game.state === "RESULTS" && game.judged_at_ms !== null
       ? game.judged_at_ms + PROTOTYPE_RESULT_REVEAL_DELAY_MS
       : null;
-    const resultReveal = resultRevealAtMs !== null && game.game_id !== null &&
+    const resultReveal = !unstagedForMetrics && resultRevealAtMs !== null && game.game_id !== null &&
         prototypeRoundUsesSequentialReveal(game.game_id, game.round_outcome)
       ? projectPrototypeResultsForReveal({
           gameId: game.game_id,
@@ -6184,18 +6188,13 @@ export class RoomDurableObject extends DurableObject<Env> {
     const game = this.prototypeGame();
     const roundId = game.round_id;
     const rosterCount = roundId === null ? 0 : this.prototypeRosterCount(roundId);
-    const results = snapshot?.results ?? [];
-    const scoredTotals = results
-      .filter((row) =>
-        (!("submitted" in row) || row.submitted !== false) &&
-        (!("excluded" in row) || row.excluded !== true) &&
-        (!("choiceSubmitted" in row) || row.choiceSubmitted !== false)
-      )
-      .map((row) => "total" in row ? row.total : null)
-      .filter((value): value is number => typeof value === "number");
-    const averageScore = scoredTotals.length === 0
-      ? 0
-      : scoredTotals.reduce((sum, value) => sum + value, 0) / scoredTotals.length;
+    // Results enter a sequential reveal, so the snapshot handed in has shown no
+    // rows yet when a round first reaches RESULTS. Score the whole round instead;
+    // reading the staged rows is why double6 recorded 0 for every revealed game.
+    const scoredSnapshot = snapshot === undefined
+      ? undefined
+      : this.prototypeSnapshot(snapshot.meParticipantId, Date.now(), true) ?? snapshot;
+    const scores = prototypeRoundScoreSummary(scoredSnapshot?.results ?? []);
     const submittedCount = snapshot?.participants.filter(
       (participant) => participant.roundEligible && participant.submitted,
     ).length ?? 0;
@@ -6217,8 +6216,11 @@ export class RoomDurableObject extends DurableObject<Env> {
           rosterCount,
           submittedCount,
           durationMs,
-          averageScore,
+          scores.average,
           game.judge_mode === "DETERMINISTIC_MOCK_FALLBACK" ? 1 : 0,
+          scores.minimum,
+          scores.maximum,
+          scores.count,
         ],
         indexes: [`v1:${eventName}:${game.game_id ?? "NONE"}`],
     });
