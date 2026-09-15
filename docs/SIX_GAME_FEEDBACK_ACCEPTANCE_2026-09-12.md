@@ -387,3 +387,35 @@ Adapter SHA-256: `ba055b8aaa8b942be1b673afffb527fafce825e8235e72f67584eff5832959
 No production model change. The unreachable `SYSTEM_INSTRUCTION` fallback still names
 the removed 한줄로 살아남기; it is left in place because the NAM freeze guard uses it as
 its end marker.
+
+## 2026-09-15: ACT and BAL score spread, no change adopted
+
+After the NAM/PIC calibration the remaining scored games were checked for the same
+collapse. COOK and OBJ are pass/fail by design and were not examined.
+
+**BAL is healthy.** Pooled flash-lite BAL scores span the whole scale (10s: 39,
+20s: 42, 30s: 12, 40s: 6, 50s: 7, 60s: 16, 70s: 16, 80s: 3), and concrete reasons alone
+range 42-83. Its prompt already carried the per-criterion numeric bands that the
+NAM/PIC change copied.
+
+**ACT is unresolved, not accepted as broken.** On the current adapter
+([dev](experiments/game-feedback-1789454079205.json),
+[holdout](experiments/game-feedback-1789454126639.json)) ACT totals landed only at
+4-22 or 74-87, and an expressive photo beat a calm one on both calm topics in all four
+runs (21/22 vs 74/75; 8/8 vs 84/79). That looks like the NAM/PIC collapse plus an
+energy bias, but the fixtures cannot separate the two readings:
+
+- The "calm, better fit" photo is a fully neutral face. In an acting game that is weak
+  evidence regardless of topic, so scoring it low may be correct.
+- The active deck's largest category is `HIDDEN_EMOTION` (10 of 38 cards). There the
+  intended performance is an emotion leaking past an attempt to hide it, which the
+  expressive photo arguably shows; the model's verdict on the nervous-hiding topic said
+  exactly that.
+- One verdict did invent a contradicting situation: `약속 시간보다 일찍 와서 가만히
+  기다리는 중` was judged as `지각 위기`. That topic exists only in the fixtures.
+
+ACT's prompt already has numeric bands, so it lacks the structural gap NAM/PIC had.
+No prompt change is adopted. Resolving this needs a subtle-performance photo — an
+emotion visibly held back — which the four synthetic JPEGs do not include. Real-play
+spread per card category will also be readable once the v1 minimum/maximum columns
+from `3727a4f` accumulate.
