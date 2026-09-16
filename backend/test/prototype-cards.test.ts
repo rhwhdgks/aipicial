@@ -12,16 +12,18 @@ import {
 describe("prototype card registry", () => {
   it("contains the curated selfie ACT and Hell Balance decks", () => {
     expect(PROTOTYPE_ACT_CARDS).toHaveLength(38);
-    expect(PROTOTYPE_BAL_CARDS).toHaveLength(39);
+    expect(PROTOTYPE_BAL_CARDS).toHaveLength(43);
     expect(PROTOTYPE_RECENT_CARD_LIMIT).toBe(20);
 
     expect(PROTOTYPE_BAL_CARDS.map((card) => card.id)).toEqual(
       [
-        "HB-R01", "HB-R02", "HB-R05", "HB-R07", "HB-R09", "HB-R17",
-        "HB-R18", "HB-R19", "HB-R20", "HB-R21", "HB-R22", "HB-R23", "HB-P01",
-        "HB-P04", "HB-P05", "HB-F01", "HB-F08", "HB-F10",
-        "HB-F11", "HB-F12", "HB-F14", "HB-F15", "HB-F16", "HB-F17", "HB-X01",
-        "HB-X03", "HB-X05", "HB-X06", "HB-X07", "HB-N01", "HB-N02", "HB-N03",
+        "HB-R01", "HB-R02", "HB-R05", "HB-R09",
+        "HB-R19", "HB-R20", "HB-R21", "HB-R22", "HB-R23", "HB-P01",
+        "HB-P04", "HB-P05", "HB-P06", "HB-P08", "HB-F01", "HB-F08", "HB-F10",
+        "HB-F14", "HB-F18", "HB-F19", "HB-F20",
+        "HB-F15", "HB-F16", "HB-F17", "HB-F21", "HB-F22", "HB-F23", "HB-X01",
+        "HB-X03", "HB-X05", "HB-X06", "HB-X07", "HB-X09", "HB-X10",
+        "HB-N02", "HB-N03",
         "HB-N04", "HB-N05", "HB-N06", "HB-N07", "HB-N08", "HB-N09", "HB-C04",
       ],
     );
@@ -69,11 +71,11 @@ describe("prototype card registry", () => {
       }, {}),
     ).toEqual({
       ROMANCE_PAST: 3,
-      ROMANCE_DYNAMICS: 9,
-      PRIVACY_REPUTATION: 7,
-      MONEY_LOYALTY: 6,
-      WORK_RELATIONSHIPS: 5,
-      ABSURD_SOCIAL: 9,
+      ROMANCE_DYNAMICS: 6,
+      PRIVACY_REPUTATION: 9,
+      MONEY_LOYALTY: 7,
+      WORK_RELATIONSHIPS: 8,
+      ABSURD_SOCIAL: 10,
     });
     const selfieRewritePrompts = new Map<string, string>([
       ["ACT-016", "기다리던 음식 냄새를 맡고 참지 못해 입맛을 다시는 순간"],
@@ -135,6 +137,7 @@ describe("prototype card registry", () => {
       "HB-R08", "HB-R10", "HB-R16", "HB-S04", "HB-S10",
       "HB-F02", "HB-F13", "HB-X02", "HB-X04", "HB-X08",
       "HB-R06", "HB-F03", "HB-F09", "HB-N10",
+      "HB-R07", "HB-R17", "HB-R18", "HB-F11", "HB-F12", "HB-N01",
     ]) {
       expect(PROTOTYPE_BAL_CARDS.some((card) => card.id === removedId)).toBe(false);
     }
@@ -154,7 +157,7 @@ describe("prototype card registry", () => {
       optionB: "평생 울 때마다 사이렌 소리 나기",
     });
     expect(PROTOTYPE_BAL_CARDS.filter((card) => card.id.startsWith("HB-N")))
-      .toHaveLength(9);
+      .toHaveLength(8);
     expect(PROTOTYPE_BAL_CARDS.find((card) => card.id === "HB-P05")).toMatchObject({
       optionB: "언제나 도와주지만 내 고민을 자기 애인과 상의하는 친구",
     });
