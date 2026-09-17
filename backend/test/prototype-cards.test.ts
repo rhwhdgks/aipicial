@@ -29,11 +29,11 @@ describe("prototype card registry", () => {
       [
         "ACT-001", "ACT-002", "ACT-003", "ACT-005", "ACT-006", "ACT-007",
         "ACT-011", "ACT-016", "ACT-019", "ACT-020", "ACT-022", "ACT-023",
-        "ACT-027", "ACT-029", "ACT-030", "ACT-035", "ACT-036", "ACT-039",
-        "ACT-041", "ACT-042", "ACT-043", "ACT-044", "ACT-045", "ACT-046",
-        "ACT-047", "ACT-049", "ACT-050", "ACT-052", "ACT-053", "ACT-054",
-        "ACT-055", "ACT-056", "ACT-057", "ACT-058", "ACT-059", "ACT-060",
-        "ACT-061", "ACT-062",
+        "ACT-027", "ACT-030", "ACT-035", "ACT-036", "ACT-039",
+        "ACT-041", "ACT-042", "ACT-043", "ACT-044", "ACT-045",
+        "ACT-047", "ACT-049", "ACT-050", "ACT-052", "ACT-053",
+        "ACT-055", "ACT-056", "ACT-057", "ACT-059", "ACT-060",
+        "ACT-061", "ACT-062", "ACT-063", "ACT-064", "ACT-065", "ACT-066",
       ],
     );
     expect(
@@ -42,12 +42,12 @@ describe("prototype card registry", () => {
         return counts;
       }, {}),
     ).toEqual({
-      SURPRISE_PANIC: 5,
-      PHYSICAL_REACTION: 5,
+      SURPRISE_PANIC: 6,
+      PHYSICAL_REACTION: 6,
       SOCIAL_AWKWARD: 8,
       HIDDEN_EMOTION: 10,
       ACTION_POSE: 3,
-      EMOTION_REVEAL: 7,
+      EMOTION_REVEAL: 5,
     });
     for (const removedId of [
       "ACT-008", "ACT-009", "ACT-012", "ACT-014", "ACT-017",
@@ -95,7 +95,7 @@ describe("prototype card registry", () => {
       PROTOTYPE_ACT_CARDS.every((card) => !/(두\s*손|두\s*팔|양손|양팔)/u.test(card.prompt)),
     ).toBe(true);
     expect(
-      PROTOTYPE_ACT_CARDS.filter((card) => /^ACT-0(?:4[1-9]|5[0-9]|6[0-2])$/u.test(card.id))
+      PROTOTYPE_ACT_CARDS.filter((card) => /^ACT-0(?:4[1-9]|5[0-9]|6[0-6])$/u.test(card.id))
         .map(({ id, prompt }) => [id, prompt]),
     ).toEqual([
       ["ACT-041", "한 사람에게 보낼 말을 단체 채팅방에 올린 걸 확인한 순간"],
@@ -103,21 +103,22 @@ describe("prototype card registry", () => {
       ["ACT-043", "발가락을 세게 찧었지만 소리를 내면 안 돼서 참는 순간"],
       ["ACT-044", "모두가 웃는 농담을 혼자 이해하지 못했지만 따라 웃는 순간"],
       ["ACT-045", "우연히 들린 대화에서 갑자기 내 이름이 나온 순간"],
-      ["ACT-046", "비밀번호를 마지막 기회까지 틀린 순간"],
       ["ACT-047", "좋아하는 사람이 갑자기 바로 옆자리에 앉은 순간"],
       ["ACT-049", "코앞에 앉은 모기를 놓치지 않으려고 노려보는 순간"],
       ["ACT-050", "아무것도 하지 않았는데 모두가 나를 범인으로 지목한 순간"],
       ["ACT-052", "무서운 이야기를 비웃다가 바로 뒤에서 소리가 난 순간"],
       ["ACT-053", "모르는 사람을 아는 척했는데 상대가 내 이름을 물은 순간"],
-      ["ACT-054", "내 실수 때문에 다른 사람이 혼나고 있어 말할지 고민하는 순간"],
       ["ACT-055", "승부에서 졌는데 상대가 너무 신나서 쿨한 척 엄지척하는 순간"],
       ["ACT-056", "상대의 뻔한 거짓말을 이미 알고 모르는 척 듣는 순간"],
       ["ACT-057", "축하해야 하지만 내가 원하던 상을 친구가 받은 순간"],
-      ["ACT-058", "나를 험담하던 사람이 내가 옆에 있음을 알아챈 뒤 아무 말 없이 빤히 보는 순간"],
       ["ACT-059", "절대 안 울겠다고 버티는데 마지막 인사를 듣는 순간"],
       ["ACT-060", "기다리던 답장 알림인 줄 알았는데 광고였던 순간"],
       ["ACT-061", "이어폰이 연결된 줄 알고 크게 노래했는데 아니었던 순간"],
       ["ACT-062", "친구가 내 아이디어를 자기 것처럼 자랑하는데 화난 티를 못 내고 웃는 순간"],
+      ["ACT-063", "아무 준비 없이 건배사를 떠맡은 순간"],
+      ["ACT-064", "노래방에서 고음 직전에 음이탈을 직감한 순간"],
+      ["ACT-065", "숨 참기 대결에서 마지막 3초를 버티는 순간"],
+      ["ACT-066", "처음 본 아기가 나를 보고 활짝 웃어 준 순간"],
     ]);
     const revisedBalanceCardVersions = new Map<string, number>([
       ["HB-F01", 2],

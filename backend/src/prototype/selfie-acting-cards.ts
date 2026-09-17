@@ -36,6 +36,10 @@ const EXCLUDED_ACT_CARD_IDS = new Set<string>([
   "ACT-034", // replaced by ACT-059
   "ACT-048", // replaced by ACT-060
   "ACT-051", // replaced by ACT-061
+  "ACT-029", // replaced by ACT-063: needs the quiz context to read the frozen pose
+  "ACT-046", // replaced by ACT-064: reads as generic annoyance in one frame
+  "ACT-054", // replaced by ACT-065: deliberation looks like a neutral face
+  "ACT-058", // replaced by ACT-066: unclear who is staring at whom
 ]);
 
 const ACT_CARD_CATEGORY: Readonly<Record<string, PrototypeActCardCategory>> = {
@@ -252,6 +256,30 @@ const SELFIE_ACTING_ADDITIONS = [
     version: 1,
     prompt: "친구가 내 아이디어를 자기 것처럼 자랑하는데 화난 티를 못 내고 웃는 순간",
     primaryCategory: "HIDDEN_EMOTION",
+  },
+  {
+    id: "ACT-063",
+    version: 1,
+    prompt: "아무 준비 없이 건배사를 떠맡은 순간",
+    primaryCategory: "SURPRISE_PANIC",
+  },
+  {
+    id: "ACT-064",
+    version: 1,
+    prompt: "노래방에서 고음 직전에 음이탈을 직감한 순간",
+    primaryCategory: "SOCIAL_AWKWARD",
+  },
+  {
+    id: "ACT-065",
+    version: 1,
+    prompt: "숨 참기 대결에서 마지막 3초를 버티는 순간",
+    primaryCategory: "PHYSICAL_REACTION",
+  },
+  {
+    id: "ACT-066",
+    version: 1,
+    prompt: "처음 본 아기가 나를 보고 활짝 웃어 준 순간",
+    primaryCategory: "EMOTION_REVEAL",
   },
 ] as const satisfies readonly {
   readonly id: string;
