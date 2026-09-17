@@ -39,7 +39,7 @@ export function prototypePage(): string {
       --color-game-bal:oklch(83% .125 78);
       --color-game-cook:oklch(82% .125 125);
       --color-game-nam:oklch(81% .100 245);
-      --color-game-pic:oklch(81% .115 350);
+      --color-game-pic:oklch(81% .115 325);
       --color-game-obj:oklch(82% .105 180);
       --font-display:"Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif;
       --font-body:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
@@ -318,7 +318,8 @@ export function prototypePage(): string {
     .lobby-roster summary{justify-content:space-between;color:var(--color-muted)}
     .lobby-roster summary:after{content:'+';color:var(--color-ink);font-size:var(--text-base)}
     .lobby-roster[open] summary:after{content:'−'}
-    .lobby-panel .game-card[data-game-tone]{--game-fill:color-mix(in oklab,var(--game-tone) 16%,var(--color-paper-2));border-color:color-mix(in oklab,var(--game-tone) 70%,var(--color-paper-2));padding:var(--space-lg);min-height:144px}
+    .lobby-panel .game-card[data-game-tone]{--game-mix-hi:28%;--game-mix:20%;--game-mix-lo:12%;--game-fill:color-mix(in oklab,var(--game-tone) var(--game-mix),var(--color-paper-2));background-color:var(--game-fill);background-image:linear-gradient(100deg,color-mix(in oklab,var(--game-tone) var(--game-mix-hi),var(--color-paper-2)),color-mix(in oklab,var(--game-tone) var(--game-mix-lo),var(--color-paper-2)));border-color:color-mix(in oklab,var(--game-tone) 80%,var(--color-paper-2));padding:var(--space-lg);min-height:144px}
+    .lobby-panel .game-card[data-game-tone="COOK"],.lobby-panel .game-card[data-game-tone="NAM"],.lobby-panel .game-card[data-game-tone="OBJ"]{--game-mix-hi:36%;--game-mix:27%;--game-mix-lo:18%}
     .lobby-panel .game-card[data-game-tone] strong{color:var(--color-ink);font-family:var(--font-display);font-weight:800;line-height:1.4;letter-spacing:-.025em}
     .lobby-panel .game-card[data-game-tone] p{font-weight:400;line-height:1.55}
     .lobby-panel .game-card[data-game-tone] p+p{margin-top:var(--space-xs);font-size:var(--text-xs)}
