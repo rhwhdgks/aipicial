@@ -13,12 +13,18 @@ const legacySurnames = ["김", "이", "박", "최", "정", "강", "조", "윤", 
 const legacySurnameSet = new Set<string>(legacySurnames);
 const surnames = [...legacySurnames, ...PUBLIC_KOREAN_SURNAMES_2015.filter((surname) => !legacySurnameSet.has(surname))];
 
+// Almost no Korean word starts with these, so every player stalls. Filtered
+// after numbering so the remaining IDs keep their surnames.
+export const PROTOTYPE_NAM_EXCLUDED_SURNAMES: ReadonlySet<string> = new Set([
+  "궉", "망절", "무본", "황목", "등정", "뢰", "려", "란", "랑",
+]);
+
 export const PROTOTYPE_NAM_CARDS: readonly PrototypeNamingCard[] = surnames.map((surname, index) => ({
   id: `NAM${String(index + 1).padStart(2, "0")}`,
   version: 1,
   surname,
   prompt: `성은 ‘${surname}’. 붙여 읽으면 빵 터질 이름을 지어주세요. 성까지 포함한 전체 이름을 써 주세요!`,
-}));
+})).filter((card) => !PROTOTYPE_NAM_EXCLUDED_SURNAMES.has(card.surname));
 
 export const PROTOTYPE_PIC_CANDIDATES: readonly PrototypeNamingCard[] = [
   {
