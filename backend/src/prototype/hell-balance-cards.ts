@@ -9,13 +9,6 @@ export const HELL_BALANCE_CARDS = [
     optionB: "애인 폰에 내 사진이 한 장도 없기",
   },
   {
-    id: "HB-R02",
-    version: 1,
-    primaryCategory: "ROMANCE_PAST",
-    optionA: "애인이 전애인과 매일 공개적으로 안부 연락하기",
-    optionB: "애인이 내 절친과 한 달에 한 번 몰래 술 마시기",
-  },
-  {
     id: "HB-R05",
     version: 1,
     primaryCategory: "ROMANCE_PAST",
@@ -126,13 +119,6 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "MONEY_LOYALTY",
     optionA: "나 1억·절친 10억 받기",
     optionB: "나 5억·절친 0원 받기",
-  },
-  {
-    id: "HB-F08",
-    version: 1,
-    primaryCategory: "WORK_RELATIONSHIPS",
-    optionA: "나를 싫어하는 상사와 주 3일 근무하기",
-    optionB: "나를 아끼는 상사와 주 6일 근무하기",
   },
   {
     id: "HB-F10",
@@ -273,13 +259,6 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "ABSURD_SOCIAL",
     optionA: "모든 약속에 30분 일찍 도착해 늘 혼자 기다리기",
     optionB: "모든 약속에 30분 늦고 매번 그 자리 계산하기",
-  },
-  {
-    id: "HB-N03",
-    version: 1,
-    primaryCategory: "PRIVACY_REPUTATION",
-    optionA: "좋아하는 일로 성공하지만 사생활이 공개되기",
-    optionB: "평범한 일로 살지만 완전한 익명으로 지내기",
   },
   {
     id: "HB-N05",
