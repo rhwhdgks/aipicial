@@ -23,6 +23,20 @@ export const HELL_BALANCE_CARDS = [
     optionB: "전애인이 내 절친의 애인이 되기",
   },
   {
+    id: "HB-R26",
+    version: 1,
+    primaryCategory: "ROMANCE_PAST",
+    optionA: "잠꼬대로 애인 앞에서 전애인 이름 부르기",
+    optionB: "애인이 잠꼬대로 내 절친 이름 부르기",
+  },
+  {
+    id: "HB-R27",
+    version: 1,
+    primaryCategory: "ROMANCE_PAST",
+    optionA: "새벽 3시에 전애인에게 ‘자니?’ 받기",
+    optionB: "내가 보낸 ‘자니?’를 전애인이 읽고 답 안 하기",
+  },
+  {
     id: "HB-R19",
     version: 1,
     primaryCategory: "ROMANCE_DYNAMICS",
@@ -112,6 +126,13 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "PRIVACY_REPUTATION",
     optionA: "술 취한 내 영상이 가족 단톡방에 올라가기",
     optionB: "술 취해서 전애인에게 보낸 메시지가 친구 단톡방에 올라가기",
+  },
+  {
+    id: "HB-P14",
+    version: 1,
+    primaryCategory: "PRIVACY_REPUTATION",
+    optionA: "엄마가 내 인스타 게시물마다 댓글 달기",
+    optionB: "아빠가 내 친구 단톡방에 들어와 있기",
   },
   {
     id: "HB-F01",
@@ -252,6 +273,20 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "ABSURD_SOCIAL",
     optionA: "친구 결혼식 축가를 부르다 음이탈하기",
     optionB: "친구 결혼식 사회를 보다 신랑·신부 이름을 틀리기",
+  },
+  {
+    id: "HB-X17",
+    version: 1,
+    primaryCategory: "ABSURD_SOCIAL",
+    optionA: "평생 2차를 절대 거절 못 하기",
+    optionB: "평생 1차가 끝나면 무조건 집에 가기",
+  },
+  {
+    id: "HB-X18",
+    version: 1,
+    primaryCategory: "ABSURD_SOCIAL",
+    optionA: "취하면 연락처에 있는 아무한테나 전화하기",
+    optionB: "취하면 아무 데서나 잠들기",
   },
   {
     id: "HB-X10",

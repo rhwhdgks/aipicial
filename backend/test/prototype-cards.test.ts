@@ -12,19 +12,19 @@ import {
 describe("prototype card registry", () => {
   it("contains the curated selfie ACT and Hell Balance decks", () => {
     expect(PROTOTYPE_ACT_CARDS).toHaveLength(38);
-    expect(PROTOTYPE_BAL_CARDS).toHaveLength(40);
+    expect(PROTOTYPE_BAL_CARDS).toHaveLength(45);
     expect(PROTOTYPE_RECENT_CARD_LIMIT).toBe(20);
 
     expect(PROTOTYPE_BAL_CARDS.map((card) => card.id)).toEqual(
       [
-        "HB-R01", "HB-R05", "HB-R24",
+        "HB-R01", "HB-R05", "HB-R24", "HB-R26", "HB-R27",
         "HB-R19", "HB-R20", "HB-R21", "HB-R23", "HB-R25", "HB-P01",
         "HB-P04", "HB-P05", "HB-P06", "HB-P09", "HB-P10", "HB-P11",
-        "HB-P13", "HB-F01", "HB-F10",
+        "HB-P13", "HB-P14", "HB-F01", "HB-F10",
         "HB-F14", "HB-F18", "HB-F19", "HB-F20", "HB-F24", "HB-F25",
         "HB-F15", "HB-F16", "HB-F21", "HB-X01",
         "HB-X03", "HB-X06", "HB-X07", "HB-X11", "HB-X12", "HB-X13", "HB-X14",
-        "HB-X16", "HB-X10",
+        "HB-X16", "HB-X17", "HB-X18", "HB-X10",
         "HB-N05", "HB-N09", "HB-C04",
       ],
     );
@@ -71,12 +71,12 @@ describe("prototype card registry", () => {
         return counts;
       }, {}),
     ).toEqual({
-      ROMANCE_PAST: 3,
+      ROMANCE_PAST: 5,
       ROMANCE_DYNAMICS: 5,
-      PRIVACY_REPUTATION: 10,
+      PRIVACY_REPUTATION: 11,
       MONEY_LOYALTY: 8,
       WORK_RELATIONSHIPS: 3,
-      ABSURD_SOCIAL: 11,
+      ABSURD_SOCIAL: 13,
     });
     const selfieRewritePrompts = new Map<string, string>([
       ["ACT-016", "기다리던 음식 냄새를 맡고 참지 못해 입맛을 다시는 순간"],
