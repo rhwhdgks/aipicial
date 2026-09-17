@@ -391,11 +391,16 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain(
       "function scoreTone(total){return !Number.isFinite(total)||total<50?'score-low':total<65?'score-mid':total<80?'score-high':'score-top'}",
     );
-    expect(html).toContain(".score-low,.cook-fail{");
+    expect(html).toContain(".score-low{--result-tone:var(--color-muted);");
+    expect(html).toContain(".cook-fail{--result-tone:var(--color-accent-text);");
     expect(html.match(/background-image:linear-gradient\(110deg/g)).toHaveLength(3);
     expect(html).toContain("var(--result-tone) 18%,var(--color-paper-2)");
     expect(html).toContain("var(--result-tint) 48%,var(--color-paper-2) 100%)");
-    expect(html).toContain(".score-top,.cook-pass{");
+    expect(html).toContain(".score-top{--result-tone:var(--color-warning);");
+    expect(html).toContain(".cook-pass{--result-tone:var(--color-positive);");
+    expect(html).toContain("body[data-active-game=\"BAL\"]{--game-accent:var(--color-game-bal)}");
+    expect(html).toContain(".round-label{color:var(--game-accent)");
+    expect(html).not.toContain("document.body.dataset.game=");
     expect(html).toContain("results-hero '+scoreTone(actWinner.total)");
     expect(html).toContain("result '+scoreTone(r.total)+' ");
     expect(html).toContain("r.passed?'cook-pass ':'cook-fail '");
