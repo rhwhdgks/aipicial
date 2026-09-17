@@ -23,6 +23,13 @@ export const HELL_BALANCE_CARDS = [
     optionB: "내 절친이 애인에게 취중 고백하기",
   },
   {
+    id: "HB-R24",
+    version: 1,
+    primaryCategory: "ROMANCE_PAST",
+    optionA: "전애인과 같은 회사 옆자리에서 일하기",
+    optionB: "전애인이 내 절친의 애인이 되기",
+  },
+  {
     id: "HB-R19",
     version: 1,
     primaryCategory: "ROMANCE_DYNAMICS",
@@ -49,6 +56,13 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "ROMANCE_DYNAMICS",
     optionA: "매일 만나지만 데이트가 항상 똑같은 연애",
     optionB: "한 달에 한 번 만나지만 매번 완벽한 데이트",
+  },
+  {
+    id: "HB-R25",
+    version: 1,
+    primaryCategory: "ROMANCE_DYNAMICS",
+    optionA: "내 친구들 앞에서 내 흑역사를 신나게 푸는 애인",
+    optionB: "내 친구들 앞에서 한마디도 안 하는 애인",
   },
   {
     id: "HB-P01",
@@ -79,13 +93,6 @@ export const HELL_BALANCE_CARDS = [
     optionB: "남들이 나를 험담한 기록만 전부 보이기",
   },
   {
-    id: "HB-P08",
-    version: 1,
-    primaryCategory: "PRIVACY_REPUTATION",
-    optionA: "모두가 나를 조금씩 불편해하는데 이유를 영영 모르기",
-    optionB: "이유를 정확히 아는데 절대 고칠 수 없기",
-  },
-  {
     id: "HB-P09",
     version: 1,
     primaryCategory: "PRIVACY_REPUTATION",
@@ -107,11 +114,11 @@ export const HELL_BALANCE_CARDS = [
     optionB: "오늘 보낸 메시지가 전부 10년 뒤 공개되기",
   },
   {
-    id: "HB-P12",
+    id: "HB-P13",
     version: 1,
     primaryCategory: "PRIVACY_REPUTATION",
-    optionA: "내 흑역사를 친구들이 다 아는데 아무도 말을 안 꺼내기",
-    optionB: "아무도 모르지만 내가 평생 매일 떠올리기",
+    optionA: "술 취한 내 영상이 가족 단톡방에 올라가기",
+    optionB: "술 취해서 전애인에게 보낸 메시지가 친구 단톡방에 올라가기",
   },
   {
     id: "HB-F01",
@@ -143,10 +150,10 @@ export const HELL_BALANCE_CARDS = [
   },
   {
     id: "HB-F18",
-    version: 1,
+    version: 2,
     primaryCategory: "MONEY_LOYALTY",
-    optionA: "친구 다섯 명 앞에서 내 통장 잔액 공개하기",
-    optionB: "친구 다섯 명의 잔액을 전부 알게 되고 평생 티 내지 못하기",
+    optionA: "친구 다섯 명에게 내 한 달 카드 결제 내역 공개하기",
+    optionB: "친구 다섯 명에게 내 통장 잔액 공개하기",
   },
   {
     id: "HB-F19",
@@ -170,6 +177,13 @@ export const HELL_BALANCE_CARDS = [
     optionB: "평생 얻어먹지만 아무도 나를 먼저 부르지 않기",
   },
   {
+    id: "HB-F25",
+    version: 1,
+    primaryCategory: "MONEY_LOYALTY",
+    optionA: "친구가 추천한 주식으로 내 돈이 반토막 나기",
+    optionB: "내가 추천한 주식으로 친구 돈이 반토막 나기",
+  },
+  {
     id: "HB-F15",
     version: 1,
     primaryCategory: "WORK_RELATIONSHIPS",
@@ -189,13 +203,6 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "WORK_RELATIONSHIPS",
     optionA: "내 실수를 상사가 전체 회의에서 공개하기",
     optionB: "내 성과를 상사가 조용히 가져가고 아무도 모르기",
-  },
-  {
-    id: "HB-F23",
-    version: 1,
-    primaryCategory: "WORK_RELATIONSHIPS",
-    optionA: "매일 정시 퇴근하지만 내가 없어도 회사가 똑같이 돌아가기",
-    optionB: "매일 늦게까지 붙잡히지만 내가 빠지면 회사가 멈추기",
   },
   {
     id: "HB-X01",
@@ -254,25 +261,18 @@ export const HELL_BALANCE_CARDS = [
     optionB: "아무리 마셔도 안 취해서 평생 뒷정리 담당하기",
   },
   {
-    id: "HB-X15",
+    id: "HB-X16",
     version: 1,
     primaryCategory: "ABSURD_SOCIAL",
-    optionA: "단톡방에서 내 메시지에만 아무도 답하지 않기",
-    optionB: "내 모든 메시지에 전원이 1분 안에 답하는데 전부 영혼이 없기",
+    optionA: "친구 결혼식 축가를 부르다 음이탈하기",
+    optionB: "친구 결혼식 사회를 보다 신랑·신부 이름을 틀리기",
   },
   {
     id: "HB-X10",
-    version: 1,
+    version: 2,
     primaryCategory: "ABSURD_SOCIAL",
     optionA: "모든 약속에 30분 일찍 도착해 늘 혼자 기다리기",
-    optionB: "모든 약속에 30분 늦는데 아무도 지적하지 않기",
-  },
-  {
-    id: "HB-N02",
-    version: 1,
-    primaryCategory: "ABSURD_SOCIAL",
-    optionA: "4시간 자고 완전히 개운하지만 매일 악몽 꾸기",
-    optionB: "10시간 자고 꿈은 없지만 늘 조금 피곤하기",
+    optionB: "모든 약속에 30분 늦고 매번 그 자리 계산하기",
   },
   {
     id: "HB-N03",
