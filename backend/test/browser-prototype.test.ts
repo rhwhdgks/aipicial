@@ -325,8 +325,11 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("root.style.setProperty('--question-top',v.offsetTop+'px')");
     expect(html).toContain("body.round-active .brand{display:none}");
     expect(html).toContain("document.body.classList.toggle('round-active',s.state!=='LOBBY')");
-    expect(html).toContain("s.roundNumber+'라운드 · BAL</span>");
-    expect(html).toContain("'라운드 · '+esc(s.gameId)");
+    expect(html).toContain("s.roundNumber+'라운드 · '+gameTitle('BAL')+'</span>");
+    expect(html).toContain("'라운드 · '+esc(gameTitle(s.gameId))");
+    expect(html).not.toContain('<div class="game-preview-row"><b>');
+    expect(html).toContain(".results-screen .verdict{padding:var(--space-md)}");
+    expect(html).toContain("timer.textContent=seconds+'초'");
     expect(html).toContain("오늘의 판정");
     expect(html).toContain("6가지 게임");
     expect(html).not.toContain("개발판");
