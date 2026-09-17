@@ -16,13 +16,6 @@ export const HELL_BALANCE_CARDS = [
     optionB: "내 절친이 애인에게 취중 고백하기",
   },
   {
-    id: "HB-R24",
-    version: 1,
-    primaryCategory: "ROMANCE_PAST",
-    optionA: "전애인과 같은 회사 옆자리에서 일하기",
-    optionB: "전애인이 내 절친의 애인이 되기",
-  },
-  {
     id: "HB-R26",
     version: 1,
     primaryCategory: "ROMANCE_PAST",
@@ -86,13 +79,6 @@ export const HELL_BALANCE_CARDS = [
     optionB: "직장 상사가 내 최악의 연애 하소연 듣기",
   },
   {
-    id: "HB-P05",
-    version: 1,
-    primaryCategory: "PRIVACY_REPUTATION",
-    optionA: "내 비밀은 완벽하게 지키지만 절대 도움을 주지 않는 친구",
-    optionB: "언제나 도와주지만 내 고민을 자기 애인과 상의하는 친구",
-  },
-  {
     id: "HB-P06",
     version: 1,
     primaryCategory: "PRIVACY_REPUTATION",
@@ -105,13 +91,6 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "PRIVACY_REPUTATION",
     optionA: "부모님이 내 연애사를 전부 알고 매번 평가하기",
     optionB: "부모님이 내 인생에 아무 관심도 없기",
-  },
-  {
-    id: "HB-P10",
-    version: 1,
-    primaryCategory: "PRIVACY_REPUTATION",
-    optionA: "명절마다 친척들이 연봉과 결혼을 캐묻기",
-    optionB: "명절에 아무도 나를 부르지 않기",
   },
   {
     id: "HB-P11",
@@ -198,39 +177,11 @@ export const HELL_BALANCE_CARDS = [
     optionB: "연봉 세 배를 받으며 아무 관심 없는 일 하기",
   },
   {
-    id: "HB-F16",
-    version: 1,
-    primaryCategory: "WORK_RELATIONSHIPS",
-    optionA: "주 4일 근무하지만 퇴근 후에도 계속 연락받기",
-    optionB: "주 5일 근무하지만 퇴근 순간 완전히 연락 끊기",
-  },
-  {
-    id: "HB-F21",
-    version: 1,
-    primaryCategory: "WORK_RELATIONSHIPS",
-    optionA: "내 실수를 상사가 전체 회의에서 공개하기",
-    optionB: "내 성과를 상사가 조용히 가져가고 아무도 모르기",
-  },
-  {
     id: "HB-X01",
     version: 1,
     primaryCategory: "PRIVACY_REPUTATION",
     optionA: "내가 거짓말할 때마다 3초 뒤 주변에 자막 뜨기",
     optionB: "내 속마음이 하루 한 번 무작위로 낭독되기",
-  },
-  {
-    id: "HB-X03",
-    version: 2,
-    primaryCategory: "ABSURD_SOCIAL",
-    optionA: "평생 웃을 때마다 방귀 소리 나기",
-    optionB: "평생 울 때마다 사이렌 소리 나기",
-  },
-  {
-    id: "HB-X06",
-    version: 1,
-    primaryCategory: "ABSURD_SOCIAL",
-    optionA: "모든 음식이 최고로 맛있지만 썩은 것처럼 보이기",
-    optionB: "모든 음식이 최고급으로 보이지만 아무 맛도 안 나기",
   },
   {
     id: "HB-X07",
@@ -254,25 +205,11 @@ export const HELL_BALANCE_CARDS = [
     optionB: "사진은 완벽한데 실물을 본 사람마다 실망하기",
   },
   {
-    id: "HB-X13",
-    version: 1,
-    primaryCategory: "ABSURD_SOCIAL",
-    optionA: "지금 외모로 평생 살지만 체력이 매년 나빠지기",
-    optionB: "체력은 스무 살 그대로인데 외모만 매년 늙기",
-  },
-  {
     id: "HB-X14",
     version: 1,
     primaryCategory: "ABSURD_SOCIAL",
     optionA: "술만 마시면 진심을 전부 말해버리기",
     optionB: "아무리 마셔도 안 취해서 평생 뒷정리 담당하기",
-  },
-  {
-    id: "HB-X16",
-    version: 1,
-    primaryCategory: "ABSURD_SOCIAL",
-    optionA: "친구 결혼식 축가를 부르다 음이탈하기",
-    optionB: "친구 결혼식 사회를 보다 신랑·신부 이름을 틀리기",
   },
   {
     id: "HB-X17",
@@ -301,19 +238,5 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "ABSURD_SOCIAL",
     optionA: "숙취는 없지만 전날 기억도 없기",
     optionB: "기억은 완벽하지만 이틀 동안 숙취 겪기",
-  },
-  {
-    id: "HB-N09",
-    version: 1,
-    primaryCategory: "PRIVACY_REPUTATION",
-    optionA: "크게 성공하지만 모두가 운이라고 생각하기",
-    optionB: "평범하게 살지만 모두가 천재라고 생각하기",
-  },
-  {
-    id: "HB-C04",
-    version: 3,
-    primaryCategory: "ABSURD_SOCIAL",
-    optionA: "완벽한 일정이지만 여행 내내 생중계되기",
-    optionB: "휴대폰 없이 떠나고 매일 행선지가 바뀌기",
   },
 ] as const;
