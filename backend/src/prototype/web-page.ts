@@ -357,6 +357,23 @@ export function prototypePage(): string {
       .lobby-panel .game-arrow{grid-row:1 / 4}
     }
     @media(prefers-reduced-motion:reduce){.lobby-panel button.game-card[data-game-tone]:active:not(:disabled){transform:none}}
+    .final-head{margin:var(--space-md) 0}.final-head h2{margin:var(--space-2xs) 0 0;font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em}
+    .final-standings{display:grid;gap:var(--space-sm)}
+    .final-head~.next-actions{grid-template-columns:minmax(0,1fr);margin:0 0 var(--space-md)}
+    .final-champion,.final-empty{padding:var(--space-xl) var(--space-lg);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-card);background:var(--color-paper-2);text-align:center}
+    .final-champion{border-top:var(--rule-fine) solid var(--color-warning);background:linear-gradient(160deg,color-mix(in oklab,var(--color-warning) 14%,var(--color-paper-2)),var(--color-paper-2) 70%)}
+    .final-champion .winner-index{font-size:4rem;line-height:1;letter-spacing:-.06em}.final-champion .winner-label{margin-top:var(--space-xs);font-size:var(--text-xs)}
+    .final-champion .score-row{grid-template-columns:minmax(0,1fr);justify-items:center;gap:var(--space-2xs);padding:var(--space-sm) 0 0;border:0}
+    .final-champion b{font-family:var(--font-display);font-size:clamp(2rem,9vw,2.75rem);font-weight:900;line-height:1.1;letter-spacing:-.05em;word-break:keep-all}
+    .final-champion .star-total{font-family:var(--font-outlier);font-size:var(--text-lg)}
+    .final-gap{margin:var(--space-xs) 0 0;color:var(--color-muted);font-size:var(--text-sm)}
+    .final-empty .winner-name{font-family:var(--font-display);font-size:var(--text-lg);font-weight:800}.final-empty .winner-summary{margin:var(--space-xs) 0 0;color:var(--color-muted)}
+    .final-podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--space-sm)}
+    .final-podium .score-row{grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--space-2xs);padding:var(--space-md);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper-2)}
+    .final-podium b{font-family:var(--font-display);font-size:var(--text-md);letter-spacing:-.03em}
+    .final-rest{border-top:var(--rule-hair) solid var(--color-rule)}
+    .final-standings .score-row .score-rank{color:var(--color-muted)}
+    .final-podium .star-total,.final-rest .star-total{font-family:var(--font-outlier);color:var(--color-ink-2)}
   </style>
 </head>
 <body>
@@ -618,6 +635,14 @@ export function prototypePage(): string {
       if(!rows.length||rows.every(function(p){return p.totalStars===0}))return '<p class="waiting-copy">아직 확정된 점수가 없어요.</p>';
       return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+(p.left?' · 나감':'')+'</b><span class="star-total">'+p.totalStars+'점</span></div>'}).join('')+'</div>';
     }
+    function finalStandings(s){
+      var rows=s.standings||[],name=function(p){return esc(p.displayName)+(p.participantId===s.meParticipantId?' (나)':'')+(p.left?' · 나감':'')};
+      if(!rows.length||rows.every(function(p){return p.totalStars===0}))return '<div class="scoreboard final-standings"><div class="final-empty"><div class="winner-name">최종 순위 없음</div><p class="winner-summary">아직 지급된 점수가 없어요.</p></div></div>';
+      var champions=rows.filter(function(p){return p.competitionRank===1}),runnersUp=rows.filter(function(p){return p.competitionRank===2||p.competitionRank===3}),rest=rows.filter(function(p){return p.competitionRank>3}),next=rows.find(function(p){return p.competitionRank>1});
+      var tied=function(p){return rows.filter(function(other){return other.competitionRank===p.competitionRank}).length>1};
+      var row=function(p,rank){return '<div class="score-row">'+(rank?'<span class="score-rank">'+(tied(p)?'공동 ':'')+p.competitionRank+'위</span>':'')+'<b>'+name(p)+'</b><span class="star-total">'+p.totalStars+'점</span></div>'};
+      return '<div class="scoreboard final-standings"><div class="final-champion"><div class="winner-index">#1</div><div class="winner-label">'+(champions.length>1?'최종 공동 1위':'최종 1위')+'</div>'+champions.map(function(p){return row(p,false)}).join('')+(champions.length===1&&next?'<p class="final-gap">'+next.competitionRank+'위와 '+(champions[0].totalStars-next.totalStars)+'점 차이</p>':'')+'</div>'+(runnersUp.length?'<div class="final-podium">'+runnersUp.map(function(p){return row(p,true)}).join('')+'</div>':'')+(rest.length?'<div class="final-rest">'+rest.map(function(p){return row(p,true)}).join('')+'</div>':'')+'</div>';
+    }
     function isPhotoGame(s){return !!s&&(s.gameId==='ACT'||s.gameId==='OBJ')}
     function cameraMirrored(){return !app.snapshot||app.snapshot.gameId!=='OBJ'||app.cameraFacing==='user'}
     function syncCameraGame(s){var changed=app.cameraGame!==s.gameId||app.cameraRoom!==s.roomCode;if(changed||app.cameraRound!==s.roundId){stopCamera();app.cameraRound=s.roundId}if(changed){app.cameraGame=s.gameId;app.cameraRoom=s.roomCode;app.objCameraFacing='environment';app.cameraFacing=s.gameId==='OBJ'?'environment':'user'}}
@@ -737,7 +762,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
     window.addEventListener('resize',scheduleAnswerViewport);document.addEventListener('focusin',scheduleAnswerViewport);document.addEventListener('focusout',scheduleAnswerViewport);
     function prioritizeResultActions(s){
       if(s.state==='RESULTS'){var lobbyButton=el('lobby'),actions=lobbyButton&&lobbyButton.closest('.result-actions'),list=actions&&actions.parentElement.querySelector('.result-list');if(actions&&window.matchMedia('(max-width:40rem)').matches)el('game').prepend(actions);else if(list)list.before(actions)}
-      if(s.state==='FINAL_RESULTS'){var newRoom=el('newRoom'),board=document.querySelector('#game .scoreboard');if(newRoom&&board)board.before(newRoom)}
+      if(s.state==='FINAL_RESULTS'){var newRoom=el('newRoom'),finalActions=newRoom&&newRoom.closest('.next-actions'),board=document.querySelector('#game .scoreboard');if(finalActions&&window.matchMedia('(max-width:40rem)').matches)el('game').prepend(finalActions);else if(finalActions&&board)board.before(finalActions)}
     }
     function render(){
       var current=app.snapshot,existing=el('answer'),lobbyRoster=document.querySelector('.lobby-roster'),keepLobbyRosterOpen=lobbyRoster&&lobbyRoster.open;
@@ -872,10 +897,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         html+='</div>'+(compactNamingSolo?'':(s.gameId==='BAL'&&s.balanceIsPractice)||(s.gameId==='ACT'&&actSolo)||(s.gameId==='OBJ'&&objSolo)||(s.gameId==='COOK'&&s.requiredSubmissionCount===1)?'<div class="panel soft"><div class="action-cue" style="margin:0"><strong>1인 플레이</strong><span>누적 순위 미반영</span></div></div>':'<div class="panel soft"><details class="scoreboard-details"><summary>누적 순위 보기</summary>'+scoreboard()+'</details></div>');
       }
       if(s.state==='FINAL_RESULTS'){
-        var winners=s.standings.filter(function(row){return row.competitionRank===1});
-        var winnerNames=winners.map(function(row){return row.displayName}).join(' · ');
-        html+='<div class="results-hero"><div class="winner-index">'+(winners.length?'#1':'—')+'</div><div class="winner-copy"><div class="winner-label">'+(winners.length>1?'최종 공동 1위':winners.length?'최종 1위':'최종 결과')+'</div><div class="winner-name">'+esc(winnerNames||'최종 순위 없음')+'</div>'+(!winners.length?'<p class="winner-summary">아직 지급된 점수가 없어요.</p>':'')+'</div></div>';
-        html+='<div class="panel"><div class="section-head"><div><span class="micro-label">게임 종료</span><h2>최종 순위</h2></div></div>'+scoreboard()+'<button id="newRoom" class="button">새 방 만들기</button></div>';
+        html+='<div class="final-head"><span class="micro-label">게임 종료'+(s.roundNumber>0?' · '+s.roundNumber+'판':'')+'</span><h2>최종 순위</h2></div>'+finalStandings(s)+'<div class="result-actions next-actions"><button id="newRoom" class="button">새 방 만들기</button></div>';
       }
       el('game').innerHTML=html;prioritizeResultActions(s);if(keepLobbyRosterOpen&&document.querySelector('.lobby-roster'))document.querySelector('.lobby-roster').open=true;if(viewChanged)window.scrollTo(0,0);bindActions();maybeAutoStartActCamera();if(restoreAnswerFocus){var restoredAnswer=el('answer');if(restoredAnswer&&restoredAnswer.getAttribute('data-draft-key')===app.answerDraftKey){restoredAnswer.focus({preventScroll:true});if(Number.isInteger(restoreAnswerStart)&&Number.isInteger(restoreAnswerEnd))restoredAnswer.setSelectionRange(Math.min(restoreAnswerStart,restoredAnswer.value.length),Math.min(restoreAnswerEnd,restoredAnswer.value.length))}}loadVisiblePhotos();updateTimer();scheduleAnswerViewport();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
