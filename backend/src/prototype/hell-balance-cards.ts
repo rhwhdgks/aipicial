@@ -30,6 +30,20 @@ export const HELL_BALANCE_CARDS = [
     optionB: "내가 보낸 ‘자니?’를 전애인이 읽고 답 안 하기",
   },
   {
+    id: "HB-R28",
+    version: 1,
+    primaryCategory: "ROMANCE_PAST",
+    optionA: "조별과제 조원이 전부 전애인",
+    optionB: "조별과제 조원이 전부 잠수 타는 사람",
+  },
+  {
+    id: "HB-R30",
+    version: 1,
+    primaryCategory: "ROMANCE_PAST",
+    optionA: "실수로 전애인 스토리에 하트 누르기",
+    optionB: "전애인이 내 스토리를 올리자마자 1분 만에 보기",
+  },
+  {
     id: "HB-R19",
     version: 1,
     primaryCategory: "ROMANCE_DYNAMICS",
@@ -63,6 +77,13 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "ROMANCE_DYNAMICS",
     optionA: "내 친구들 앞에서 내 흑역사를 신나게 푸는 애인",
     optionB: "내 친구들 앞에서 한마디도 안 하는 애인",
+  },
+  {
+    id: "HB-R29",
+    version: 1,
+    primaryCategory: "ROMANCE_DYNAMICS",
+    optionA: "입대 전날 애인에게 차이기",
+    optionB: "전역 전날 애인에게 차이기",
   },
   {
     id: "HB-P01",
@@ -112,6 +133,20 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "PRIVACY_REPUTATION",
     optionA: "엄마가 내 인스타 게시물마다 댓글 달기",
     optionB: "아빠가 내 친구 단톡방에 들어와 있기",
+  },
+  {
+    id: "HB-P15",
+    version: 1,
+    primaryCategory: "PRIVACY_REPUTATION",
+    optionA: "자취방에 친구들이 매일 와서 자고 가기",
+    optionB: "자취방에 부모님이 연락 없이 불시에 오기",
+  },
+  {
+    id: "HB-P16",
+    version: 1,
+    primaryCategory: "PRIVACY_REPUTATION",
+    optionA: "내 인스타 부계정이 친구들에게 들키기",
+    optionB: "친구 부계정을 몰래 보고 있던 게 들키기",
   },
   {
     id: "HB-F01",
@@ -224,6 +259,13 @@ export const HELL_BALANCE_CARDS = [
     primaryCategory: "ABSURD_SOCIAL",
     optionA: "취하면 연락처에 있는 아무한테나 전화하기",
     optionB: "취하면 아무 데서나 잠들기",
+  },
+  {
+    id: "HB-X19",
+    version: 1,
+    primaryCategory: "ABSURD_SOCIAL",
+    optionA: "알바하는 가게에 전애인이 새 애인이랑 손님으로 오기",
+    optionB: "알바하는 가게에 부모님이 친구분들 데리고 매일 오기",
   },
   {
     id: "HB-X10",
