@@ -110,7 +110,7 @@ try {
     { participantId: 'b', displayName: '높은 점수 B', side: 'B', total: 90, stars: 5, competitionRank: 1, submitted: true, choiceSubmitted: true, argument: '둘째 의견', feedback: '피드백' },
     { participantId: 'c', displayName: '높은 점수 A', side: 'A', total: 90, stars: 5, competitionRank: 1, submitted: true, choiceSubmitted: true, argument: '셋째 의견', feedback: '피드백' },
   ] });
-  assert.match(await page.locator('.verdict').innerText(), /의견 순위/);
+  assert.match(await page.locator('.verdict').innerText(), /이번 카드/);
   assert.doesNotMatch(balanceText, /진영|평균|대표 변론|모두 같은 선택/);
   assert.deepEqual(await page.locator('.balance-result-name').allTextContents(), ['높은 점수 B', '높은 점수 A', '낮은 점수']);
   assert.deepEqual(await page.locator('.result-meta .rank').allTextContents(), ['1위', '1위', '3위']);
