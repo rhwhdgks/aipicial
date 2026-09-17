@@ -61,7 +61,7 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 - 결과 화면은 서버가 확정한 `#1`과 공동 1위만 크게 쓴다. 연습판에는 승자 표시 대신 `연습`을 쓴다.
 - 점수 결과 행·대표 결과·순차 공개에는 점수대 색에서 paper-2로 옅어지는 정적인 그라데이션을 허용한다. 숫자와 판정 문구는 단색으로 유지하며 다른 화면의 배경에는 확장하지 않는다.
 - 상태·판정·결과 레이블은 ACT/BAL과 AI 같은 제품 코드를 제외하고 한국어를 기본으로 한다.
-- 브라우저 대기실의 여섯 게임 선택 카드에는 게임 식별색을 허용한다: ACT 코랄, BAL 호박색, COOK 올리브, NAM 하늘색, PIC 분홍, OBJ 청록. `--color-game-*` 토큰을 paper-2와 혼합한 표면·hairline·제목에 사용한다. 표면은 같은 색 안에서 옅어지는 정적 그라데이션을 허용하며, 따뜻한 paper에 섞이면 탁해지는 요리·이름·사물은 혼합 비율을 높여 여섯 색의 세기를 맞춘다. 그림 제목 짓기는 연기대결 코랄과 구분되도록 보라 쪽 분홍(hue 325)을 쓴다. 게임명도 항상 함께 표시하며 판정 색상이나 다른 화면에는 확장하지 않는다.
+- 브라우저 대기실의 여섯 게임 선택 카드에는 게임 식별색을 허용한다: ACT 주황(hue 55), BAL 보라(300), COOK 초록(135), NAM 하늘색(235), PIC 분홍(350), OBJ 청록(185). 색상은 signal red(29)를 피하고 로비에서 위아래로 붙은 카드끼리 100° 이상 떨어지게 배치했다. 표면을 paper에 섞으면 따뜻한 색은 갈색, 차가운 색은 회색으로 탁해지므로 섞지 않는다. 여섯 카드는 같은 밝기·채도에 색상만 바꾼다: 표면 `oklch(35% .065 h)`, 왼쪽에서 오른쪽으로 `oklch(40% .085 h)`→`oklch(30% .045 h)` 정적 그라데이션, 테두리 `oklch(70% .12 h)`, 제목 강조·화살표 `oklch(82% .13 h)`. 게임명도 항상 함께 표시하며 판정 색상이나 다른 화면에는 확장하지 않는다.
 
 ## What pages MUST share
 
@@ -93,12 +93,12 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
   --color-accent-strong: oklch(49% 0.220 29);
   --color-positive: oklch(76% 0.105 162);
   --color-warning: oklch(82% 0.115 86);
-  --color-game-act: oklch(80% 0.125 30);
-  --color-game-bal: oklch(83% 0.125 78);
-  --color-game-cook: oklch(82% 0.125 125);
-  --color-game-nam: oklch(81% 0.100 245);
-  --color-game-pic: oklch(81% 0.115 325);
-  --color-game-obj: oklch(82% 0.105 180);
+  --color-game-act: oklch(82% 0.13 55);
+  --color-game-bal: oklch(82% 0.13 300);
+  --color-game-cook: oklch(82% 0.13 135);
+  --color-game-nam: oklch(82% 0.13 235);
+  --color-game-pic: oklch(82% 0.13 350);
+  --color-game-obj: oklch(82% 0.13 185);
   --font-display: "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif;
   --font-body: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
   --spacing-xs: 0.5rem;
@@ -125,12 +125,12 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
     "accentStrong": { "$value": "oklch(49% 0.220 29)", "$type": "color" },
     "positive": { "$value": "oklch(76% 0.105 162)", "$type": "color" },
     "warning": { "$value": "oklch(82% 0.115 86)", "$type": "color" },
-    "game-act": { "$value": "oklch(80% 0.125 30)", "$type": "color" },
-    "game-bal": { "$value": "oklch(83% 0.125 78)", "$type": "color" },
-    "game-cook": { "$value": "oklch(82% 0.125 125)", "$type": "color" },
-    "game-nam": { "$value": "oklch(81% 0.100 245)", "$type": "color" },
-    "game-pic": { "$value": "oklch(81% 0.115 325)", "$type": "color" },
-    "game-obj": { "$value": "oklch(82% 0.105 180)", "$type": "color" },
+    "game-act": { "$value": "oklch(82% 0.13 55)", "$type": "color" },
+    "game-bal": { "$value": "oklch(82% 0.13 300)", "$type": "color" },
+    "game-cook": { "$value": "oklch(82% 0.13 135)", "$type": "color" },
+    "game-nam": { "$value": "oklch(82% 0.13 235)", "$type": "color" },
+    "game-pic": { "$value": "oklch(82% 0.13 350)", "$type": "color" },
+    "game-obj": { "$value": "oklch(82% 0.13 185)", "$type": "color" },
     "focus": { "$value": "oklch(90% 0.120 95)", "$type": "color" }
   },
   "space": {
@@ -164,11 +164,11 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
   --input: 58% 0.018 32;
   --ring: 90% 0.120 95;
   --radius: 0.5rem;
-  --game-act: 80% 0.125 30;
-  --game-bal: 83% 0.125 78;
-  --game-cook: 82% 0.125 125;
-  --game-nam: 81% 0.100 245;
-  --game-pic: 81% 0.115 325;
-  --game-obj: 82% 0.105 180;
+  --game-act: 82% 0.13 55;
+  --game-bal: 82% 0.13 300;
+  --game-cook: 82% 0.13 135;
+  --game-nam: 82% 0.13 235;
+  --game-pic: 82% 0.13 350;
+  --game-obj: 82% 0.13 185;
 }
 ```

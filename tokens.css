@@ -17,12 +17,12 @@
   --color-focus: oklch(90% 0.120 95);
   --color-positive: oklch(76% 0.105 162);
   --color-warning: oklch(82% 0.115 86);
-  --color-game-act: oklch(80% 0.125 30);
-  --color-game-bal: oklch(83% 0.125 78);
-  --color-game-cook: oklch(82% 0.125 125);
-  --color-game-nam: oklch(81% 0.100 245);
-  --color-game-pic: oklch(81% 0.115 325);
-  --color-game-obj: oklch(82% 0.105 180);
+  --color-game-act: oklch(82% 0.13 55);
+  --color-game-bal: oklch(82% 0.13 300);
+  --color-game-cook: oklch(82% 0.13 135);
+  --color-game-nam: oklch(82% 0.13 235);
+  --color-game-pic: oklch(82% 0.13 350);
+  --color-game-obj: oklch(82% 0.13 185);
 
   --font-display: "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif;
   --font-body: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;

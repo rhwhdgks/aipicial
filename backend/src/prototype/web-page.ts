@@ -35,12 +35,12 @@ export function prototypePage(): string {
       --color-focus:oklch(90% .120 95);
       --color-positive:oklch(76% .105 162);
       --color-warning:oklch(82% .115 86);
-      --color-game-act:oklch(80% .125 30);
-      --color-game-bal:oklch(83% .125 78);
-      --color-game-cook:oklch(82% .125 125);
-      --color-game-nam:oklch(81% .100 245);
-      --color-game-pic:oklch(81% .115 325);
-      --color-game-obj:oklch(82% .105 180);
+      --color-game-act:oklch(82% .13 55);
+      --color-game-bal:oklch(82% .13 300);
+      --color-game-cook:oklch(82% .13 135);
+      --color-game-nam:oklch(82% .13 235);
+      --color-game-pic:oklch(82% .13 350);
+      --color-game-obj:oklch(82% .13 185);
       --font-display:"Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif;
       --font-body:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
       --font-outlier:"SFMono-Regular","Liberation Mono",monospace;
@@ -148,12 +148,12 @@ export function prototypePage(): string {
      * pre-emit critique: P4 H4 E4 S4 R4 V3 · contrast: tested at four widths
      * states: default · hover · focus · active · disabled · loading · error · success
      * Scope: game identity colors requested by user; surrounding layout stays locked. */
-    .game-card[data-game-tone="ACT"]{--game-tone:var(--color-game-act)}
-    .game-card[data-game-tone="BAL"]{--game-tone:var(--color-game-bal)}
-    .game-card[data-game-tone="COOK"]{--game-tone:var(--color-game-cook)}
-    .game-card[data-game-tone="NAM"]{--game-tone:var(--color-game-nam)}
-    .game-card[data-game-tone="PIC"]{--game-tone:var(--color-game-pic)}
-    .game-card[data-game-tone="OBJ"]{--game-tone:var(--color-game-obj)}
+    .game-card[data-game-tone="ACT"]{--game-tone:var(--color-game-act);--game-hue:55}
+    .game-card[data-game-tone="BAL"]{--game-tone:var(--color-game-bal);--game-hue:300}
+    .game-card[data-game-tone="COOK"]{--game-tone:var(--color-game-cook);--game-hue:135}
+    .game-card[data-game-tone="NAM"]{--game-tone:var(--color-game-nam);--game-hue:235}
+    .game-card[data-game-tone="PIC"]{--game-tone:var(--color-game-pic);--game-hue:350}
+    .game-card[data-game-tone="OBJ"]{--game-tone:var(--color-game-obj);--game-hue:185}
     .game-card[data-game-tone]{--game-fill:color-mix(in oklab,var(--game-tone) 24%,var(--color-paper-2));background:var(--game-fill);border-color:color-mix(in oklab,var(--game-tone) 85%,var(--color-paper-2));color:var(--color-ink)}
     .game-card[data-game-tone] strong,.game-card[data-game-tone] .game-arrow{color:var(--game-tone)}
     .game-card[data-game-tone] p{color:var(--color-ink-2)}
@@ -318,8 +318,7 @@ export function prototypePage(): string {
     .lobby-roster summary{justify-content:space-between;color:var(--color-muted)}
     .lobby-roster summary:after{content:'+';color:var(--color-ink);font-size:var(--text-base)}
     .lobby-roster[open] summary:after{content:'−'}
-    .lobby-panel .game-card[data-game-tone]{--game-mix-hi:28%;--game-mix:20%;--game-mix-lo:12%;--game-fill:color-mix(in oklab,var(--game-tone) var(--game-mix),var(--color-paper-2));background-color:var(--game-fill);background-image:linear-gradient(100deg,color-mix(in oklab,var(--game-tone) var(--game-mix-hi),var(--color-paper-2)),color-mix(in oklab,var(--game-tone) var(--game-mix-lo),var(--color-paper-2)));border-color:color-mix(in oklab,var(--game-tone) 80%,var(--color-paper-2));padding:var(--space-lg);min-height:144px}
-    .lobby-panel .game-card[data-game-tone="COOK"],.lobby-panel .game-card[data-game-tone="NAM"],.lobby-panel .game-card[data-game-tone="OBJ"]{--game-mix-hi:36%;--game-mix:27%;--game-mix-lo:18%}
+    .lobby-panel .game-card[data-game-tone]{--game-fill:oklch(35% .065 var(--game-hue));background-color:var(--game-fill);background-image:linear-gradient(100deg,oklch(40% .085 var(--game-hue)),oklch(30% .045 var(--game-hue)));border-color:oklch(70% .12 var(--game-hue));padding:var(--space-lg);min-height:144px}
     .lobby-panel .game-card[data-game-tone] strong{color:var(--color-ink);font-family:var(--font-display);font-weight:800;line-height:1.4;letter-spacing:-.025em}
     .lobby-panel .game-card[data-game-tone] p{font-weight:400;line-height:1.55}
     .lobby-panel .game-card[data-game-tone] p+p{margin-top:var(--space-xs);font-size:var(--text-xs)}
@@ -327,7 +326,7 @@ export function prototypePage(): string {
     .lobby-panel .game-arrow{top:var(--space-lg);right:var(--space-lg);font-size:var(--text-md);font-weight:400}
     .lobby-panel .game-card[data-state="error"]{border-color:var(--color-accent-text)}
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
-    @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:color-mix(in oklab,var(--game-tone) 23%,var(--color-paper-2));border-color:var(--game-tone)}}
+    @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}}
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
     @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-lg)}#landing .landing-intro{padding-top:var(--space-lg)}}
     @media(max-width:40rem){
