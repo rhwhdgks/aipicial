@@ -148,12 +148,12 @@ export function prototypePage(): string {
      * pre-emit critique: P4 H4 E4 S4 R4 V3 · contrast: tested at four widths
      * states: default · hover · focus · active · disabled · loading · error · success
      * Scope: game identity colors requested by user; surrounding layout stays locked. */
-    .game-card[data-game-tone="ACT"]{--game-tone:var(--color-game-act);--game-hue:55}
-    .game-card[data-game-tone="BAL"]{--game-tone:var(--color-game-bal);--game-hue:300}
-    .game-card[data-game-tone="COOK"]{--game-tone:var(--color-game-cook);--game-hue:135}
-    .game-card[data-game-tone="NAM"]{--game-tone:var(--color-game-nam);--game-hue:235}
-    .game-card[data-game-tone="PIC"]{--game-tone:var(--color-game-pic);--game-hue:350}
-    .game-card[data-game-tone="OBJ"]{--game-tone:var(--color-game-obj);--game-hue:185}
+    [data-game-tone="ACT"]{--game-tone:var(--color-game-act);--game-hue:55}
+    [data-game-tone="BAL"]{--game-tone:var(--color-game-bal);--game-hue:300}
+    [data-game-tone="COOK"]{--game-tone:var(--color-game-cook);--game-hue:135}
+    [data-game-tone="NAM"]{--game-tone:var(--color-game-nam);--game-hue:235}
+    [data-game-tone="PIC"]{--game-tone:var(--color-game-pic);--game-hue:350}
+    [data-game-tone="OBJ"]{--game-tone:var(--color-game-obj);--game-hue:185}
     body{--game-accent:var(--color-rule-2)}
     body[data-active-game="ACT"]{--game-accent:var(--color-game-act)}
     body[data-active-game="BAL"]{--game-accent:var(--color-game-bal)}
@@ -358,6 +358,9 @@ export function prototypePage(): string {
     }
     @media(prefers-reduced-motion:reduce){.lobby-panel button.game-card[data-game-tone]:active:not(:disabled){transform:none}}
     .verdict-icon+.micro-label{display:block;margin-top:var(--space-sm)}
+    #landing .game-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs);border-top:0}
+    #landing .game-preview-row[data-game-tone]{align-content:start;gap:var(--space-3xs);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid oklch(70% .12 var(--game-hue));border-radius:var(--radius-card);background-color:oklch(35% .065 var(--game-hue));background-image:linear-gradient(100deg,oklch(40% .085 var(--game-hue)),oklch(30% .045 var(--game-hue)))}
+    #landing .game-preview-row[data-game-tone] span{color:var(--color-ink-2)}
     .final-head{margin:var(--space-md) 0}.final-head h2{margin:var(--space-2xs) 0 0;font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em}
     .final-standings{display:grid;gap:var(--space-sm)}
     .final-head~.next-actions{grid-template-columns:minmax(0,1fr);margin:0 0 var(--space-md)}
@@ -410,12 +413,12 @@ export function prototypePage(): string {
           </div>
         </div>
         <div class="game-preview" aria-label="현재 플레이 가능한 게임">
-          <div class="game-preview-row"><strong>AI 연기대결</strong><span>표정 · 사진</span></div>
-          <div class="game-preview-row"><strong>지옥의 밸런스게임</strong><span>선택 · 변론</span></div>
-          <div class="game-preview-row"><strong>오늘은 내가 요리사</strong><span>재료 · 생존</span></div>
-          <div class="game-preview-row"><strong>이름 짓기</strong><span>성 · 말장난</span></div>
-          <div class="game-preview-row"><strong>그림 제목 짓기</strong><span>공통 그림 · 엉뚱한 제목</span></div>
-          <div class="game-preview-row"><strong>그거 찍어와</strong><span>사물 · 사진</span></div>
+          <div class="game-preview-row" data-game-tone="ACT"><strong>AI 연기대결</strong><span>표정 · 사진</span></div>
+          <div class="game-preview-row" data-game-tone="BAL"><strong>지옥의 밸런스게임</strong><span>선택 · 변론</span></div>
+          <div class="game-preview-row" data-game-tone="COOK"><strong>오늘은 내가 요리사</strong><span>재료 · 생존</span></div>
+          <div class="game-preview-row" data-game-tone="NAM"><strong>이름 짓기</strong><span>성 · 말장난</span></div>
+          <div class="game-preview-row" data-game-tone="PIC"><strong>그림 제목 짓기</strong><span>그림 · 한 줄</span></div>
+          <div class="game-preview-row" data-game-tone="OBJ"><strong>그거 찍어와</strong><span>사물 · 사진</span></div>
         </div>
       </div>
       <footer class="app-footer"><span>AI피셜</span><span>친구끼리, 판정은 AI에게</span></footer>
@@ -644,6 +647,7 @@ export function prototypePage(): string {
       var row=function(p,rank){return '<div class="score-row">'+(rank?'<span class="score-rank">'+(tied(p)?'공동 ':'')+p.competitionRank+'위</span>':'')+'<b>'+name(p)+'</b><span class="star-total">'+p.totalStars+'점</span></div>'};
       return '<div class="scoreboard final-standings"><div class="final-champion"><div class="winner-index">#1</div><div class="winner-label">'+(champions.length>1?'최종 공동 1위':'최종 1위')+'</div>'+champions.map(function(p){return row(p,false)}).join('')+(champions.length===1&&next?'<p class="final-gap">'+next.competitionRank+'위와 '+(champions[0].totalStars-next.totalStars)+'점 차이</p>':'')+'</div>'+(runnersUp.length?'<div class="final-podium">'+runnersUp.map(function(p){return row(p,true)}).join('')+'</div>':'')+(rest.length?'<div class="final-rest">'+rest.map(function(p){return row(p,true)}).join('')+'</div>':'')+'</div>';
     }
+    function photoConsentMarkup(s,label){return '<div class="photo-consent"><h3>사진 판정 동의</h3><p class="consent-lead">서버·Google Gemini로 보내고, '+'발표 뒤 같은 방에서 30초 함께 봅니다.'+'</p><details class="photo-details"><summary>전송·삭제 자세히</summary><p>'+(s.gameId==='OBJ'?'조건에 맞는 사물 한 개를 직접 찍어 보내세요. 사람이나 셀카는 답이 아니에요. 자동 촬영하지 않으며 45초 안에 전송을 마쳐야 해요. 다른 사람이나 타인의 물건은 촬영·전송·공개 동의를 먼저 받아주세요. 일반 화면·제품명·책 제목은 괜찮아요. 전화번호·주소·신분증·사적인 대화·번호판 등 개인정보는 담지 마세요.':'촬영 버튼을 누르면 즉시 전송돼요. 카메라를 켜두면 0초에 자동 촬영하고, 전송만 최대 3초 더 마무리해요.')+' 동의는 이 게임에서 방을 나갈 때까지 유지됩니다. 안전검사 실패·사진 확인 종료·판정 실패·나가기·로비 복귀 시 서버 원본 삭제를 시도합니다. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요. 개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요.</p></details><button id="photoConsent" class="button">'+label+'</button></div>'}
     function isPhotoGame(s){return !!s&&(s.gameId==='ACT'||s.gameId==='OBJ')}
     function cameraMirrored(){return !app.snapshot||app.snapshot.gameId!=='OBJ'||app.cameraFacing==='user'}
     function syncCameraGame(s){var changed=app.cameraGame!==s.gameId||app.cameraRoom!==s.roomCode;if(changed||app.cameraRound!==s.roundId){stopCamera();app.cameraRound=s.roundId}if(changed){app.cameraGame=s.gameId;app.cameraRoom=s.roomCode;app.objCameraFacing='environment';app.cameraFacing=s.gameId==='OBJ'?'environment':'user'}}
@@ -806,9 +810,9 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         html+=roundStatus('선택',choiceDone,s.requiredSubmissionCount,'변론 준비','선택 중')+'</div>';
       }
       if(s.state==='PREPARING'){
-        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(s.prompt)+'</div><div class="action-cue" style="margin-top:var(--space-lg);margin-bottom:0"><strong>'+(s.gameId==='OBJ'?'찍을 대상 찾기':'표정·포즈 준비')+'</strong><span>'+(s.gameId==='OBJ'?'다음 45초 촬영':'다음 20초 촬영')+'</span></div><div class="capture-rule-strip"><b>진행 규칙</b><span>'+(s.gameId==='OBJ'?'5초 동안 조건을 확인하세요. 45초 안에 사물을 찍고, 조건에 맞아도 같은 종류가 겹치면 모두 0점이에요.':'5초 동안 표정과 포즈를 정하세요. 촬영은 다음 화면에서 20초 동안 진행돼요.')+'</span></div></div>';
+        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(s.prompt)+'</div><div class="action-cue" style="margin-top:var(--space-lg);margin-bottom:0"><strong>'+(s.gameId==='OBJ'?'찍을 대상 찾기':'표정·포즈 준비')+'</strong><span>'+(s.gameId==='OBJ'?'다음 45초 촬영':'다음 20초 촬영')+'</span></div><div class="capture-rule-strip"><b>진행 규칙</b><span>'+(s.gameId==='OBJ'?'촬영 전에 조건을 확인하세요. 45초 안에 사물을 찍고, 조건에 맞아도 같은 종류가 겹치면 모두 0점이에요.':'촬영 전에 표정과 포즈를 정하세요. 촬영은 다음 화면에서 20초 동안 진행돼요.')+'</span></div></div>';
         if(s.canSkipCard)html+='<div class="card-skip"><span>준비 중 · 이번 판 1회</span><button id="skipCard" class="button ghost">다른 카드</button></div>';
-        html+='<div class="panel"><div class="locked"><span class="locked-icon">5</span><h3>곧 촬영 시작</h3></div><details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>';
+        html+=s.meRoundEligible===true&&s.myPhotoConsentAccepted!==true?'<div class="panel play-panel">'+photoConsentMarkup(s,'동의하기')+'<details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>':'<div class="panel"><div class="locked"><span class="locked-icon">✓</span><h3>곧 촬영 시작</h3></div><details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>';
       }
       if(s.state==='CAPTURING'){
         var photoSubmitted=mine&&mine.submitted;var photoDone=submittedCount();var allPhotos=photoDone>=s.requiredSubmissionCount;var photoUploadPending=app.photoCaptureInFlight||app.photoUploadInFlight||app.photoUploadUncertain;
@@ -822,7 +826,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
           if(!photoUploadPending)clearPhotoPreview();
           html+='<div class="locked"><span class="locked-icon">'+(photoUploadPending?'…':'×')+'</span><h3>'+(photoUploadPending?'사진 전송 확인 중…':'사진 제출 시간이 끝났어요')+'</h3><p>'+(photoUploadPending?'사진이 도착했는지 확인하고 있어요. 같은 사진은 다시 보내지 않아도 돼요.':'결과를 기다려주세요.')+'</p></div>';
         }else if(!s.myPhotoConsentAccepted){
-          html+='<div class="photo-consent"><h3>사진 판정 동의</h3><p class="consent-lead">서버·Google Gemini로 보내고, '+'발표 뒤 같은 방에서 30초 함께 봅니다.'+'</p><details class="photo-details"><summary>전송·삭제 자세히</summary><p>'+(s.gameId==='OBJ'?'조건에 맞는 사물 한 개를 직접 찍어 보내세요. 사람이나 셀카는 답이 아니에요. 자동 촬영하지 않으며 45초 안에 전송을 마쳐야 해요. 다른 사람이나 타인의 물건은 촬영·전송·공개 동의를 먼저 받아주세요. 일반 화면·제품명·책 제목은 괜찮아요. 전화번호·주소·신분증·사적인 대화·번호판 등 개인정보는 담지 마세요.':'촬영 버튼을 누르면 즉시 전송돼요. 카메라를 켜두면 0초에 자동 촬영하고, 전송만 최대 3초 더 마무리해요.')+' 동의는 이 게임에서 방을 나갈 때까지 유지됩니다. 안전검사 실패·사진 확인 종료·판정 실패·나가기·로비 복귀 시 서버 원본 삭제를 시도합니다. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요. 개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요.</p></details><button id="photoConsent" class="button">동의하고 카메라 켜기</button></div>';
+          html+=photoConsentMarkup(s,'동의하고 카메라 켜기');
         }else if(app.photoUploadInFlight){
           html+='<div class="locked"><span class="locked-icon">…</span><h3>사진을 보내는 중이에요</h3><p>촬영한 한 장을 안전하게 접수하고 있어요.</p></div>';
         }else if(!photoSubmitted){
@@ -926,6 +930,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       prepareRevealAudio();if(app.busy)return;app.busy=true;if(button){button.disabled=true;button.textContent=busyText;if(name==='start'){button.dataset.state='loading';button.setAttribute('aria-busy','true')}}
       try{var snapshot=await api('/dev/api/rooms/'+app.code+'/'+name,{method:'POST',body:JSON.stringify(body||{})});if(name==='answer')clearAnswerDraft();applySnapshot(snapshot);render();return snapshot}catch(e){app.busy=false;if(name==='judge'&&e.message==='INVALID_STATE'){await poll();return null}toast(e.message);render();return null}
     }
+    function prepareDurationMs(s){var key=s.roundId+':'+s.prompt;if(app.prepareTimerKey!==key){app.prepareTimerKey=key;app.prepareTimerMs=Math.max(5000,s.deadlineMs-serverNow())}return app.prepareTimerMs}
     function updateTimer(){
       if(app.snapshot&&app.snapshot.state==='RESULTS'){
         pollResultRevealIfDue(app.snapshot);
@@ -935,7 +940,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       var photoTimer=el('photoExpiryCountdown');if(photoTimer&&app.snapshot.photoRevealDeadlineMs){var photoRemaining=photoRevealRemaining(app.snapshot.photoRevealDeadlineMs);photoTimer.textContent=Math.ceil(photoRemaining/1000)+'초';if(photoRemaining===0)expireVisiblePhotos()}
       var timer=el('timer');if(!timer||!app.snapshot.deadlineMs)return;
       var remaining=Math.max(0,app.snapshot.deadlineMs-serverNow());var seconds=Math.ceil(remaining/1000);
-      var duration=app.snapshot.state==='PREPARING'?5000:app.snapshot.state==='CHOOSING'?20000:app.snapshot.state==='CAPTURING'?(app.snapshot.gameId==='ACT'?20000:45000):app.snapshot.state==='DISCUSSING'?30000:app.snapshot.state==='VOTING'?10000:app.snapshot.state==='RUNOFF'?5000:app.snapshot.state==='GUESSING'?10000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='BAL'?60000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000;
+      var duration=app.snapshot.state==='PREPARING'?prepareDurationMs(app.snapshot):app.snapshot.state==='CHOOSING'?20000:app.snapshot.state==='CAPTURING'?(app.snapshot.gameId==='ACT'?20000:45000):app.snapshot.state==='DISCUSSING'?30000:app.snapshot.state==='VOTING'?10000:app.snapshot.state==='RUNOFF'?5000:app.snapshot.state==='GUESSING'?10000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='BAL'?60000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000;
       var answerTimer=el('answerTimer');if(answerTimer)answerTimer.textContent='남은 '+seconds+'초';timer.textContent=seconds+'초';timer.style.setProperty('--progress',Math.min(1,remaining/duration));timer.classList.toggle('danger',seconds<=5);
       var captureCountdown=el('captureCountdown'),captureCountdownValue=el('captureCountdownValue');if(captureCountdown&&captureCountdownValue){captureCountdownValue.textContent=String(seconds);captureCountdown.classList.toggle('danger',seconds<=5)}
       if(app.snapshot.state==='CAPTURING'&&app.snapshot.gameId==='ACT'&&remaining<=PHOTO_AUTO_CAPTURE_LEAD_MS){

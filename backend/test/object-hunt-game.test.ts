@@ -141,6 +141,23 @@ describe("OBJ photo game integration", () => {
     expect(await (await upload(host)).json()).toMatchObject({ error: "PHOTO_CONSENT_REQUIRED" });
   });
 
+  it("waits for consent before the first capture and keeps the next round short", async () => {
+    const host = await api("", identity("동의준비"));
+    const first = await action(host, "start", { gameId: "OBJ" });
+    expect(first).toMatchObject({ state: "PREPARING", myPhotoConsentAccepted: false });
+    expect(first.deadlineMs - first.serverNowMs).toBeGreaterThan(10_000);
+    const consented = await action(host, "photo-consent", { accepted: true });
+    expect(consented).toMatchObject({ state: "PREPARING", myPhotoConsentAccepted: true });
+    expect(consented.deadlineMs).toBeLessThan(first.deadlineMs);
+    await capture(host);
+    expect((await upload(host)).status).toBe(200);
+    await reveal(host);
+    await action(host, "lobby");
+    const again = await action(host, "start", { gameId: "OBJ" });
+    expect(again).toMatchObject({ state: "PREPARING", myPhotoConsentAccepted: true });
+    expect(again.deadlineMs - again.serverNowMs).toBeLessThanOrEqual(5_000);
+  });
+
   it("denies photos before announcement and to outsiders, then deletes at expiry", async () => {
     const host = await api("", identity("비공개사물"));
     const outsider = await api("", identity("다른방사람"));
