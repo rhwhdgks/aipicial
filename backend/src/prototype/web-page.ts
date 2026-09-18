@@ -204,7 +204,7 @@ export function prototypePage(): string {
     .locked-icon{display:grid;place-items:center;width:48px;height:36px;margin:0 auto var(--space-md);border:var(--rule-hair) solid var(--color-positive);border-radius:var(--radius-input);color:var(--color-positive);font-size:var(--text-xs);font-weight:800}.locked h3{margin:0 0 var(--space-xs);font-size:var(--text-md)}.locked p{margin:0;color:var(--color-muted);font-size:var(--text-xs);line-height:1.5}
     .judging{padding:var(--space-2xl) var(--space-lg);text-align:center}.judge-orb{position:relative;width:70px;height:70px;margin:0 auto var(--space-lg);border:var(--rule-fine) solid var(--color-ink);border-radius:50%;background:var(--color-paper)}
     .judge-orb:before{content:"AI";position:absolute;inset:0;display:grid;place-items:center;font-size:var(--text-sm);font-weight:900}.judge-orb:after{content:"";position:absolute;inset:-7px;border:var(--rule-fine) solid transparent;border-top-color:var(--game-accent);border-radius:50%;animation:spin 1.15s linear infinite}
-    .judging h2{min-width:0;margin:0;font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em;overflow-wrap:anywhere;word-break:keep-all}.judging p{display:none}.judging-dots{display:none}
+    .judging h2{min-width:0;margin:0;font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em;overflow-wrap:anywhere;word-break:keep-all}.judging p{display:none}.judging .judging-line{display:block;margin:var(--space-sm) 0 0;color:var(--color-ink-2);font-size:var(--text-base)}.judging .judging-elapsed{display:block;margin:var(--space-md) 0 0;color:var(--color-muted);font-size:var(--text-xs);font-variant-numeric:tabular-nums}.judging-photo{display:block;width:min(100%,220px);margin:var(--space-lg) auto 0;border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card)}.judging-caption{display:block;margin-top:var(--space-2xs);color:var(--color-muted);font-size:var(--text-xs)}.judging-dots{display:none}
     .judge-zone{margin-top:var(--space-md);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)}.judge-zone p{margin:0 0 var(--space-xs);color:var(--color-muted);font-size:.6875rem;text-align:center}
     .photo-consent{padding:var(--space-md) 0;border:0;border-top:var(--rule-hair) solid var(--color-rule-2);border-bottom:var(--rule-hair) solid var(--color-rule-2);border-radius:0;background:transparent}.photo-consent h3{margin:0 0 var(--space-xs)}.photo-consent .consent-lead{margin:0;color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.55;word-break:keep-all}.photo-details{margin-top:var(--space-sm);padding-top:var(--space-sm);border-top:var(--rule-hair) solid var(--color-rule)}.photo-details summary{min-height:44px;cursor:pointer;color:var(--color-muted);font-size:var(--text-xs);font-weight:800;line-height:44px}.photo-details p{margin:0 0 var(--space-sm);color:var(--color-muted);font-size:.6875rem;line-height:1.6}
     .capture-rule-strip{display:flex;align-items:flex-start;gap:var(--space-sm);margin:var(--space-sm) 0;padding:var(--space-sm) 0;border-top:var(--rule-hair) solid var(--color-rule);border-bottom:var(--rule-hair) solid var(--color-rule);font-size:var(--text-xs);line-height:1.45}.capture-rule-strip b{flex:none;color:var(--color-ink)}.capture-rule-strip span{color:var(--color-muted);word-break:keep-all}
@@ -665,6 +665,7 @@ export function prototypePage(): string {
     function clearActAutoCaptureTimer(){if(app.autoCaptureTimer)clearTimeout(app.autoCaptureTimer);app.autoCaptureTimer=null}
     function reportActCaptureDiagnostic(event){var s=app.snapshot,key=s&&s.roundId+':'+event;if(!s||s.gameId!=='ACT'||app.autoCaptureDiagnostics[key])return;app.autoCaptureDiagnostics[key]=true;if(app.socket&&app.socket.readyState===WebSocket.OPEN)try{app.socket.send('ACT_CAPTURE_DIAG:'+event)}catch(_){}}
     function stopCamera(){if(app.cameraStartRequest){app.cameraStartRequest=null;app.busy=false}clearActAutoCaptureTimer();app.cameraVideo=null;if(app.cameraStream){app.cameraStream.getTracks().forEach(function(track){track.stop()});app.cameraStream=null}}
+    function releaseCapturedPhoto(){stopCamera();app.photoBlob=null}
     function clearPhotoPreview(){stopCamera();if(app.photoPreviewUrl)URL.revokeObjectURL(app.photoPreviewUrl);app.photoPreviewUrl=null;app.photoBlob=null}
     function clearActResultUrls(){if(app.actPhotoExpiryTimer)clearTimeout(app.actPhotoExpiryTimer);app.actPhotoExpiryTimer=null;app.actResultUrls.forEach(function(url){URL.revokeObjectURL(url)});app.actResultUrls=[]}
     function expireVisiblePhotos(){clearActResultUrls();document.querySelectorAll('img.act-photo,[data-room-photo]').forEach(function(node){var replacement=document.createElement('div');replacement.className='photo-placeholder';replacement.textContent='사진 공개 시간이 끝났어요.';node.replaceWith(replacement)})}
@@ -699,7 +700,7 @@ export function prototypePage(): string {
       var responseReceived=false,validSnapshotReceived=false;
       try{
         var response=await fetch('/dev/api/rooms/'+app.code+'/photo',{method:'POST',headers:{Authorization:'Bearer '+app.token,'Content-Type':'image/jpeg','X-Photo-Bytes':String(app.photoBlob.size)},body:app.photoBlob,signal:controller.signal});
-        responseReceived=true;var data;try{data=await response.json()}catch(_){data={error:'REQUEST_FAILED'}}if(!response.ok)throw new Error(data.error||'REQUEST_FAILED');if(!data||data.prototype!==true)throw new Error('REQUEST_FAILED');validSnapshotReceived=true;app.photoUploadInFlight=false;applySnapshot(data);clearPhotoPreview();render();
+        responseReceived=true;var data;try{data=await response.json()}catch(_){data={error:'REQUEST_FAILED'}}if(!response.ok)throw new Error(data.error||'REQUEST_FAILED');if(!data||data.prototype!==true)throw new Error('REQUEST_FAILED');validSnapshotReceived=true;app.photoUploadInFlight=false;applySnapshot(data);releaseCapturedPhoto();render();
       }catch(e){app.photoUploadInFlight=false;app.busy=false;var uncertain=!responseReceived||responseReceived&&!validSnapshotReceived&&e.message==='REQUEST_FAILED';app.photoUploadUncertain=uncertain;clearPhotoPreview();toast(uncertain?'사진 업로드 결과가 불확실해 같은 사진은 다시 보내지 않습니다. 서버 상태를 확인합니다.':labels[e.message]||e.message);await poll();render()}finally{clearTimeout(uploadTimeout);app.photoUploadInFlight=false}
     }
     async function fetchVisiblePhoto(node,target,roundId,expiresAt,attempt){
@@ -729,6 +730,17 @@ export function prototypePage(): string {
     function objectVerdict(r){return r.submitted===false?'미제출':r.excluded===true?(r.resultReason==='JUDGE_FAILED'?'판정 실패':'안전 기준 제외'):r.duplicateCount>1?(r.objectKind||r.objectName||'같은 종류')+' — '+r.duplicateCount+'명 중복':r.passed===true?'통과':r.matchesCondition===true?'점수 없음':'조건 불일치'}
     function objectResultTone(r){return r.passed===true?'cook-pass':'cook-fail'}
     function objectDisplayName(r){var name=r.objectName||'사물 확인 없음',english=typeof r.englishName==='string'?r.englishName.trim():'';return english&&english!==name?name+' ('+english+')':name}
+    var JUDGING_LINES={
+      ACT:['표정을 한 장씩 뜯어보는 중','눈썹 각도까지 재는 중','누가 제일 뻔뻔한지 고르는 중'],
+      OBJ:['물건 이름을 확인하는 중','조건과 하나씩 대조하는 중','같은 종류가 겹쳤는지 세는 중'],
+      COOK:['재료를 냄비에 넣어보는 중','맛을 상상해 보는 중','탈락 사유를 고르는 중'],
+      BAL:['두 지옥을 저울에 올리는 중','변론을 읽는 중','누가 더 설득했는지 재는 중'],
+      NAM:['이름을 소리 내 읽어보는 중','성에 붙여보는 중','웃긴지 따져보는 중'],
+      PIC:['그림을 다시 들여다보는 중','제목과 맞춰보는 중','웃긴지 따져보는 중']
+    };
+    function judgingElapsedMs(s){var key=(s.roundId||'ROUND')+':'+s.roundNumber;if(app.judgingKey!==key){app.judgingKey=key;app.judgingSince=Date.now()}return Math.max(0,Date.now()-app.judgingSince)}
+    function judgingLine(s){var lines=JUDGING_LINES[s.gameId]||['채점하는 중'];return lines[Math.floor(judgingElapsedMs(s)/3000)%lines.length]}
+    function judgingElapsedText(s){var seconds=Math.round(judgingElapsedMs(s)/1000);return seconds<12?seconds+'초째 채점 중':'조금 오래 걸리고 있어요 · '+seconds+'초째';}
     function gameTitle(id){return {ACT:'AI 연기대결',BAL:'지옥의 밸런스게임',COOK:'오늘은 내가 요리사',NAM:'이름 짓기',PIC:'그림 제목 짓기',OBJ:'그거 찍어와'}[id]||id}
     function scoreSummary(total,label){return '<div class="balance-result-score"><span>총점</span><strong>'+total+'</strong><small>/100</small><em>'+label+'</em></div>'}
     function isNamingGame(s){return s.gameId==='NAM'||s.gameId==='PIC'}
@@ -786,7 +798,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       answerRenderKey=current?answerViewKey(current):null;
       document.body.classList.toggle('room-lobby',!!current&&current.state==='LOBBY');document.body.classList.remove('keyboard-open');
       document.body.classList.toggle('results-screen',!!current&&(current.state==='RESULTS'||current.state==='FINAL_RESULTS'));document.body.classList.toggle('capture-screen',!!current&&current.state==='CAPTURING');
-      var s=app.snapshot;if(!s)return;syncCameraGame(s);var previousAnswer=el('answer'),restoreAnswerFocus=!!(previousAnswer&&document.activeElement===previousAnswer),restoreAnswerStart=previousAnswer&&previousAnswer.selectionStart,restoreAnswerEnd=previousAnswer&&previousAnswer.selectionEnd,nextAnswerDraftKey=answerDraftKey(s),nextAnswerParticipant=s.participants.find(function(p){return p.participantId===s.meParticipantId}),keepAnswerDraft=!!nextAnswerDraftKey&&!(nextAnswerParticipant&&nextAnswerParticipant.submitted);if(previousAnswer&&keepAnswerDraft){app.answerDraftKey=previousAnswer.getAttribute('data-draft-key');app.answerDraft=previousAnswer.value}if(!keepAnswerDraft)clearAnswerDraft();else if(app.answerDraftKey!==nextAnswerDraftKey){app.answerDraftKey=nextAnswerDraftKey;app.answerDraft=''}document.body.classList.toggle('round-active',s.state!=='LOBBY');document.body.dataset.activeGame=s.state==='LOBBY'||s.state==='FINAL_RESULTS'?'':s.gameId||'';var viewKey=(s.roundId||'ROOM')+':'+s.state,viewChanged=viewKey!==app.lastRenderedViewKey;app.lastRenderedViewKey=viewKey;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight)clearPhotoPreview()}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
+      var s=app.snapshot;if(!s)return;syncCameraGame(s);var previousAnswer=el('answer'),restoreAnswerFocus=!!(previousAnswer&&document.activeElement===previousAnswer),restoreAnswerStart=previousAnswer&&previousAnswer.selectionStart,restoreAnswerEnd=previousAnswer&&previousAnswer.selectionEnd,nextAnswerDraftKey=answerDraftKey(s),nextAnswerParticipant=s.participants.find(function(p){return p.participantId===s.meParticipantId}),keepAnswerDraft=!!nextAnswerDraftKey&&!(nextAnswerParticipant&&nextAnswerParticipant.submitted);if(previousAnswer&&keepAnswerDraft){app.answerDraftKey=previousAnswer.getAttribute('data-draft-key');app.answerDraft=previousAnswer.value}if(!keepAnswerDraft)clearAnswerDraft();else if(app.answerDraftKey!==nextAnswerDraftKey){app.answerDraftKey=nextAnswerDraftKey;app.answerDraft=''}document.body.classList.toggle('round-active',s.state!=='LOBBY');document.body.dataset.activeGame=s.state==='LOBBY'||s.state==='FINAL_RESULTS'?'':s.gameId||'';var viewKey=(s.roundId||'ROOM')+':'+s.state,viewChanged=viewKey!==app.lastRenderedViewKey;app.lastRenderedViewKey=viewKey;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight){if(s.state==='CAPTURING'||s.state==='JUDGING')releaseCapturedPhoto();else clearPhotoPreview()}}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
       var revealState=resultRevealState(s);if(s.state==='RESULTS'&&revealState.phase!=='done'){html+=resultRevealMarkup(revealState,s);el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,100);return}
@@ -827,9 +839,9 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         html+='<div class="prompt-card capture-prompt"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div>'+'<div class="prompt">'+esc(s.prompt)+'</div>'+'</div>';
         html+='<div class="panel play-panel">'+(captureEligible&&!photoSubmitted?captureRules+'<div id="captureCountdown" class="capture-countdown"><span>'+(s.gameId==='OBJ'||!cameraStreamLive()?'촬영 마감까지':'자동 촬영까지')+'</span><strong id="captureCountdownValue">--</strong><span>초</span></div>':'');
         if(!captureEligible){
-          clearPhotoPreview();html+='<div class="locked"><span class="locked-icon">—</span><h3>다음 판부터 참가해요</h3><p>진행 중 들어와 현재 라운드 사진은 만들거나 볼 수 없어요. 다음 판부터 참여할 수 있어요.</p></div>';
+          releaseCapturedPhoto();html+='<div class="locked"><span class="locked-icon">—</span><h3>다음 판부터 참가해요</h3><p>진행 중 들어와 현재 라운드 사진은 만들거나 볼 수 없어요. 다음 판부터 참여할 수 있어요.</p></div>';
         }else if((captureClosed||app.photoUploadUncertain)&&!photoSubmitted){
-          if(!photoUploadPending)clearPhotoPreview();
+          if(!photoUploadPending)releaseCapturedPhoto();
           html+='<div class="locked"><span class="locked-icon">'+(photoUploadPending?'…':'×')+'</span><h3>'+(photoUploadPending?'사진 전송 확인 중…':'사진 제출 시간이 끝났어요')+'</h3><p>'+(photoUploadPending?'사진이 도착했는지 확인하고 있어요. 같은 사진은 다시 보내지 않아도 돼요.':'결과를 기다려주세요.')+'</p></div>';
         }else if(!s.myPhotoConsentAccepted){
           html+='<div class="photo-consent"><h3>사진 판정 동의</h3><p class="consent-lead">서버·Google Gemini로 보내고, '+'발표 뒤 같은 방에서 30초 함께 봅니다.'+'</p><details class="photo-details"><summary>전송·삭제 자세히</summary><p>'+(s.gameId==='OBJ'?'조건에 맞는 사물 한 개를 직접 찍어 보내세요. 사람이나 셀카는 답이 아니에요. 자동 촬영하지 않으며 45초 안에 전송을 마쳐야 해요. 다른 사람이나 타인의 물건은 촬영·전송·공개 동의를 먼저 받아주세요. 일반 화면·제품명·책 제목은 괜찮아요. 전화번호·주소·신분증·사적인 대화·번호판 등 개인정보는 담지 마세요.':'촬영 버튼을 누르면 즉시 전송돼요. 카메라를 켜두면 0초에 자동 촬영하고, 전송만 최대 3초 더 마무리해요.')+' 동의는 이 게임에서 방을 나갈 때까지 유지됩니다. 안전검사 실패·사진 확인 종료·판정 실패·나가기·로비 복귀 시 서버 원본 삭제를 시도합니다. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요. 개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요.</p></details><button id="photoConsent" class="button">동의하고 카메라 켜기</button></div>';
@@ -861,7 +873,10 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       }
       if(s.state==='JUDGING'){
         var judgingTitle='판정 중…';
-        html+='<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드</span><h2>'+judgingTitle+'</h2><div class="judging-dots"><i></i><i></i><i></i></div></div>';
+        html+='<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span><h2>'+judgingTitle+'</h2>'
+          +'<p class="judging-line" id="judgingLine">'+esc(judgingLine(s))+'</p>'
+          +(isPhotoGame(s)&&app.photoPreviewUrl?'<img class="judging-photo" src="'+app.photoPreviewUrl+'" alt="내가 보낸 사진"><span class="judging-caption">내가 보낸 사진 · 나만 보여요</span>':'')
+          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p></div>';
       }
       if(s.state==='RESULTS'){
         if(s.gameId==='SAL'||isNamingGame(s)){
@@ -943,6 +958,11 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         if(revealKey!==app.resultRevealKey){var finished=app.resultRevealKey&&reveal.phase==='done';app.resultRevealKey=revealKey;revealTone(!!finished);render();return}
       }else{app.resultRevealKey=null;app.resultRevealPollRetryAtMs=0}
       var photoTimer=el('photoExpiryCountdown');if(photoTimer&&app.snapshot.photoRevealDeadlineMs){var photoRemaining=photoRevealRemaining(app.snapshot.photoRevealDeadlineMs);photoTimer.textContent=Math.ceil(photoRemaining/1000)+'초';if(photoRemaining===0)expireVisiblePhotos()}
+      var judgingLineNode=el('judgingLine');
+      if(judgingLineNode&&app.snapshot.state==='JUDGING'){
+        judgingLineNode.textContent=judgingLine(app.snapshot);
+        var judgingElapsedNode=el('judgingElapsed');if(judgingElapsedNode)judgingElapsedNode.textContent=judgingElapsedText(app.snapshot);
+      }
       var timer=el('timer');if(!timer||!app.snapshot.deadlineMs)return;
       var remaining=Math.max(0,app.snapshot.deadlineMs-serverNow());var seconds=Math.ceil(remaining/1000);
       var duration=app.snapshot.state==='PREPARING'?5000:app.snapshot.state==='CHOOSING'?20000:app.snapshot.state==='CAPTURING'?(app.snapshot.gameId==='ACT'?20000:45000):app.snapshot.state==='DISCUSSING'?30000:app.snapshot.state==='VOTING'?10000:app.snapshot.state==='RUNOFF'?5000:app.snapshot.state==='GUESSING'?10000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='BAL'?60000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000;

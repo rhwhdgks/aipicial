@@ -60,7 +60,10 @@ try {
   for (const game of games) {
     await show(game, 'JUDGING', { judgeMode: 'GEMINI_PENDING' });
     assert.equal(await page.locator('.judging h2').innerText(), '판정 중…');
-    assert.equal(await page.locator('.judging p').count(), 0, 'No redundant judging explanation');
+    // The wait shows what the judge is doing and how long it has taken, nothing else.
+    assert.equal(await page.locator('.judging p').count(), 2, 'Judging line and elapsed only');
+    assert.ok((await page.locator('.judging .judging-line').innerText()).length > 0, game + ' judging line');
+    assert.match(await page.locator('.judging .judging-elapsed').innerText(), /초째/);
   }
   for (const [game, label, limit] of [['BAL', '답변 제출', 50], ['COOK', '재료 제출', 30], ['NAM', '이름 제출', 12], ['PIC', '제목 제출', 40]]) {
     const text = await show(game, 'ANSWERING', game === 'COOK' ? { cookForbiddenIngredient: '돼지고기' } : {});

@@ -56,7 +56,7 @@ async function loadJudge(source, baseline) {
 }
 const modules = { baseline: await loadJudge(baselineSource, true), candidate: await loadJudge(candidateSource, false) };
 for (const mod of Object.values(modules)) {
-  if (mod.PROTOTYPE_ACT_HEDGE_DELAY_MS !== 5000 || mod.PROTOTYPE_ACT_REQUEST_TIMEOUT_MS !== 40000) throw new Error('Expected existing 5s hedge and 40s attempt timeout');
+  if (mod.PROTOTYPE_ACT_HEDGE_DELAY_MS !== 4000 || mod.PROTOTYPE_ACT_REQUEST_TIMEOUT_MS !== 22000) throw new Error('Expected existing 5s hedge and 40s attempt timeout');
   if (typeof mod.judgeActPhotosWithGemini !== 'function' || typeof mod.judgeObjPhotosWithGemini !== 'function') throw new Error('Photo judge exports missing');
 }
 if (modules.baseline.PROTOTYPE_GEMINI_MODEL !== modules.candidate.PROTOTYPE_GEMINI_MODEL) throw new Error('A/B must use the same model');
@@ -93,7 +93,7 @@ const report = {
   startedAt: new Date().toISOString(), baselineCommit: head,
   sourceSha256: { baseline: digest(baselineSource), candidate: digest(candidateSource) },
   model: modules.candidate.PROTOTYPE_GEMINI_MODEL,
-  config: { rounds: options.rounds, copies: options.copies, suite: options.suite, intervalMs: options.intervalMs, hedgeDelayMs: 5000, attemptTimeoutMs: 40000, maxLogicalCalls: plan.length, maxPhysicalRequests: plan.length * 2 },
+  config: { rounds: options.rounds, copies: options.copies, suite: options.suite, intervalMs: options.intervalMs, hedgeDelayMs: 4000, attemptTimeoutMs: 22000, maxLogicalCalls: plan.length, maxPhysicalRequests: plan.length * 2 },
   fixtures: Object.fromEntries(Object.entries(fixtures).map(([game, fixture]) => [game, { path: relative(root, fixturePaths[game]), bytes: fixture.byteLength ?? null, sha256: fixture.sha256 ?? null, missing: !!fixture.missing }])),
   limitation: 'Synthetic images only. Repeated suite uses one image per game; mixed suite repeats each of two contrasting images twice and rotates input order between rounds. Neither represents four diverse real players. OBJ expectedCondition concerns color only; conditionPass excludes room duplicate resolution and is not an awarded point. Small samples do not establish production latency.',
   plan, calls: [],

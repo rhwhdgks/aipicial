@@ -165,7 +165,7 @@ const PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS = 3_000;
 const PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS = 30_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 1;
 // Leave five seconds after the provider budget for the durable result commit.
-const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 55_000;
+const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
 
 function normalizePrototypeDisplayName(value: string): string | null {
   const displayName = value.normalize("NFC").trim();

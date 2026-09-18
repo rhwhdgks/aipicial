@@ -17,14 +17,19 @@ export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = PROTOTYPE_MAX_PLAYERS
 // per-attempt budget voids rounds the provider would still have answered.
 // A hedged pair costs at most PROTOTYPE_ACT_HEDGE_DELAY_MS +
 // PROTOTYPE_ACT_REQUEST_TIMEOUT_MS, which has to stay inside the Room's
-// PROTOTYPE_ACT_JUDGE_TIMEOUT_MS (55s) with R2 reads, the CostGate
+// PROTOTYPE_ACT_JUDGE_TIMEOUT_MS (40s) with R2 reads, the CostGate
 // reservation, result persistence and photo cleanup still to pay for.
 // Observed provider latency is bimodal: a fast cluster inside five seconds and
 // a slow tail past seven, with almost nothing between. The hedge delay sits in
 // that gap so a second full-room request is spent on the slow tail instead of
 // on requests that were about to return on their own.
-export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 40_000 as const;
-export const PROTOTYPE_ACT_HEDGE_DELAY_MS = 5_000 as const;
+// 2026-09-18 playtest data (90 attempts, 194 rounds): 76% of successful
+// attempts answered within 5s and the median was 2.8s, while 9% took over 20s
+// and twelve attempts spent the whole 40s budget without receiving headers.
+// Those stalled attempts produced the rounds that waited half a minute, so the
+// per-attempt budget now ends a stall at 22s and the hedge starts at 4s.
+export const PROTOTYPE_ACT_REQUEST_TIMEOUT_MS = 22_000 as const;
+export const PROTOTYPE_ACT_HEDGE_DELAY_MS = 4_000 as const;
 export const PROTOTYPE_ACT_REQUEST_BYTES_BUCKET_SIZE = 65_536 as const;
 // Text-only judges can hedge the same batch when a provider attempt is slow.
 // The second attempt starts after the short delay and gets its own absolute

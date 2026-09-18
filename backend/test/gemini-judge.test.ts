@@ -68,8 +68,8 @@ function cookGeminiResponse(participantId = "p1"): Response {
 
 describe("prototype Gemini judge adapter", () => {
   it("pins the default ACT provider timeout", () => {
-    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(40_000);
-    expect(PROTOTYPE_ACT_HEDGE_DELAY_MS).toBe(5_000);
+    expect(PROTOTYPE_ACT_REQUEST_TIMEOUT_MS).toBe(22_000);
+    expect(PROTOTYPE_ACT_HEDGE_DELAY_MS).toBe(4_000);
     // A hedged pair has to finish inside the Room's 55s ACT judge deadline
     // (PROTOTYPE_ACT_JUDGE_TIMEOUT_MS) with room left for R2 reads, the
     // CostGate reservation, result persistence and photo cleanup.
