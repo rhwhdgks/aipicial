@@ -400,7 +400,7 @@ export function prototypePage(): string {
           <label class="field-label" for="name">닉네임</label>
           <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
           <div class="consent-box">
-            <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox"><span>만 19세 이상이며, 게임 입력의 Gemini 판정에 동의해요.</span></label>
+            <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox"><span>만 19세 이상이며, 게임 입력과 사진 게임에서 찍은 사진의 Gemini 판정에 동의해요.</span></label>
             <details class="consent-details"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
           </div>
           <p class="entry-choice-copy"><strong>내가 방을 열어요</strong><span>방을 만든 뒤 친구에게 코드를 공유해요.</span></p>
@@ -530,11 +530,17 @@ export function prototypePage(): string {
       el('leave').disabled=false;el('leave').textContent='나가기';
       el('joinCode').value=prefillRoomCode!==false&&previousCode?previousCode:'';setConnection('connecting');
     }
+    var PHOTO_GAMES=['ACT','OBJ'];
+    async function grantPhotoConsent(){
+      for(var i=0;i<PHOTO_GAMES.length;i++){
+        try{await api('/dev/api/rooms/'+app.code+'/photo-consent',{method:'POST',body:JSON.stringify({accepted:true,gameId:PHOTO_GAMES[i]})})}catch(_){}
+      }
+    }
     async function enter(data){
       app.token=data.token;app.code=data.roomCode;app.hasConnectedOnce=false;clearConnectionNotice();setConnection('connecting');applySnapshot(data.snapshot);
       persistSession();history.replaceState(null,'',inviteUrl());
       el('landing').classList.add('hidden');el('room').classList.remove('hidden');
-      el('roomCode').textContent=app.code;render();connect();window.scrollTo(0,0);
+      el('roomCode').textContent=app.code;render();connect();window.scrollTo(0,0);grantPhotoConsent();
     }
     async function createRoom(){
       var body=identity();if(!body||app.busy)return;
@@ -676,7 +682,7 @@ export function prototypePage(): string {
       app.busy=true;if(button){button.disabled=true;button.textContent='카메라 연결 중…'}
       try{var objectCamera=app.snapshot.gameId==='OBJ',requestedFacing=objectCamera?(app.objCameraFacing||'environment'):'user',constraints=objectCamera?{audio:false,video:{facingMode:{ideal:requestedFacing},width:{ideal:960},height:{ideal:1280}}}:{audio:false,video:{facingMode:{ideal:'user'},width:{ideal:960},height:{ideal:1280}}};var stream=await navigator.mediaDevices.getUserMedia(constraints);if(app.cameraStartRequest!==request){stream.getTracks().forEach(function(track){track.stop()});return}app.cameraStartRequest=null;app.busy=false;if(!cameraRequestContextActive(request)){stream.getTracks().forEach(function(track){track.stop()});if(captureDeadlinePassed())toast('DEADLINE_EXPIRED');render();return}app.cameraStream=stream;var track=stream.getVideoTracks()[0],settings=track&&track.getSettings?track.getSettings():{};app.cameraFacing=settings.facingMode||requestedFacing;render()}catch(error){if(app.cameraStartRequest!==request)return;app.cameraStartRequest=null;app.busy=false;if(!cameraRequestContextActive(request))return;stopCamera();reportActCaptureDiagnostic('CAMERA_START_FAILED');toast(cameraErrorMessage(error));render()}
     }
-    function maybeAutoStartActCamera(){var s=app.snapshot,current=s&&me(),key=s&&s.roundId+':'+s.deadlineMs;if(app.cameraStream&&!cameraStreamLive())stopCamera();if(!isPhotoGame(s)||s.state!=='CAPTURING'||s.myPhotoConsentAccepted!==true||s.meRoundEligible!==true||current&&current.submitted||cameraStreamLive()||app.busy||app.photoUploadUncertain||captureDeadlinePassed()||app.autoCameraStartKey===key)return;app.autoCameraStartKey=key;startCamera(el('startCamera'))}
+    function releaseStaleCamera(){if(app.cameraStream&&!cameraStreamLive())stopCamera()}
     function retryActAutoCapture(key,roundId){if(app.autoCaptureTimer||photoUploadDeadlinePassed()){if(photoUploadDeadlinePassed())reportActCaptureDiagnostic('MISSED_DEADLINE');return}app.autoCaptureTimer=setTimeout(function(){app.autoCaptureTimer=null;attemptActAutoCapture(key,roundId)},100)}
     function attemptActAutoCapture(key,roundId){var s=app.snapshot,current=s&&me();if(!s||s.gameId!=='ACT'||s.state!=='CAPTURING'||s.roundId!==roundId||s.meRoundEligible!==true||current&&current.submitted||app.photoUploadUncertain||app.autoCaptureKey===key)return;if(photoUploadDeadlinePassed()){reportActCaptureDiagnostic('MISSED_DEADLINE');return}if(document.visibilityState!=='visible'){reportActCaptureDiagnostic('WAIT_HIDDEN');retryActAutoCapture(key,roundId);return}if(!cameraStreamLive()){reportActCaptureDiagnostic('WAIT_NO_STREAM');retryActAutoCapture(key,roundId);return}if(app.busy||app.photoCaptureInFlight||app.photoUploadInFlight){reportActCaptureDiagnostic('WAIT_BUSY');retryActAutoCapture(key,roundId);return}var video=el('cameraPreview')||app.cameraVideo;if(!video||video.videoWidth<1||video.videoHeight<1){reportActCaptureDiagnostic('WAIT_NO_FRAME');retryActAutoCapture(key,roundId);return}app.autoCaptureKey=key;reportActCaptureDiagnostic('STARTED');var countdownValue=el('captureCountdownValue');if(countdownValue)countdownValue.textContent='0';captureCameraPhoto(el('takePhoto'),true,video)}
     function scheduleActAutoCapture(){clearActAutoCaptureTimer();var s=app.snapshot,current=s&&me();if(!s||s.gameId!=='ACT'||s.state!=='CAPTURING'||!Number.isFinite(s.deadlineMs)||s.meRoundEligible!==true||current&&current.submitted||!cameraStreamLive()||app.photoUploadUncertain)return;var key=s.roundId+':'+s.deadlineMs,roundId=s.roundId,delay=Math.max(0,s.deadlineMs-serverNow()-PHOTO_AUTO_CAPTURE_LEAD_MS);reportActCaptureDiagnostic('SCHEDULED');app.autoCaptureTimer=setTimeout(function(){app.autoCaptureTimer=null;attemptActAutoCapture(key,roundId)},delay)}
@@ -829,7 +835,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         }else if(app.photoUploadInFlight){
           html+='<div class="locked"><span class="locked-icon">…</span><h3>사진을 보내는 중이에요</h3><p>촬영한 한 장을 안전하게 접수하고 있어요.</p></div>';
         }else if(!photoSubmitted){
-          html+='<div class="photo-picker">'+(cameraStreamLive()?'<div class="camera-stage"><video id="cameraPreview" class="camera-preview" autoplay playsinline muted></video><div class="camera-actions"><button id="takePhoto" class="button">찍고 바로 보내기</button>'+(s.gameId==='OBJ'?'<button id="objCameraToggle" class="button dark">전·후면 전환</button>':'')+'</div></div><button id="stopCamera" class="button dark">카메라 닫기</button><button id="resumeCameraPreview" class="button dark" hidden>카메라 화면 켜기</button>':'<div class="photo-placeholder">'+(s.gameId==='OBJ'?'조건에 맞는 사물 하나를 좁게 담으세요.':'전면 카메라로 얼굴·손·상반신을 연기하세요.')+'<br>촬영하면 미리보기 없이 바로 전송돼요.</div><button id="startCamera" class="button dark">'+(s.gameId==='OBJ'?'카메라 시작':'전면 카메라 시작')+'</button>')+'</div>';
+          html+='<div class="photo-picker">'+(cameraStreamLive()?'<div class="camera-stage"><video id="cameraPreview" class="camera-preview" autoplay playsinline muted></video><div class="camera-actions"><button id="takePhoto" class="button">찍고 바로 보내기</button>'+(s.gameId==='OBJ'?'<button id="objCameraToggle" class="button dark">전·후면 전환</button>':'')+'</div></div><button id="stopCamera" class="button dark">카메라 닫기</button><button id="resumeCameraPreview" class="button dark" hidden>카메라 화면 켜기</button>':'<div class="photo-placeholder">'+(s.gameId==='OBJ'?'조건에 맞는 사물 하나를 좁게 담으세요.':'전면 카메라로 얼굴·손·상반신을 연기하세요.')+'<br>촬영하면 미리보기 없이 바로 전송돼요.</div><button id="startCamera" class="button">카메라 열기</button>')+'</div>';
         }else html+='<div class="locked"><span class="locked-icon">✓</span><h3>사진 제출 완료</h3><p>'+'발표 뒤 30초 공개'+'</p></div>';
         html+=roundStatus('촬영',photoDone,s.requiredSubmissionCount,captureClosed?'접수 마감':allPhotos?'자동 판정':'판정 준비',captureClosed?'접수 마감':'촬영 중');
         if(s.gameId==='OBJ')html+='<details class="photo-details"><summary>무엇을 찍으면 되나요?</summary><p>밝은 곳에서 조건에 맞는 사물 한 개를 찍으세요. 초성은 실제 사물 이름으로 확인하며 임의의 별명은 안 돼요. 같은 종류는 색이나 모델이 달라도 중복으로 모두 0점이에요.</p></details>';
@@ -903,7 +909,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       if(s.state==='FINAL_RESULTS'){
         html+='<div class="final-head"><span class="micro-label">게임 종료'+(s.roundNumber>0?' · '+s.roundNumber+'판':'')+'</span><h2>최종 순위</h2></div>'+finalStandings(s)+'<div class="result-actions next-actions"><button id="newRoom" class="button">새 방 만들기</button></div>';
       }
-      el('game').innerHTML=html;prioritizeResultActions(s);if(keepLobbyRosterOpen&&document.querySelector('.lobby-roster'))document.querySelector('.lobby-roster').open=true;if(viewChanged)window.scrollTo(0,0);bindActions();maybeAutoStartActCamera();if(restoreAnswerFocus){var restoredAnswer=el('answer');if(restoredAnswer&&restoredAnswer.getAttribute('data-draft-key')===app.answerDraftKey){restoredAnswer.focus({preventScroll:true});if(Number.isInteger(restoreAnswerStart)&&Number.isInteger(restoreAnswerEnd))restoredAnswer.setSelectionRange(Math.min(restoreAnswerStart,restoredAnswer.value.length),Math.min(restoreAnswerEnd,restoredAnswer.value.length))}}loadVisiblePhotos();updateTimer();scheduleAnswerViewport();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
+      el('game').innerHTML=html;prioritizeResultActions(s);if(keepLobbyRosterOpen&&document.querySelector('.lobby-roster'))document.querySelector('.lobby-roster').open=true;if(viewChanged)window.scrollTo(0,0);bindActions();releaseStaleCamera();if(restoreAnswerFocus){var restoredAnswer=el('answer');if(restoredAnswer&&restoredAnswer.getAttribute('data-draft-key')===app.answerDraftKey){restoredAnswer.focus({preventScroll:true});if(Number.isInteger(restoreAnswerStart)&&Number.isInteger(restoreAnswerEnd))restoredAnswer.setSelectionRange(Math.min(restoreAnswerStart,restoredAnswer.value.length),Math.min(restoreAnswerEnd,restoredAnswer.value.length))}}loadVisiblePhotos();updateTimer();scheduleAnswerViewport();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
       bindNamingPictures();

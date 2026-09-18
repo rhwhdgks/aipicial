@@ -1465,6 +1465,14 @@ export class RoomDurableObject extends DurableObject<Env> {
           WHERE participant_id = ? AND membership = 'ACTIVE'`,
         input.participantId,
       );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM prototype_photo_consents WHERE participant_id = ?",
+        input.participantId,
+      );
+      this.ctx.storage.sql.exec(
+        "UPDATE participants SET photo_consent_valid = 0 WHERE participant_id = ?",
+        input.participantId,
+      );
       const remainingActiveCount = this.ctx.storage.sql
         .exec<{ count: number }>(
           `SELECT COUNT(*) AS count FROM participants
@@ -1641,8 +1649,15 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
       const requestedJudgeMode = this.prototypeRequestedJudgeMode();
       // Consent covers a game's distinct subjects and disclosure, not all cameras.
-      if (game.game_id !== gameId && (gameId === "ACT" || gameId === "OBJ")) {
-        this.ctx.storage.sql.exec("UPDATE participants SET photo_consent_valid = 0");
+      if (gameId === "ACT" || gameId === "OBJ") {
+        this.ctx.storage.sql.exec(
+          `UPDATE participants SET photo_consent_valid = CASE WHEN EXISTS (
+             SELECT 1 FROM prototype_photo_consents
+              WHERE prototype_photo_consents.participant_id = participants.participant_id
+                AND prototype_photo_consents.game_id = ?
+           ) THEN 1 ELSE 0 END`,
+          gameId,
+        );
       }
       this.ctx.storage.sql.exec("DELETE FROM prototype_round_roster");
       this.ctx.storage.sql.exec("DELETE FROM prototype_answers");
@@ -1821,32 +1836,44 @@ export class RoomDurableObject extends DurableObject<Env> {
 
   async acceptPrototypePhotoConsent(input: {
     participantId: string;
+    gameId?: string;
+    serverNowMs: number;
   }): Promise<PrototypeActionResult> {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
       const actor = this.prototypeActor(input.participantId);
       if (actor === null) return { status: "NOT_VISIBLE" };
       const game = this.prototypeGame();
-      if (
-        game.state !== "CAPTURING" ||
-        (game.game_id !== "ACT" && game.game_id !== "OBJ") ||
-        game.round_id === null
-      ) {
-        return { status: "INVALID_STATE" };
+      // In the lobby a player agrees ahead for a named photo game; in a round it is this game.
+      const lobbyConsent = game.state === "LOBBY";
+      const consentGameId = lobbyConsent ? input.gameId : game.game_id;
+      if (consentGameId !== "ACT" && consentGameId !== "OBJ") return { status: "INVALID_STATE" };
+      if (!lobbyConsent) {
+        if (game.state !== "CAPTURING" || game.round_id === null) return { status: "INVALID_STATE" };
+        const rostered = this.ctx.storage.sql
+          .exec<{ participant_id: string }>(
+            `SELECT participant_id FROM prototype_round_roster
+              WHERE round_id = ? AND participant_id = ?`,
+            game.round_id,
+            input.participantId,
+          )
+          .toArray()[0];
+        if (rostered === undefined) return { status: "INVALID_STATE" };
       }
-      const rostered = this.ctx.storage.sql
-        .exec<{ participant_id: string }>(
-          `SELECT participant_id FROM prototype_round_roster
-            WHERE round_id = ? AND participant_id = ?`,
-          game.round_id,
-          input.participantId,
-        )
-        .toArray()[0];
-      if (rostered === undefined) return { status: "INVALID_STATE" };
       this.ctx.storage.sql.exec(
-        "UPDATE participants SET photo_consent_valid = 1 WHERE participant_id = ?",
+        `INSERT INTO prototype_photo_consents(participant_id, game_id, accepted_at_ms)
+         VALUES (?, ?, ?)
+         ON CONFLICT(participant_id, game_id) DO UPDATE SET accepted_at_ms = excluded.accepted_at_ms`,
         input.participantId,
+        consentGameId,
+        input.serverNowMs,
       );
+      if (!lobbyConsent) {
+        this.ctx.storage.sql.exec(
+          "UPDATE participants SET photo_consent_valid = 1 WHERE participant_id = ?",
+          input.participantId,
+        );
+      }
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
@@ -6035,6 +6062,13 @@ export class RoomDurableObject extends DurableObject<Env> {
       photoUploadDeadlineMs,
       myPhotoConsentAccepted:
         participants.find((row) => row.participant_id === participantId)?.photo_consent_valid === 1,
+      myPhotoConsentGames: this.ctx.storage.sql
+        .exec<{ game_id: string }>(
+          "SELECT game_id FROM prototype_photo_consents WHERE participant_id = ? ORDER BY game_id",
+          participantId,
+        )
+        .toArray()
+        .map((row) => row.game_id),
       photoRevealDeadlineMs: game.photo_reveal_deadline_ms,
       resultRevealAtMs,
       resultRevealStepMs: resultReveal?.stepMs ?? null,
@@ -6890,7 +6924,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       "prototype_cook_results", "prototype_act_results", "prototype_final_standings",
       "prototype_balance_choices", "prototype_input_terminals", "prototype_round_roster",
       "prototype_scoring_roster", "prototype_scores", "prototype_cook_rounds",
-      "prototype_recent_cards",
+      "prototype_recent_cards", "prototype_photo_consents",
       "prototype_photos", "processed_client_events", "client_event_heads",
       "session_admissions", "participants", "prototype_game",
     ]) {

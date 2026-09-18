@@ -463,8 +463,14 @@ export async function handlePrototypeRequest(
     } else if (action === "photo-consent") {
       const body = await bodyObject(request);
       if (body?.accepted !== true) return json({ error: "INVALID_REQUEST" }, 400);
+      const consentGameId = body?.gameId;
+      if (consentGameId !== undefined && consentGameId !== "ACT" && consentGameId !== "OBJ") {
+        return json({ error: "INVALID_REQUEST" }, 400);
+      }
       result = await room.acceptPrototypePhotoConsent({
         participantId: auth.participantId,
+        ...(typeof consentGameId === "string" ? { gameId: consentGameId } : {}),
+        serverNowMs: Date.now(),
       });
     } else if (action === "photo") {
       const photoLimited = await reservePrototypeRequest(env, "PHOTO", ipKey, {

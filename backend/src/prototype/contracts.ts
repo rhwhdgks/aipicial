@@ -173,6 +173,8 @@ export interface PrototypeSnapshot {
   /** Host-only, one-use card replacement before any round input is accepted. */
   readonly canSkipCard: boolean;
   readonly myPhotoConsentAccepted: boolean;
+  /** Photo games this participant already agreed to, including lobby agreements. */
+  readonly myPhotoConsentGames: readonly string[];
   readonly photoRevealDeadlineMs: number | null;
   /** Shared 3-2-1 reveal boundary. Result payloads remain hidden in clients before this time. */
   readonly resultRevealAtMs: number | null;

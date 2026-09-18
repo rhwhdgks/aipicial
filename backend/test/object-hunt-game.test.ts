@@ -135,10 +135,29 @@ describe("OBJ photo game integration", () => {
     if (count > 1) await expire(host);
     await reveal(host);
     await action(host, "lobby");
+    // Agreeing to OBJ earlier in this room still counts when OBJ comes back.
     const objAgain = await action(host, "start", { gameId: "OBJ" });
-    expect(objAgain.myPhotoConsentAccepted).toBe(false);
+    expect(objAgain.myPhotoConsentAccepted).toBe(true);
+    expect(objAgain.myPhotoConsentGames).toEqual(["ACT", "OBJ"]);
     await capture(host);
-    expect(await (await upload(host)).json()).toMatchObject({ error: "PHOTO_CONSENT_REQUIRED" });
+    expect((await upload(host)).status).toBe(200);
+  });
+
+  it("takes photo consent in the lobby so a round starts without it", async () => {
+    const host = await api("", identity("사전동의"));
+    const lobbyConsent = await action(host, "photo-consent", { accepted: true, gameId: "OBJ" });
+    expect(lobbyConsent.state).toBe("LOBBY");
+    expect(lobbyConsent.myPhotoConsentGames).toEqual(["OBJ"]);
+    const started = await action(host, "start", { gameId: "OBJ" });
+    expect(started).toMatchObject({ state: "PREPARING", myPhotoConsentAccepted: true });
+    expect(started.deadlineMs - started.serverNowMs).toBeLessThanOrEqual(5_000);
+    await capture(host);
+    expect((await upload(host)).status).toBe(200);
+    await reveal(host);
+    await action(host, "lobby");
+    // The agreement names one game, so the other photo game still asks.
+    const acting = await action(host, "start", { gameId: "ACT" });
+    expect(acting.myPhotoConsentAccepted).toBe(false);
   });
 
   it("denies photos before announcement and to outsiders, then deletes at expiry", async () => {

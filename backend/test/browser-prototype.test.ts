@@ -244,7 +244,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("6자리");
     expect(html).toContain("localStorage.getItem('aipicial-install')");
     expect(html).toContain("sessionStorage.getItem('aipicial-install')");
-    expect(html).toContain("만 19세 이상이며, 게임 입력의 Gemini 판정에 동의해요.");
+    expect(html).toContain("만 19세 이상이며, 게임 입력과 사진 게임에서 찍은 사진의 Gemini 판정에 동의해요.");
+    expect(html).toContain("async function grantPhotoConsent()");
     expect(html).toContain('id="baseConsent" type="checkbox"');
     expect(html).not.toContain('id="ageConsent"');
     expect(html).not.toContain('id="aiConsent"');
@@ -307,11 +308,11 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("ACT_CAPTURE_DIAG:");
     expect(html).toContain("accepted.myPhotoConsentAccepted===true&&!app.cameraStream)await startCamera(el('startCamera'))");
     expect(html).toContain("facingMode:{ideal:'user'}");
-    expect(html).toContain("function maybeAutoStartActCamera()");
     expect(html).toContain("function cameraStreamLive()");
     expect(html).toContain("autoCaptureGrace=s.gameId==='ACT'");
-    expect(html).toContain("app.autoCameraStartKey=key;startCamera(el('startCamera'))");
-    expect(html).toContain("bindActions();maybeAutoStartActCamera()");
+    expect(html).not.toContain("app.autoCameraStartKey");
+    expect(html).toContain("bindActions();releaseStaleCamera()");
+    expect(html).toContain('<button id="startCamera" class="button">카메라 열기</button>');
     expect(html).toContain("autoCaptureWaiting=app.snapshot.gameId==='ACT'");
     expect(html).toContain("app.autoCaptureKey!==captureKey&&!photoUploadDeadlinePassed();if(autoCaptureWaiting)return");
     expect(html).not.toContain("이 사진으로 잠그기");

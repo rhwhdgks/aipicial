@@ -109,6 +109,12 @@ const SCHEMA_STATEMENTS = [
     seat_ordinal INTEGER NOT NULL,
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_photo_consents (
+    participant_id TEXT NOT NULL,
+    game_id TEXT NOT NULL,
+    accepted_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (participant_id, game_id)
+  ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_scoring_roster (
     score_epoch INTEGER NOT NULL,
     participant_id TEXT NOT NULL,
