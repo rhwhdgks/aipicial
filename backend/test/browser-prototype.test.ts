@@ -245,6 +245,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("localStorage.getItem('aipicial-install')");
     expect(html).toContain("sessionStorage.getItem('aipicial-install')");
     expect(html).toContain("만 19세 이상이며, 게임 입력과 사진 게임에서 찍은 사진의 Gemini 판정에 동의해요.");
+    expect(html).not.toContain('id="photoOptIn"');
     expect(html).toContain("async function grantPhotoConsent()");
     expect(html).toContain('id="baseConsent" type="checkbox"');
     expect(html).not.toContain('id="ageConsent"');

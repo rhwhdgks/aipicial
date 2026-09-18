@@ -551,7 +551,7 @@ export function prototypePage(): string {
     async function createNextRoom(button){
       var player=me();if(!player||app.busy)return;
       if(sessionStorage.getItem('aipicial-base-consent')!=='accepted'){
-        var accepted=window.confirm('만 19세 이상이며, 게임 입력이 판정을 위해 Google Gemini로 전송되는 데 동의할까요?');
+        var accepted=window.confirm('만 19세 이상이며, 게임 입력과 사진 게임에서 찍은 사진이 판정을 위해 Google Gemini로 전송되는 데 동의할까요?');
         if(!accepted)return;sessionStorage.setItem('aipicial-base-consent','accepted');
       }
       app.busy=true;if(button){button.disabled=true;button.textContent='새 방 만드는 중…'}
