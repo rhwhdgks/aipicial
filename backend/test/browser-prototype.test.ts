@@ -470,8 +470,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("카메라 영상은 기기 안에서만 미리 봅니다");
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain("s.state==='PREPARING'");
-    expect(html).toContain("촬영 전에 표정과 포즈를 정하세요");
-    expect(html).toContain("photoConsentMarkup(s,'동의하기')");
+    expect(html).toContain("5초 동안 표정과 포즈를 정하세요");
     expect(html).toContain("다음 20초 촬영");
     expect(html).toContain("촬영은 다음 화면에서 20초 동안 진행돼요.");
     expect(html).toContain("app.snapshot.gameId==='ACT'?20000:45000");
@@ -2317,28 +2316,11 @@ describe("browser multiplayer prototype", () => {
       requiredSubmissionCount: 3,
       myPhotoConsentAccepted: false,
     });
-    // Nobody has agreed to photo judging yet, so preparation waits for consent.
-    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 15_000);
-    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 15_000);
-    const hostConsent = await action(host, "photo-consent", { accepted: true });
-    expect(hostConsent.response.status).toBe(200);
-    expect(hostConsent.body).toMatchObject({ state: "PREPARING", myPhotoConsentAccepted: true });
-    expect(hostConsent.body.deadlineMs).toBe(started.body.deadlineMs);
+    expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 5_000);
+    expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 5_000);
+    expect((await action(host, "photo-consent", { accepted: true })).body)
+      .toEqual({ error: "INVALID_STATE" });
     expect((await uploadPhoto(host)).body).toEqual({ error: "INVALID_STATE" });
-    expect((await action(second, "photo-consent", { accepted: true })).body.deadlineMs)
-      .toBe(started.body.deadlineMs);
-    const beforeLastConsentMs = Date.now();
-    const lastConsent = await action(third, "photo-consent", { accepted: true });
-    const afterLastConsentMs = Date.now();
-    // Once everyone agreed, capture starts after the normal 5s or a 3s settle, whichever is later.
-    expect(lastConsent.body.state).toBe("PREPARING");
-    expect(lastConsent.body.deadlineMs).toBeLessThan(started.body.deadlineMs);
-    expect(lastConsent.body.deadlineMs).toBeGreaterThanOrEqual(
-      Math.max(beforeStartMs + 5_000, beforeLastConsentMs + 3_000),
-    );
-    expect(lastConsent.body.deadlineMs).toBeLessThanOrEqual(
-      Math.max(afterStartMs + 5_000, afterLastConsentMs + 3_000),
-    );
 
     const beforeCaptureMs = Date.now();
     const capturing = await advanceActPreparation(host);
@@ -2348,6 +2330,9 @@ describe("browser multiplayer prototype", () => {
     expect(capturing.body.deadlineMs).toBeLessThanOrEqual(afterCaptureMs + 20_000);
     expect(capturing.body.photoUploadDeadlineMs - capturing.body.deadlineMs).toBe(3_000);
 
+    const withoutConsent = await uploadPhoto(host);
+    expect(withoutConsent.response.status).toBe(400);
+    expect(withoutConsent.body).toEqual({ error: "PHOTO_CONSENT_REQUIRED" });
 
     let finalUpload: any;
     for (const participant of [host, second, third]) {

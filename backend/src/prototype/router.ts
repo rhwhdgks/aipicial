@@ -465,7 +465,6 @@ export async function handlePrototypeRequest(
       if (body?.accepted !== true) return json({ error: "INVALID_REQUEST" }, 400);
       result = await room.acceptPrototypePhotoConsent({
         participantId: auth.participantId,
-        serverNowMs: Date.now(),
       });
     } else if (action === "photo") {
       const photoLimited = await reservePrototypeRequest(env, "PHOTO", ipKey, {

@@ -160,9 +160,6 @@ const PROTOTYPE_COOK_ANSWER_DURATION_MS = 20_000;
 const PROTOTYPE_NAM_ANSWER_DURATION_MS = 30_000;
 const PROTOTYPE_PIC_ANSWER_DURATION_MS = 40_000;
 const PROTOTYPE_ACT_PREPARE_DURATION_MS = 5_000;
-// A photo game's first round waits here for consent instead of asking during the capture countdown.
-const PROTOTYPE_PHOTO_CONSENT_PREPARE_DURATION_MS = 15_000;
-const PROTOTYPE_PHOTO_CONSENT_SETTLE_MS = 3_000;
 const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 20_000;
 const PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS = 3_000;
 const PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS = 30_000;
@@ -1631,7 +1628,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (selectedCardId === undefined) {
         throw new Error("PROTOTYPE_CARD_SELECTION_FAILED");
       }
-      let deadlineMs = input.serverNowMs + (
+      const deadlineMs = input.serverNowMs + (
           gameId === "BAL"
           ? PROTOTYPE_BAL_CHOICE_DURATION_MS
           : gameId === "COOK"
@@ -1672,9 +1669,6 @@ export class RoomDurableObject extends DurableObject<Env> {
           participant.participant_id,
           participant.seat_ordinal,
         );
-      }
-      if (gameId === "ACT" || gameId === "OBJ") {
-        deadlineMs = input.serverNowMs + this.prototypePhotoPrepareDurationMs(roundId);
       }
       this.ctx.storage.sql.exec(
         `UPDATE prototype_game
@@ -1782,7 +1776,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       const deadlineMs = input.serverNowMs + (
         game.game_id === "BAL"
           ? PROTOTYPE_BAL_CHOICE_DURATION_MS
-          : this.prototypePhotoPrepareDurationMs(game.round_id)
+          : PROTOTYPE_ACT_PREPARE_DURATION_MS
       );
       this.recordPrototypeCard(game.game_id, selectedCardId, game.round_number * 2 + 1);
       this.ctx.storage.sql.exec(
@@ -1825,22 +1819,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     return result;
   }
 
-  private prototypePhotoPrepareDurationMs(roundId: string): number {
-    const pending = this.ctx.storage.sql
-      .exec<{ pending: number }>(
-        `SELECT COUNT(*) AS pending FROM prototype_round_roster AS roster
-           JOIN participants ON participants.participant_id = roster.participant_id
-          WHERE roster.round_id = ? AND participants.membership = 'ACTIVE'
-            AND participants.photo_consent_valid = 0`,
-        roundId,
-      )
-      .toArray()[0]?.pending ?? 0;
-    return pending > 0 ? PROTOTYPE_PHOTO_CONSENT_PREPARE_DURATION_MS : PROTOTYPE_ACT_PREPARE_DURATION_MS;
-  }
-
   async acceptPrototypePhotoConsent(input: {
     participantId: string;
-    serverNowMs: number;
   }): Promise<PrototypeActionResult> {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
@@ -1848,7 +1828,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (actor === null) return { status: "NOT_VISIBLE" };
       const game = this.prototypeGame();
       if (
-        (game.state !== "PREPARING" && game.state !== "CAPTURING") ||
+        game.state !== "CAPTURING" ||
         (game.game_id !== "ACT" && game.game_id !== "OBJ") ||
         game.round_id === null
       ) {
@@ -1867,28 +1847,6 @@ export class RoomDurableObject extends DurableObject<Env> {
         "UPDATE participants SET photo_consent_valid = 1 WHERE participant_id = ?",
         input.participantId,
       );
-      if (
-        game.state === "PREPARING" && game.deadline_ms !== null && game.started_at_ms !== null &&
-        this.prototypePhotoPrepareDurationMs(game.round_id) === PROTOTYPE_ACT_PREPARE_DURATION_MS
-      ) {
-        const settledDeadlineMs = Math.max(
-          game.started_at_ms + PROTOTYPE_ACT_PREPARE_DURATION_MS,
-          input.serverNowMs + PROTOTYPE_PHOTO_CONSENT_SETTLE_MS,
-        );
-        if (settledDeadlineMs < game.deadline_ms) {
-          this.ctx.storage.sql.exec(
-            "UPDATE prototype_game SET deadline_ms = ? WHERE singleton_id = 1 AND state = 'PREPARING'",
-            settledDeadlineMs,
-          );
-          this.ctx.storage.sql.exec(
-            `UPDATE due_events SET due_at_ms = ?
-              WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE' AND scope_id = ? AND generation = ?`,
-            settledDeadlineMs,
-            game.round_id,
-            game.round_number,
-          );
-        }
-      }
       this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
     });
