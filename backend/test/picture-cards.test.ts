@@ -4,16 +4,16 @@ import { selectPrototypeCard } from "../src/prototype/cards";
 import { PROTOTYPE_PIC_CANDIDATES, PROTOTYPE_PIC_CARDS, PROTOTYPE_PIC_EXCLUSIONS } from "../src/prototype/naming-cards";
 import { handlePrototypeRequest } from "../src/prototype/router";
 
-const expectedIds = Array.from({ length: 40 }, (_, index) => `PIC${String(index + 1).padStart(2, "0")}`);
-const excludedIds = ["PIC05", "PIC14", "PIC20", "PIC24", "PIC26", "PIC30", "PIC32", "PIC36"];
+const expectedIds = Array.from({ length: 52 }, (_, index) => `PIC${String(index + 1).padStart(2, "0")}`);
+const excludedIds = ["PIC01", "PIC03", "PIC05", "PIC10", "PIC11", "PIC13", "PIC14", "PIC15", "PIC20", "PIC21", "PIC24", "PIC25", "PIC26", "PIC30", "PIC32", "PIC33", "PIC36", "PIC40"];
 const activeIds = expectedIds.filter((id) => !excludedIds.includes(id));
 
 describe("prepared picture deck", () => {
-  it("contains forty uniquely identified, described pictures with matching asset paths", () => {
-    expect(PROTOTYPE_PIC_CANDIDATES).toHaveLength(40);
+  it("contains fifty-two uniquely identified, described pictures with matching asset paths", () => {
+    expect(PROTOTYPE_PIC_CANDIDATES).toHaveLength(52);
     expect(PROTOTYPE_PIC_CANDIDATES.map((card) => card.id)).toEqual(expectedIds);
-    expect(new Set(PROTOTYPE_PIC_CANDIDATES.map((card) => card.imageUrl)).size).toBe(40);
-    expect(new Set(PROTOTYPE_PIC_CANDIDATES.map((card) => card.sceneDescription)).size).toBe(40);
+    expect(new Set(PROTOTYPE_PIC_CANDIDATES.map((card) => card.imageUrl)).size).toBe(52);
+    expect(new Set(PROTOTYPE_PIC_CANDIDATES.map((card) => card.sceneDescription)).size).toBe(52);
     for (const card of PROTOTYPE_PIC_CANDIDATES) {
       expect(card.version).toBeGreaterThanOrEqual(1);
       expect(card.imageUrl).toBe(`/dev/assets/naming/${card.id}.webp`);
@@ -22,8 +22,8 @@ describe("prepared picture deck", () => {
     }
   });
 
-  it("curates thirty-two active pictures and records eight exclusion reasons", () => {
-    expect(PROTOTYPE_PIC_CARDS).toHaveLength(32);
+  it("curates thirty-four active pictures and records eighteen exclusion reasons", () => {
+    expect(PROTOTYPE_PIC_CARDS).toHaveLength(34);
     expect(PROTOTYPE_PIC_CARDS.map((card) => card.id)).toEqual(activeIds);
     expect(Object.keys(PROTOTYPE_PIC_EXCLUSIONS).sort()).toEqual(excludedIds);
     for (const reason of Object.values(PROTOTYPE_PIC_EXCLUSIONS)) expect(reason.trim().length).toBeGreaterThan(0);
@@ -46,7 +46,7 @@ describe("prepared picture deck", () => {
     expect(await handlePrototypeRequest(new Request(url), { ...env, ENVIRONMENT_MODE: "disabled" } as Env)).toBeNull();
   });
 
-  it.each([...excludedIds.map((id) => `${id}.webp`), "PIC00.webp", "PIC41.webp", "PIC99.webp", "PIC1.webp", "PIC040.webp", "PIC01.jpg", "unknown.webp"])(
+  it.each([...excludedIds.map((id) => `${id}.webp`), "PIC00.webp", "PIC53.webp", "PIC99.webp", "PIC1.webp", "PIC0520.webp", "PIC01.jpg", "unknown.webp"])(
     "does not serve an excluded, unknown or out-of-range asset %s", async (filename) => {
       const url = `https://prototype.test/dev/assets/naming/${filename}`;
       for (const method of ["GET", "HEAD"]) {
@@ -56,25 +56,25 @@ describe("prepared picture deck", () => {
   );
 
   it("makes every picture equally reachable in each complete accepted random cycle", () => {
-    expect(PROTOTYPE_PIC_CARDS).toHaveLength(32);
+    expect(PROTOTYPE_PIC_CARDS).toHaveLength(34);
     const counts = new Map<string, number>();
-    for (let value = 0; value < 320; value++) {
+    for (let value = 0; value < 340; value++) {
       const card = selectPrototypeCard(PROTOTYPE_PIC_CARDS, new Set(), () => value);
       counts.set(card.id, (counts.get(card.id) ?? 0) + 1);
     }
     expect([...counts.keys()]).toEqual(activeIds);
-    expect([...counts.values()]).toEqual(Array(32).fill(10));
+    expect([...counts.values()]).toEqual(Array(34).fill(10));
     expect([...counts.keys()].some((id) => excludedIds.includes(id))).toBe(false);
-    expect(selectPrototypeCard(PROTOTYPE_PIC_CARDS, new Set(), () => 0xffff_ffff).id).toBe("PIC40");
+    expect(selectPrototypeCard(PROTOTYPE_PIC_CARDS, new Set(), () => 0xffff_ffed).id).toBe("PIC52");
   });
 
   it("excludes recent pictures while keeping all remaining pictures reachable", () => {
     const recent = new Set(activeIds.slice(0, 8));
-    const selected = Array.from({ length: 24 }, (_, value) => selectPrototypeCard(PROTOTYPE_PIC_CARDS, recent, () => value).id);
+    const selected = Array.from({ length: activeIds.length - 8 }, (_, value) => selectPrototypeCard(PROTOTYPE_PIC_CARDS, recent, () => value).id);
     expect(selected).toEqual(activeIds.slice(8));
     expect(selected.some((id) => recent.has(id))).toBe(false);
-    expect(selectPrototypeCard(PROTOTYPE_PIC_CARDS, new Set(activeIds.slice(0, 31)), () => 0).id).toBe("PIC40");
-    const exhausted = Array.from({ length: 32 }, (_, value) => selectPrototypeCard(PROTOTYPE_PIC_CARDS, new Set(expectedIds), () => value).id);
+    expect(selectPrototypeCard(PROTOTYPE_PIC_CARDS, new Set(activeIds.slice(0, 33)), () => 0).id).toBe("PIC52");
+    const exhausted = Array.from({ length: 34 }, (_, value) => selectPrototypeCard(PROTOTYPE_PIC_CARDS, new Set(expectedIds), () => value).id);
     expect(exhausted).toEqual(activeIds);
     expect(exhausted.some((id) => excludedIds.includes(id))).toBe(false);
   });

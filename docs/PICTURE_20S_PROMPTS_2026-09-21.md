@@ -14,6 +14,10 @@
 | PIC13 | 넥타이를 맨 개가 사무용 의자에 앉아 결재 | 상사·결재 |
 | PIC15 | 호수에서 낚시하는데 넥타이가 걸림 | 넥타이가 농담의 축 |
 | PIC21 | 사무실 책상이 유아용 풀장 안에 있음 | 사무실 배경 |
+| PIC11 | 결혼식장에서 전기밥솥에 손을 올림 | 장면 자체가 결혼·밥솥 농담으로 완결됨 |
+| PIC25 | 마술사가 모자에서 프린터를 꺼냄 | 마술과 출력의 조합이 답을 선점함 |
+| PIC33 | 피아노 건반 위에서 고양이가 잠 | 단순 묘사로 제목이 수렴하기 쉬움 |
+| PIC40 | 공항에서 바나나를 보안검색함 | 바나나가 수상하다는 방향으로 좁혀짐 |
 
 6장을 모두 빼면 활성 26장이 되므로, 새 그림이 시각 확인을 통과한 만큼만 순차 교체한다.
 
@@ -61,6 +65,16 @@ Use case: illustration-story. Asset: common picture for an absurd Korean caption
 ### PIC50 — 카페 알바
 
 Use case: illustration-story. Asset: common picture for an absurd Korean caption party game. One standalone landscape 4:3 editorial cartoon. Scene: A café counter where an adult barista carefully pours from a tiny kettle into a tumbler as tall as a person, standing on a step stool to reach the lid; normal-size cups wait untouched on the counter. Fine charcoal outlines, muted warm colors, tactile paper texture, deadpan expressions. Simple scene readable on a phone with clearly visible key props. Open-ended ambiguous situation for players to invent captions; no supplied punchline. No writing, letters, numbers, captions, logos, watermark or existing fictional characters. All human characters adults.
+
+## 추가 요청 소재 (PIC51–PIC52)
+
+### PIC51 — 맨발 관악산 등반
+
+Use case: illustration-story. Asset: common picture for an absurd Korean caption party game. One standalone landscape 4:3 editorial cartoon on a Korean urban mountain trail that clearly evokes Gwanaksan: an adult hiker climbs a rocky granite trail barefoot, carrying a small backpack, with hiking shoes dangling from the backpack and a folded trekking pole in one hand. Granite outcrops, forest steps and a distant Seoul city skyline make the location feel like a familiar city mountain; keep the hiker's bare feet clearly visible and uninjured. Fine charcoal outlines, muted warm colors, tactile paper texture, deadpan expression. Open-ended ambiguous situation for players to invent captions; no supplied punchline. No writing, letters, numbers, captions, trail signs, logos, watermark or existing fictional characters. No injury, blood or dangerous cliff edge.
+
+### PIC52 — 술집 앞에서 마감 후 깨우기
+
+Use case: illustration-story. Asset: common picture for an absurd Korean caption party game. One standalone landscape 4:3 editorial cartoon outside a small neighborhood bar after closing: an adult customer lies sprawled starfish-style on the sidewalk in front of a completely blank, unmarked storefront, while an adult bar owner in an apron has just come out after locking up and gently wakes the person with a broom handle or flashlight. A few plain empty paper cups and unbranded bottles sit near the doorway, a rolled shutter and stacked chairs show closing time. Keep everyone safe and non-graphic; the sleeping adult is simply asleep, not injured. Fine charcoal outlines, muted warm colors, tactile paper texture, deadpan expressions. Open-ended ambiguous situation for players to invent captions; no supplied punchline. No writing, letters, numbers, captions, readable shop signs, logos, watermark or existing fictional characters. Avoid visible intoxication sickness, vomit, injury or violence.
 
 ## 덱에 넣을 때 할 일
 

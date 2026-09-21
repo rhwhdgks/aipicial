@@ -3,6 +3,7 @@ import { reset, runInDurableObject, runDurableObjectAlarm } from "cloudflare:tes
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { judgeSalWithGemini, PROTOTYPE_GEMINI_MODEL } from "../src/prototype/gemini-judge";
 import { prototypeRoomHandle } from "../src/prototype/orchestrator";
+import { PROTOTYPE_PIC_CARDS } from "../src/prototype/naming-cards";
 import { initializeRoomSchema } from "../src/room/schema";
 import { handlePrototypeRequest } from "../src/prototype/router";
 
@@ -76,7 +77,7 @@ describe("absurd naming contest", () => {
   });
 
   it("serves a nonempty WebP through the development asset route and gates it in production", async () => {
-    const request = new Request("https://prototype.test/dev/assets/naming/PIC01.webp");
+    const request = new Request("https://prototype.test/dev/assets/naming/PIC02.webp");
     const response = await exports.default.fetch(request);
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("image/webp");
@@ -278,7 +279,7 @@ describe("absurd naming contest", () => {
       const started = await action(host, "start", { gameId });
       expect(started).toMatchObject({ gameId, state: "ANSWERING" });
       if (gameId === "NAM") expect(started.prompt).toContain("성까지 포함한 전체 이름");
-      expect(started.pictureUrl).toEqual(gameId === "PIC" ? expect.stringMatching(/PIC(?:0[1-9]|[1-3][0-9]|40)\.webp$/u) : null);
+      expect(gameId === "PIC" ? PROTOTYPE_PIC_CARDS.some((card) => card.imageUrl === started.pictureUrl) : started.pictureUrl === null).toBe(true);
       const guest = await api(`/${host.roomCode}/join`, identity("손님"));
       expect(guest.snapshot.meRoundEligible).toBe(true);
       expect(guest.snapshot.prompt).toBe(started.prompt);
