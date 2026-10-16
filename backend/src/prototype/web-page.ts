@@ -314,9 +314,9 @@ export function prototypePage(): string {
     /* Hallmark · component: entry consent · genre: editorial · theme: Sport
      * states: default · hover · focus · active · disabled · loading · error · success
      * pre-emit critique: P4 H4 E4 S4 R5 V3
-     * scope: existing tokens and copy; no page-level layout changes */
+     * scope: existing tokens and copy; natural wrapping and shared form edges */
     #landing .consent-box{padding:0;border:0;border-radius:0;background:transparent;color:var(--color-ink);gap:0}
-    #landing .entry-consent{min-height:44px;grid-template-columns:1.25rem minmax(0,1fr);align-items:start;color:var(--color-ink-2);font-size:var(--text-sm);font-weight:400;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+    #landing .entry-consent{width:100%;min-width:0;min-height:44px;grid-template-columns:1.25rem minmax(0,1fr);align-items:start;color:var(--color-ink-2);font-size:var(--text-sm);font-weight:400;line-height:1.5;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
     #landing .entry-consent input{appearance:none;-webkit-appearance:none;display:grid;place-content:center;width:1.25rem;height:1.25rem;min-height:1.25rem;margin:var(--space-3xs) 0 0;padding:0;border:var(--rule-hair) solid var(--color-ink-2);border-radius:var(--space-2xs);background:transparent;color:var(--color-paper-2);cursor:pointer;transition:none}
     #landing .entry-consent input:before{content:'';width:.625rem;height:.375rem;border-left:var(--rule-fine) solid currentColor;border-bottom:var(--rule-fine) solid currentColor;transform:translateY(-1px) rotate(-45deg);opacity:0}
     #landing .entry-consent input:checked{border-color:var(--color-ink);background:var(--color-ink)}
@@ -327,9 +327,9 @@ export function prototypePage(): string {
     #landing .entry-consent:has(input:disabled){cursor:not-allowed;opacity:.55}
     #landing .entry-consent input:disabled{cursor:not-allowed;opacity:1}
     #landing .consent-box[aria-busy="true"] .entry-consent{cursor:progress;opacity:.55}
-    #landing .consent-error{display:flex;align-items:center;min-height:44px;margin:0 0 0 calc(1.25rem + var(--space-xs));color:var(--color-accent-text);font-size:var(--text-xs);line-height:1.5}
+    #landing .consent-error{display:flex;align-items:center;min-height:44px;margin:0;color:var(--color-accent-text);font-size:var(--text-xs);line-height:1.5}
     #landing .consent-error[hidden]{display:none}
-    #landing .consent-details{margin-inline-start:calc(1.25rem + var(--space-xs));border:0}
+    #landing .consent-details{margin:0;border:0}
     #landing .consent-details summary{display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--space-xs);font-weight:400;line-height:1.5;white-space:nowrap;list-style:none}
     #landing .consent-details summary::-webkit-details-marker{display:none}
     #landing .consent-details summary:after{content:'';width:var(--space-2xs);height:var(--space-2xs);border-right:var(--rule-hair) solid currentColor;border-bottom:var(--rule-hair) solid currentColor;transform:translateY(-1px) rotate(45deg)}
@@ -426,7 +426,7 @@ export function prototypePage(): string {
           <label class="field-label" for="name">닉네임</label>
           <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
           <div class="consent-box" id="consentBox">
-            <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의<br>Gemini 전송·판정에 동의해요.</span></label>
+            <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span></label>
             <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
             <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
           </div>
