@@ -37,6 +37,23 @@ describe("home-screen web app", () => {
     expect(html).toContain('id="consentError" class="consent-error" role="alert" hidden');
   });
 
+  it("keeps the consent disclosure aligned with its copy and separate from validation", async () => {
+    const response = await exports.default.fetch('https://prototype.test/');
+    const html = await response.text();
+    expect(html).toContain('#landing .consent-box{padding:0;border:0;');
+    expect(html).toContain('#landing .entry-consent{min-height:44px;');
+    expect(html).toContain('#landing .consent-details{margin-inline-start:calc(1.25rem + var(--space-xs));');
+    expect(html).toContain('summary::-webkit-details-marker{display:none}');
+    expect(html).toContain('#landing .entry-consent input:checked:before{opacity:1}');
+    expect(html).toContain('#landing .entry-consent input:focus-visible{outline:');
+    expect(html).not.toContain('#landing .consent-box:has(input:checked)');
+    expect(html).not.toContain("#landing .consent-details summary:after{content:'+';");
+    const details = html.match(/<details class="consent-details" id="consentInfoLabel">([\s\S]*?)<\/details>/)?.[1];
+    expect(details).toContain('<summary>전송·보관 안내</summary>');
+    expect(details).not.toContain('consentError');
+    expect(html).toContain('<p id="consentError" class="consent-error" role="alert" hidden>');
+  });
+
   it("keeps AI feedback at a readable base size on mobile without clipping the verdict", async () => {
     const response = await exports.default.fetch('https://prototype.test/');
     const html = await response.text();

@@ -311,17 +311,29 @@ export function prototypePage(): string {
     #landing .entry-title{margin-bottom:var(--space-lg);font-size:var(--text-md);font-weight:800;line-height:1.4}
     #landing .field-label{color:var(--color-ink-2);font-size:var(--text-sm);font-weight:500;letter-spacing:0;text-transform:none}
     #landing input:not([type="checkbox"]){font-size:var(--text-base)}
-    #landing .consent-box{padding:var(--space-2xs) var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper);color:var(--color-ink);gap:0}
-    #landing .consent-box:has(input:checked){border-color:var(--color-positive)}
-    #landing .consent-box[data-state="error"]{border-color:var(--color-accent-text)}
-    #landing .entry-consent{min-height:44px;grid-template-columns:1.25rem minmax(0,1fr);align-items:center;color:var(--color-ink);font-size:var(--text-sm);font-weight:400;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
-    #landing .entry-consent input{width:1.125rem;min-height:1.125rem;margin:0}
-    #landing .consent-error{margin:0;color:var(--color-accent-text);font-size:var(--text-xs);line-height:1.5}
+    /* Hallmark · component: entry consent · genre: editorial · theme: Sport
+     * states: default · hover · focus · active · disabled · loading · error · success
+     * pre-emit critique: P4 H4 E4 S4 R5 V3
+     * scope: existing tokens and copy; no page-level layout changes */
+    #landing .consent-box{padding:0;border:0;border-radius:0;background:transparent;color:var(--color-ink);gap:0}
+    #landing .entry-consent{min-height:44px;grid-template-columns:1.25rem minmax(0,1fr);align-items:start;color:var(--color-ink-2);font-size:var(--text-sm);font-weight:400;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+    #landing .entry-consent input{appearance:none;-webkit-appearance:none;display:grid;place-content:center;width:1.25rem;height:1.25rem;min-height:1.25rem;margin:var(--space-3xs) 0 0;padding:0;border:var(--rule-hair) solid var(--color-ink-2);border-radius:var(--space-2xs);background:transparent;color:var(--color-paper-2);cursor:pointer;transition:none}
+    #landing .entry-consent input:before{content:'';width:.625rem;height:.375rem;border-left:var(--rule-fine) solid currentColor;border-bottom:var(--rule-fine) solid currentColor;transform:translateY(-1px) rotate(-45deg);opacity:0}
+    #landing .entry-consent input:checked{border-color:var(--color-ink);background:var(--color-ink)}
+    #landing .entry-consent input:checked:before{opacity:1}
+    #landing .entry-consent input:focus-visible{outline:var(--rule-fine) solid var(--color-focus);outline-offset:var(--space-2xs)}
+    #landing .entry-consent input:active:not(:checked):not(:disabled){background:var(--color-paper-3)}
+    #landing .entry-consent input[aria-invalid="true"]{border-color:var(--color-accent-text)}
+    #landing .entry-consent:has(input:disabled){cursor:not-allowed;opacity:.55}
+    #landing .entry-consent input:disabled{cursor:not-allowed;opacity:1}
+    #landing .consent-box[aria-busy="true"] .entry-consent{cursor:progress;opacity:.55}
+    #landing .consent-error{display:flex;align-items:center;min-height:44px;margin:0 0 0 calc(1.25rem + var(--space-xs));color:var(--color-accent-text);font-size:var(--text-xs);line-height:1.5}
     #landing .consent-error[hidden]{display:none}
-    #landing .consent-details{border:0}
-    #landing .consent-details summary{display:flex;align-items:center;justify-content:space-between;font-weight:400;line-height:1.5}
-    #landing .consent-details summary:after{content:'+';font-size:var(--text-base)}
-    #landing .consent-details[open] summary:after{content:'−'}
+    #landing .consent-details{margin-inline-start:calc(1.25rem + var(--space-xs));border:0}
+    #landing .consent-details summary{display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--space-xs);font-weight:400;line-height:1.5;white-space:nowrap;list-style:none}
+    #landing .consent-details summary::-webkit-details-marker{display:none}
+    #landing .consent-details summary:after{content:'';width:var(--space-2xs);height:var(--space-2xs);border-right:var(--rule-hair) solid currentColor;border-bottom:var(--rule-hair) solid currentColor;transform:translateY(-1px) rotate(45deg)}
+    #landing .consent-details[open] summary:after{transform:translateY(1px) rotate(225deg)}
     #landing .entry-choice-copy{margin-top:var(--space-xs);gap:var(--space-xs)}
     #landing .entry-choice-copy strong{font-weight:500}
     #landing .entry-choice-copy span{font-size:var(--text-xs);font-weight:400}
@@ -374,7 +386,7 @@ export function prototypePage(): string {
     #landing .game-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs);border-top:0}
     #landing .game-preview-row[data-game-tone]{align-content:start;gap:var(--space-3xs);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid oklch(70% .12 var(--game-hue));border-radius:var(--radius-card);background-color:oklch(35% .065 var(--game-hue));background-image:linear-gradient(100deg,oklch(40% .085 var(--game-hue)),oklch(30% .045 var(--game-hue)))}
     #landing .game-preview-row[data-game-tone] span{color:var(--color-ink-2);word-break:keep-all;overflow-wrap:anywhere}
-    @media(hover:hover) and (pointer:fine){#landing .entry-consent:hover{color:var(--color-ink-2)}}
+    @media(hover:hover) and (pointer:fine){#landing .entry-consent:hover{color:var(--color-ink)}#landing .entry-consent input:hover:not(:disabled){border-color:var(--color-ink)}#landing .consent-details summary:hover{color:var(--color-ink)}}
     .final-head{margin:var(--space-md) 0}.final-head h2{margin:var(--space-2xs) 0 0;font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em}
     .final-standings{display:grid;gap:var(--space-sm)}
     .final-head~.next-actions{grid-template-columns:minmax(0,1fr);margin:0 0 var(--space-md)}
@@ -415,7 +427,8 @@ export function prototypePage(): string {
           <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
           <div class="consent-box" id="consentBox">
             <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의<br>Gemini 전송·판정에 동의해요.</span></label>
-            <details class="consent-details"><summary><span id="consentInfoLabel">전송·보관 안내</span><span id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</span></summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
+            <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
+            <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
           </div>
           <p class="entry-choice-copy"><strong>내가 방을 열어요</strong><span>방을 만든 뒤 친구에게 코드를 공유해요.</span></p>
           <button id="create" class="button">내 방 만들기</button>
