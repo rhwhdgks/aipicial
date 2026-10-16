@@ -1,5 +1,32 @@
 # Six-game feedback completion ledger
 
+## Current checkpoint: 2026-10-16 six-game prompt refinement
+
+The user explicitly requested finishing all six prompts, reopening the earlier
+NAM/OBJ wording checkpoint. See [current implementation and evidence](SIX_GAME_PROMPT_REFINEMENT_2026-10-16.md).
+The model, score dimensions/ranges, input/output structure and transport settings
+are unchanged. This records a usable natural-voice revision, not perfect humor,
+universal accuracy or proof that generation repetition can never recur.
+
+The active manifest pins these reviewed components. The previous five NAM/OBJ
+hashes remain in its history and are checked against the saved pre-refinement
+source, rather than erased or automatically regenerated.
+
+| Component | SHA-256 |
+| --- | --- |
+| TEXT_VERDICT_VOICE | `f24f5ba5e32c1264193448e2da74d4569caa409fb460d463c8705c5895beeb28` |
+| TEXT_VERDICT_FIELD_DESCRIPTION | `da797b027101f0b6566602383a6cb90a28cd41741c2ceb2c20ea38db166cbdc3` |
+| NAM_INLINE_TEMPLATE | `eca3a3f82c764cff71e5e3b90bb8a68d91e22c2e9e5c820e92457ef0cffa64fa` |
+| BALANCE_SYSTEM_INSTRUCTION | `d3c7a7c647cb67ae874e7ee93d8e0263712140c66f73f221b5c5d466c6ba5ecb` |
+| PICTURE_SYSTEM_INSTRUCTION | `2fbeef78065299162fea8d35e6276c08650cdcb1eb43744bfe3475e5ecade7ea` |
+| COOK_JUDGE_SYSTEM_INSTRUCTION | `a4a0088161e4b8e26c361301bd39bbbed7c60cc1c890fa98ed7b459af1942d39` |
+| ACT_SYSTEM_INSTRUCTION | `864f877bef63d58d4a1ca517744cb0fc37c2a447cd40efc964003bd87591642d` |
+| OBJ_SYSTEM_INSTRUCTION | `c9eda09d9665539717180752446bf77bf5b352e717ab3116030156c3f6418542` |
+| OBJ_COMPACT_TRANSFORM | `213134ee31119168ba0617a95c03822d51631b0753d2d42d2cc3d8c5f6d7a60b` |
+
+The remaining sections are historical checkpoints and experiment notes, not
+authorization for further endless tone sweeps or the current manifest definition.
+
 User objective: finish all six games' feedback, freezing each accepted game rather
 than repeatedly changing everything. Desired voice: a short, unflappable judgment
 whose grounded observation is funny, not a sequel joke or generic praise. No deploy

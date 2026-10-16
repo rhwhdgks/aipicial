@@ -13,6 +13,8 @@ assert.equal(manifest.schemaVersion, 1);
 assert.deepEqual(Object.keys(manifest.components).sort(), [
   'TEXT_VERDICT_VOICE', 'TEXT_VERDICT_FIELD_DESCRIPTION',
   'OBJ_SYSTEM_INSTRUCTION', 'NAM_INLINE_TEMPLATE', 'OBJ_COMPACT_TRANSFORM',
+  'ACT_SYSTEM_INSTRUCTION', 'BALANCE_SYSTEM_INSTRUCTION',
+  'COOK_JUDGE_SYSTEM_INSTRUCTION', 'PICTURE_SYSTEM_INSTRUCTION',
 ].sort());
 const source = await readFile(resolve(root, manifest.source), 'utf8');
 const ledger = await readFile(resolve(root, manifest.ledger), 'utf8');
@@ -36,13 +38,13 @@ function extract(text, name) {
   if (name === 'OBJ_COMPACT_TRANSFORM') {
     return unique(text.split('\n').filter(line => line.trimStart().startsWith('.replace("Return a short Korean reason supported only by visible evidence.", ')), name).trim();
   }
-  if (!['TEXT_VERDICT_VOICE', 'TEXT_VERDICT_FIELD_DESCRIPTION', 'COOK_JUDGE_SYSTEM_INSTRUCTION', 'OBJ_SYSTEM_INSTRUCTION'].includes(name)) throw Error(`Unknown freeze component: ${name}`);
+  if (!['TEXT_VERDICT_VOICE', 'TEXT_VERDICT_FIELD_DESCRIPTION', 'COOK_JUDGE_SYSTEM_INSTRUCTION', 'OBJ_SYSTEM_INSTRUCTION', 'ACT_SYSTEM_INSTRUCTION', 'BALANCE_SYSTEM_INSTRUCTION', 'PICTURE_SYSTEM_INSTRUCTION'].includes(name)) throw Error(`Unknown freeze component: ${name}`);
   const pattern = new RegExp('^const ' + name + ' = (?:`[\\s\\S]*?`|"(?:\\\\.|[^"\\\\])*");', 'gm');
   return unique([...text.matchAll(pattern)].map(match => match[0]), name);
 }
 
-function check(text) {
-  for (const [name, component] of Object.entries(manifest.components)) {
+function check(text, components = manifest.components) {
+  for (const [name, component] of Object.entries(components)) {
     if (!/^[a-f0-9]{64}$/u.test(component.sha256)) throw Error(`Invalid expected hash: ${name}`);
     if (component.documented && !ledger.includes(component.sha256)) throw Error(`Missing ledger hash: ${name}`);
     if (hash(extract(text, name)) !== component.sha256) throw Error(`Frozen feedback changed: ${name}`);
@@ -50,6 +52,13 @@ function check(text) {
 }
 
 check(source);
+assert.ok(Array.isArray(manifest.history) && manifest.history.length > 0, 'Historical checkpoints must be retained');
+for (const checkpoint of manifest.history) {
+  const report = JSON.parse(await readFile(resolve(root, checkpoint.sourceSnapshotReport), 'utf8'));
+  assert.equal(report.sourceSnapshot.sha256, checkpoint.sourceSha256);
+  assert.equal(hash(report.sourceSnapshot.text), checkpoint.sourceSha256);
+  check(report.sourceSnapshot.text, checkpoint.components);
+}
 if (args.includes('--self-test')) {
   for (const name of Object.keys(manifest.components)) {
     const fragment = extract(source, name);
@@ -59,4 +68,4 @@ if (args.includes('--self-test')) {
   }
   console.log('Self-test: every component rejects in-memory changes, missing markers, and ambiguous duplicates.');
 }
-console.log(`PASS: ${Object.keys(manifest.components).length} frozen NAM/OBJ feedback components match; COOK is explicitly reopened in the ledger.`);
+console.log(`PASS: ${Object.keys(manifest.components).length} current six-game feedback components and ${manifest.history.length} historical checkpoint match; verification is read-only.`);

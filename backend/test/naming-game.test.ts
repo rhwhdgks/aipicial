@@ -332,19 +332,19 @@ describe("absurd naming contest", () => {
       expect(sent.systemInstruction.parts[0].text).toContain("aiming for at most 60 characters including spaces");
       expect(sent.systemInstruction.parts[0].text).toContain("This is a prose target only");
       const instruction = sent.systemInstruction.parts[0].text as string;
-      expect(instruction.match(/채점은 이미 끝났다/gu)).toHaveLength(1);
-      expect(instruction).toContain("반박하기 힘든 마지막 한마디만 남긴다");
-      expect(instruction).toContain("없는 사실이나 결점을 만들지 않는다");
-      expect(instruction).toContain("농담의 뒷이야기를 이어 쓰지 않는다");
       expect(instruction).toContain("잘한 답은 인정하고");
-      expect(instruction).toContain("겨냥하는 것은 참가자가 아니라 제출물이다");
-      expect(instruction).toContain("짧고 태연한 단정형 한국어");
       expect(instruction).toMatch(/never change criterion scores, (?:surname rules|visual grounding) or safety handling/u);
       if (gameId === "NAM") {
+        expect(instruction).toContain("이름 전체의 말맛에 짧은 한국어 한마디로 반응한다");
+        expect(instruction).toContain("제출한 이름에서 근거를 찾는다");
+        expect(instruction).toContain("참가자의 성의·노력·능력이나 없는 결점을 평가하지 않는다");
+        expect(instruction).not.toContain("아래는 말투의 차이");
+        expect(instruction).not.toContain("요가하는 고양이");
+        expect(instruction).not.toContain("독서 능력을 골랐는데");
         // The winning pattern is a real phrase that starts with the surname, so the rubric must not penalise it.
         expect(instruction).toContain("A real Korean word or phrase that happens to begin with the surname is the normal way to play, not a weakness");
-        expect(instruction).toContain("성까지 읽었을 때 생기는 말맛·뜻·엉뚱함");
-        expect(instruction).toContain("없는 인물의 사연을 만들지 않는다");
+        expect(instruction).toContain("Reward the full surname-plus-name sound");
+        expect(instruction).toContain("not an invented real biography");
       }
       expect(sent.systemInstruction.parts[0].text).toMatch(/exactly one (?:playful )?Korean feedback sentence/u);
       expect(instruction).not.toContain("short playful remark into that same sentence");
@@ -359,26 +359,30 @@ describe("absurd naming contest", () => {
       expect(Object.keys(scoreProperties)).toEqual([
         "participantId", ...(gameId === "PIC" ? ["meaning"] : []), "goalFlip", "wit", "surpriseFit", "concise", "feedback",
       ]);
-      expect(scoreProperties.feedback.description).toContain("예능 심판이 내리는 마지막 한 방");
-      expect(scoreProperties.feedback.description).toContain("바로 앞에서 매긴 점수의 핵심 이유");
-      expect(scoreProperties.feedback.description).toContain("고득점이면 먹힌 부분에 태연하게 항복하고, 저득점이면 실제 허점을 찌르며");
-      expect(scoreProperties.feedback.description).toContain("중간 점수면 먹힌 부분과 아쉬운 지점을 한 문장에 함께 짚는다");
+      if (gameId === "NAM") {
+        expect(scoreProperties.feedback.description).toContain("점수의 핵심 근거에 맞게 반응하되");
+        expect(scoreProperties.feedback.description).toContain("칭찬과 비판을 억지로 함께 넣지 않는다");
+        expect(scoreProperties.feedback.description).not.toContain("중간 점수면 먹힌 부분과 아쉬운 지점을 한 문장에 함께");
+      }
       // Without numeric bands both games collapsed to two poles; see the 2026-09-15 ledger entry.
       expect(instruction).toContain("Most submissions that contain a real joke belong here");
       expect(instruction).toContain("never decide a win or lose verdict first and fill in scores to match it");
       expect(instruction).toContain("Answers of different quality must receive different totals");
       expect(instruction).not.toContain("Only a few answers in a game should reach this");
-      expect(scoreProperties.feedback.description).toContain("높은 점수를 주고 딴지를 걸거나 낮은 점수를 주고 칭찬하지 않는다");
       if (gameId === "PIC") {
-        expect(instruction).toContain("그림의 실제 단서와 제목이 만나는 지점");
-        expect(instruction).toContain("그림 밖의 사실을 만들지 않는다");
-        expect(instruction).toContain("다른 제출물의 농담을 빌려오지 않는다");
+        expect(instruction).toContain("제목의 의미를 유지하되");
+        expect(instruction).toContain("Do not invent additional visual evidence");
+        expect(instruction).toContain("A title may imagine a new context or use a metaphor");
+        expect(instruction).toContain("Do not mention other players");
+        expect(instruction).toContain("참가자가 아니라 제출물을 겨냥한다");
+        expect(scoreProperties.feedback.description).toContain("점수의 핵심 근거와 일치한다");
         expect(sent.contents[0].parts[0].text).toContain("펭귄 세 마리");
         const rubric = sent.systemInstruction.parts[0].text;
         expect(rubric).toContain("same 100-point rubric");
         expect(rubric).toContain("Equally strong or equivalent jokes may tie");
         expect(rubric).toContain("random unrelated nonsense");
-        expect(rubric).toContain("제출 내용의 구체적인 말을 잡아");
+        expect(rubric).toContain("비유와 말투는 자유롭게 한다");
+        expect(rubric).not.toContain("예시의 문장·소재");
         expect(rubric).not.toContain("The sample demonstrates voice only");
         expect(rubric).toContain("The server, not you, calculates totals, ties, ranks, and stars");
         expect(sent.generationConfig.responseJsonSchema.properties.scores.items.properties).toMatchObject({

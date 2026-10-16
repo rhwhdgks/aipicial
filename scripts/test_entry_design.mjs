@@ -65,8 +65,12 @@ try {
   await page.locator('#create').click();
   assert.equal(await page.locator('#toast').textContent(), '성인 확인과 Gemini 전송 동의가 필요해요.');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'baseConsent');
+  assert.equal(await page.locator('#consentError').isVisible(), true);
+  assert.equal(await page.locator('#baseConsent').getAttribute('aria-invalid'), 'true');
   await page.locator('label[for="baseConsent"]').click();
   assert.equal(await page.locator('#baseConsent').isChecked(), true);
+  assert.equal(await page.locator('#consentError').isVisible(), false);
+  assert.equal(await page.locator('#baseConsent').getAttribute('aria-invalid'), null);
   await page.locator('#joinCode').fill('12');
   await page.locator('#join').click();
   assert.equal(await page.locator('#toast').textContent(), '4자리 방 코드를 입력해주세요.');

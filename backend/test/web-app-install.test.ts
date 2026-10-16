@@ -29,6 +29,44 @@ describe("home-screen web app", () => {
     }
   });
 
+  it("keeps age and AI-transfer consent in two short lines with full details available", async () => {
+    const response = await exports.default.fetch('https://prototype.test/');
+    const html = await response.text();
+    expect(html).toContain('<span>만 19세 이상이며, 답변·사진의<br>Gemini 전송·판정에 동의해요.</span>');
+    expect(html).toContain('닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다.');
+    expect(html).toContain('id="consentError" class="consent-error" role="alert" hidden');
+  });
+
+  it("keeps AI feedback at a readable base size on mobile without clipping the verdict", async () => {
+    const response = await exports.default.fetch('https://prototype.test/');
+    const html = await response.text();
+    expect(html).toContain('--text-base:1rem;');
+    const base = html.match(/\.feedback\{display:grid;([^}]+)\}/)?.[1];
+    const mobile = html.match(/\.results-screen \.feedback\{([^}]+)\}/)?.[1];
+    for (const rule of [base, mobile]) {
+      expect(rule).toContain('font-size:var(--text-base)');
+      expect(rule).toContain('line-height:1.5');
+      expect(rule).not.toMatch(/line-clamp|text-overflow|white-space:nowrap|overflow:hidden|max-height/u);
+    }
+    expect(base).toContain('overflow-wrap:anywhere');
+    expect(base).toContain('word-break:keep-all');
+  });
+
+  it.each([
+    ['ACT', '주어진 상황을 표정과 포즈로 연기하기'],
+    ['BAL', '극단적인 선택을 한 문장으로 우기기'],
+    ['COOK', '재료 하나 넣고 살아남기'],
+    ['NAM', '성에 붙여 읽으면 웃긴 이름 만들기'],
+    ['PIC', '같은 그림에 엉뚱한 제목 붙이기'],
+    ['OBJ', '조건에 맞는 물건을 찾아 찍기'],
+  ])("shares the %s introduction between entry and lobby", async (gameId, description) => {
+    const response = await exports.default.fetch('https://prototype.test/');
+    const html = await response.text();
+    expect(html).toContain(`<span>${description}</span>`);
+    expect(html).toContain(`"${gameId}":"${description}"`);
+    expect(html).toContain(`<p>'+esc(gameDescription('${gameId}'))+'</p>`);
+  });
+
   it.each([['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]] as const)("serves %s as a real square PNG", async (name, size) => {
     const url = `https://prototype.test/dev/assets/app/${name}`;
     const response = await exports.default.fetch(url);
@@ -43,5 +81,19 @@ describe("home-screen web app", () => {
     expect(head.status).toBe(200);
     expect((await head.arrayBuffer()).byteLength).toBe(0);
     expect(await handlePrototypeRequest(new Request(url), { ...env, ENVIRONMENT_MODE: 'disabled' } as Env)).toBeNull();
+  });
+
+  it("does not publish the discarded landing photo example", async () => {
+    const url = 'https://prototype.test/dev/assets/app/acting-example.webp';
+    const page = await exports.default.fetch('https://prototype.test/');
+    const html = await page.text();
+    expect(html).not.toContain('class="play-example"');
+    expect(html).not.toContain('/dev/assets/app/acting-example.webp');
+    const response = await exports.default.fetch(url);
+    // Unhandled paths use the worker's existing fail-closed response, not asset serving.
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'SERVICE_NOT_READY' });
+    expect(await handlePrototypeRequest(new Request(url), { ...env, ENVIRONMENT_MODE: 'disabled' } as Env)).toBeNull();
+    expect(await handlePrototypeRequest(new Request(url), { ...env, ENVIRONMENT_MODE: 'development' } as Env)).toBeNull();
   });
 });

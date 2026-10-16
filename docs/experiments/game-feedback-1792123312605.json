@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-10-16T04:01:52.604Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "BAL"
+    ],
+    "suite": "fresh",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "84dc7ba0f6d6bc9ff3203035289262409b465e94580fefa515555d7f5bbc68a1",
+    "bundleSha256": "0432b23c7c9c752bf47f7f15fe28b27e42a9da39dfeb3509cf553482aefe5c7c",
+    "fixtureCasesSha256": "d4fc6d8f9a7432760b0188a1b1b0a87435b570f37fa35edbffa625fe84d3e5f6",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "fresh NAM/PIC cases carry a third, familiar-attempt candidate so score calibration can be checked in the middle band, not only at the strong/plain poles. The middle label is a hypothesis, like every other expected role.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "fresh",
+      "game": "BAL",
+      "caseId": "fresh_BAL_dishes",
+      "input": {
+        "optionA": "평생 설거지만 하기",
+        "optionB": "평생 빨래만 하기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "B",
+            "argument": "세탁기가 세척을 해 주니 직접 손으로 문지를 일이 적다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "A",
+            "argument": "설거지가 그냥 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "A",
+            "argument": "접시는 씻기 싫고 옷만 빨고 싶어서 골랐다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "BAL",
+      "caseId": "fresh_BAL_pets",
+      "input": {
+        "optionA": "고양이와 대화하기",
+        "optionB": "강아지와 대화하기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "A",
+            "argument": "키우는 고양이가 어디가 아픈지 직접 물어볼 수 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "B",
+            "argument": "강아지가 더 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "B",
+            "argument": "고양이 말만 알아듣고 싶어서 이걸 골랐다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "fresh_BAL_dishes",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-10-16T04:01:52.606Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2227
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 4096,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "197e657a842d979540dcd70e4e74bf2424626124f5496924499119f1cf5b7ee8",
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 28,
+            "hardToRebut": 16,
+            "novelAngle": 4,
+            "concisePoint": 8,
+            "feedback": "세탁기가 빨아주니 편하다지만 빨랫감 개기는 여전히 손끝에 남는다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 12,
+            "hardToRebut": 6,
+            "novelAngle": 2,
+            "concisePoint": 6,
+            "feedback": "그냥 좋다기엔 평생 마주할 기름때의 양이 너무 무겁다."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 5,
+            "hardToRebut": 3,
+            "novelAngle": 2,
+            "concisePoint": 5,
+            "feedback": "빨래를 하고 싶으면서 설거지 지옥에 투표했다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 2231
+    },
+    {
+      "caseId": "fresh_BAL_pets",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-10-16T04:02:07.605Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2377
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 4096,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "197e657a842d979540dcd70e4e74bf2424626124f5496924499119f1cf5b7ee8",
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 28,
+            "hardToRebut": 16,
+            "novelAngle": 4,
+            "concisePoint": 8,
+            "feedback": "아픈 곳을 묻는 데 성공했지만 녀석의 퉁명스러운 잔소리까지 견뎌야 한다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 12,
+            "hardToRebut": 4,
+            "novelAngle": 2,
+            "concisePoint": 5,
+            "feedback": "그저 강아지가 좋다는 감상만 남았다."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 8,
+            "hardToRebut": 2,
+            "novelAngle": 2,
+            "concisePoint": 4,
+            "feedback": "강아지를 고르고 고양이 타령을 늘어놓았다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 2379
+    }
+  ],
+  "httpCalls": 2,
+  "finishedAt": "2026-10-16T04:02:09.985Z",
+  "remainingLogicalCalls": 0
+}

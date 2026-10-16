@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-10-16T04:09:11.181Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "PIC"
+    ],
+    "suite": "holdout",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "7bff742f9ca2d46ada2c512e8ec9d3f01328efdbfd8986ed0c1b084f0eb436ef",
+    "bundleSha256": "dbc0e145801028e29a2bb8f0f4e92a1c5de066be76ffeeb508d660278bfc0827",
+    "fixtureCasesSha256": "d4fc6d8f9a7432760b0188a1b1b0a87435b570f37fa35edbffa625fe84d3e5f6",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "fresh NAM/PIC cases carry a third, familiar-attempt candidate so score calibration can be checked in the middle band, not only at the strong/plain poles. The middle label is a hypothesis, like every other expected role.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "holdout",
+      "game": "PIC",
+      "caseId": "holdout_PIC_snail",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "달팽이 한 마리가 헬스장 러닝머신 위에 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "오늘도 퇴근까지 제자리걸음"
+          },
+          {
+            "participantId": "p2",
+            "answer": "러닝머신 위 달팽이"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "PIC",
+      "caseId": "holdout_PIC_duck",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "노란 오리 한 마리가 비 오는 거리에서 작은 우산을 쓰고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "생활방수인데 침수는 보증 제외"
+          },
+          {
+            "participantId": "p2",
+            "answer": "우산 쓴 오리"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "holdout_PIC_snail",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-10-16T04:09:11.183Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1874
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "c6feaed3e14a9b35a6a44124631d4214d3b7b3f6d270f8664c23fdb66ee7d01a",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 30,
+          "wit": 26,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "느린 기어가기를 퇴근길 제자리걸음으로 감쪽같이 옮겨 붙였다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 1,
+          "surpriseFit": 10,
+          "concise": 5,
+          "feedback": "제목인 줄 알았더니 그림 설명문이 그대로 걸어 들어왔다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1878
+    },
+    {
+      "caseId": "holdout_PIC_duck",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-10-16T04:09:26.184Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1543
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "c6feaed3e14a9b35a6a44124631d4214d3b7b3f6d270f8664c23fdb66ee7d01a",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 34,
+          "wit": 30,
+          "surpriseFit": 14,
+          "concise": 5,
+          "feedback": "우산 아래의 오리를 전자제품 약관 속으로 데려갔다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 3,
+          "surpriseFit": 10,
+          "concise": 2,
+          "feedback": "제목인 줄 알았는데 그냥 그림 설명이었다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 1544
+    }
+  ],
+  "httpCalls": 2,
+  "finishedAt": "2026-10-16T04:09:27.728Z",
+  "remainingLogicalCalls": 0
+}

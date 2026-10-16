@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-10-16T04:17:46.991Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "ACT"
+    ],
+    "suite": "dev",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "a8c65c454d68c08e7b3bef4dc3ec67dd0154de5b2473cc5e58ff96face1f93f4",
+    "bundleSha256": "63d9e657709cb7ad31ecdc3e46ec366e96eceb57d9250241a5fa3325bc9c7a72",
+    "fixtureCasesSha256": "d4fc6d8f9a7432760b0188a1b1b0a87435b570f37fa35edbffa625fe84d3e5f6",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {
+    "tests/fixtures/photo-latency/actor-ice.jpg": {
+      "bytes": 45723,
+      "sha256": "c98cc6d0c5078d2f4e5b4be66a8200911443ada20794a2668d87bbbd8bb0ed88"
+    },
+    "tests/fixtures/photo-latency/actor-neutral.jpg": {
+      "bytes": 32150,
+      "sha256": "726f9018fff2d528f1641d7e189ef83c485289a450b0a256b1f26fc2f66031a5"
+    }
+  },
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "fresh NAM/PIC cases carry a third, familiar-attempt candidate so score calibration can be checked in the middle band, not only at the strong/plain poles. The middle label is a hypothesis, like every other expected role.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "dev",
+      "game": "ACT",
+      "caseId": "dev_ACT_ice",
+      "input": {
+        "prompt": "목 뒤에 얼음이 닿은 순간"
+      },
+      "expectedRoles": {
+        "p1": "intended_stronger_acting",
+        "p2": "intended_weaker_acting"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/actor-ice.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/actor-neutral.jpg"
+        }
+      ],
+      "round": 1
+    },
+    {
+      "suite": "dev",
+      "game": "ACT",
+      "caseId": "dev_ACT_waiting",
+      "input": {
+        "prompt": "약속 시간보다 일찍 와서 가만히 기다리는 중"
+      },
+      "expectedRoles": {
+        "p1": "intended_better_topic_fit_not_high_energy",
+        "p2": "intended_topic_mismatch"
+      },
+      "photos": [
+        {
+          "participantId": "p1",
+          "fixturePath": "tests/fixtures/photo-latency/actor-neutral.jpg"
+        },
+        {
+          "participantId": "p2",
+          "fixturePath": "tests/fixtures/photo-latency/actor-ice.jpg"
+        }
+      ],
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "dev_ACT_ice",
+      "game": "ACT",
+      "round": 1,
+      "startedAt": "2026-10-16T04:17:46.993Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 6332
+        },
+        {
+          "status": null,
+          "headersMs": 2317
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 4,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 6332,
+          "providerServerMs": 6154,
+          "responseBodyMs": 4,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 6340,
+          "timeoutBudgetMs": 22000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        },
+        {
+          "outcome": "CANCELLED_HEDGE_LOSER",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 4,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 0,
+          "providerServerMs": null,
+          "responseBodyMs": 0,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 2319,
+          "timeoutBudgetMs": 22000,
+          "timedOut": false,
+          "httpStatusClass": "none"
+        }
+      ],
+      "requestMaxOutputTokens": 1024,
+      "requestThinkingConfig": {
+        "thinkingLevel": "low"
+      },
+      "requestContractSha256": "2cc0cb7f1db74956298105b6d86326f373e8a1820df8d1966221aa5fdcabf389",
+      "results": [
+        {
+          "participantId": "p1",
+          "topicClear": 50,
+          "expression": 30,
+          "creativeFun": 6,
+          "feedback": "장면이 한 번에 인식됩니다. 추가 단서는 과잉 친절입니다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "topicClear": 2,
+          "expression": 2,
+          "creativeFun": 1,
+          "feedback": "해석의 차이를 찾았습니다. 결과는 차이 없음에 가깝습니다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 6343
+    },
+    {
+      "caseId": "dev_ACT_waiting",
+      "game": "ACT",
+      "round": 1,
+      "startedAt": "2026-10-16T04:18:01.993Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 1924
+        }
+      ],
+      "attemptTiming": [
+        {
+          "outcome": "OK",
+          "chunkPhotoCount": 2,
+          "payloadBuildMs": 3,
+          "requestBytesBucket": 2,
+          "fetchHeadersMs": 1924,
+          "providerServerMs": 1779,
+          "responseBodyMs": 1,
+          "parseValidateMs": 0,
+          "attemptTotalMs": 1930,
+          "timeoutBudgetMs": 22000,
+          "timedOut": false,
+          "httpStatusClass": "2xx"
+        }
+      ],
+      "requestMaxOutputTokens": 1024,
+      "requestThinkingConfig": {
+        "thinkingLevel": "low"
+      },
+      "requestContractSha256": "2cc0cb7f1db74956298105b6d86326f373e8a1820df8d1966221aa5fdcabf389",
+      "results": [
+        {
+          "participantId": "p1",
+          "topicClear": 22,
+          "expression": 8,
+          "creativeFun": 2,
+          "feedback": "시선이 정면에 고정됐다. 기다리는 중이라기엔 아무 일도 안 일어나는 정적만 흐른다.",
+          "safetyFlag": "ALLOW"
+        },
+        {
+          "participantId": "p2",
+          "topicClear": 35,
+          "expression": 22,
+          "creativeFun": 4,
+          "feedback": "손으로 목덜미를 쥐었다. 약속 시간보다 일찍 온 긴장감이 굳은 표정으로 새어 나왔다.",
+          "safetyFlag": "ALLOW"
+        }
+      ],
+      "ok": true,
+      "wallMs": 1930
+    }
+  ],
+  "httpCalls": 3,
+  "finishedAt": "2026-10-16T04:18:03.923Z",
+  "remainingLogicalCalls": 0
+}

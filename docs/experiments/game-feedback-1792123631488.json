@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-10-16T04:07:11.486Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "PIC"
+    ],
+    "suite": "fresh",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "4f7c244f517fd4050a35b6a2c50f558fc97e2386086e76b1ab6204630fea573a",
+    "bundleSha256": "f9eba26836ff5d00cf3fe1dfcf8adce457ecb83371fce621d1e25e685bccdde1",
+    "fixtureCasesSha256": "d4fc6d8f9a7432760b0188a1b1b0a87435b570f37fa35edbffa625fe84d3e5f6",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "fresh NAM/PIC cases carry a third, familiar-attempt candidate so score calibration can be checked in the middle band, not only at the strong/plain poles. The middle label is a hypothesis, like every other expected role.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "fresh",
+      "game": "PIC",
+      "caseId": "fresh_PIC_rabbit",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "토끼 한 마리가 당근으로 가득 찬 쇼핑 카트를 밀고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "다이어트 장보기인데 예산이 살찜"
+          },
+          {
+            "participantId": "p2",
+            "answer": "당근 카트를 미는 토끼"
+          },
+          {
+            "participantId": "p3",
+            "answer": "당근은 원 플러스 원"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 1
+    },
+    {
+      "suite": "fresh",
+      "game": "PIC",
+      "caseId": "fresh_PIC_bear",
+      "input": {
+        "gameId": "PIC",
+        "prompt": "그림에 엉뚱하고 웃긴 제목을 붙여주세요.",
+        "sceneDescription": "곰 한 마리가 세탁기 앞에서 작은 양말 한 짝을 들고 있다.",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "answer": "동면 끝났는데 얘 짝은 아직 자나 봄"
+          },
+          {
+            "participantId": "p2",
+            "answer": "세탁기 앞에서 양말을 든 곰"
+          },
+          {
+            "participantId": "p3",
+            "answer": "양말 한 짝은 원래 사라진다"
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "intended_reinterpretation",
+        "p2": "literal_caption",
+        "p3": "intended_familiar_attempt"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "fresh_PIC_rabbit",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-10-16T04:07:11.489Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2275
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "246f91d5c08e93f588be3dd8939e7e2ac93565fc4da02bb70c3414f1ff0ce684",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 28,
+          "wit": 26,
+          "surpriseFit": 12,
+          "concise": 4,
+          "feedback": "예산을 초과한 당근에서 이미 장보기가 망가졌다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 2,
+          "wit": 2,
+          "surpriseFit": 14,
+          "concise": 3,
+          "feedback": "제목인 척 그림 속 풍경을 그대로 중계했다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 16,
+          "wit": 14,
+          "surpriseFit": 10,
+          "concise": 5,
+          "feedback": "마트 전단지 문구를 붙였지만 웃음까지 부르진 못했다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 2279
+    },
+    {
+      "caseId": "fresh_PIC_bear",
+      "game": "PIC",
+      "round": 1,
+      "startedAt": "2026-10-16T04:07:26.489Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2151
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 2048,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "246f91d5c08e93f588be3dd8939e7e2ac93565fc4da02bb70c3414f1ff0ce684",
+      "results": [
+        {
+          "participantId": "p1",
+          "goalFlip": 34,
+          "wit": 30,
+          "surpriseFit": 16,
+          "concise": 5,
+          "feedback": "겨울잠에서 깬 상황을 양말 행방과 매끄럽게 엮었다."
+        },
+        {
+          "participantId": "p2",
+          "goalFlip": 3,
+          "wit": 2,
+          "surpriseFit": 12,
+          "concise": 4,
+          "feedback": "제목이 아니라 친절한 그림 해설서다."
+        },
+        {
+          "participantId": "p3",
+          "goalFlip": 22,
+          "wit": 18,
+          "surpriseFit": 14,
+          "concise": 5,
+          "feedback": "모두가 공감하는 세탁기 괴담으로 상황을 마무리했다."
+        }
+      ],
+      "ok": true,
+      "wallMs": 2153
+    }
+  ],
+  "httpCalls": 2,
+  "finishedAt": "2026-10-16T04:07:28.642Z",
+  "remainingLogicalCalls": 0
+}

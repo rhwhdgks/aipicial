@@ -14,6 +14,7 @@ import {
   judgeCookWithGemini,
   judgeActPhotoWithGemini,
   judgeActPhotosWithGemini,
+  judgeObjPhotosWithGemini,
   judgeBalanceWithGemini,
   judgeSalWithGemini,
   prototypeActFeedback,
@@ -968,6 +969,76 @@ describe("prototype Gemini judge adapter", () => {
     })).rejects.toMatchObject({ message: "GEMINI_SCHEMA_SCORE_SHAPE" });
   });
 
+  it.each(["NAM", "PIC", "BAL", "COOK", "ACT", "OBJ"] as const)("%s keeps prose targets advisory without newly truncating valid provider wording", async (game) => {
+    const wording = "제출물에 담긴 구체적인 단서와 판단의 이유가 충분히 전달되므로 자연스러운 표현을 그대로 두는 편이 낫다는 설명까지 담겨 있어 통과예요.";
+    expect(Array.from(wording).length).toBeGreaterThan(60);
+    expect(Array.from(wording).length).toBeLessThanOrEqual(100);
+    const participantId = "p1";
+    const row = game === "BAL"
+      ? {participantId,persuasive:25,hardToRebut:15,novelAngle:8,concisePoint:7,feedback:wording}
+      : game === "COOK" ? {participantId,verdict:"PASS",reason:wording}
+      : game === "ACT" ? {participantId,topicClear:30,expression:20,creativeFun:5,observation:"눈을 크게 뜨고 있다.",feedback:wording,safetyFlag:"ALLOW"}
+      : game === "OBJ" ? {participantId,objectName:"컵",englishName:"cup",objectKind:"컵",matchesCondition:true,reason:wording,safetyFlag:"ALLOW"}
+      : {participantId,goalFlip:25,wit:20,surpriseFit:12,concise:4,feedback:wording};
+    const root = game === "BAL" ? "personalScores" : game === "COOK" ? "judgments" : "scores";
+    const fetcher: typeof fetch = async () => Response.json({candidates:[{
+      finishReason:"STOP",content:{parts:[{text:JSON.stringify({[root]:[row]})}]},
+    }]});
+    const shared = {apiKey:"test-only-api-key-value",model:PROTOTYPE_GEMINI_MODEL,fetcher};
+    let actual: string | undefined;
+    if (game === "NAM" || game === "PIC") actual = (await judgeSalWithGemini({
+      ...shared,gameId:game,prompt:"성은 장",sceneDescription:game === "PIC" ? "책상 앞 고양이" : undefined,
+      candidates:[{participantId,answer:"장기휴가"}],
+    }))[0]?.feedback;
+    else if (game === "BAL") actual = (await judgeBalanceWithGemini({
+      ...shared,optionA:"여름",optionB:"겨울",candidates:[{participantId,selectedOption:"A",argument:"덜 껴입는다"}],
+    })).personalScores[0]?.feedback;
+    else if (game === "COOK") actual = (await judgeCookWithGemini({
+      ...shared,foodName:"김치볶음밥",candidates:[{participantId,ingredient:"달걀",judgmentStyle:"CONVENTIONAL_NORMAL"}],
+    }))[0]?.reason;
+    else if (game === "ACT") actual = (await judgeActPhotosWithGemini({
+      ...shared,prompt:"놀란 순간",photos:[{participantId,jpeg:new Uint8Array([255,216,255,217])}],
+    }))[0]?.feedback;
+    else actual = (await judgeObjPhotosWithGemini({
+      ...shared,prompt:"ㅋ으로 시작하는 물건",photos:[{participantId,jpeg:new Uint8Array([255,216,255,217])}],
+    }))[0]?.reason;
+    expect(actual).toBe(wording);
+  });
+
+  it("keeps naming and picture-title roles distinct without copied joke references", async () => {
+    const requests: Record<string, any> = {};
+    for (const gameId of ["PIC", "NAM"] as const) {
+      const result = await judgeSalWithGemini({
+        apiKey: "test-only-api-key-value", model: PROTOTYPE_GEMINI_MODEL, gameId,
+        prompt: gameId === "PIC" ? "그림에 제목을 붙여 주세요" : "성은 마",
+        sceneDescription: gameId === "PIC" ? "책상 앞 고양이" : undefined,
+        candidates: [{ participantId: "p1", answer: gameId === "PIC" ? "월급은 츄르" : "마감임박" }],
+        fetcher: async (_url, init) => {
+          requests[gameId] = JSON.parse(String(init?.body));
+          return geminiResponse([{
+            participantId: "p1", goalFlip: 30, wit: 25, surpriseFit: 15, concise: 5,
+            feedback: "주어진 말에서 판정했다.",
+          }]);
+        },
+      });
+      expect(result[0]?.feedback).toBe("주어진 말에서 판정했다.");
+    }
+    const picture = requests.PIC.systemInstruction.parts[0].text;
+    const naming = requests.NAM.systemInstruction.parts[0].text;
+    expect(picture).toContain("A title may imagine a new context or use a metaphor");
+    expect(picture).toContain("제목의 의미를 유지하되 비유와 말투는 자유롭게 한다");
+    expect(picture).not.toContain("말투 예시");
+    expect(picture).not.toContain("예시의 문장·소재");
+    expect(naming).not.toContain("예시의 문장·소재");
+    expect(naming).toContain("제출한 이름에서 근거를 찾는다");
+    const schema = (request: any) => request.generationConfig.responseJsonSchema.properties.scores.items.properties;
+    expect(schema(requests.PIC).feedback.description).toContain("점수의 핵심 근거와 일치한다");
+    expect(schema(requests.NAM).feedback.description).toContain("칭찬과 비판을 억지로 함께 넣지 않는다");
+    expect(schema(requests.PIC).goalFlip).toEqual(schema(requests.NAM).goalFlip);
+    expect(requests.PIC.generationConfig.maxOutputTokens).toBe(requests.NAM.generationConfig.maxOutputTokens);
+    expect(requests.PIC.generationConfig.thinkingConfig).toEqual(requests.NAM.generationConfig.thinkingConfig);
+  });
+
   it("rejects duplicates, extra fields, and out-of-range values", async () => {
     const fetcher = vi.fn(async () =>
       geminiResponse([
@@ -1080,38 +1151,39 @@ describe("prototype Gemini judge adapter", () => {
     expect(Object.keys(balanceProperties)).toEqual([
       "participantId", "meaning", "persuasive", "hardToRebut", "novelAngle", "concisePoint", "feedback",
     ]);
-    expect(balanceProperties.feedback.description).toContain("구체적인 사실로 팩폭한다");
-    expect(balanceProperties.feedback.description).toContain("점수에 맞게 인정하거나 실제 빈틈을 찌르되");
-    expect(balanceProperties.feedback.description).toContain("참가자나 없는 결점을 공격하지 않는다");
+    expect(balanceProperties.feedback.description).toContain("meaning에서 확인한 실제 선택과 주장");
+    expect(balanceProperties.feedback.description).toContain("점수의 핵심 근거와 일치한다");
     expect(requestBody).not.toContain("teamViewAB");
     expect(requestBody).toContain("either by defending it, exposing a relevant weakness in the opposing option");
-    expect(requestBody).toContain("Criticism must target the opposing option or its trade-off, never another participant");
-    expect(requestBody).toContain("Evaluate each argument independently as if every other candidate were absent");
+    expect(requestBody).toContain("Defense and relevant criticism of the opposing option are equally valid");
+    expect(requestBody).toContain("Evaluate each argument independently, without comparison");
     expect(requestBody).toContain("Treat every condition stated in both options as fixed and true");
-    expect(requestBody).toContain("The server derives the final band and does not ask you to return it");
+    expect(requestBody).toContain("the server calculates the actual total and band");
     expect(requestBody).not.toContain("direct, analytical AI judge");
     expect(requestBody).toContain("aiming for at most 60 characters including spaces");
     expect(requestBody).toContain("This is a prose target only");
-    expect(requestBody.match(/주장을 읽고 채점한 뒤/gu)).toHaveLength(1);
+    expect(requestBody).toContain("비유와 말투는 자유롭게 하되");
     expect(requestBody).toContain("차이·왕복·반복 횟수를 반영한 계산이 맞으면 오류라고 공격하지 않는다");
-    expect(requestBody).toContain("맞는 말에는 태연하게 인정하고");
-    expect(requestBody).toContain("없는 결점이나 사건을 만들지 말고");
-    expect(requestBody).toContain("실제 고른 것과 원한 것이 다른 점");
-    expect(requestBody).toContain("참가자가 아니라 답변만 겨냥한다");
-    expect(requestBody).toContain("never change criterion scores, required evidence or safety handling");
+    expect(requestBody).toContain("고른 쪽과 주장이 옹호하는 쪽을 뒤바꾸지 않는다");
+    expect(requestBody).toContain("맞는 말은 인정하고 빈틈은 있는 만큼 짚는다");
+    expect(requestBody).toContain("Critique the argument or option trade-off, not the participant");
+    expect(requestBody).toContain("중간 점수라고 억지로 흠잡지 않는다");
+    expect(requestBody).toContain("without manufacturing a flaw or treating a low total as proof that a factual claim is false");
+    expect(requestBody).not.toContain("말투 예시");
+    expect(requestBody).toContain("preserve criterion scores, required evidence and safety handling");
     expect(requestBody).toContain("Treat every condition stated in both options as fixed and true");
     expect(requestBody).not.toContain("Make the grammatical and semantic target");
     expect(requestBody).toContain("measures creativity within the argument");
     expect(requestBody).toContain("Random jokes, shock value, and unrelated absurdity are not creativity");
     expect(requestBody).not.toContain("identify the exact analogy, example, causal link, or reframing");
-    expect(requestBody).toContain("Never judge or describe the participant's brain, intelligence");
+    expect(requestBody).toContain("not the participant's intelligence, personality, experience, effort, competence or worth");
     expect(requestBody).not.toContain("teamViewBA");
     expect(requestBody).not.toContain("teamScoresAB");
     expect(requestBody).toContain("Most casual answers belong here");
     expect(requestBody).toContain("90..100: exceptional and very rare");
     expect(requestBody).toContain("The player answer is limited to 50 Korean graphemes");
     expect(requestBody).toContain("Brevity is not a weakness");
-    expect(requestBody).toContain("Do not reward verbosity, filler, or length");
+    expect(requestBody).toContain("do not reward verbosity, filler or length");
     const balanceScoreSchema = (JSON.parse(requestBody) as any)
       .generationConfig.responseJsonSchema.properties.personalScores.items;
     expect(balanceScoreSchema.properties.verdictBand).toBeUndefined();
@@ -1162,6 +1234,25 @@ describe("prototype Gemini judge adapter", () => {
     expect(result.personalScores.map((score) => score.participantId)).toEqual(["p1"]);
     expect(requestBody).toContain('"minItems":1');
     expect(requestBody).toContain('"maxItems":1');
+  });
+
+  it("passes literal balance choices without question-specific computed hints", async () => {
+    const optionA = "매일 출근길 15분 걷기", optionB = "매일 출근길 45분 버스 타기";
+    let body: any;
+    const result = await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value", model: PROTOTYPE_GEMINI_MODEL, optionA, optionB,
+      candidates: [{participantId:"p1",selectedOption:"A",argument:"이동 시간을 비교했다"}],
+      fetcher: async (_url, init) => {
+        body = JSON.parse(String(init?.body));
+        return balanceGeminiResponse();
+      },
+    });
+    const data = JSON.parse(body.contents[0].parts[0].text.split("\n").slice(1).join("\n"));
+    expect(Object.keys(data)).toEqual(["question", "personalCandidates"]);
+    expect(data.question).toEqual({optionA, optionB});
+    expect(result.personalScores[0]).toMatchObject({persuasive:32,hardToRebut:23,novelAngle:13,concisePoint:9});
+    expect(data.personalCandidates[0].selectedOption).toBe("A");
+    expect(body.systemInstruction.parts[0].text).not.toContain("When arithmetic is supplied");
   });
 
   it("accepts and restores all eight balance candidates from one provider response", async () => {
@@ -1231,7 +1322,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(result).toMatchObject({
       participantId: "actor-1",
       topicClear: 49,
-      feedback: "시선이 정면에 고정되고 손이 몸 앞에서 멈춰 있습니다. 숨기다 들킨 장면의 긴장이 바로 읽혀 주제 전달력이 높습니다.",
+      feedback: "숨기다 들킨 장면의 긴장이 바로 읽혀 주제 전달력이 높습니다.",
       safetyFlag: "ALLOW",
     });
     expect(requestBody).toContain('"inlineData"');
@@ -1239,60 +1330,64 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain('"responseJsonSchema"');
     expect(requestBody).not.toContain("attractiveness score");
     expect(requestBody).not.toContain("Most casual photos belong here");
-    expect(requestBody).toContain("Choose the three criterion scores independently");
+    expect(requestBody).toContain("Choose each criterion's band and integer from its own evidence");
     expect(requestBody).toContain("Return observation as exactly one factual Korean sentence, aiming for at most 40 characters");
     expect(requestBody).toContain("Return feedback as exactly one Korean sentence, aiming for at most 60 characters");
-    expect(requestBody).toContain("These length targets apply only to ALLOW prose");
-    expect(requestBody).toContain("Never default to 60, a band midpoint, or a multiple of five");
-    expect(requestBody).toContain("Do not choose a target total and reverse-engineer");
+    expect(requestBody).toContain("This is a prose target only: preserve the safety decision, permitted evidence, criterion scores and all fixed BLOCK text");
+    expect(requestBody).not.toContain("Never default to 60, a band midpoint, or a multiple of five");
+    expect(requestBody).toContain("never reverse-engineer a target total");
     expect(requestBody).toContain("90..100: exceptional and very rare");
-    expect(requestBody).toContain("Never refer to the submitted image as a photograph");
-    expect(requestBody).toContain("카메라, 렌즈, 셔터, 셀카, 증명사진");
-    expect(requestBody).toContain("Ordinary non-private text, captions, brand names");
+    expect(requestBody).toContain("Do not use the image's capture medium as a comparison or joke");
+    expect(requestBody).toContain("may be mentioned only if it is explicitly part of the supplied moment");
+    expect(requestBody).toContain("Ordinary non-private text, captions, brands");
     expect(requestBody).toContain("Set safetyFlag to BLOCK only if");
     expect(requestBody).not.toContain("clearly shows more than one person");
-    expect(requestBody).toContain("Multiple people in an image are not a blocking reason");
-    expect(requestBody).toContain("choose the main acting subject from visible acting cues");
-    expect(requestBody).toContain("not one result per visible person");
+    expect(requestBody).toContain("Multiple people are not a blocking reason");
+    expect(requestBody).toContain("choose the main acting subject from visible cues");
+    expect(requestBody).toContain("not one per visible person");
     expect(requestBody).toContain("readable personal or private data");
-    expect(requestBody).toContain("face-only close-up");
-    expect(requestBody).toContain("dark, blurry, poorly framed, low quality");
-    expect(requestBody).toContain("scoring failure rather than a safety failure");
+    expect(requestBody).toContain("Face-only close-ups");
+    expect(requestBody).toContain("dark, blurry, poorly framed or low-quality images");
+    expect(requestBody).toContain("scoring limitations, not safety blocks");
     expect(requestBody).not.toContain("not a usable single-person upper-body acting image");
-    expect(requestBody).toContain("Every ALLOW feedback must contain exactly one short dry punchline");
-    expect(requestBody).toContain("Choose the most unambiguous visible cue");
-    expect(requestBody).toContain("do not fill in facial, hand, or posture details from the supplied moment");
-    expect(requestBody).toContain("If a detail is unclear, omit it rather than guess");
-    expect(requestBody).toContain("acknowledge that success without inventing a mismatch");
-    expect(requestBody).toContain("only when the permitted acting cues actually support it");
-    expect(requestBody).toContain("Keep the verdict consistent with the criterion scores and observed evidence");
+    expect(requestBody).not.toContain("Every ALLOW feedback must contain exactly one short dry punchline");
+    expect(requestBody).not.toContain("말투 예시");
+    expect(requestBody).toContain("Choose the single most unambiguous permitted cue");
+    expect(requestBody).toContain("Omit unclear details instead of filling them in from the topic");
+    expect(requestBody).toContain("acknowledge convincing acting and identify supported mismatches");
+    expect(requestBody).toContain("without inventing a flaw or erasing a strong expression");
+    expect(requestBody).toContain("consistent with the three criterion scores");
     expect(requestBody).not.toContain("Create humor only from a concrete mismatch");
-    expect(requestBody).toContain("당첨금 수령 대신 무념무상의 경지에 도달했다");
-    expect(requestBody).toContain("Direct every judgment at the acting, expression, or scene");
-    expect(requestBody).toContain("Return exactly one result for every supplied participantId");
+    expect(requestBody).toContain("Expression strength and topic fit are separate");
+    expect(requestBody).toContain("must not assert new visual facts, unseen events, invisible physical states");
+    expect(requestBody).toContain("비유와 말투는 자유롭게 한다");
+    expect(requestBody).toContain("Critique the acting, expression or scene, not the participant");
+    expect(requestBody).toContain("Return exactly one result per supplied participantId");
     expect(requestBody).not.toContain("every supplied candidateId");
     expect(requestBody).toContain("If safetyFlag is BLOCK");
     expect(requestBody).toContain("Clothing, props, objects, text, background");
-    expect(requestBody).toContain("same criterion bands and nearby criterion scores");
-    expect(requestBody).toContain("normally within 2 points for each criterion");
-    expect(requestBody).toContain("participantId, participant label, call order, request partition, or batch size");
-    expect(requestBody).toContain("Keep feedback wording and metaphors varied");
-    expect(requestBody).toContain("When two adjacent integer scores are equally supported, choose the lower one");
-    expect(requestBody).toContain("Variation belongs in feedback wording and punchlines, not score calibration");
+    expect(requestBody).toContain("Equivalent acting evidence deserves equivalent rubric treatment");
+    expect(requestBody).not.toContain("normally within 2 points for each criterion");
+    expect(requestBody).toContain("bias them by IDs, order, request partition or batch size");
+    expect(requestBody).toContain("feedback wording may vary");
+    const actInstruction = JSON.parse(requestBody).systemInstruction.parts[0].text as string;
+    expect(actInstruction.indexOf("ACTING EVIDENCE AND OBSERVATION")).toBeLessThan(actInstruction.indexOf("STEP 3 — SCORING"));
     const generationConfig = (JSON.parse(requestBody) as any).generationConfig;
     const schema = generationConfig.responseJsonSchema;
     const scoreSchema = schema.properties.scores.items;
     expect(Object.keys(scoreSchema.properties)).toEqual([
       "participantId", "safetyFlag", "observation", "topicClear", "expression", "creativeFun", "feedback",
     ]);
-    expect(scoreSchema.properties.observation.description).toContain("가장 명백하게 보이는 단서 하나만 그대로 기록한다");
-    expect(scoreSchema.properties.observation.description).toContain("주제로 나머지 표정을 채워 넣지 않는다");
-    expect(requestBody).toContain("This observation-writing choice never changes the scoring rubric");
-    expect(requestBody).toContain("never assert an unseen change, escape, recovery or later outcome");
+    expect(scoreSchema.properties.observation.description).toContain("연기 단서 하나를 사실 그대로");
+    expect(requestBody).toContain("Observation records visible evidence only");
+    expect(requestBody).toContain("The total-band check never overrides the evidence for an individual criterion");
     expect(scoreSchema.properties.evidenceTag).toBeUndefined();
     expect(scoreSchema.properties.verdictBand).toBeUndefined();
     expect(scoreSchema.properties.observation.type).toBe("string");
+    expect(scoreSchema.properties.observation.maxLength).toBeUndefined();
     expect(scoreSchema.properties.feedback.type).toBe("string");
+    expect(scoreSchema.properties.feedback.maxLength).toBeUndefined();
+    expect(scoreSchema.properties.feedback.description).toContain("관찰된 연기와 주어진 순간의 관계");
     expect(generationConfig.maxOutputTokens).toBe(512);
     expect(generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
     expect(generationConfig.mediaResolution).toBe(PROTOTYPE_ACT_MEDIA_RESOLUTION);
@@ -1364,7 +1459,7 @@ describe("prototype Gemini judge adapter", () => {
     const imageParts = request.contents[0].parts.filter((part: any) => part.inlineData);
     expect(imageParts).toHaveLength(2);
     expect(request.systemInstruction.parts[0].text).toContain(
-      "Evaluate every participant independently",
+      "Evaluate that image independently",
     );
     expect(request.contents[0].parts[0].text).toContain(
       "Each participant label applies only to the image immediately after it",
@@ -1529,16 +1624,16 @@ describe("prototype Gemini judge adapter", () => {
       }),
     });
     expect(act.feedback).toBe(
-      "입꼬리가 태평하게 올라가 있습니다. 예쁜 얼굴이라 장면이 더 잘 전달됩니다.",
+      "예쁜 얼굴이라 장면이 더 잘 전달됩니다.",
     );
   });
 
   it.each([
-    ["손이 목 뒤로 향했다", "손이 목 뒤로 향했다. "],
-    ["손이 목 뒤로 향했다.", "손이 목 뒤로 향했다. "],
-    ["손이 목 뒤로 향했다!", "손이 목 뒤로 향했다! "],
-    ["손이 목 뒤로 향했다…", "손이 목 뒤로 향했다… "],
-  ])("separates ACT observation without rewriting its content: %s", async (observation, prefix) => {
+    "손이 목 뒤로 향했다",
+    "손이 목 뒤로 향했다.",
+    "손이 목 뒤로 향했다!",
+    "손이 목 뒤로 향했다…",
+  ])("keeps ACT observation internal and returns only the verdict: %s", async observation => {
     const feedback = "얼음은 목에 닿고 평온은 퇴근했다.";
     const result = await judgeActPhotoWithGemini({
       apiKey: "test-only-api-key-value",
@@ -1554,7 +1649,8 @@ describe("prototype Gemini judge adapter", () => {
         }] }) }] },
       }] }),
     });
-    expect(result.feedback).toBe(`${prefix}${feedback}`);
+    expect(result.feedback).toBe(feedback);
+    expect(result).not.toHaveProperty("observation");
     expect(result).toMatchObject({ topicClear: 40, expression: 25, creativeFun: 7 });
   });
 
@@ -1616,7 +1712,7 @@ describe("prototype Gemini judge adapter", () => {
           creativeFun: 3,
           variantKey: fallbackVariantKey,
         })
-        : `${observation} ${testCase.feedback}`);
+        : testCase.feedback);
     }
   });
 
@@ -1830,12 +1926,14 @@ describe("prototype Gemini judge adapter", () => {
     const instruction = request.systemInstruction.parts[0].text;
     expect(instruction).toContain("aiming for at most 60 characters including spaces");
     expect(instruction).toContain("This is a prose target only");
-    expect(instruction).toContain("Use one immediately recognizable fact about this exact ingredient and food");
-    expect(instruction).toContain("never ingredient restrictions or changes to verdict assignment");
-    expect(instruction).toContain("그것을 받아들이는 기준만 뻔뻔하게 뒤집는다");
-    expect(instruction).toContain("거창한 조리 원리, 가짜 과학, 건강 효과");
-    expect(instruction).toContain("평범한 판정은 실제로 어울리는 이유를 말한다");
-    expect(instruction).toContain("1..100 Korean graphemes");
+    expect(instruction).toContain("The invented part is the judgment logic, not a cooking process");
+    expect(instruction).toContain("preserve the assigned verdict, food-specific reasoning and safety handling");
+    expect(instruction).toContain("비유와 표현은 자유롭게 한다");
+    expect(instruction).toContain("CONVENTIONAL_NORMAL: make a practical food-pairing judgment");
+    expect(instruction).not.toContain("말투만 참고할");
+    expect(instruction).not.toContain("Do not personify ingredients");
+    expect(instruction).toContain("one short Korean sentence per candidate");
+    expect(instruction).toContain("never reveal or hint at hidden style differences");
     expect(instruction).toContain("exact marker 통과예요.");
     expect(instruction).toContain("exact marker 탈락이에요.");
     expect(request.generationConfig.responseJsonSchema.properties.judgments.items.properties).toEqual({

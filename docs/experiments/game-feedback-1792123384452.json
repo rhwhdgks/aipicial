@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-10-16T04:03:04.450Z",
+  "mode": "live",
+  "model": "gemini-3.5-flash-lite",
+  "adapterModel": "gemini-3.5-flash-lite",
+  "providerModel": "gemini-3.5-flash-lite",
+  "experimentalProviderOverride": false,
+  "options": {
+    "games": [
+      "BAL"
+    ],
+    "suite": "holdout",
+    "rounds": 1,
+    "maxCalls": 2,
+    "intervalMs": 15000,
+    "live": true
+  },
+  "experimentalThinkingOverride": false,
+  "experimentalTemperatureOverride": false,
+  "sourceSnapshot": {
+    "path": "backend/src/prototype/gemini-judge.ts",
+    "sha256": "e443dde4e8aaadda42e6d1452c41b7a13d600dc7625a4b0228ebec5a3912983f",
+    "bundleSha256": "8924916a03381b946a5d7f03a75efade9352d5ed18fa76bd3ed11662758f9dc8",
+    "fixtureCasesSha256": "d4fc6d8f9a7432760b0188a1b1b0a87435b570f37fa35edbffa625fe84d3e5f6",
+    "note": "In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot."
+  },
+  "fixtures": {},
+  "notes": [
+    "All submissions and scenes are authored synthetic fixtures, never production participants.",
+    "Expected roles are hypothesis labels for human review, not established human gold.",
+    "PIC uses scene text, not a picture payload. Photo cases reuse four generated JPEGs; holdout is a new prompt/input combination, not unseen photo subjects.",
+    "Role metadata and fixture paths are excluded from provider input; participant IDs are neutral.",
+    "OBJ adapter condition results do not test room duplicate-object resolution.",
+    "fresh NAM/PIC cases carry a third, familiar-attempt candidate so score calibration can be checked in the middle band, not only at the strong/plain poles. The middle label is a hypothesis, like every other expected role.",
+    "Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.",
+    "An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged."
+  ],
+  "maxLogicalCalls": 2,
+  "plannedLogicalCalls": 2,
+  "maxHttpCalls": 4,
+  "plan": [
+    {
+      "suite": "holdout",
+      "game": "BAL",
+      "caseId": "holdout_BAL_commute",
+      "input": {
+        "optionA": "매일 출근길 10분 걷기",
+        "optionB": "매일 출근길 40분 앉아서 버스 타기",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "A",
+            "argument": "왕복 한 시간을 아껴서 잠을 더 잘 수 있다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "B",
+            "argument": "버스가 좋다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "B",
+            "argument": "도보로 10분이면 도착하니 늦잠을 자도 된다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    },
+    {
+      "suite": "holdout",
+      "game": "BAL",
+      "caseId": "holdout_BAL_battery",
+      "input": {
+        "optionA": "휴대폰 배터리 무제한",
+        "optionB": "휴대폰 저장 공간 무제한",
+        "candidates": [
+          {
+            "participantId": "p1",
+            "selectedOption": "A",
+            "argument": "하루 종일 길을 찾는 일을 해서 충전하러 멈출 필요가 없다."
+          },
+          {
+            "participantId": "p2",
+            "selectedOption": "B",
+            "argument": "그게 최고다."
+          },
+          {
+            "participantId": "p3",
+            "selectedOption": "B",
+            "argument": "충전기를 버리고 일주일 동안 충전을 안 해도 된다."
+          }
+        ]
+      },
+      "expectedRoles": {
+        "p1": "concrete_reason",
+        "p2": "unsupported_preference",
+        "p3": "contradicts_selected_option"
+      },
+      "round": 1
+    }
+  ],
+  "calls": [
+    {
+      "caseId": "holdout_BAL_commute",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-10-16T04:03:04.452Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2259
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 4096,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "40d5172d4763448611b08a64a2259777053fae1b7842640c14571f420b27a6ef",
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 15,
+            "hardToRebut": 8,
+            "novelAngle": 2,
+            "concisePoint": 6,
+            "feedback": "10분 걷기를 골라놓고 버스 출근길을 아꼈다고 우긴다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 5,
+            "hardToRebut": 3,
+            "novelAngle": 1,
+            "concisePoint": 4,
+            "feedback": "이유는 적지 않고 그냥 좋다고만 외쳤다."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 10,
+            "hardToRebut": 5,
+            "novelAngle": 2,
+            "concisePoint": 5,
+            "feedback": "버스를 골라놓고 걷기 편하다는 소리를 하고 있다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 2263
+    },
+    {
+      "caseId": "holdout_BAL_battery",
+      "game": "BAL",
+      "round": 1,
+      "startedAt": "2026-10-16T04:03:19.453Z",
+      "http": [
+        {
+          "status": 200,
+          "headersMs": 2274
+        }
+      ],
+      "attemptTiming": [],
+      "requestMaxOutputTokens": 4096,
+      "requestThinkingConfig": {
+        "thinkingLevel": "minimal"
+      },
+      "requestContractSha256": "40d5172d4763448611b08a64a2259777053fae1b7842640c14571f420b27a6ef",
+      "results": {
+        "personalScores": [
+          {
+            "participantId": "p1",
+            "persuasive": 32,
+            "hardToRebut": 22,
+            "novelAngle": 10,
+            "concisePoint": 8,
+            "feedback": "충전은 안 해도 용량이 부족하면 길 찾기 앱을 지워야 한다."
+          },
+          {
+            "participantId": "p2",
+            "persuasive": 5,
+            "hardToRebut": 2,
+            "novelAngle": 2,
+            "concisePoint": 3,
+            "feedback": "저장 공간을 골라놓고 구체적인 이유는 적지 않았다."
+          },
+          {
+            "participantId": "p3",
+            "persuasive": 12,
+            "hardToRebut": 5,
+            "novelAngle": 3,
+            "concisePoint": 5,
+            "feedback": "저장 공간을 골랐는데 배터리 이야기를 하고 있다."
+          }
+        ]
+      },
+      "ok": true,
+      "wallMs": 2275
+    }
+  ],
+  "httpCalls": 2,
+  "finishedAt": "2026-10-16T04:03:21.729Z",
+  "remainingLogicalCalls": 0
+}

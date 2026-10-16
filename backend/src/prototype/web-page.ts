@@ -1,6 +1,14 @@
 import { PROTOTYPE_ROOM_CODE_LENGTH } from "./room-code";
 
 export function prototypePage(): string {
+  const gameDescriptions = {
+    ACT: '주어진 상황을 표정과 포즈로 연기하기',
+    BAL: '극단적인 선택을 한 문장으로 우기기',
+    COOK: '재료 하나 넣고 살아남기',
+    NAM: '성에 붙여 읽으면 웃긴 이름 만들기',
+    PIC: '같은 그림에 엉뚱한 제목 붙이기',
+    OBJ: '조건에 맞는 물건을 찾아 찍기',
+  };
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -221,7 +229,7 @@ export function prototypePage(): string {
     .result-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm)}.result-who{display:flex;align-items:center;min-width:0;gap:var(--space-sm)}.result-who b{min-width:0;font-family:var(--font-display);font-size:var(--text-md);overflow-wrap:anywhere}.rank{display:grid;place-items:center;flex:none;width:44px;height:44px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink-2);font-family:var(--font-outlier);font-size:var(--text-sm);font-weight:900;font-variant-numeric:tabular-nums}.result.winner .rank{border:var(--rule-fine) solid var(--color-warning);color:var(--color-ink)}.result.score-low.winner .rank,.result.score-mid.winner .rank,.result.score-high.winner .rank,.result.score-top.winner .rank,.result.cook-pass.winner .rank{border-color:var(--result-tone);color:var(--result-tone)}.result-stars{flex:none;padding:var(--space-xs);border:var(--rule-hair) solid var(--color-warning);border-radius:var(--radius-input);color:var(--color-warning);font-size:var(--text-xs);font-weight:900;font-variant-numeric:tabular-nums}.answer{min-width:0;margin:var(--space-md) 0;font-size:1.0625rem;font-weight:750;line-height:1.5;letter-spacing:-.02em;overflow-wrap:anywhere;word-break:keep-all}
     .scoreline{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));border-top:var(--rule-hair) solid var(--color-rule);border-bottom:var(--rule-hair) solid var(--color-rule)}.chip{display:flex;align-items:center;min-height:44px;padding:var(--space-xs);border:0;border-right:var(--rule-hair) solid var(--color-rule);border-radius:0;color:var(--color-muted);font-size:var(--text-xs);font-weight:750;line-height:1.25;white-space:nowrap}.chip:last-child{border-right:0}.chip.total{background:var(--color-paper-3);color:var(--color-ink);font-weight:900}
     .reveal-answer+.feedback{margin-top:0;border-top:0}
-    .feedback{display:grid;grid-template-columns:1fr;align-items:start;gap:var(--space-xs);min-width:0;margin-top:var(--space-md);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule-2);color:var(--color-ink-2);font-size:var(--text-base);font-weight:650;line-height:1.6;overflow-wrap:anywhere;word-break:keep-all}
+    .feedback{display:grid;grid-template-columns:1fr;align-items:start;gap:var(--space-xs);min-width:0;margin-top:var(--space-md);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule-2);color:var(--color-ink-2);font-size:var(--text-base);font-weight:650;line-height:1.5;overflow-wrap:anywhere;word-break:keep-all}
     .balance-result-top{align-items:flex-start}.balance-result-person{min-width:0}.balance-result-name{display:block;min-width:0;margin-top:var(--space-xs);font-family:var(--font-display);font-size:var(--text-md);overflow-wrap:anywhere}.balance-result-score{display:grid;grid-template-columns:auto auto;align-items:baseline;justify-items:end;column-gap:var(--space-2xs);flex:none;min-width:96px;padding-left:var(--space-sm);border-left:var(--rule-hair) solid var(--color-rule)}.balance-result-score>span{grid-column:1/-1;color:var(--color-muted);font-size:.625rem;font-weight:900}.balance-result-score strong{font-family:var(--font-display);font-size:var(--text-xl);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}.balance-result-score small{color:var(--color-muted);font-size:.625rem;font-weight:800}.balance-result-score em{grid-column:1/-1;margin-top:var(--space-xs);color:var(--color-warning);font-size:.6875rem;font-style:normal;font-weight:900;white-space:nowrap}.balance-scoreline{grid-template-columns:repeat(4,minmax(0,1fr))}.balance-scoreline .chip{justify-content:space-between;gap:var(--space-xs);min-width:0;white-space:normal}.balance-scoreline .chip b{color:var(--color-ink);font-weight:900;font-variant-numeric:tabular-nums}
     .scoreboard{display:grid}.score-row{display:grid;grid-template-columns:2.5rem 1fr auto;align-items:center;gap:var(--space-xs);padding:var(--space-sm) 0;border-bottom:var(--rule-hair) solid var(--color-rule)}.score-row:last-child{border-bottom:0}.score-rank{color:var(--color-muted);font-size:var(--text-xs);font-weight:800;font-variant-numeric:tabular-nums}.score-row:first-child .score-rank{color:var(--color-warning)}
     .toast{position:fixed;z-index:var(--z-toast);left:50%;bottom:max(var(--space-lg),env(safe-area-inset-bottom));width:min(530px,calc(100% - 2rem));padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid var(--color-accent);border-radius:var(--radius-input);background:var(--color-paper-3);color:var(--color-ink);font-size:var(--text-xs);line-height:1.45;transform:translate(-50%,4px);opacity:0;pointer-events:none;transition:opacity var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out)}.toast.show{transform:translate(-50%,0);opacity:1}
@@ -281,7 +289,7 @@ export function prototypePage(): string {
       .results-screen .results-hero{padding:var(--space-md);gap:var(--space-sm)}.results-screen .winner-index{font-size:var(--text-xl);letter-spacing:-.05em}.results-screen .winner-name{font-size:var(--text-lg);line-height:1.25}.results-screen .winner-answer{font-size:var(--text-base);margin-top:var(--space-xs);overflow-wrap:anywhere}.results-screen .winner-score{margin-top:var(--space-sm)}
       .results-screen .verdict{padding:var(--space-md)}.results-screen .verdict h2{font-size:var(--text-lg);overflow-wrap:anywhere}.results-screen .section-head{margin-bottom:var(--space-sm)}.results-screen .section-head h2{font-size:var(--text-lg)}
       .results-screen .result-top:not(.balance-result-top){display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-xs)}.results-screen .result-who b{font-size:var(--text-base)}.results-screen .result-stars{justify-self:start;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-      .results-screen .act-photo{max-height:min(300px,38svh);object-fit:contain}.results-screen .photo-placeholder{min-height:96px;padding:var(--space-sm)}.results-screen .feedback{font-size:var(--text-sm);line-height:1.65;gap:var(--space-2xs);margin-top:var(--space-sm);padding-top:var(--space-sm)}
+      .results-screen .act-photo{max-height:min(300px,38svh);object-fit:contain}.results-screen .photo-placeholder{min-height:96px;padding:var(--space-sm)}.results-screen .feedback{font-size:var(--text-base);line-height:1.5;gap:var(--space-2xs);margin-top:var(--space-sm);padding-top:var(--space-sm)}
       .results-screen .scoreline:not(.balance-scoreline){grid-template-columns:repeat(2,minmax(0,1fr))}.results-screen .scoreline .chip{min-width:0;white-space:normal;overflow-wrap:anywhere}.results-screen .score-row{grid-template-columns:2rem minmax(0,1fr) auto}.results-screen .score-row>*{min-width:0;overflow-wrap:anywhere}
       .results-screen .reveal-stage{min-height:0;padding:var(--space-md)}.results-screen .reveal-stage h2{font-size:var(--text-lg);line-height:1.25;margin-top:var(--space-sm)}.results-screen .reveal-stage .naming-picture{max-height:28svh}.results-screen .reveal-answer{font-size:var(--text-base);padding:var(--space-sm)}.results-screen .reveal-score{margin-top:var(--space-sm)}
     }
@@ -303,9 +311,13 @@ export function prototypePage(): string {
     #landing .entry-title{margin-bottom:var(--space-lg);font-size:var(--text-md);font-weight:800;line-height:1.4}
     #landing .field-label{color:var(--color-ink-2);font-size:var(--text-sm);font-weight:500;letter-spacing:0;text-transform:none}
     #landing input:not([type="checkbox"]){font-size:var(--text-base)}
-    #landing .consent-box{border:0;padding:0;gap:0}
-    #landing .entry-consent{min-height:44px;align-items:center;font-size:var(--text-sm);font-weight:400;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
-    #landing .entry-consent input{margin:0}
+    #landing .consent-box{padding:var(--space-2xs) var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper);color:var(--color-ink);gap:0}
+    #landing .consent-box:has(input:checked){border-color:var(--color-positive)}
+    #landing .consent-box[data-state="error"]{border-color:var(--color-accent-text)}
+    #landing .entry-consent{min-height:44px;grid-template-columns:1.25rem minmax(0,1fr);align-items:center;color:var(--color-ink);font-size:var(--text-sm);font-weight:400;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+    #landing .entry-consent input{width:1.125rem;min-height:1.125rem;margin:0}
+    #landing .consent-error{margin:0;color:var(--color-accent-text);font-size:var(--text-xs);line-height:1.5}
+    #landing .consent-error[hidden]{display:none}
     #landing .consent-details{border:0}
     #landing .consent-details summary{display:flex;align-items:center;justify-content:space-between;font-weight:400;line-height:1.5}
     #landing .consent-details summary:after{content:'+';font-size:var(--text-base)}
@@ -361,7 +373,8 @@ export function prototypePage(): string {
     .verdict-icon+.micro-label{display:block;margin-top:var(--space-sm)}
     #landing .game-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs);border-top:0}
     #landing .game-preview-row[data-game-tone]{align-content:start;gap:var(--space-3xs);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid oklch(70% .12 var(--game-hue));border-radius:var(--radius-card);background-color:oklch(35% .065 var(--game-hue));background-image:linear-gradient(100deg,oklch(40% .085 var(--game-hue)),oklch(30% .045 var(--game-hue)))}
-    #landing .game-preview-row[data-game-tone] span{color:var(--color-ink-2)}
+    #landing .game-preview-row[data-game-tone] span{color:var(--color-ink-2);word-break:keep-all;overflow-wrap:anywhere}
+    @media(hover:hover) and (pointer:fine){#landing .entry-consent:hover{color:var(--color-ink-2)}}
     .final-head{margin:var(--space-md) 0}.final-head h2{margin:var(--space-2xs) 0 0;font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em}
     .final-standings{display:grid;gap:var(--space-sm)}
     .final-head~.next-actions{grid-template-columns:minmax(0,1fr);margin:0 0 var(--space-md)}
@@ -400,9 +413,9 @@ export function prototypePage(): string {
           <h2 class="entry-title">어떻게 시작할까요?</h2>
           <label class="field-label" for="name">닉네임</label>
           <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
-          <div class="consent-box">
-            <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox"><span>만 19세 이상이며, 게임 입력과 사진 게임에서 찍은 사진의 Gemini 판정에 동의해요.</span></label>
-            <details class="consent-details"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
+          <div class="consent-box" id="consentBox">
+            <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의<br>Gemini 전송·판정에 동의해요.</span></label>
+            <details class="consent-details"><summary><span id="consentInfoLabel">전송·보관 안내</span><span id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</span></summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
           </div>
           <p class="entry-choice-copy"><strong>내가 방을 열어요</strong><span>방을 만든 뒤 친구에게 코드를 공유해요.</span></p>
           <button id="create" class="button">내 방 만들기</button>
@@ -414,12 +427,12 @@ export function prototypePage(): string {
           </div>
         </div>
         <div class="game-preview" aria-label="현재 플레이 가능한 게임">
-          <div class="game-preview-row" data-game-tone="ACT"><strong>AI 연기대결</strong><span>표정 · 사진</span></div>
-          <div class="game-preview-row" data-game-tone="BAL"><strong>지옥의 밸런스게임</strong><span>선택 · 변론</span></div>
-          <div class="game-preview-row" data-game-tone="COOK"><strong>오늘은 내가 요리사</strong><span>재료 · 생존</span></div>
-          <div class="game-preview-row" data-game-tone="NAM"><strong>이름 짓기</strong><span>성 · 말장난</span></div>
-          <div class="game-preview-row" data-game-tone="PIC"><strong>그림 제목 짓기</strong><span>그림 · 한 줄</span></div>
-          <div class="game-preview-row" data-game-tone="OBJ"><strong>그거 찍어와</strong><span>사물 · 사진</span></div>
+          <div class="game-preview-row" data-game-tone="ACT"><strong>AI 연기대결</strong><span>${gameDescriptions.ACT}</span></div>
+          <div class="game-preview-row" data-game-tone="BAL"><strong>지옥의 밸런스게임</strong><span>${gameDescriptions.BAL}</span></div>
+          <div class="game-preview-row" data-game-tone="COOK"><strong>오늘은 내가 요리사</strong><span>${gameDescriptions.COOK}</span></div>
+          <div class="game-preview-row" data-game-tone="NAM"><strong>이름 짓기</strong><span>${gameDescriptions.NAM}</span></div>
+          <div class="game-preview-row" data-game-tone="PIC"><strong>그림 제목 짓기</strong><span>${gameDescriptions.PIC}</span></div>
+          <div class="game-preview-row" data-game-tone="OBJ"><strong>그거 찍어와</strong><span>${gameDescriptions.OBJ}</span></div>
         </div>
       </div>
       <footer class="app-footer"><span>AI피셜</span><span>친구끼리, 판정은 AI에게</span></footer>
@@ -514,7 +527,7 @@ export function prototypePage(): string {
       var name=el('name').value.trim();
       if(!name){toast('닉네임을 먼저 입력해주세요.');el('name').focus();return null}
       var consent=el('baseConsent');
-      if(!consent.checked){toast('성인 확인과 Gemini 전송 동의가 필요해요.');consent.focus();return null}
+      if(!consent.checked){toast('성인 확인과 Gemini 전송 동의가 필요해요.');el('consentBox').dataset.state='error';el('consentInfoLabel').hidden=true;el('consentError').hidden=false;consent.setAttribute('aria-invalid','true');consent.focus();return null}
       sessionStorage.setItem('aipicial-base-consent','accepted');
       sessionStorage.setItem('aipicial-name',name);
       return {displayName:name,installId:installId,ageConfirmed:true,aiConsentAccepted:true};
@@ -742,6 +755,7 @@ export function prototypePage(): string {
     function judgingLine(s){var lines=JUDGING_LINES[s.gameId]||['채점하는 중'];return lines[Math.floor(judgingElapsedMs(s)/3000)%lines.length]}
     function judgingElapsedText(s){var seconds=Math.round(judgingElapsedMs(s)/1000);return seconds<12?seconds+'초째 채점 중':'조금 오래 걸리고 있어요 · '+seconds+'초째';}
     function gameTitle(id){return {ACT:'AI 연기대결',BAL:'지옥의 밸런스게임',COOK:'오늘은 내가 요리사',NAM:'이름 짓기',PIC:'그림 제목 짓기',OBJ:'그거 찍어와'}[id]||id}
+    function gameDescription(id){return ${JSON.stringify(gameDescriptions)}[id]||''}
     function scoreSummary(total,label){return '<div class="balance-result-score"><span>총점</span><strong>'+total+'</strong><small>/100</small><em>'+label+'</em></div>'}
     function isNamingGame(s){return s.gameId==='NAM'||s.gameId==='PIC'}
     function namingPrompt(s){var prompt=s.prompt||'',match=s.gameId==='NAM'?prompt.match(/성은 ‘([^’]+)’[.]? */):null;return (match?'<div class="naming-surname">성은 ‘'+esc(match[1])+'’</div>':'')+'<p class="naming-instruction">'+esc(match?'성까지 붙여 웃긴 이름을 써 주세요.':s.gameId==='PIC'?'이 그림에 엉뚱한 제목을 붙여 주세요.':prompt)+'</p>'}
@@ -804,12 +818,12 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       var revealState=resultRevealState(s);if(s.state==='RESULTS'&&revealState.phase!=='done'){html+=resultRevealMarkup(revealState,s);el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,100);return}
       if(s.state==='LOBBY'){
         var activePlayers=s.participants.filter(function(p){return !p.left&&p.connected}),activeCount=activePlayers.length;var enough=activeCount>=s.minimumPlayers;
-        var actCard='<span class="game-icon">ACT</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>표정 연기 · AI 순위</p>';
-        var objCard='<span class="game-icon">OBJ</span><span class="game-arrow">→</span><strong>그거 찍어와</strong><p>조건에 맞는 사물 찾기</p><p>초성·색·모양·상태 조건. 같은 종류가 겹치면 모두 0점.</p>';
-        var balCard='<span class="game-icon">BAL</span><span class="game-arrow">→</span><strong>지옥의 밸런스게임</strong><p>선택 · 한 줄 변론</p>';
-        var cookCard='<span class="game-icon">COOK</span><span class="game-arrow">→</span><strong>오늘은 내가 요리사</strong><p>재료 제출 · 통과 또는 탈락</p>';
-        var namCard='<span class="game-icon">NAM</span><span class="game-arrow">→</span><strong>이름 짓기</strong><p>성에 이름 붙이기 · 말장난 한 방</p>';
-        var picCard='<span class="game-icon">PIC</span><span class="game-arrow">→</span><strong>그림 제목 짓기</strong><p>같은 그림 · 엉뚱한 한 줄</p>';
+        var actCard='<span class="game-icon">ACT</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>'+esc(gameDescription('ACT'))+'</p>';
+        var objCard='<span class="game-icon">OBJ</span><span class="game-arrow">→</span><strong>그거 찍어와</strong><p>'+esc(gameDescription('OBJ'))+'</p>';
+        var balCard='<span class="game-icon">BAL</span><span class="game-arrow">→</span><strong>지옥의 밸런스게임</strong><p>'+esc(gameDescription('BAL'))+'</p>';
+        var cookCard='<span class="game-icon">COOK</span><span class="game-arrow">→</span><strong>오늘은 내가 요리사</strong><p>'+esc(gameDescription('COOK'))+'</p>';
+        var namCard='<span class="game-icon">NAM</span><span class="game-arrow">→</span><strong>이름 짓기</strong><p>'+esc(gameDescription('NAM'))+'</p>';
+        var picCard='<span class="game-icon">PIC</span><span class="game-arrow">→</span><strong>그림 제목 짓기</strong><p>'+esc(gameDescription('PIC'))+'</p>';
         var lobbyGuide=!host?'방장이 게임을 고르면 모두 동시에 넘어가요.':activeCount===1?'혼자 시작해도 돼요. 친구가 오면 함께 대결해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
         html+='<div class="panel panel-glow lobby-panel"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 12</span></div><details class="lobby-roster"><summary>참가자 보기</summary>'+people(false)+'</details><div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="ACT" data-game-tone="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" data-game-tone="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card" data-game="COOK" data-game-tone="COOK" '+(enough?'':'disabled')+'>'+cookCard+'</button><button class="game-card" data-game="NAM" data-game-tone="NAM" '+(enough?'':'disabled')+'>'+namCard+'</button><button class="game-card" data-game="PIC" data-game-tone="PIC" '+(enough?'':'disabled')+'>'+picCard+'</button>';
@@ -977,6 +991,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       }
     }
     el('create').onclick=createRoom;el('join').onclick=joinRoom;
+    el('baseConsent').onchange=function(){delete el('consentBox').dataset.state;el('consentInfoLabel').hidden=false;el('consentError').hidden=true;this.removeAttribute('aria-invalid')};
     el('joinCode').oninput=function(){this.value=this.value.replace(/[^0-9]/g,'')};
     el('joinCode').onkeydown=function(event){if(event.key==='Enter')joinRoom()};
     el('name').onkeydown=function(event){if(event.key==='Enter'&&!el('joinCode').value)createRoom()};

@@ -17,7 +17,9 @@ for (let i = 0; i < args.length; i++) {
   seen.add(arg);
   if (arg === '--live') options.live = true;
   else if (arg === '--dry-run') options.live = false;
-  else if (['--games', '--suite', '--rounds', '--max-calls', '--interval-ms', '--provider-model', '--thinking-level', '--players', '--temperature'].includes(arg)) {
+  else if (arg === '--capture-raw') options.captureRaw = true;
+  else if (arg === '--no-hedge') options.noHedge = true;
+  else if (['--games', '--suite', '--rounds', '--max-calls', '--interval-ms', '--provider-model', '--thinking-level', '--players', '--temperature', '--case-ids'].includes(arg)) {
     const value = args[++i];
     if (!value || value.startsWith('--')) throw Error('Missing argument value');
     if (arg === '--games') options.games = value.split(',');
@@ -29,11 +31,12 @@ for (let i = 0; i < args.length; i++) {
     if (arg === '--thinking-level') options.thinkingLevel = value;
     if (arg === '--temperature') options.temperature = Number(value);
     if (arg === '--players') options.players = Number(value);
+    if (arg === '--case-ids') options.caseIds = value.split(',');
   } else throw Error('Unknown argument');
 }
 if (seen.has('--live') && seen.has('--dry-run')) throw Error('Choose live or dry-run');
 if (!options.games.length || options.games.some(game => !allGames.includes(game)) || new Set(options.games).size !== options.games.length) throw Error('Games must be a unique subset of NAM,PIC,BAL,COOK,ACT,OBJ');
-if (!['dev', 'holdout', 'fresh'].includes(options.suite) || ![1, 2].includes(options.rounds)) throw Error('Use suite dev/holdout/fresh and rounds 1/2');
+if (!['dev', 'holdout', 'fresh', 'release', 'refinement'].includes(options.suite) || ![1, 2].includes(options.rounds)) throw Error('Use suite dev/holdout/fresh/release/refinement and rounds 1/2');
 if (!Number.isSafeInteger(options.maxCalls) || options.maxCalls < 1 || options.maxCalls > 24) throw Error('Max calls must be 1..24');
 if (!Number.isSafeInteger(options.intervalMs) || options.intervalMs < 15000 || options.intervalMs > 3600000) throw Error('Minimum start-to-start interval is 15000 ms');
 if (options.providerModel !== undefined && !['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'].includes(options.providerModel)) throw Error('Provider model must be gemini-3.5-flash-lite, gemini-3.5-flash, or gemini-3.8-flash');
@@ -41,8 +44,9 @@ if (options.thinkingLevel !== undefined && !['minimal', 'low'].includes(options.
 if (options.temperature !== undefined && (!Number.isFinite(options.temperature) || options.temperature < 0 || options.temperature > 2)) throw Error('Experimental temperature must be a number between 0 and 2');
 if (options.players !== undefined && (!([1, 12].includes(options.players)) || options.games.some(game => game === 'ACT' ? false : !['PIC', 'BAL'].includes(game) || options.players !== 12))) throw Error('Players override supports ACT 1/12 or PIC/BAL 12');
 const digest = value => createHash('sha256').update(value).digest('hex');
-const fixtureSource = await readFile(resolve(root, 'tests/fixtures/game-feedback-cases.json'), 'utf8');
-const fixtureData = JSON.parse(fixtureSource);
+const fixturePath = options.suite === 'refinement' ? 'tests/fixtures/prompt-refinement-holdout.mjs' : options.suite === 'release' ? 'tests/fixtures/deadpan-release-cases.mjs' : 'tests/fixtures/game-feedback-cases.json';
+const fixtureSource = await readFile(resolve(root, fixturePath), 'utf8');
+const fixtureData = options.suite === 'refinement' ? await import('../tests/fixtures/prompt-refinement-holdout.mjs') : options.suite === 'release' ? await import('../tests/fixtures/deadpan-release-cases.mjs') : JSON.parse(fixtureSource);
 const cases = fixtureData.cases.filter(item => item.suite === options.suite && options.games.includes(item.game)).map(item => {
   if (options.players === undefined) return item;
   if (item.game === 'ACT') {
@@ -71,8 +75,14 @@ const cases = fixtureData.cases.filter(item => item.suite === options.suite && o
     note: 'Round-robin copies of authored fixture submissions with neutral unique IDs; parser/token-cap regression, not 12 distinct ideas or tone acceptance.',
   }};
 });
-if (options.games.some(game => cases.filter(item => item.game === game).length !== 2)) throw Error('Expected exactly two cases per game');
-const plan = Array.from({length: options.rounds}, (_, index) => cases.map(item => ({...item, round: index + 1}))).flat();
+const expectedCases = game => options.suite === 'refinement' ? (['ACT','OBJ'].includes(game) ? 2 : 1) : options.suite === 'release' && game === 'ACT' ? 5 : 2;
+if (options.games.some(game => cases.filter(item => item.game === game).length !== expectedCases(game))) throw Error('Unexpected cases per game');
+if (options.caseIds && (!options.caseIds.length || new Set(options.caseIds).size !== options.caseIds.length || options.caseIds.some(id=>!cases.some(c=>c.caseId===id)))) throw Error('Case IDs must uniquely select cases from the requested games and suite');
+if (options.suite === 'release' && options.players === undefined) {
+  for (const game of options.games) if (cases.filter(c=>c.game===game).reduce((n,c)=>n+(c.photos??c.input.candidates).length,0)!==10) throw Error('Release suite requires ten submissions per game');
+}
+const selectedCases = options.caseIds ? cases.filter(c=>options.caseIds.includes(c.caseId)) : cases;
+const plan = Array.from({length: options.rounds}, (_, index) => selectedCases.map(item => ({...item, round: index + 1}))).flat();
 if (plan.length > options.maxCalls) throw Error('Plan exceeds logical call budget');
 const sourcePath = resolve(root, 'backend/src/prototype/gemini-judge.ts');
 const source = await readFile(sourcePath, 'utf8');
@@ -106,10 +116,10 @@ const report = {
   experimentalProviderOverride: providerModel !== judge.PROTOTYPE_GEMINI_MODEL, options,
   experimentalThinkingOverride: options.thinkingLevel !== undefined,
   experimentalTemperatureOverride: options.temperature !== undefined,
-  sourceSnapshot: {path: relative(root, sourcePath), sha256: digest(source), bundleSha256: digest(bundleSource), fixtureCasesSha256: digest(fixtureSource), note: 'In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot.'},
+  sourceSnapshot: {path: relative(root, sourcePath), sha256: digest(source), text: source, bundleSha256: digest(bundleSource), fixturePath, fixtureCasesSha256: digest(fixtureSource), note: 'In-memory source and dependency bundle captured before any request; hashes identify the exact evaluated snapshot.'},
   fixtures: Object.fromEntries([...fixtures].map(([path, bytes]) => [path, {bytes: bytes.length, sha256: digest(bytes)}])),
-  notes: [...fixtureData.notes, 'Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.', 'An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged.'],
-  maxLogicalCalls: options.maxCalls, plannedLogicalCalls: plan.length, maxHttpCalls: plan.length * 2,
+  notes: [...fixtureData.notes, 'Current worktree only, no baseline comparison. Small sample is not a production latency estimate or proof that every future joke will land.', 'An optional provider-model override changes only the validated outbound model URL for this experiment; the adapter, prompts, schemas, and production configuration are unchanged.', 'capture-raw is opt-in synthetic-only evidence; raw generated text may differ from final adapter feedback when a structural fallback is used. no-hedge is a runner-only call-budget override, not a production change.'],
+  maxLogicalCalls: options.maxCalls, plannedLogicalCalls: plan.length, maxHttpCalls: plan.length * (options.noHedge ? 1 : 2),
   ...(options.players !== undefined ? {scaling: {players: options.players, note: 'Only IDs/counts change; source fixture text and role assignments are repeated round-robin.'}} : {}),
   plan, calls: [], httpCalls: 0,
 };
@@ -152,11 +162,12 @@ try {
     if (lastStart !== null) await sleep(Math.max(0, options.intervalMs - (performance.now() - lastStart)), undefined, {signal: controller.signal}).catch(error => {if (error.name !== 'AbortError') throw error;});
     if (controller.signal.aborted) {report.stoppedReason = 'INTERRUPTED'; break;}
     const call = {caseId: item.caseId, game: item.game, round: item.round, startedAt: new Date().toISOString(), http: [], attemptTiming: []};
+    const rawCaptures = [];
     const start = performance.now();
     lastStart = start;
     const fetcher = async (url, init) => {
       if (controller.signal.aborted || rateLimited) throw Error('Evaluation stopped');
-      if (call.http.length >= 2 || report.httpCalls >= report.maxHttpCalls) throw Error('Request budget exceeded');
+      if (call.http.length >= (options.noHedge ? 1 : 2) || report.httpCalls >= report.maxHttpCalls) throw Error('Request budget exceeded');
       let parsedBody;
       try { parsedBody = JSON.parse(init?.body); }
       catch { throw Error('Request contract requires a JSON body'); }
@@ -187,6 +198,11 @@ try {
           clientRejected = !rateLimited;
           controller.abort();
         }
+        if (options.captureRaw) {
+          // Clone without delaying the adapter's body read or changing its input.
+          // The fixture loader above permits only authored text/synthetic JPEGs.
+          rawCaptures.push(response.clone().text().then(text => {http.rawResponse = text;}).catch(() => {http.rawCaptureFailed = true;}));
+        }
         return response;
       } finally {http.headersMs = Math.round(performance.now() - requestStart);}
     };
@@ -195,7 +211,7 @@ try {
         ...item.input,
         ...(item.photos ? {photos: item.photos.map(photo => ({participantId: photo.participantId, jpeg: fixtures.get(photo.fixturePath)}))} : {}),
         apiKey: key, model: report.model, fetcher,
-        beforeHedge: () => !controller.signal.aborted && !rateLimited && call.http.length < 2 && report.httpCalls < report.maxHttpCalls,
+        beforeHedge: () => !options.noHedge && !controller.signal.aborted && !rateLimited && call.http.length < 2 && report.httpCalls < report.maxHttpCalls,
         onAttemptTiming: timing => call.attemptTiming.push(Object.fromEntries(Object.entries(timing).filter(([name]) => ['outcome', 'chunkPhotoCount', 'payloadBuildMs', 'requestBytesBucket', 'fetchHeadersMs', 'providerServerMs', 'responseBodyMs', 'parseValidateMs', 'attemptTotalMs', 'timeoutBudgetMs', 'timedOut', 'httpStatusClass'].includes(name)))),
       });
       if (call.requestContractMismatch) {
@@ -209,6 +225,7 @@ try {
       call.error = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_]{0,79}$/.test(error.code) ? error.code : 'EVALUATION_CALL_FAILED';
     }
     call.wallMs = Math.round(performance.now() - start);
+    await Promise.all(rawCaptures);
     report.calls.push(call);
     if (rateLimited) report.stoppedReason = 'RATE_LIMITED';
     else if (clientRejected) report.stoppedReason = 'PROVIDER_CLIENT_REJECTED';
