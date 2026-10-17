@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-10-17",
+    "scope": "app",
+    "macrostructure": "Workbench",
+    "theme": "Sport",
+    "enrichment": "none",
+    "brief": "Six-game instructions and wait-state readability; retain locked design, scoring and timing"
+  },
+  {
     "date": "2026-09-12",
     "scope": "app",
     "macrostructure": "Workbench",

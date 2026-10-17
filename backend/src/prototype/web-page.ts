@@ -318,6 +318,27 @@ export function prototypePage(): string {
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition-duration:1ms!important}}
     .naming-surname{margin-top:16px;font-size:24px;font-weight:800;line-height:1.3}
     .naming-instruction{margin:var(--space-sm) 0 0;font-size:var(--text-base);font-weight:500;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+    /* Hallmark · component: game guidance · genre: editorial · theme: Sport
+     * audience: first-time friends on phones · use: understand, act, wait
+     * pre-emit critique: P4 H4 E4 S4 R4 V3 · locked palette and layout */
+    .play-panel .field-label{font-size:var(--text-sm);font-weight:650;letter-spacing:0;text-transform:none;line-height:1.5}
+    .play-panel .counter{font-size:var(--text-xs);font-variant-numeric:tabular-nums}
+    .answer-guidance{margin:0 0 var(--space-sm);color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+    .photo-details summary{display:flex;align-items:center}
+    .capture-rule-strip{font-size:var(--text-sm);line-height:1.5}
+    .capture-rule-strip span{min-width:0;overflow-wrap:anywhere}
+    .locked p,.waiting-copy,.round-status .status-label,.round-status-top>span,.photo-details summary,.photo-details p,.roster-details summary{font-size:var(--text-sm);line-height:1.5}
+    .locked p{max-width:45ch;margin-inline:auto;word-break:keep-all;overflow-wrap:anywhere}
+    .round-next{margin:var(--space-sm) 0;color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+    .round-status-top{flex-wrap:wrap}.round-status-top strong{min-width:0}.round-status-top>span{white-space:normal}
+    .judging .judging-elapsed,.judging .judging-next{display:block;font-size:var(--text-sm);line-height:1.5}
+    .judging .judging-next{margin-top:var(--space-sm);color:var(--color-ink-2)}
+    .lobby-rules{margin:var(--space-xs) 0;border-top:var(--rule-hair) solid var(--color-rule)}
+    .lobby-rules summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--color-ink-2);font-size:var(--text-sm);cursor:pointer}
+    .lobby-rules summary:after{content:'+'}.lobby-rules[open] summary:after{content:'−'}
+    .lobby-rule-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs);padding-bottom:var(--space-sm)}
+    .lobby-rule-links .button{width:100%;margin:0;padding-inline:var(--space-xs);font-size:var(--text-sm);white-space:nowrap}
+    @media(max-width:40rem){.play-panel .balance-option span,.prompt-card .balance-answer-option span{font-size:var(--text-base);line-height:1.5}}
     .naming-prompt-card{margin-bottom:var(--space-sm);padding-bottom:var(--space-sm)}
     .naming-play-panel textarea{min-height:96px;height:96px;font-size:var(--text-base)}
     .naming-picture{display:block;width:100%;max-height:360px;object-fit:contain;margin:var(--space-sm) auto 0;border-radius:var(--radius-card)}
@@ -576,7 +597,8 @@ export function prototypePage(): string {
       el('rulesSteps').innerHTML=rules.steps.map(function(step){return '<li>'+esc(step)+'</li>'}).join('');
       document.body.classList.add('rules-open');el('rulesDialog').showModal();
     }
-    document.querySelectorAll('[data-rule-game]').forEach(function(button){button.onclick=function(){showGameRules(button.dataset.ruleGame,button)}});
+    function bindGameRuleTriggers(){document.querySelectorAll('[data-rule-game]').forEach(function(button){button.onclick=function(){showGameRules(button.dataset.ruleGame,button)}})}
+    bindGameRuleTriggers();
     function resetGameRules(){document.body.classList.remove('rules-open');if(lastRulesTrigger&&lastRulesTrigger.isConnected)lastRulesTrigger.focus({preventScroll:true})}
     function closeGameRules(){el('rulesDialog').close();resetGameRules()}
     el('closeRules').onclick=closeGameRules;
@@ -767,6 +789,8 @@ export function prototypePage(): string {
     function participantName(id){var p=app.snapshot.participants.find(function(row){return row.participantId===id});return p?p.displayName:'참가자'}
     function initial(name){return Array.from(name.trim())[0]||'?'}
     function submittedCount(){return app.snapshot.participants.filter(function(p){return p.submitted}).length}
+    function submissionObject(s){return s.gameId==='COOK'?'재료를':s.gameId==='NAM'?'이름을':s.gameId==='PIC'?'제목을':isPhotoGame(s)?'사진을':'답변을'}
+    function submissionWait(s){return '다른 사람의 '+submissionObject(s)+' 기다리고 있어요.'}
     function people(showScore){
       var visibleParticipants=app.snapshot.state==='LOBBY'
         ?app.snapshot.participants.filter(function(p){return !p.left})
@@ -783,7 +807,8 @@ export function prototypePage(): string {
       }).join('')+'</div>';
     }
     function roundStatus(label,done,total,completeLabel,pendingLabel){
-      var complete=done>=total;return '<div class="round-status"><div class="round-status-top"><strong><span class="status-count">'+done+'/'+total+'</span><span class="status-label">'+label+' 완료</span></strong><span>'+(complete?completeLabel:pendingLabel)+'</span></div><div class="progress"><span style="width:'+(done/Math.max(1,total)*100)+'%"></span></div><details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>';
+      var complete=total>0&&done>=total,closed=pendingLabel==='접수 마감',next=closed?'접수된 사진으로 판정을 준비해요.':app.snapshot.state==='CHOOSING'?'모두 고르거나 시간이 끝나면 이유를 적어요.':'모두 제출하거나 시간이 끝나면 자동으로 판정해요.';
+      return '<div class="round-status"><div class="round-status-top"><strong><span class="status-count">'+done+'/'+total+'</span><span class="status-label">'+label+' 완료</span></strong><span>'+(closed?pendingLabel:complete?completeLabel:'남은 '+Math.max(0,total-done)+'명')+'</span></div><div class="progress"><span style="width:'+(Math.max(0,Math.min(1,done/Math.max(1,total)))*100)+'%"></span></div><p class="round-next">'+next+'</p><details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>';
     }
     function scoreboard(){
       var rows=app.snapshot.standings||[];
@@ -935,6 +960,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
     }
     function render(){
       var current=app.snapshot,existing=el('answer'),lobbyRoster=document.querySelector('.lobby-roster'),keepLobbyRosterOpen=lobbyRoster&&lobbyRoster.open;
+      if(current&&current.state!=='LOBBY'&&el('rulesDialog').open)closeGameRules();
       if(current&&existing&&current.state==='ANSWERING'&&answerRenderKey===answerViewKey(current)){
         var status=document.querySelector('.round-status'),roster=status&&status.querySelector('details'),rosterOpen=roster&&roster.open;
         if(status){status.outerHTML=roundStatus('제출',submittedCount(),current.requiredSubmissionCount,'자동 판정','입력 중');if(rosterOpen)document.querySelector('.round-status details').open=true}
@@ -956,8 +982,8 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         var cookCard='<span class="game-icon">COOK</span><span class="game-arrow">→</span><strong>오늘은 내가 요리사</strong><p>'+esc(gameDescription('COOK'))+'</p>';
         var namCard='<span class="game-icon">NAM</span><span class="game-arrow">→</span><strong>이름 짓기</strong><p>'+esc(gameDescription('NAM'))+'</p>';
         var picCard='<span class="game-icon">PIC</span><span class="game-arrow">→</span><strong>그림 제목 짓기</strong><p>'+esc(gameDescription('PIC'))+'</p>';
-        var lobbyGuide=!host?'방장이 게임을 고르면 모두 동시에 넘어가요.':activeCount===1?'혼자 시작해도 돼요. 친구가 오면 함께 대결해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
-        html+='<div class="panel panel-glow lobby-panel"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / ${PROTOTYPE_MAX_PLAYERS}</span></div><details class="lobby-roster"><summary>참가자 보기</summary>'+people(false)+'</details><div class="game-grid">';
+        var lobbyGuide=!host?'방장이 게임을 고르고 있어요. 시작 전 규칙을 확인해 보세요.':activeCount===1?'게임을 누르면 바로 시작해요. 혼자 해도 돼요.':enough?'게임을 누르면 바로 시작해요. 준비되면 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
+        html+='<div class="panel panel-glow lobby-panel"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / ${PROTOTYPE_MAX_PLAYERS}</span></div><details class="lobby-roster"><summary>참가자 보기</summary>'+people(false)+'</details><details class="lobby-rules"><summary>게임 규칙 보기</summary><div class="lobby-rule-links">'+['ACT','BAL','COOK','NAM','PIC','OBJ'].map(function(id){return '<button type="button" class="button ghost" data-rule-game="'+id+'" aria-haspopup="dialog" aria-controls="rulesDialog">'+esc(gameTitle(id))+'</button>'}).join('')+'</div></details><div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="ACT" data-game-tone="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" data-game-tone="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card" data-game="COOK" data-game-tone="COOK" '+(enough?'':'disabled')+'>'+cookCard+'</button><button class="game-card" data-game="NAM" data-game-tone="NAM" '+(enough?'':'disabled')+'>'+namCard+'</button><button class="game-card" data-game="PIC" data-game-tone="PIC" '+(enough?'':'disabled')+'>'+picCard+'</button>';
         else html+='<div class="game-card" data-game-tone="ACT">'+actCard+'</div><div class="game-card balance" data-game-tone="BAL">'+balCard+'</div><div class="game-card" data-game-tone="COOK">'+cookCard+'</div><div class="game-card" data-game-tone="NAM">'+namCard+'</div><div class="game-card" data-game-tone="PIC">'+picCard+'</div>';
         html+=host?'<button class="game-card" data-game="OBJ" data-game-tone="OBJ" '+(enough?'':'disabled')+'>'+objCard+'</button>':'<div class="game-card" data-game-tone="OBJ">'+objCard+'</div>';
@@ -965,7 +991,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       }
       if(s.state==='CHOOSING'){
         var roundEligible=s.meRoundEligible===true,chose=!!s.myChoice;var chosenA=s.myChoice==='A',chosenB=s.myChoice==='B';var choiceDone=submittedCount();
-        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+gameTitle('BAL')+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">둘 중 더 나은 쪽을 골라라</div></div>';
+        html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+gameTitle('BAL')+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">더 나은 쪽은?</div></div>';
         html+='<div class="panel play-panel">';
         if(!roundEligible)html+='<div class="locked"><span class="locked-icon">—</span><h3>다음 판부터 참가해요</h3><p>진행 중 들어와 현재 라운드에는 참여하지 않아요. 다음 판부터 선택할 수 있어요.</p></div>';
         else{html+='<div class="balance-options"><button class="balance-option '+(chosenA?'selected':'')+'" data-side="A" '+(chose?'disabled':'')+'><b>A</b><span>'+esc(s.optionA)+'</span>'+(chosenA?'<small class="choice-state">내 선택 · 확정</small>':'')+'</button><button class="balance-option side-b '+(chosenB?'selected':'')+'" data-side="B" '+(chose?'disabled':'')+'><b>B</b><span>'+esc(s.optionB)+'</span>'+(chosenB?'<small class="choice-state">내 선택 · 확정</small>':'')+'</button></div>'}
@@ -981,7 +1007,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       if(s.state==='CAPTURING'){
         var photoSubmitted=mine&&mine.submitted;var photoDone=submittedCount();var allPhotos=photoDone>=s.requiredSubmissionCount;var photoUploadPending=app.photoCaptureInFlight||app.photoUploadInFlight||app.photoUploadUncertain;
         var captureEligible=s.meRoundEligible===true,autoCaptureKey=s.roundId+':'+s.deadlineMs,autoCaptureGrace=s.gameId==='ACT'&&captureDeadlinePassed()&&!photoUploadDeadlinePassed()&&document.visibilityState==='visible'&&cameraStreamLive()&&captureEligible&&!photoSubmitted&&!app.photoUploadUncertain&&app.autoCaptureKey!==autoCaptureKey,captureClosed=captureDeadlinePassed()&&!autoCaptureGrace;
-        var captureRules=s.gameId==='OBJ'?'<div class="capture-rule-strip"><b>촬영 범위</b><span>조건에 맞는 사물 한 개 · 같은 종류는 색·모델이 달라도 중복 0점. 사람·개인정보는 담지 마세요.</span></div>':'<div class="capture-rule-strip"><b>게임 규칙</b><span>주제를 얼굴·손·상반신으로 연기 · 실제 소품 금지</span></div>';
+        var captureRules=s.gameId==='OBJ'?'<div class="capture-rule-strip"><b>촬영 범위</b><span>사물 하나를 직접 찍어요. 자동 촬영은 안 해요. 같은 종류는 색·모델이 달라도 중복 0점. 사람·개인정보는 담지 마세요.</span></div>':'<div class="capture-rule-strip"><b>게임 규칙</b><span>얼굴·손·상반신으로 연기해요. 실제 소품은 쓰지 않아요. 카메라를 켜두면 0초에 자동으로 찍혀요.</span></div>';
         html+='<div class="prompt-card capture-prompt"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div>'+'<div class="prompt">'+esc(s.prompt)+'</div>'+'</div>';
         html+='<div class="panel play-panel">'+(captureEligible&&!photoSubmitted?captureRules+'<div id="captureCountdown" class="capture-countdown"><span>'+(s.gameId==='OBJ'||!cameraStreamLive()?'촬영 마감까지':'자동 촬영까지')+'</span><strong id="captureCountdownValue">--</strong><span>초</span></div>':'');
         if(!captureEligible){
@@ -995,7 +1021,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
           html+='<div class="locked"><span class="locked-icon">…</span><h3>사진을 보내는 중이에요</h3><p>촬영한 한 장을 안전하게 접수하고 있어요.</p></div>';
         }else if(!photoSubmitted){
           html+='<div class="photo-picker">'+(cameraStreamLive()?'<div class="camera-stage"><video id="cameraPreview" class="camera-preview" autoplay playsinline muted></video><div class="camera-actions"><button id="takePhoto" class="button">찍고 바로 보내기</button>'+(s.gameId==='OBJ'?'<button id="objCameraToggle" class="button dark">전·후면 전환</button>':'')+'</div></div><button id="stopCamera" class="button dark">카메라 닫기</button><button id="resumeCameraPreview" class="button dark" hidden>카메라 화면 켜기</button>':'<div class="photo-placeholder">'+(s.gameId==='OBJ'?'조건에 맞는 사물 하나를 좁게 담으세요.':'전면 카메라로 얼굴·손·상반신을 연기하세요.')+'<br>촬영하면 미리보기 없이 바로 전송돼요.</div><button id="startCamera" class="button">카메라 열기</button>')+'</div>';
-        }else html+='<div class="locked"><span class="locked-icon">✓</span><h3>사진 제출 완료</h3><p>'+'발표 뒤 30초 공개'+'</p></div>';
+        }else html+='<div class="locked"><span class="locked-icon">✓</span><h3>사진 제출 완료</h3><p>'+(allPhotos?'곧 판정을 시작해요.':submissionWait(s))+'</p></div>';
         html+=roundStatus('촬영',photoDone,s.requiredSubmissionCount,captureClosed?'접수 마감':allPhotos?'자동 판정':'판정 준비',captureClosed?'접수 마감':'촬영 중');
         if(s.gameId==='OBJ')html+='<details class="photo-details"><summary>무엇을 찍으면 되나요?</summary><p>밝은 곳에서 조건에 맞는 사물 한 개를 찍으세요. 초성은 실제 사물 이름으로 확인하며 임의의 별명은 안 돼요. 같은 종류는 색이나 모델이 달라도 중복으로 모두 0점이에요.</p></details>';
         html+='</div>';
@@ -1004,15 +1030,15 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         var submitted=mine&&mine.submitted;var done=submittedCount();var allDone=done>=s.requiredSubmissionCount;var isBalance=s.gameId==='BAL',isCook=s.gameId==='COOK',isNaming=isNamingGame(s);
         if(isBalance){
           var answerChoice=function(side,text){var selected=s.myChoice===side;return '<div class="balance-option balance-answer-option '+(side==='B'?'side-b ':'')+(selected?'selected':'')+'"><div class="balance-answer-option-head"><b>'+side+'</b>'+(selected?'<em>내 선택</em>':'')+'</div><span>'+esc(text||'—')+'</span></div>'};
-          html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+gameTitle('BAL')+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+(s.myChoice?'두 선택지를 비교해 한 줄로 밀어붙이세요':'먼저 둘 중 더 나은 쪽을 고르세요')+'</div><div class="balance-options balance-answer-options">'+answerChoice('A',s.optionA)+answerChoice('B',s.optionB)+'</div></div>';
+          html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+gameTitle('BAL')+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+(s.myChoice?'내 선택이 더 나은 이유는?':'먼저 A 또는 B를 골라주세요')+'</div><div class="balance-options balance-answer-options">'+answerChoice('A',s.optionA)+answerChoice('B',s.optionB)+'</div></div>';
         }else if(isCook)html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+gameTitle('COOK')+'</span></div><div id="timer" class="timer">--</div></div><span class="micro-label">오늘의 음식</span><div class="prompt">'+esc(s.prompt)+'</div>'+(s.cookForbiddenIngredient?'<div class="cook-forbidden" role="note"><span>금지 재료</span><strong>'+esc(s.cookForbiddenIngredient)+'</strong><small>다른 이름·부위도 포함 · 제출은 되지만 무조건 탈락</small></div>':'<div class="action-cue" style="margin-top:var(--space-lg);margin-bottom:0"><strong>재료 하나만 제출</strong><span>통과 또는 탈락</span></div>')+'<div class="capture-rule-strip"><b>진행 규칙</b><span>이 음식에 들어간다고 생각하는 재료를 딱 하나만 내세요. 중복 제출은 가능하고, 금지 재료가 있다면 결과에서 탈락해요.</span></div></div>';
         else if(isNaming)html+='<div class="prompt-card naming-prompt-card"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+(s.gameId==='PIC'?'그림 제목 짓기':'이름 짓기')+'</span></div><div id="timer" class="timer">--</div></div>'+namingPrompt(s)+namingPicture(s)+'</div>';
         else html+='<div class="prompt-card"><div class="section-head"><div><span class="round-label">ROUND '+s.roundNumber+' · 이걸 살리네</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+esc(s.prompt)+'</div></div>';
         html+='<div class="panel play-panel'+(isNaming?' naming-play-panel':'')+'">';
         if(s.meRoundEligible!==true)html+='<div class="locked"><span class="locked-icon">—</span><h3>이번 판 입력이 끝났어요</h3><p>현재 판의 입력 대상이 아니거나 이미 입력이 마감됐어요. 다음 판부터 다시 참여할 수 있어요.</p></div>';
         else if(isBalance&&!s.myChoice)html+='<div class="balance-options"><button class="balance-option" data-side="A"><b>A</b><span>'+esc(s.optionA)+'</span></button><button class="balance-option side-b" data-side="B"><b>B</b><span>'+esc(s.optionB)+'</span></button></div><div class="capture-rule-strip"><b>중간 참가</b><span>선택 후 남은 시간 안에 의견을 제출하세요.</span></div>';
-        else if(!submitted){var max=isBalance?${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}:isCook?${PROTOTYPE_COOK_ANSWER_MAX_GRAPHEMES}:s.gameId==='NAM'?${PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES}:${PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES},draft=app.answerDraftKey===nextAnswerDraftKey?trimAnswerGraphemes(app.answerDraft,max):'';html+='<div class="answer-composer-slot"><div class="answer-composer"><div class="composer-head"><label class="field-label" for="answer">'+(isBalance?'내 선택을 설득할 한 문장':isCook?'재료 한 가지':isNaming?(s.gameId==='PIC'?'제목':'전체 이름'):'당신의 한 줄')+'</label><span id="answerTimer" class="composer-time"></span></div><div class="input-wrap"><textarea id="answer" data-max="'+max+'" data-draft-key="'+esc(nextAnswerDraftKey)+'" placeholder="'+(isBalance?'내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요. 50자 안에 핵심만.':isCook?'예: 김치':isNaming?max+'자 이내':'엉뚱해도 좋아요. 딱 한 줄로 살려보세요.')+'"'+(viewChanged&&!window.matchMedia('(pointer:coarse)').matches?' autofocus':'')+'>'+esc(draft)+'</textarea><span id="counter" class="counter">'+answerGraphemes(draft).length+' / '+max+'</span></div><div class="answer-actions"><button id="submit" class="button">'+(isCook?'재료 제출':isNaming?(s.gameId==='PIC'?'제목 제출':'이름 제출'):'답변 제출')+'</button></div></div></div>'}
-        else html+='<div class="locked"><span class="locked-icon">✓</span><h3>'+(isCook?'재료':'답변')+' 제출 완료</h3><p>결과까지 비공개</p></div>';
+        else if(!submitted){var max=isBalance?${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}:isCook?${PROTOTYPE_COOK_ANSWER_MAX_GRAPHEMES}:s.gameId==='NAM'?${PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES}:${PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES},draft=app.answerDraftKey===nextAnswerDraftKey?trimAnswerGraphemes(app.answerDraft,max):'';html+='<div class="answer-composer-slot"><div class="answer-composer"><div class="composer-head"><label class="field-label" for="answer">'+(isBalance?'내 선택을 지지할 한 문장':isCook?'재료 한 가지':isNaming?(s.gameId==='PIC'?'제목':'전체 이름'):'당신의 한 줄')+'</label><span id="answerTimer" class="composer-time"></span></div>'+(isBalance?'<p id="answerGuidance" class="answer-guidance">내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.</p>':'')+'<div class="input-wrap"><textarea id="answer"'+(isBalance?' aria-describedby="answerGuidance"':'')+' data-max="'+max+'" data-draft-key="'+esc(nextAnswerDraftKey)+'" placeholder="'+(isBalance?'50자 이내':isCook?'예: 김치':isNaming?max+'자 이내':'엉뚱해도 좋아요. 딱 한 줄로 살려보세요.')+'"'+(viewChanged&&!window.matchMedia('(pointer:coarse)').matches?' autofocus':'')+'>'+esc(draft)+'</textarea><span id="counter" class="counter">'+answerGraphemes(draft).length+' / '+max+'</span></div><div class="answer-actions"><button id="submit" class="button">'+(isCook?'재료 제출':isNaming?(s.gameId==='PIC'?'제목 제출':'이름 제출'):'답변 제출')+'</button></div></div></div>'}
+        else html+='<div class="locked"><span class="locked-icon">✓</span><h3>'+submissionObject(s).slice(0,-1)+' 제출 완료</h3><p>'+(allDone?'곧 판정을 시작해요.':submissionWait(s))+'</p></div>';
         html+=roundStatus('제출',done,s.requiredSubmissionCount,'자동 판정','입력 중');
         if(!isBalance&&!isCook&&!isNaming&&host)html+='<div class="judge-zone"><p>'+(allDone?'모든 답변이 도착했어요.':'전원 제출 또는 제한시간 종료 후 판정할 수 있어요.')+'</p><button id="judge" class="button violet" '+(allDone?'':'disabled')+'>'+(allDone?'AI피셜 결과 공개':'답변을 기다리는 중')+'</button></div>';
         html+='</div>';
@@ -1022,7 +1048,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         html+='<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span><h2>'+judgingTitle+'</h2>'
           +'<p class="judging-line" id="judgingLine">'+esc(judgingLine(s))+'</p>'
           +(isPhotoGame(s)&&app.photoPreviewUrl?'<img class="judging-photo" src="'+app.photoPreviewUrl+'" alt="내가 보낸 사진"><span class="judging-caption">내가 보낸 사진 · 나만 보여요</span>':'')
-          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p></div>';
+          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p><p class="judging-next">판정이 끝나면 결과가 자동으로 공개돼요.</p></div>';
       }
       if(s.state==='RESULTS'){
         if(s.gameId==='SAL'||isNamingGame(s)){
@@ -1074,6 +1100,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       el('game').innerHTML=html;prioritizeResultActions(s);if(keepLobbyRosterOpen&&document.querySelector('.lobby-roster'))document.querySelector('.lobby-roster').open=true;if(viewChanged)window.scrollTo(0,0);bindActions();releaseStaleCamera();if(restoreAnswerFocus){var restoredAnswer=el('answer');if(restoredAnswer&&restoredAnswer.getAttribute('data-draft-key')===app.answerDraftKey){restoredAnswer.focus({preventScroll:true});if(Number.isInteger(restoreAnswerStart)&&Number.isInteger(restoreAnswerEnd))restoredAnswer.setSelectionRange(Math.min(restoreAnswerStart,restoredAnswer.value.length),Math.min(restoreAnswerEnd,restoredAnswer.value.length))}}loadVisiblePhotos();updateTimer();scheduleAnswerViewport();clearInterval(app.timer);app.timer=setInterval(updateTimer,250);
     }
     function bindActions(){
+      bindGameRuleTriggers();
       bindNamingPictures();
       var submit=el('submit'),judge=el('judge'),answer=el('answer'),skipCard=el('skipCard'),lobby=el('lobby'),endParty=el('endParty'),newRoom=el('newRoom'),photoConsent=el('photoConsent'),cameraPreview=el('cameraPreview'),resumeCameraPreviewButton=el('resumeCameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),stopCameraButton=el('stopCamera');
       document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){clearPhotoPreview();action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});

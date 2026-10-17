@@ -493,7 +493,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("이 음식에 어울리는 재료인지 보고 있어요");
     expect(html).toContain("app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000");
     expect(html).toContain("지옥의 밸런스게임");
-    expect(html).toContain("둘 중 더 나은 쪽을 골라라");
+    expect(html).toContain("더 나은 쪽은?");
     expect(html).not.toContain("둘 중 하나를 골라라");
     expect(html).toContain("같은 쪽을 골라도 괜찮아요");
     expect(html).not.toContain("모두 같은 선택! 개인 순위를 확인하세요.");
@@ -517,7 +517,7 @@ describe("browser multiplayer prototype", () => {
       "<span class=\"chip total\">AI 평가 '+r.total+'/100</span>",
     );
     expect(html).toContain("var max=isBalance?50:isCook?30:s.gameId==='NAM'?12:40");
-    expect(html).toContain("50자 안에 핵심만.");
+    expect(html).toContain("50자 이내");
     expect(html).not.toContain('<textarea id="answer" maxlength=');
     expect(html).toContain("new Intl.Segmenter('ko',{granularity:'grapheme'})");
     expect(html).toContain("trimAnswerGraphemes(answer.value,maximum)");
@@ -674,7 +674,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("choosePhoto");
     expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
     expect(html).not.toContain("로컬 비공개 저장소");
-    expect(html).toContain("주제를 얼굴·손·상반신으로 연기 · 실제 소품 금지");
+    expect(html).toContain("얼굴·손·상반신으로 연기해요. 실제 소품은 쓰지 않아요.");
     expect(html).not.toContain("위험한 소품은 넣지 마세요");
     expect(html).not.toContain('<summary>판정 시점</summary>');
     expect(html).not.toContain('<summary>점수 안내</summary>');
@@ -688,10 +688,10 @@ describe("browser multiplayer prototype", () => {
       expect(html).toContain(label);
     }
     expect(html).not.toContain('이 답변으로 잠그기');
-    expect(html).toContain("내 선택을 설득할 한 문장");
+    expect(html).toContain("내 선택을 지지할 한 문장");
     expect(html).not.toContain("내 편을 이기게 할 한 문장");
     expect(html).toContain("내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.");
-    expect(html).toContain("두 선택지를 비교해 한 줄로 밀어붙이세요");
+    expect(html).toContain("내 선택이 더 나은 이유는?");
     expect(html).toContain("balance-options balance-answer-options");
     expect(html).toContain("<em>내 선택</em>");
     expect(html).toContain("answerDraftKey:null,answerDraft:''");

@@ -1,9 +1,9 @@
 {
-  "date": "2026-08-13",
+  "date": "2026-10-17",
   "framework": "Cloudflare Worker embedded vanilla HTML/CSS/JavaScript",
-  "font_stack": "ui-rounded / Apple SD Gothic Neo / Pretendard / system-ui",
-  "palette": "dark multi-accent hex tokens in backend/src/prototype/web-page.ts",
+  "font_stack": "Noto Sans CJK KR / Apple SD Gothic Neo display; native Korean UI body; SF Mono numerals",
+  "palette": "design.md locked warm charcoal / signal red; game identity and five-band score tokens in tokens.css",
   "motion": "custom CSS keyframes; no motion library",
-  "spacing": "raw pixel values; no prior named scale",
-  "scope": "browser source of truth first, native iOS parity after approval"
+  "spacing": "named 4px-based spacing and type tokens",
+  "scope": "browser lobby, gameplay and waiting-state clarity; native iOS packaging left unchanged"
 }
