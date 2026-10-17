@@ -7,6 +7,7 @@ import {
   prototypeRoomHandle,
 } from "../src/prototype/orchestrator";
 import { prototypeStrictLimit } from "../src/prototype/router";
+import { PROTOTYPE_MAX_PLAYERS } from "../src/prototype/contracts";
 import { PROTOTYPE_BAL_CARDS } from "../src/prototype/cards";
 import { prototypeResultRevealStepMs } from "../src/prototype/result-reveal";
 import { initializeRoomSchema } from "../src/room/schema";
@@ -238,7 +239,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("코드로 입장");
     expect(html).not.toContain("또는 4자리 코드");
     expect(html).toContain('id="joinCode" class="code-input" maxlength="4"');
-    expect(html).toContain('inputmode="numeric" pattern="[0-9]*" placeholder="1234"');
+    expect(html).toContain('inputmode="numeric" pattern="[0-9]*" placeholder="숫자 4자리"');
     expect(html).toContain("if(code.length!==4)");
     expect(html).toContain("if(requested.length===4)");
     expect(html).not.toContain("6자리");
@@ -272,7 +273,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("브라우저 프로토타입");
     expect(html).toContain("오늘,");
     expect(html).toContain("친구끼리 바로 붙는 AI 게임");
-    expect(html).toContain("찍고 우기면 AI가 순위를 냅니다.");
+    expect(html).toContain("각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.");
     expect(html).not.toContain("사진으로 연기하고, 말로 우겨요.");
     expect(html).toContain("새 방 만들기");
     expect(html).toContain("내 방 만들기");
@@ -1345,9 +1346,9 @@ describe("browser multiplayer prototype", () => {
     );
   });
 
-  it("runs BAL and COOK end to end with every roster size from one to twelve", async () => {
+  it("runs BAL and COOK end to end with every roster size from one to the room limit", async () => {
     const balancePlayers = [await create("인원행렬밸런스1")];
-    for (let playerCount = 1; playerCount <= 12; playerCount += 1) {
+    for (let playerCount = 1; playerCount <= PROTOTYPE_MAX_PLAYERS; playerCount += 1) {
       if (playerCount > 1) {
         balancePlayers.push(
           await join(balancePlayers[0]!.roomCode, `인원행렬밸런스${playerCount}`),
@@ -1385,13 +1386,13 @@ describe("browser multiplayer prototype", () => {
         expect(judged.body.balanceIsPractice).toBe(false);
         expect(judged.body.results.every((row: any) => row.stars > 0)).toBe(true);
       }
-      if (playerCount < 12) {
+      if (playerCount < PROTOTYPE_MAX_PLAYERS) {
         expect((await action(balancePlayers[0]!, "lobby")).body.state).toBe("LOBBY");
       }
     }
 
     const cookPlayers = [await create("인원행렬요리1")];
-    for (let playerCount = 1; playerCount <= 12; playerCount += 1) {
+    for (let playerCount = 1; playerCount <= PROTOTYPE_MAX_PLAYERS; playerCount += 1) {
       if (playerCount > 1) {
         cookPlayers.push(
           await join(cookPlayers[0]!.roomCode, `인원행렬요리${playerCount}`),
@@ -1414,7 +1415,7 @@ describe("browser multiplayer prototype", () => {
       expect(judged.body.results.every((row: any) => row.stars === 0 || row.stars === 1))
         .toBe(true);
       if (playerCount === 1) expect(judged.body.results[0].stars).toBe(0);
-      if (playerCount < 12) {
+      if (playerCount < PROTOTYPE_MAX_PLAYERS) {
         expect((await action(cookPlayers[0]!, "lobby")).body.state).toBe("LOBBY");
       }
     }
@@ -3204,10 +3205,10 @@ describe("browser multiplayer prototype", () => {
     await expect(env.PROTOTYPE_PHOTOS.head(failedObjectKey)).resolves.toBeNull();
   });
 
-  it("judges a twelve-photo ACT Gemini round with one reserved call", async () => {
+  it("judges a full-room ACT Gemini round with one reserved call", async () => {
     const host = await create("열두장방장");
     const players = [host];
-    for (let index = 2; index <= 12; index += 1) {
+    for (let index = 2; index <= PROTOTYPE_MAX_PLAYERS; index += 1) {
       players.push(await join(host.roomCode, `열두장${index}`));
     }
     const room = prototypeRoomHandle(env as Env, host.roomCode);
@@ -3265,12 +3266,12 @@ describe("browser multiplayer prototype", () => {
         roundOutcome: "SCORED",
       });
       expect(fetchCalls).toHaveLength(1);
-      expect(fetchCalls[0]).toHaveLength(12);
+      expect(fetchCalls[0]).toHaveLength(PROTOTYPE_MAX_PLAYERS);
       expect(fetchCalls[0]!.sort()).toEqual(
         players.map((participant) => participant.participantId).sort(),
       );
       expect(judged.body.results.filter((row: any) => row.submitted && !row.excluded))
-        .toHaveLength(12);
+        .toHaveLength(PROTOTYPE_MAX_PLAYERS);
       expect(judged.body.results.filter((row: any) => row.submitted && row.excluded))
         .toHaveLength(0);
 
@@ -3751,18 +3752,18 @@ describe("browser multiplayer prototype", () => {
     expect((await action(second, "start", { gameId: "PIC" })).response.status).toBe(200);
   });
 
-  it("releases a twelve-player seat when a participant leaves", async () => {
+  it("releases a full-room seat when a participant leaves", async () => {
     const host = await create("만원방장");
     const guests: JoinPayload[] = [];
-    for (let index = 1; index <= 11; index += 1) {
+    for (let index = 1; index < PROTOTYPE_MAX_PLAYERS; index += 1) {
       guests.push(await join(host.roomCode, `손님${index}`));
     }
-    const leaving = guests[10]!;
+    const leaving = guests.at(-1)!;
     expect((await action(leaving, "leave")).body).toEqual({ left: true });
     expect((await action(leaving, "leave")).body).toEqual({ left: true });
 
     const replacement = await join(host.roomCode, "교체손님");
-    expect(replacement.snapshot.participants).toHaveLength(12);
+    expect(replacement.snapshot.participants).toHaveLength(PROTOTYPE_MAX_PLAYERS);
     expect(replacement.snapshot.participants.some(
       (participant: any) => participant.participantId === leaving.participantId,
     )).toBe(false);

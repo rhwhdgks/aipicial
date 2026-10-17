@@ -3,12 +3,13 @@ import type {
   PrototypeActGeminiAttemptTimingMetricInput,
   PrototypeActGeminiHttpStatusClass,
 } from "./metrics";
-import { PROTOTYPE_MAX_PLAYERS } from "./contracts";
+import { PROTOTYPE_MAX_JUDGE_PLAYERS } from "./contracts";
 
 export const PROTOTYPE_GEMINI_MODEL = "gemini-3.5-flash-lite" as const;
 export const PROTOTYPE_ACT_MEDIA_RESOLUTION = "MEDIA_RESOLUTION_MEDIUM" as const;
-// The ACT path sends the complete round in one request, up to the room limit.
-export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = PROTOTYPE_MAX_PLAYERS;
+// New rooms have at most eight players. Preserve full-batch judging for rosters
+// admitted under the former twelve-player limit until those rooms expire.
+export const PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST = PROTOTYPE_MAX_JUDGE_PLAYERS;
 // ACT has no deterministic scoring path, so a failed provider call voids the
 // round for everyone. The budget is therefore spent on landing a result rather
 // than on failing fast: the hedge starts a second draw early, and each attempt
@@ -810,7 +811,7 @@ async function judgeSalWithGeminiOnce(
   if (
     input.apiKey.length < 12 ||
     input.candidates.length < 1 ||
-    input.candidates.length > PROTOTYPE_MAX_PLAYERS
+    input.candidates.length > PROTOTYPE_MAX_JUDGE_PLAYERS
   ) {
     throw new PrototypeGeminiError("GEMINI_CONFIG_INVALID");
   }
@@ -1969,7 +1970,7 @@ async function judgeBalanceWithGeminiOnce(
   if (
     input.apiKey.length < 12 ||
     input.candidates.length < 1 ||
-    input.candidates.length > PROTOTYPE_MAX_PLAYERS
+    input.candidates.length > PROTOTYPE_MAX_JUDGE_PLAYERS
   ) {
     throw new PrototypeGeminiError("GEMINI_BAL_CONFIG_INVALID");
   }
@@ -2233,7 +2234,7 @@ async function judgeCookWithGeminiOnce(
     input.apiKey.length < 12 || input.foodName.length < 1 || input.foodName.length > 80 ||
     /[\u0000-\u001f\u007f\r\n]/u.test(input.foodName) ||
     input.candidates.length < 1 ||
-    input.candidates.length > PROTOTYPE_MAX_PLAYERS
+    input.candidates.length > PROTOTYPE_MAX_JUDGE_PLAYERS
   ) {
     throw new PrototypeGeminiError("GEMINI_COOK_CONFIG_INVALID");
   }

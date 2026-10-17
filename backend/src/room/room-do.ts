@@ -25,6 +25,20 @@ import {
   type PrototypeCookCriterion,
 } from "../prototype/cook-rules";
 import { normalizePrototypeAnswer } from "../prototype/answer-normalization";
+import {
+  PROTOTYPE_ACT_PREPARE_DURATION_MS,
+  PROTOTYPE_ACT_CAPTURE_DURATION_MS,
+  PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS,
+  PROTOTYPE_OBJ_CAPTURE_DURATION_MS,
+  PROTOTYPE_BAL_CHOICE_DURATION_MS,
+  PROTOTYPE_BAL_ANSWER_DURATION_MS,
+  PROTOTYPE_COOK_ANSWER_DURATION_MS,
+  PROTOTYPE_NAM_ANSWER_DURATION_MS,
+  PROTOTYPE_PIC_ANSWER_DURATION_MS,
+  PROTOTYPE_COOK_ANSWER_MAX_GRAPHEMES,
+  PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES,
+  PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES,
+} from "../prototype/game-config";
 import { rankPrototypeBalanceScores } from "../prototype/balance-ranking";
 import {
   judgeActPhotosWithGemini,
@@ -154,15 +168,7 @@ const PROTOTYPE_HOST_TRANSFER_PRIORITY = 49;
 const PROTOTYPE_HOST_RECONNECT_GRACE_MS = 30_000;
 const PROTOTYPE_MIN_VALID_ANSWERS = 1;
 const PROTOTYPE_BAL_MIN_VALID_CHOICES = 3;
-const PROTOTYPE_BAL_CHOICE_DURATION_MS = 20_000;
-const PROTOTYPE_BAL_ANSWER_DURATION_MS = 60_000;
-const PROTOTYPE_COOK_ANSWER_DURATION_MS = 20_000;
-const PROTOTYPE_NAM_ANSWER_DURATION_MS = 30_000;
-const PROTOTYPE_PIC_ANSWER_DURATION_MS = 40_000;
-const PROTOTYPE_ACT_PREPARE_DURATION_MS = 5_000;
-const PROTOTYPE_ACT_CAPTURE_DURATION_MS = 20_000;
 const PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS = 3_000;
-const PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS = 30_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 1;
 // Leave five seconds after the provider budget for the durable result commit.
 const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
@@ -1976,7 +1982,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
       }
       const usesActUploadOnlyGrace = (game.game_id === "ACT" || game.game_id === "OBJ") && game.started_at_ms !== null &&
-        (game.deadline_ms ?? 0) >= game.started_at_ms + (game.game_id === "OBJ" ? 45_000 : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
+        (game.deadline_ms ?? 0) >= game.started_at_ms + (game.game_id === "OBJ" ? PROTOTYPE_OBJ_CAPTURE_DURATION_MS : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
           PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
       const writeDeadlineMs = Math.min(
         input.serverNowMs + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
@@ -2025,7 +2031,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       const game = this.prototypeGame();
       const usesActUploadOnlyGrace = (game.game_id === "ACT" || game.game_id === "OBJ") && game.started_at_ms !== null &&
-        (game.deadline_ms ?? 0) >= game.started_at_ms + (game.game_id === "OBJ" ? 45_000 : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
+        (game.deadline_ms ?? 0) >= game.started_at_ms + (game.game_id === "OBJ" ? PROTOTYPE_OBJ_CAPTURE_DURATION_MS : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
           PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
       const writeDeadlineMs = Math.min(
         photo.created_at_ms + PROTOTYPE_PHOTO_UPLOAD_GRACE_MS,
@@ -2110,7 +2116,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         return { status: "INVALID_STATE" };
       }
       const usesActUploadOnlyGrace = (game.game_id === "ACT" || game.game_id === "OBJ") && game.started_at_ms !== null &&
-        (game.deadline_ms ?? 0) >= game.started_at_ms + (game.game_id === "OBJ" ? 45_000 : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
+        (game.deadline_ms ?? 0) >= game.started_at_ms + (game.game_id === "OBJ" ? PROTOTYPE_OBJ_CAPTURE_DURATION_MS : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
           PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
       const finalizeDeadlineMs = usesActUploadOnlyGrace
         ? Math.min(
@@ -2886,8 +2892,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     const gameBeforeValidation = this.prototypeGame();
     const maximumLength = gameBeforeValidation.game_id === "BAL"
       ? PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES
-      : gameBeforeValidation.game_id === "COOK" ? 30
-        : gameBeforeValidation.game_id === "NAM" ? 12 : 40;
+      : gameBeforeValidation.game_id === "COOK" ? PROTOTYPE_COOK_ANSWER_MAX_GRAPHEMES
+        : gameBeforeValidation.game_id === "NAM" ? PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES : PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES;
     const answer = gameBeforeValidation.game_id === "COOK"
       ? normalizePrototypeCookIngredient(input.answer)
       : normalizePrototypeAnswer(input.answer, maximumLength);
@@ -3490,7 +3496,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         }
         const deadlineMs = game.deadline_ms ?? 0;
         const usesUploadOnlyGrace = game.started_at_ms !== null &&
-          deadlineMs >= game.started_at_ms + (game.game_id === "OBJ" ? 45_000 : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
+          deadlineMs >= game.started_at_ms + (game.game_id === "OBJ" ? PROTOTYPE_OBJ_CAPTURE_DURATION_MS : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
             PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
         if (
           !usesUploadOnlyGrace && input.serverNowMs >= deadlineMs &&
@@ -6017,7 +6023,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       (game.game_id === "ACT" || game.game_id === "OBJ") && game.state === "CAPTURING" && game.started_at_ms !== null
         ? Math.min(
             game.deadline_ms ?? Number.POSITIVE_INFINITY,
-            game.started_at_ms + (game.game_id === "OBJ" ? 45_000 : PROTOTYPE_ACT_CAPTURE_DURATION_MS),
+            game.started_at_ms + (game.game_id === "OBJ" ? PROTOTYPE_OBJ_CAPTURE_DURATION_MS : PROTOTYPE_ACT_CAPTURE_DURATION_MS),
           )
         : null;
     const photoUploadDeadlineMs =
@@ -6677,7 +6683,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           game.deadline_ms === event.due_at_ms
         ) {
           const captureStartedAtMs = event.due_at_ms;
-          const captureDeadlineMs = captureStartedAtMs + (game.game_id === "OBJ" ? 45_000 : PROTOTYPE_ACT_CAPTURE_DURATION_MS);
+          const captureDeadlineMs = captureStartedAtMs + (game.game_id === "OBJ" ? PROTOTYPE_OBJ_CAPTURE_DURATION_MS : PROTOTYPE_ACT_CAPTURE_DURATION_MS);
           const uploadDeadlineMs = captureDeadlineMs + (game.game_id === "OBJ" ? 0 : PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS);
           this.ctx.storage.sql.exec(
             `UPDATE prototype_game
@@ -6767,7 +6773,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         ) {
           const deadlineMs = game.deadline_ms ?? event.due_at_ms;
           const usesUploadOnlyGrace = game.started_at_ms !== null &&
-            deadlineMs >= game.started_at_ms + (game.game_id === "OBJ" ? 45_000 : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
+            deadlineMs >= game.started_at_ms + (game.game_id === "OBJ" ? PROTOTYPE_OBJ_CAPTURE_DURATION_MS : PROTOTYPE_ACT_CAPTURE_DURATION_MS) +
               PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS;
           const deferred = !usesUploadOnlyGrace && this.deferPrototypePhotoDeadlineForActiveClaims({
             roundId: event.scope_id,

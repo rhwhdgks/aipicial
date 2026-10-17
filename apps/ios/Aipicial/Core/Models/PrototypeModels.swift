@@ -1,5 +1,9 @@
 import Foundation
 
+enum PrototypeRoomLimits {
+    static let maximumPlayers = 8
+}
+
 enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
     case acting = "ACT"
     case objectHunt = "OBJ"

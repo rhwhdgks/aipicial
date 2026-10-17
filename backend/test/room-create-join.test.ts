@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 import fixture from "../../tests/fixtures/room-create-join__initial-stage-not-visible__v1.json";
@@ -7,6 +8,7 @@ import type {
   StageJoinCommand,
 } from "../src/room/contracts";
 import { isCanonicalRoomCode } from "../src/room/validation";
+import { PROTOTYPE_MAX_PLAYERS } from "../src/prototype/contracts";
 import { preparedReceiptFields } from "../src/shared/session-receipt-fields";
 import { signSessionReceipt } from "../src/shared/receipt-signing";
 
@@ -285,12 +287,13 @@ describe("RoomDurableObject room creation and staged JOIN", () => {
     expect(snapshot.participants).toHaveLength(0);
   });
 
-  it("counts all access-valid staged participants toward the twelve-seat cap", async () => {
+  it("counts all access-valid staged participants toward the eight-seat cap", async () => {
     const room = uniqueRoom();
     const init = initializeCommand("capacity");
     await room.initializeRoom(init);
 
-    for (let index = 1; index <= 12; index += 1) {
+    expect(PROTOTYPE_MAX_PLAYERS).toBe(8);
+    for (let index = 1; index <= PROTOTYPE_MAX_PLAYERS; index += 1) {
       await expect(
         room.stageJoin(
           await joinCommand({
@@ -302,13 +305,40 @@ describe("RoomDurableObject room creation and staged JOIN", () => {
     }
     await expect(
       room.stageJoin(
-        await joinCommand({ suffix: "capacity-13", roomId: init.roomId }),
+        await joinCommand({ suffix: `capacity-${PROTOTYPE_MAX_PLAYERS + 1}`, roomId: init.roomId }),
       ),
     ).resolves.toEqual({ status: "ROOM_FULL" });
 
     const snapshot = await room.getDebugSnapshot();
-    expect(snapshot.participants).toHaveLength(12);
-    expect(snapshot.room).toMatchObject({ roomVersion: 13, serverSeq: 13 });
+    expect(snapshot.participants).toHaveLength(PROTOTYPE_MAX_PLAYERS);
+    expect(snapshot.room).toMatchObject({ roomVersion: PROTOTYPE_MAX_PLAYERS + 1, serverSeq: PROTOTYPE_MAX_PLAYERS + 1 });
+  });
+
+  it("preserves an existing over-cap roster while refusing new admissions", async () => {
+    const room = uniqueRoom();
+    const init = initializeCommand("legacy-capacity");
+    await room.initializeRoom(init);
+    for (let index = 1; index <= PROTOTYPE_MAX_PLAYERS; index++) {
+      await room.stageJoin(await joinCommand({ suffix: `legacy-${index}`, roomId: init.roomId }));
+    }
+    // Simulate a ninth participant stored before the admission-limit change.
+    await runInDurableObject(room, async (_instance, state) => {
+      state.storage.sql.exec(`INSERT INTO participants SELECT
+        'legacy-ninth', 'legacy-ninth-candidate', visibility_state, membership,
+        presence, 9, 9, ready, score_spectator_locked, age_access_valid,
+        age_gate_version, base_consent_valid, ai_consent_valid, photo_consent_valid,
+        service_access_valid, sanction_version, client_build_number,
+        supported_card_schema_versions_json, 'legacy-ninth-session', session_ref_version,
+        'legacy-ninth-attempt', session_lease_expires_at_ms, created_at_ms,
+        visible_at_ms, prototype_socket_generation FROM participants LIMIT 1`);
+    });
+    await room.initializeRoom(init);
+    expect((await room.getDebugSnapshot()).participants).toHaveLength(9);
+    await expect(room.stageJoin(await joinCommand({ suffix: "legacy-new", roomId: init.roomId })))
+      .resolves.toEqual({ status: "ROOM_FULL" });
+    await expect(room.stageJoin(await joinCommand({ suffix: "legacy-1", roomId: init.roomId })))
+      .resolves.toMatchObject({ status: "STAGED" });
+    expect((await room.getDebugSnapshot()).participants).toHaveLength(9);
   });
 
   it("keeps initialization idempotent and rejects conflicting identity", async () => {

@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { build, stop } from "esbuild";
+import { fileURLToPath } from "node:url";
 
 const root = new URL("../", import.meta.url);
 const [configText, models, lobby, browser, apiClient, sessionStore, actingView, balanceView, cookView, resultsView, cameraController, infoPlist, namingView] = await Promise.all([
@@ -18,6 +20,16 @@ const [configText, models, lobby, browser, apiClient, sessionStore, actingView, 
 ]);
 
 const config = JSON.parse(configText);
+const built = await build({entryPoints:[fileURLToPath(new URL('backend/src/prototype/web-page.ts', root))],bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent'});
+const {prototypePage} = await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+const renderedBrowser = prototypePage();
+stop();
+const entry = await readFile(new URL('apps/ios/Aipicial/Features/Entry/EntryView.swift', root), 'utf8');
+const contracts = await readFile(new URL('backend/src/prototype/contracts.ts', root), 'utf8');
+const webLimit = Number(contracts.match(/PROTOTYPE_MAX_PLAYERS = (\d+)/)?.[1]);
+const iosLimit = Number(models.match(/static let maximumPlayers = (\d+)/)?.[1]);
+if (!Number.isSafeInteger(webLimit) || iosLimit !== webLimit || !renderedBrowser.includes(`방마다 최대 ${webLimit}명`)) throw Error('IOS_ROOM_CAPACITY_DRIFT');
+if (!entry.includes('각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.')) throw Error('IOS_ENTRY_LEAD_DRIFT');
 const [objectView, objectCamera, roomRoot] = await Promise.all([
   readFile(new URL("apps/ios/Aipicial/Features/Games/ObjectHuntGameView.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Games/ObjectCameraController.swift", root), "utf8"),
@@ -109,7 +121,7 @@ const photoParityChecks = [
   [browser.includes("balance-options balance-answer-options"), "BROWSER_BAL_ANSWER_OPTIONS_MISSING"],
   [balanceView.includes("balanceAnswerOption(side: .a") && balanceView.includes("balanceAnswerOption(side: .b"), "IOS_BAL_ANSWER_OPTIONS_MISSING"],
   [browser.includes("<em>내 선택</em>") && balanceView.includes('Text("내 선택")'), "BAL_SELECTED_OPTION_MARKER_MISSING"],
-  [browser.includes("app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000") && cookView.includes("20초 안에") && namingView.includes("30초 안에") && namingView.includes("40초 안에"), "COOK_NAMING_ANSWER_DURATION_COPY_DRIFT"],
+  [renderedBrowser.includes("app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000") && cookView.includes("20초 안에") && namingView.includes("30초 안에") && namingView.includes("40초 안에"), "COOK_NAMING_ANSWER_DURATION_COPY_DRIFT"],
   [cookView.includes("모든 재료가 도착해 자동 판정을 시작해요."), "IOS_COOK_AUTO_JUDGE_COPY_MISSING"],
   [browser.includes("한 명씩 재료 판정 공개") && resultsView.includes("한 명씩 재료 판정 공개"), "COOK_RESULT_REVEAL_PARITY_MISSING"],
   [models.includes("let ingredient: String?") && models.includes("let passed: Bool?") && models.includes("let reason: String?"), "IOS_COOK_RESULT_MODEL_MISSING"],

@@ -1,4 +1,13 @@
 import { PROTOTYPE_ROOM_CODE_LENGTH } from "./room-code";
+import { PROTOTYPE_MAX_PLAYERS, PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES } from "./contracts";
+import {
+  PROTOTYPE_ACT_PREPARE_DURATION_MS, PROTOTYPE_ACT_CAPTURE_DURATION_MS,
+  PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS, PROTOTYPE_OBJ_CAPTURE_DURATION_MS,
+  PROTOTYPE_BAL_CHOICE_DURATION_MS, PROTOTYPE_BAL_ANSWER_DURATION_MS,
+  PROTOTYPE_COOK_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_DURATION_MS,
+  PROTOTYPE_PIC_ANSWER_DURATION_MS, PROTOTYPE_COOK_ANSWER_MAX_GRAPHEMES,
+  PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES, PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES,
+} from "./game-config";
 
 export function prototypePage(): string {
   const gameDescriptions = {
@@ -8,6 +17,39 @@ export function prototypePage(): string {
     NAM: '성에 붙여 읽으면 웃긴 이름 만들기',
     PIC: '같은 그림에 엉뚱한 제목 붙이기',
     OBJ: '조건에 맞는 물건을 찾아 찍기',
+  };
+  const seconds = (milliseconds: number) => milliseconds / 1000;
+  const gameRules = {
+    ACT: { title: 'AI 연기대결', needs: '카메라 필요', steps: [
+      `연기할 상황이 나와요. ${seconds(PROTOTYPE_ACT_PREPARE_DURATION_MS)}초 동안 준비해요.`,
+      `${seconds(PROTOTYPE_ACT_CAPTURE_DURATION_MS)}초 안에 표정과 상반신 포즈로 연기하며 셀카를 찍어요. 카메라를 켜두면 시간이 끝날 때 자동으로 찍혀요. 소품은 쓰지 않아요.`,
+      `AI가 주제 전달·표정·창의성으로 점수를 매기고 낮은 점수부터 공개해요. 사진은 결과 화면에서 ${seconds(PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS)}초 확인한 뒤 서버에서 삭제를 시도해요.`,
+    ] },
+    BAL: { title: '지옥의 밸런스게임', needs: '한 문장으로 변론하기', steps: [
+      `둘 다 싫은 A와 B가 나와요. ${seconds(PROTOTYPE_BAL_CHOICE_DURATION_MS)}초 안에 하나를 골라요.`,
+      `${seconds(PROTOTYPE_BAL_ANSWER_DURATION_MS)}초 안에 왜 그쪽이 나은지 한 문장으로 우겨요. 최대 ${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}자예요.`,
+      '어느 쪽을 골랐는지와 상관없이 AI가 설득력으로 점수를 매겨요. 1·2·3위는 5·3·2점, 나머지 제출자는 1점이에요. 공동 순위도 있어요.',
+    ] },
+    COOK: { title: '오늘은 내가 요리사', needs: '재료 한 가지 적기', steps: [
+      '오늘의 음식이 나와요. 금지 재료가 함께 나오면 그 재료는 쓸 수 없어요.',
+      `${seconds(PROTOTYPE_COOK_ANSWER_DURATION_MS)}초 안에 그 음식에 들어갈 재료 하나를 적어요.`,
+      'AI가 통과인지 탈락인지 판정하고 이유를 말해줘요. 통과하면 1점이에요.',
+    ] },
+    NAM: { title: '이름 짓기', needs: '성까지 포함한 이름 적기', steps: [
+      '성이 하나 나와요. 예를 들어 우!',
+      `${seconds(PROTOTYPE_NAM_ANSWER_DURATION_MS)}초 안에 성까지 붙여서 읽으면 웃긴 이름을 적어요. 성 포함 최대 ${PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES}자예요.`,
+      'AI가 말맛·의외성·간결함으로 점수를 매기고 낮은 점수부터 공개해요.',
+    ] },
+    PIC: { title: '그림 제목 짓기', needs: '같은 그림에 제목 붙이기', steps: [
+      '모두에게 같은 그림이 나와요.',
+      `${seconds(PROTOTYPE_PIC_ANSWER_DURATION_MS)}초 안에 엉뚱한 제목을 한 줄로 붙여요. 최대 ${PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES}자예요.`,
+      'AI가 그림과의 연결·말맛·의외성으로 점수를 매기고 낮은 점수부터 공개해요.',
+    ] },
+    OBJ: { title: '그거 찍어와', needs: '카메라 필요', steps: [
+      '조건이 나와요. 예를 들어 ㄱ으로 시작하는 물건, 빨간 물건!',
+      `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 조건에 맞는 물건을 찾아서 찍어요.`,
+      '조건을 맞추고 다른 사람과 물건 종류가 겹치지 않으면 통과, 1점이에요. 겹치면 겹친 사람 모두 0점이에요.',
+    ] },
   };
   return `<!doctype html>
 <html lang="ko">
@@ -303,10 +345,10 @@ export function prototypePage(): string {
     .brand .mode-badge{padding:0;border:0;background:transparent;color:var(--color-muted);font-size:var(--text-xs);font-weight:400;letter-spacing:0}
     #landing .landing-shell{gap:var(--space-xl)}
     #landing .landing-intro{padding:var(--space-sm) 0}
-    #landing .hero-kicker{margin-bottom:var(--space-md);color:var(--color-muted);font-weight:400}
+    #landing .hero-kicker{margin-bottom:var(--space-md);color:var(--color-accent-text);font-weight:700}
     #landing .hero{font-size:clamp(2rem,5vw,3.5rem);line-height:1.16;letter-spacing:-.055em}
-    #landing .hero span{color:var(--color-ink)}
-    #landing .lead{margin-top:var(--space-md);font-size:var(--text-sm)}
+    #landing .hero span{color:var(--color-accent)}
+    #landing .lead{margin-top:var(--space-md);color:var(--color-ink-2);font-size:var(--text-md);font-weight:500;line-height:1.5}
     #landing .entry-panel{margin:0;padding:var(--space-lg);border:0;background:var(--color-paper-2);color:var(--color-ink);overflow:visible}
     #landing .entry-title{margin-bottom:var(--space-lg);font-size:var(--text-md);font-weight:800;line-height:1.4}
     #landing .field-label{color:var(--color-ink-2);font-size:var(--text-sm);font-weight:500;letter-spacing:0;text-transform:none}
@@ -341,8 +383,8 @@ export function prototypePage(): string {
     #landing .join-row{grid-template-columns:minmax(0,1fr) auto}
     #landing .game-preview{border-top:var(--rule-hair) solid var(--color-rule-2)}
     #landing .game-preview-row{grid-template-columns:minmax(0,1fr);gap:var(--space-2xs) var(--space-sm);padding:var(--space-sm) 0}
-    #landing .game-preview-row strong{font-size:var(--text-sm);font-weight:700}
-    #landing .game-preview-row span{grid-column:1;text-align:left}
+    #landing .game-preview-row strong{font-size:var(--text-base);font-weight:700;white-space:nowrap}
+    #landing .game-preview-row span{grid-column:1;font-size:var(--text-sm);text-align:left}
     #landing .app-footer{font-size:var(--text-xs);letter-spacing:0;padding-top:var(--space-md)}
     .lobby-panel .section-head{border-bottom:var(--rule-hair) solid var(--color-rule-2);padding-bottom:var(--space-lg)}
     .lobby-panel .section-head:has(>.count-pill){padding-right:0}
@@ -404,6 +446,39 @@ export function prototypePage(): string {
     .final-rest{border-top:var(--rule-hair) solid var(--color-rule)}
     .final-standings .score-row .score-rank{color:var(--color-muted)}
     .final-podium .star-total,.final-rest .star-total{font-family:var(--font-outlier);color:var(--color-ink-2)}
+    /* Hallmark · scope: landing refinement and native rule sheet · theme: Sport
+     * pre-emit critique: P4 H4 E4 S4 R5 V3 · existing palette and form stay locked */
+    #browseGames{min-width:44px;min-height:44px}
+    #browseGames:active{color:var(--color-ink)}
+    #landing #joinCode:placeholder-shown{font-family:var(--font-body);letter-spacing:normal;font-weight:400;text-transform:none}
+    #landing .game-preview{scroll-margin-top:var(--space-md)}
+    .game-preview-head{grid-column:1 / -1;padding-bottom:var(--space-xs)}
+    .game-preview-head h2{margin:0;font-size:var(--text-md);font-weight:800;line-height:1.4}
+    .game-preview-head p{margin:var(--space-2xs) 0 0;color:var(--color-muted);font-size:var(--text-sm);line-height:1.5;word-break:keep-all}
+    #landing button.game-preview-row{width:100%;min-height:80px;color:var(--color-ink);text-align:left;cursor:pointer}
+    #landing button.game-preview-row:focus-visible{outline:var(--rule-fine) solid var(--color-focus);outline-offset:var(--space-2xs)}
+    #landing button.game-preview-row:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
+    #landing button.game-preview-row:disabled{cursor:not-allowed;opacity:.55}
+    #landing button.game-preview-row[data-state="loading"]{cursor:wait;border-style:dashed}
+    #landing button.game-preview-row[data-state="error"]{border-color:var(--color-accent-text)}
+    #landing button.game-preview-row[data-state="success"]{border-color:var(--color-positive)}
+    .rules-sheet{position:fixed;inset:0;margin:auto;width:min(34rem,calc(100% - 2 * var(--space-md)));max-width:none;max-height:90dvh;padding:var(--space-lg);border:var(--rule-hair) solid var(--color-rule-2);border-top:var(--rule-fine) solid var(--game-tone);border-radius:var(--radius-card);background:var(--color-paper-2);color:var(--color-ink);overflow-y:auto;overscroll-behavior:contain}
+    .rules-sheet::backdrop{background:color-mix(in oklab,var(--color-paper) 85%,transparent)}
+    .rules-sheet[open]{animation:rules-enter var(--dur-short) var(--ease-out)}
+    .rules-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-sm)}
+    .rules-head h2{min-width:0;margin:0;font-family:var(--font-display);font-size:var(--text-lg);font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+    .rules-need{margin:var(--space-xs) 0 0;color:var(--color-muted);font-size:var(--text-sm);line-height:1.5}
+    .rules-steps{display:grid;gap:var(--space-md);margin:var(--space-lg) 0 var(--space-xs);padding-inline-start:var(--space-lg);font-size:var(--text-base);line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
+    .rules-steps li{padding-inline-start:var(--space-2xs)}
+    .rules-steps li::marker{color:var(--game-tone);font-weight:800}
+    body.rules-open{overflow-y:hidden}
+    html:has(#rulesDialog[open]){overflow-y:hidden}
+    @keyframes rules-enter{from{opacity:0;transform:translateY(var(--space-xs))}to{opacity:1;transform:none}}
+    @media(hover:hover) and (pointer:fine){#browseGames:hover{color:var(--color-ink)}#landing button.game-preview-row:hover:not(:disabled){border-color:var(--game-tone)}}
+    @media(max-width:25rem){#landing .game-preview{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:40rem){.rules-sheet{inset:auto 0 0;width:100%;max-height:90dvh;margin:0;padding:var(--space-lg) var(--space-md) calc(var(--space-lg) + env(safe-area-inset-bottom,0px));border-bottom:0;border-radius:var(--radius-card) var(--radius-card) 0 0}}
+    @media(min-width:75rem){body:has(#landing:not(.hidden)) .app{max-width:1040px}}
+    @media(prefers-reduced-motion:reduce){.rules-sheet[open]{animation:none}#landing button.game-preview-row:active:not(:disabled){transform:none}}
   </style>
 </head>
 <body>
@@ -411,7 +486,7 @@ export function prototypePage(): string {
   <main class="app">
     <header class="brand">
       <div class="brand-lockup"><span>AI피셜</span><small>오늘의 판정</small></div>
-      <span class="mode-badge"><span class="mode-full">6가지 게임</span><span class="mode-short">6가지 게임</span></span>
+      <button type="button" id="browseGames" class="mode-badge" aria-controls="gamePreview"><span class="mode-full">6가지 게임</span><span class="mode-short">6가지 게임</span></button>
     </header>
 
     <section id="landing">
@@ -419,7 +494,7 @@ export function prototypePage(): string {
         <div class="landing-intro">
           <p class="hero-kicker">친구끼리 바로 붙는 AI 게임</p>
           <h1 class="hero">오늘,<br><span>누가 이김?</span></h1>
-          <p class="lead">찍고 우기면 AI가 순위를 냅니다.</p>
+          <p class="lead">각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.</p>
         </div>
         <div class="panel entry-panel">
           <h2 class="entry-title">어떻게 시작할까요?</h2>
@@ -435,18 +510,19 @@ export function prototypePage(): string {
           <div class="entry-divider">초대받았다면</div>
           <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
           <div class="join-row">
-            <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" inputmode="numeric" pattern="[0-9]*" placeholder="1234" autocomplete="off" aria-label="숫자 4자리 초대 코드">
+            <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" inputmode="numeric" pattern="[0-9]*" placeholder="숫자 4자리" autocomplete="off" aria-label="숫자 4자리 초대 코드">
             <button id="join" class="button violet">코드로 입장</button>
           </div>
         </div>
-        <div class="game-preview" aria-label="현재 플레이 가능한 게임">
-          <div class="game-preview-row" data-game-tone="ACT"><strong>AI 연기대결</strong><span>${gameDescriptions.ACT}</span></div>
-          <div class="game-preview-row" data-game-tone="BAL"><strong>지옥의 밸런스게임</strong><span>${gameDescriptions.BAL}</span></div>
-          <div class="game-preview-row" data-game-tone="COOK"><strong>오늘은 내가 요리사</strong><span>${gameDescriptions.COOK}</span></div>
-          <div class="game-preview-row" data-game-tone="NAM"><strong>이름 짓기</strong><span>${gameDescriptions.NAM}</span></div>
-          <div class="game-preview-row" data-game-tone="PIC"><strong>그림 제목 짓기</strong><span>${gameDescriptions.PIC}</span></div>
-          <div class="game-preview-row" data-game-tone="OBJ"><strong>그거 찍어와</strong><span>${gameDescriptions.OBJ}</span></div>
-        </div>
+        <section id="gamePreview" class="game-preview" aria-label="현재 플레이 가능한 게임">
+          <div class="game-preview-head"><h2 id="gamePreviewTitle" tabindex="-1">이런 게임을 해요</h2><p>방마다 최대 ${PROTOTYPE_MAX_PLAYERS}명 · 눌러서 규칙 보기</p></div>
+          <button type="button" class="game-preview-row" data-game-tone="ACT" data-rule-game="ACT" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>AI 연기대결</strong><span>${gameDescriptions.ACT}</span></button>
+          <button type="button" class="game-preview-row" data-game-tone="BAL" data-rule-game="BAL" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>지옥의 밸런스게임</strong><span>${gameDescriptions.BAL}</span></button>
+          <button type="button" class="game-preview-row" data-game-tone="COOK" data-rule-game="COOK" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>오늘은 내가 요리사</strong><span>${gameDescriptions.COOK}</span></button>
+          <button type="button" class="game-preview-row" data-game-tone="NAM" data-rule-game="NAM" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>이름 짓기</strong><span>${gameDescriptions.NAM}</span></button>
+          <button type="button" class="game-preview-row" data-game-tone="PIC" data-rule-game="PIC" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>그림 제목 짓기</strong><span>${gameDescriptions.PIC}</span></button>
+          <button type="button" class="game-preview-row" data-game-tone="OBJ" data-rule-game="OBJ" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>그거 찍어와</strong><span>${gameDescriptions.OBJ}</span></button>
+        </section>
       </div>
       <footer class="app-footer"><span>AI피셜</span><span>친구끼리, 판정은 AI에게</span></footer>
     </section>
@@ -463,9 +539,36 @@ export function prototypePage(): string {
       <div id="game" aria-live="polite"></div>
     </section>
   </main>
+  <dialog id="rulesDialog" class="rules-sheet" data-game-tone="ACT" aria-labelledby="rulesTitle" aria-describedby="rulesNeed">
+    <div class="rules-head"><h2 id="rulesTitle"></h2><button type="button" id="closeRules" class="button ghost" autofocus>닫기</button></div>
+    <p id="rulesNeed" class="rules-need"></p>
+    <ol id="rulesSteps" class="rules-steps"></ol>
+  </dialog>
   <div id="toast" class="toast" role="alert" aria-live="assertive"></div>
 
   <script>
+    var el=function(id){return document.getElementById(id)};
+    var esc=function(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+    var GAME_RULES=${JSON.stringify(gameRules)},lastRulesTrigger=null;
+    function showGameRules(id,trigger){
+      var rules=GAME_RULES[id];if(!rules)return;
+      lastRulesTrigger=trigger;
+      el('rulesDialog').dataset.gameTone=id;
+      el('rulesTitle').textContent=rules.title;
+      el('rulesNeed').textContent=rules.needs;
+      el('rulesSteps').innerHTML=rules.steps.map(function(step){return '<li>'+esc(step)+'</li>'}).join('');
+      document.body.classList.add('rules-open');el('rulesDialog').showModal();
+    }
+    document.querySelectorAll('[data-rule-game]').forEach(function(button){button.onclick=function(){showGameRules(button.dataset.ruleGame,button)}});
+    function resetGameRules(){document.body.classList.remove('rules-open');if(lastRulesTrigger&&lastRulesTrigger.isConnected)lastRulesTrigger.focus({preventScroll:true})}
+    function closeGameRules(){el('rulesDialog').close();resetGameRules()}
+    el('closeRules').onclick=closeGameRules;
+    el('rulesDialog').addEventListener('close',function(){if(!this.open)resetGameRules()});
+    el('rulesDialog').addEventListener('cancel',function(event){event.preventDefault();closeGameRules()});
+    // The close button is the sheet's only interactive control.
+    el('rulesDialog').addEventListener('keydown',function(event){if(event.key==='Tab'){event.preventDefault();el('closeRules').focus()}});
+    el('rulesDialog').onclick=function(event){if(event.target!==this)return;var rect=this.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeGameRules()};
+    el('browseGames').onclick=function(){var target=el('landing').classList.contains('hidden')?document.querySelector('.game-grid'):el('gamePreview');if(!target)return;target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});if(target.id==='gamePreview')el('gamePreviewTitle').focus({preventScroll:true})};
     var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_AUTO_CAPTURE_LEAD_MS=750,PHOTO_FETCH_RETRY_DELAY_MS=300,RESULT_REVEAL_MAX_STEP_MS=3000,WS_HEARTBEAT_INTERVAL_MS=15000,WS_HEARTBEAT_TIMEOUT_MS=40000,WS_RECONNECT_NOTICE_DELAY_MS=1800;
     var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,connectionNoticeTimer:null,hasConnectedOnce:false,heartbeatTimer:null,lastPongAtMs:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,autoCameraStartKey:null,autoCaptureKey:null,autoCaptureTimer:null,autoCaptureDiagnostics:{},captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoCaptureInFlight:false,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,cameraVideo:null,actResultUrls:[],actPhotoExpiryTimer:null,audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
     function loadInstallId(){
@@ -478,8 +581,6 @@ export function prototypePage(): string {
       return value;
     }
     var installId=loadInstallId();
-    var el=function(id){return document.getElementById(id)};
-    var esc=function(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
     var answerGraphemeSegmenter=typeof Intl!=='undefined'&&typeof Intl.Segmenter==='function'?new Intl.Segmenter('ko',{granularity:'grapheme'}):null;
     function isAnswerGraphemeExtend(point){
       var code=point.codePointAt(0);
@@ -499,7 +600,7 @@ export function prototypePage(): string {
     }
     function answerGraphemes(value){return answerGraphemeSegmenter?Array.from(answerGraphemeSegmenter.segment(String(value)),function(entry){return entry.segment}):fallbackAnswerGraphemes(value)}
     function trimAnswerGraphemes(value,maximum){return answerGraphemes(value).slice(0,maximum).join('')}
-    var labels={PLAYTEST_CLOSED:'지금은 테스트 입장 시간이 아니에요.',RATE_LIMITED:'요청이 너무 많아요. 잠시 뒤 다시 시도해주세요.',AI_DISABLED:'AI 판정이 잠시 중단됐어요.',BODY_TIMEOUT:'전송 시간이 초과됐어요. 다시 촬영해주세요.',PAYLOAD_TOO_LARGE:'보낸 데이터가 너무 커요.',PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 12명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'이 게임을 시작할 인원이 부족해요.',INVALID_GAME:'지원하지 않는 게임이에요.',CARD_SKIP_UNAVAILABLE:'카드는 아무도 입력하기 전 방장이 판당 한 번만 넘길 수 있어요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_VOTE:'본인을 제외한 현재 후보 중 한 명을 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',PHOTO_RETRY_PENDING:'이전 사진을 안전하게 지우는 중이에요. 잠시 뒤 다시 촬영해주세요.',PHOTO_ATTEMPTS_EXHAUSTED:'이번 판의 사진 제출 기회를 모두 사용했어요.',INVALID_ANSWER:'답변 내용을 확인하고 다시 제출해주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_READY:'모든 참가자가 리듬게임 준비를 눌러야 시작할 수 있어요.',NOT_YOUR_TURN:'지금은 다른 사람 차례예요.',STALE_TURN:'이미 지나간 차례의 입력이에요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
+    var labels={PLAYTEST_CLOSED:'지금은 테스트 입장 시간이 아니에요.',RATE_LIMITED:'요청이 너무 많아요. 잠시 뒤 다시 시도해주세요.',AI_DISABLED:'AI 판정이 잠시 중단됐어요.',BODY_TIMEOUT:'전송 시간이 초과됐어요. 다시 촬영해주세요.',PAYLOAD_TOO_LARGE:'보낸 데이터가 너무 커요.',PLAYTEST_CONSENT_REQUIRED:'성인 확인과 Gemini 전송 동의가 모두 필요해요.',ROOM_NOT_FOUND:'방을 찾을 수 없어요. 코드를 다시 확인해주세요.',ROOM_FULL:'이 방은 이미 ${PROTOTYPE_MAX_PLAYERS}명으로 가득 찼어요.',ROOM_CLOSED:'이미 종료된 방이에요.',INVALID_DISPLAY_NAME:'닉네임은 1~12자로 입력해주세요.',MIN_PLAYERS:'이 게임을 시작할 인원이 부족해요.',INVALID_GAME:'지원하지 않는 게임이에요.',CARD_SKIP_UNAVAILABLE:'카드는 아무도 입력하기 전 방장이 판당 한 번만 넘길 수 있어요.',INVALID_CHOICE:'A 또는 B를 골라주세요.',INVALID_VOTE:'본인을 제외한 현재 후보 중 한 명을 골라주세요.',PHOTO_CONSENT_REQUIRED:'사진 처리 동의가 먼저 필요해요.',INVALID_PHOTO:'사진을 처리하지 못했어요. 다시 촬영해주세요.',PHOTO_RETRY_PENDING:'이전 사진을 안전하게 지우는 중이에요. 잠시 뒤 다시 촬영해주세요.',PHOTO_ATTEMPTS_EXHAUSTED:'이번 판의 사진 제출 기회를 모두 사용했어요.',INVALID_ANSWER:'답변 내용을 확인하고 다시 제출해주세요.',ALREADY_SUBMITTED:'이미 선택 또는 답변을 제출했어요.',DEADLINE_EXPIRED:'아쉽지만 입력 시간이 끝났어요.',WAITING_FOR_ANSWERS:'아직 입력을 기다리는 참가자가 있어요.',MIN_VALID_ANSWERS:'제출된 답변이 없어 이번 판을 판정할 수 없어요.',NOT_READY:'모든 참가자가 리듬게임 준비를 눌러야 시작할 수 있어요.',NOT_YOUR_TURN:'지금은 다른 사람 차례예요.',STALE_TURN:'이미 지나간 차례의 입력이에요.',NOT_HOST:'이 동작은 방장만 할 수 있어요.',INVALID_STATE:'지금 단계에서는 할 수 없는 동작이에요.',UNAUTHORIZED:'세션이 만료됐어요. 이름을 입력해 다시 들어가주세요.',REQUEST_FAILED:'서버 요청에 실패했어요.'};
 
     function observeHttpClock(snapshot,requestStartedAt,responseReceivedAt){
       snapshot=snapshot&&snapshot.snapshot&&snapshot.snapshot.prototype===true?snapshot.snapshot:snapshot;if(!snapshot||!Number.isFinite(snapshot.serverNowMs))return;
@@ -838,7 +939,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         var namCard='<span class="game-icon">NAM</span><span class="game-arrow">→</span><strong>이름 짓기</strong><p>'+esc(gameDescription('NAM'))+'</p>';
         var picCard='<span class="game-icon">PIC</span><span class="game-arrow">→</span><strong>그림 제목 짓기</strong><p>'+esc(gameDescription('PIC'))+'</p>';
         var lobbyGuide=!host?'방장이 게임을 고르면 모두 동시에 넘어가요.':activeCount===1?'혼자 시작해도 돼요. 친구가 오면 함께 대결해요.':enough?'플레이할 게임을 직접 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
-        html+='<div class="panel panel-glow lobby-panel"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / 12</span></div><details class="lobby-roster"><summary>참가자 보기</summary>'+people(false)+'</details><div class="game-grid">';
+        html+='<div class="panel panel-glow lobby-panel"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / ${PROTOTYPE_MAX_PLAYERS}</span></div><details class="lobby-roster"><summary>참가자 보기</summary>'+people(false)+'</details><div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="ACT" data-game-tone="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" data-game-tone="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card" data-game="COOK" data-game-tone="COOK" '+(enough?'':'disabled')+'>'+cookCard+'</button><button class="game-card" data-game="NAM" data-game-tone="NAM" '+(enough?'':'disabled')+'>'+namCard+'</button><button class="game-card" data-game="PIC" data-game-tone="PIC" '+(enough?'':'disabled')+'>'+picCard+'</button>';
         else html+='<div class="game-card" data-game-tone="ACT">'+actCard+'</div><div class="game-card balance" data-game-tone="BAL">'+balCard+'</div><div class="game-card" data-game-tone="COOK">'+cookCard+'</div><div class="game-card" data-game-tone="NAM">'+namCard+'</div><div class="game-card" data-game-tone="PIC">'+picCard+'</div>';
         html+=host?'<button class="game-card" data-game="OBJ" data-game-tone="OBJ" '+(enough?'':'disabled')+'>'+objCard+'</button>':'<div class="game-card" data-game-tone="OBJ">'+objCard+'</div>';
@@ -892,7 +993,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         html+='<div class="panel play-panel'+(isNaming?' naming-play-panel':'')+'">';
         if(s.meRoundEligible!==true)html+='<div class="locked"><span class="locked-icon">—</span><h3>이번 판 입력이 끝났어요</h3><p>현재 판의 입력 대상이 아니거나 이미 입력이 마감됐어요. 다음 판부터 다시 참여할 수 있어요.</p></div>';
         else if(isBalance&&!s.myChoice)html+='<div class="balance-options"><button class="balance-option" data-side="A"><b>A</b><span>'+esc(s.optionA)+'</span></button><button class="balance-option side-b" data-side="B"><b>B</b><span>'+esc(s.optionB)+'</span></button></div><div class="capture-rule-strip"><b>중간 참가</b><span>선택 후 남은 시간 안에 의견을 제출하세요.</span></div>';
-        else if(!submitted){var max=isBalance?50:isCook?30:s.gameId==='NAM'?12:40,draft=app.answerDraftKey===nextAnswerDraftKey?trimAnswerGraphemes(app.answerDraft,max):'';html+='<div class="answer-composer-slot"><div class="answer-composer"><div class="composer-head"><label class="field-label" for="answer">'+(isBalance?'내 선택을 설득할 한 문장':isCook?'재료 한 가지':isNaming?(s.gameId==='PIC'?'제목':'전체 이름'):'당신의 한 줄')+'</label><span id="answerTimer" class="composer-time"></span></div><div class="input-wrap"><textarea id="answer" data-max="'+max+'" data-draft-key="'+esc(nextAnswerDraftKey)+'" placeholder="'+(isBalance?'내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요. 50자 안에 핵심만.':isCook?'예: 김치':isNaming?max+'자 이내':'엉뚱해도 좋아요. 딱 한 줄로 살려보세요.')+'"'+(viewChanged&&!window.matchMedia('(pointer:coarse)').matches?' autofocus':'')+'>'+esc(draft)+'</textarea><span id="counter" class="counter">'+answerGraphemes(draft).length+' / '+max+'</span></div><div class="answer-actions"><button id="submit" class="button">'+(isCook?'재료 제출':isNaming?(s.gameId==='PIC'?'제목 제출':'이름 제출'):'답변 제출')+'</button></div></div></div>'}
+        else if(!submitted){var max=isBalance?${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}:isCook?${PROTOTYPE_COOK_ANSWER_MAX_GRAPHEMES}:s.gameId==='NAM'?${PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES}:${PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES},draft=app.answerDraftKey===nextAnswerDraftKey?trimAnswerGraphemes(app.answerDraft,max):'';html+='<div class="answer-composer-slot"><div class="answer-composer"><div class="composer-head"><label class="field-label" for="answer">'+(isBalance?'내 선택을 설득할 한 문장':isCook?'재료 한 가지':isNaming?(s.gameId==='PIC'?'제목':'전체 이름'):'당신의 한 줄')+'</label><span id="answerTimer" class="composer-time"></span></div><div class="input-wrap"><textarea id="answer" data-max="'+max+'" data-draft-key="'+esc(nextAnswerDraftKey)+'" placeholder="'+(isBalance?'내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요. 50자 안에 핵심만.':isCook?'예: 김치':isNaming?max+'자 이내':'엉뚱해도 좋아요. 딱 한 줄로 살려보세요.')+'"'+(viewChanged&&!window.matchMedia('(pointer:coarse)').matches?' autofocus':'')+'>'+esc(draft)+'</textarea><span id="counter" class="counter">'+answerGraphemes(draft).length+' / '+max+'</span></div><div class="answer-actions"><button id="submit" class="button">'+(isCook?'재료 제출':isNaming?(s.gameId==='PIC'?'제목 제출':'이름 제출'):'답변 제출')+'</button></div></div></div>'}
         else html+='<div class="locked"><span class="locked-icon">✓</span><h3>'+(isCook?'재료':'답변')+' 제출 완료</h3><p>결과까지 비공개</p></div>';
         html+=roundStatus('제출',done,s.requiredSubmissionCount,'자동 판정','입력 중');
         if(!isBalance&&!isCook&&!isNaming&&host)html+='<div class="judge-zone"><p>'+(allDone?'모든 답변이 도착했어요.':'전원 제출 또는 제한시간 종료 후 판정할 수 있어요.')+'</p><button id="judge" class="button violet" '+(allDone?'':'disabled')+'>'+(allDone?'AI피셜 결과 공개':'답변을 기다리는 중')+'</button></div>';
@@ -992,7 +1093,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       }
       var timer=el('timer');if(!timer||!app.snapshot.deadlineMs)return;
       var remaining=Math.max(0,app.snapshot.deadlineMs-serverNow());var seconds=Math.ceil(remaining/1000);
-      var duration=app.snapshot.state==='PREPARING'?5000:app.snapshot.state==='CHOOSING'?20000:app.snapshot.state==='CAPTURING'?(app.snapshot.gameId==='ACT'?20000:45000):app.snapshot.state==='DISCUSSING'?30000:app.snapshot.state==='VOTING'?10000:app.snapshot.state==='RUNOFF'?5000:app.snapshot.state==='GUESSING'?10000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='BAL'?60000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000;
+      var duration=app.snapshot.state==='PREPARING'?${PROTOTYPE_ACT_PREPARE_DURATION_MS}:app.snapshot.state==='CHOOSING'?${PROTOTYPE_BAL_CHOICE_DURATION_MS}:app.snapshot.state==='CAPTURING'?(app.snapshot.gameId==='ACT'?${PROTOTYPE_ACT_CAPTURE_DURATION_MS}:${PROTOTYPE_OBJ_CAPTURE_DURATION_MS}):app.snapshot.state==='DISCUSSING'?30000:app.snapshot.state==='VOTING'?10000:app.snapshot.state==='RUNOFF'?5000:app.snapshot.state==='GUESSING'?10000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='BAL'?${PROTOTYPE_BAL_ANSWER_DURATION_MS}:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='COOK'?${PROTOTYPE_COOK_ANSWER_DURATION_MS}:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?${PROTOTYPE_PIC_ANSWER_DURATION_MS}:${PROTOTYPE_NAM_ANSWER_DURATION_MS};
       var answerTimer=el('answerTimer');if(answerTimer)answerTimer.textContent='남은 '+seconds+'초';timer.textContent=seconds+'초';timer.style.setProperty('--progress',Math.min(1,remaining/duration));timer.classList.toggle('danger',seconds<=5);
       var captureCountdown=el('captureCountdown'),captureCountdownValue=el('captureCountdownValue');if(captureCountdown&&captureCountdownValue){captureCountdownValue.textContent=String(seconds);captureCountdown.classList.toggle('danger',seconds<=5)}
       if(app.snapshot.state==='CAPTURING'&&app.snapshot.gameId==='ACT'&&remaining<=PHOTO_AUTO_CAPTURE_LEAD_MS){

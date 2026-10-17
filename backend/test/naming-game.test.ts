@@ -3,6 +3,7 @@ import { reset, runInDurableObject, runDurableObjectAlarm } from "cloudflare:tes
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { judgeSalWithGemini, PROTOTYPE_GEMINI_MODEL } from "../src/prototype/gemini-judge";
 import { prototypeRoomHandle } from "../src/prototype/orchestrator";
+import { PROTOTYPE_MAX_PLAYERS } from "../src/prototype/contracts";
 import { PROTOTYPE_PIC_CARDS } from "../src/prototype/naming-cards";
 import { initializeRoomSchema } from "../src/room/schema";
 import { handlePrototypeRequest } from "../src/prototype/router";
@@ -118,15 +119,15 @@ describe("absurd naming contest", () => {
     } finally { release(false); }
   });
 
-  it("ranks a full twelve-player picture round and replays surname mode", async () => {
+  it("ranks a full-room picture round and replays surname mode", async () => {
     const host = await api("", identity("참가자0"));
     const players = [host];
-    for (let index = 1; index < 12; index++) players.push(await api(`/${host.roomCode}/join`, identity(`참가자${index}`)));
+    for (let index = 1; index < PROTOTYPE_MAX_PLAYERS; index++) players.push(await api(`/${host.roomCode}/join`, identity(`참가자${index}`)));
     await action(host, "start", { gameId: "PIC" });
     for (let index = 0; index < players.length; index++) await action(players[index], "answer", { answer: `남극 ${index}팀은 회식 중` });
     const first = await results(host);
-    expect(first.results).toHaveLength(12);
-    expect(new Set(first.results.map((row: any) => row.participantId)).size).toBe(12);
+    expect(first.results).toHaveLength(PROTOTYPE_MAX_PLAYERS);
+    expect(new Set(first.results.map((row: any) => row.participantId)).size).toBe(PROTOTYPE_MAX_PLAYERS);
     expect(first.results.every((row: any) => row.gameId === "PIC" && row.competitionRank >= 1 && row.stars >= 1)).toBe(true);
     await action(host, "lobby");
     const second = await action(host, "start", { gameId: "NAM" });

@@ -16,7 +16,7 @@ enum APIClientError: LocalizedError, Equatable {
     private static func message(for code: String) -> String {
         switch code {
         case "ROOM_NOT_FOUND": "방을 찾을 수 없어요. 코드를 다시 확인해주세요."
-        case "ROOM_FULL": "이 방은 이미 12명으로 가득 찼어요."
+        case "ROOM_FULL": "이 방은 이미 \(PrototypeRoomLimits.maximumPlayers)명으로 가득 찼어요."
         case "ROOM_CLOSED": "이미 종료된 방이에요."
         case "PLAYTEST_CLOSED": "지금은 테스트 입장 시간이 아니에요."
         case "RATE_LIMITED": "요청이 너무 많아요. 잠시 뒤 다시 시도해주세요."

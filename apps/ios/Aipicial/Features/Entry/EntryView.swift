@@ -16,9 +16,9 @@ struct EntryView: View {
             VStack(alignment: .leading, spacing: 22) {
                 Text("AI피셜")
                     .font(.system(size: 42, weight: .black, design: .rounded))
-                Text("한 줄이면 충분해.\n나머진 AI피셜.")
-                    .font(.title2.bold())
-                    .foregroundStyle(.pink)
+                Text("각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(.secondary)
 
                 TextField("게임에서 사용할 이름", text: $displayName)
                     .textInputAutocapitalization(.never)
