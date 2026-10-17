@@ -19,8 +19,8 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 - Ink: warm off-white, `oklch(96% 0.008 80)`
 - Accent: signal red, `oklch(55% 0.220 29)`, viewport의 약 3% 이하
 - Accent text: 작은 글자에는 대비를 확보한 `oklch(70% 0.180 29)`만 사용한다. 버튼·선·큰 제목의 signal red와 역할을 분리한다.
-- Operational states: 연결·통과·완료는 `oklch(76% 0.105 162)`, 1위·점수·주의는 `oklch(82% 0.115 86)`로 제한한다.
-- Color roles: 색마다 역할은 하나다. 게임 색은 지금 진행 중인 게임(라운드 이름·윗선·남은 시간·진행 막대·공개 카운트다운)만, signal red는 누를 버튼·탈락·오류·마감 임박만, 금색은 1위와 점수만, 초록은 연결·통과·완료만 표시한다. 선택한 답과 초점 표시는 ink(흰색)로 쓰고, 진행 중 상태와 낮은 점수는 무채색으로 둔다. 로비와 최종 순위에는 게임 색을 쓰지 않는다.
+- Operational states: 연결·통과·완료는 `oklch(76% 0.105 162)`, 1위·누적 점수·주의는 `oklch(82% 0.115 86)`를 사용한다. 100점 AI 평가는 아래 다섯 점수 구간 색을 별도로 사용한다.
+- Color roles: 게임 식별색은 지금 진행 중인 게임(라운드 이름·윗선·남은 시간·진행 막대·공개 카운트다운)에 사용한다. signal red는 누를 버튼·탈락·오류·마감 임박을 표시한다. 100점 AI 결과의 빨강·주황·파랑·초록·금색은 점수 크기만 뜻하며 게임 식별색이나 통과·탈락 판정을 바꾸지 않는다. 선택한 답과 초점 표시는 ink(흰색), 진행 중 상태·판정 없음·미제출은 중립색으로 둔다. 로비와 최종 순위에는 점수 구간 색을 쓰지 않는다.
 - Depth: 밝기 차이와 hairline만 사용. 광원, 글래스, 컬러 그림자는 사용하지 않는다.
 
 ## Typography
@@ -61,6 +61,7 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 - A/B, 성공/실패는 글자와 형태를 함께 사용하고 색만으로 구분하지 않는다.
 - 결과 화면은 서버가 확정한 `#1`과 공동 1위만 크게 쓴다. 연습판에는 승자 표시 대신 `연습`을 쓴다.
 - 점수 결과 행·대표 결과·순차 공개에는 점수대 색에서 paper-2로 옅어지는 정적인 그라데이션을 허용한다. 숫자와 판정 문구는 단색으로 유지하며 다른 화면의 배경에는 확장하지 않는다.
+- 100점 결과는 0~19 빨강, 20~39 주황, 40~59 파랑, 60~79 초록, 80~100 금색의 다섯 구간이다. 각 구간의 시작·끝 색 토큰을 OKLab으로 보간해 점수가 오를수록 더 선명하고 밝아진다. 마지막 구간은 100점까지 포함한다. 배경은 해당 점수 색 18%→7%→paper-2의 정적 그라데이션이고, 50점도 파랑으로 표시한다. 미제출·판정 없음은 색 점수로 취급하지 않는다. 실제 채점 점수·누적 순위·통과/탈락은 표시 규칙과 별개다.
 - 상태·판정·결과 레이블은 ACT/BAL과 AI 같은 제품 코드를 제외하고 한국어를 기본으로 한다.
 - 브라우저 대기실의 여섯 게임 선택 카드에는 게임 식별색을 허용한다: ACT 주황(hue 55), BAL 보라(300), COOK 초록(135), NAM 하늘색(235), PIC 분홍(350), OBJ 청록(185). 색상은 signal red(29)를 피하고 로비에서 위아래로 붙은 카드끼리 100° 이상 떨어지게 배치했다. 표면을 paper에 섞으면 따뜻한 색은 갈색, 차가운 색은 회색으로 탁해지므로 섞지 않는다. 여섯 카드는 같은 밝기·채도에 색상만 바꾼다: 표면 `oklch(35% .065 h)`, 왼쪽에서 오른쪽으로 `oklch(40% .085 h)`→`oklch(30% .045 h)` 정적 그라데이션, 테두리 `oklch(70% .12 h)`, 제목 강조·화살표 `oklch(82% .13 h)`. 첫 화면의 게임 소개도 같은 표면을 2열 작은 카드로 쓴다. 게임명도 항상 함께 표시한다. 라운드 화면에서는 같은 게임 색을 라운드 식별에만 이어 쓰고, 판정·순위 색으로 쓰지 않는다.
 
@@ -94,6 +95,16 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
   --color-accent-strong: oklch(49% 0.220 29);
   --color-positive: oklch(76% 0.105 162);
   --color-warning: oklch(82% 0.115 86);
+  --color-score-very-low-start: oklch(76% 0.09 29);
+  --color-score-very-low-end: oklch(78% 0.125 29);
+  --color-score-low-start: oklch(76% 0.09 55);
+  --color-score-low-end: oklch(81% 0.12 55);
+  --color-score-mid-start: oklch(76% 0.08 235);
+  --color-score-mid-end: oklch(83% 0.09 235);
+  --color-score-high-start: oklch(76% 0.09 162);
+  --color-score-high-end: oklch(83% 0.13 162);
+  --color-score-top-start: oklch(76% 0.10 86);
+  --color-score-top-end: oklch(85% 0.14 86);
   --color-game-act: oklch(82% 0.13 55);
   --color-game-bal: oklch(82% 0.13 300);
   --color-game-cook: oklch(82% 0.13 135);
@@ -126,6 +137,16 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
     "accentStrong": { "$value": "oklch(49% 0.220 29)", "$type": "color" },
     "positive": { "$value": "oklch(76% 0.105 162)", "$type": "color" },
     "warning": { "$value": "oklch(82% 0.115 86)", "$type": "color" },
+    "score-very-low-start": { "$value": "oklch(76% 0.09 29)", "$type": "color" },
+    "score-very-low-end": { "$value": "oklch(78% 0.125 29)", "$type": "color" },
+    "score-low-start": { "$value": "oklch(76% 0.09 55)", "$type": "color" },
+    "score-low-end": { "$value": "oklch(81% 0.12 55)", "$type": "color" },
+    "score-mid-start": { "$value": "oklch(76% 0.08 235)", "$type": "color" },
+    "score-mid-end": { "$value": "oklch(83% 0.09 235)", "$type": "color" },
+    "score-high-start": { "$value": "oklch(76% 0.09 162)", "$type": "color" },
+    "score-high-end": { "$value": "oklch(83% 0.13 162)", "$type": "color" },
+    "score-top-start": { "$value": "oklch(76% 0.10 86)", "$type": "color" },
+    "score-top-end": { "$value": "oklch(85% 0.14 86)", "$type": "color" },
     "game-act": { "$value": "oklch(82% 0.13 55)", "$type": "color" },
     "game-bal": { "$value": "oklch(82% 0.13 300)", "$type": "color" },
     "game-cook": { "$value": "oklch(82% 0.13 135)", "$type": "color" },
@@ -165,6 +186,16 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
   --input: 58% 0.018 32;
   --ring: 96% 0.008 80;
   --radius: 0.5rem;
+  --score-very-low-start: 76% 0.09 29;
+  --score-very-low-end: 78% 0.125 29;
+  --score-low-start: 76% 0.09 55;
+  --score-low-end: 81% 0.12 55;
+  --score-mid-start: 76% 0.08 235;
+  --score-mid-end: 83% 0.09 235;
+  --score-high-start: 76% 0.09 162;
+  --score-high-end: 83% 0.13 162;
+  --score-top-start: 76% 0.10 86;
+  --score-top-end: 85% 0.14 86;
   --game-act: 82% 0.13 55;
   --game-bal: 82% 0.13 300;
   --game-cook: 82% 0.13 135;

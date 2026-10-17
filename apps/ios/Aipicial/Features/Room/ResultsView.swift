@@ -407,7 +407,7 @@ struct ResultsView: View {
                     feedbackRow(result.feedback)
                 }
                 .padding(16)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                .background(scoreGradient(displayedScore(result)), in: RoundedRectangle(cornerRadius: 18))
             }
         } else if snapshot.gameId == .balance {
             if snapshot.results.isEmpty {
@@ -454,10 +454,10 @@ struct ResultsView: View {
                     feedbackRow(result.feedback)
                 }
                 .padding(16)
-                .background(scoreColor(result.total).opacity(0.10), in: RoundedRectangle(cornerRadius: 18))
+                .background(scoreGradient(displayedScore(result)), in: RoundedRectangle(cornerRadius: 18))
                 .overlay {
                     RoundedRectangle(cornerRadius: 18)
-                        .stroke(scoreColor(result.total).opacity(0.60))
+                        .stroke(scoreColor(displayedScore(result)).opacity(0.60))
                 }
             }
         } else if snapshot.gameId == .cook {
@@ -588,10 +588,10 @@ struct ResultsView: View {
                     }
                 }
                 .padding(16)
-                .background(scoreColor(result.total).opacity(0.10), in: RoundedRectangle(cornerRadius: 18))
+                .background(scoreGradient(displayedScore(result)), in: RoundedRectangle(cornerRadius: 18))
                 .overlay {
                     RoundedRectangle(cornerRadius: 18)
-                        .stroke(scoreColor(result.total).opacity(0.60))
+                        .stroke(scoreColor(displayedScore(result)).opacity(0.60))
                 }
             }
         }
@@ -815,10 +815,53 @@ struct ResultsView: View {
 
     private func scoreColor(_ score: Int?) -> Color {
         guard let score else { return .secondary }
-        if score < 50 { return .red }
-        if score < 65 { return .secondary }
-        if score < 80 { return .yellow }
-        return .green
+        // Same OKLCH endpoints as tokens.css, interpolated within five score bands.
+        let palette: [(lightness: Double, chroma: Double, endLightness: Double, endChroma: Double, hue: Double)] = [
+            (0.76, 0.09, 0.78, 0.125, 29),
+            (0.76, 0.09, 0.81, 0.12, 55),
+            (0.76, 0.08, 0.83, 0.09, 235),
+            (0.76, 0.09, 0.83, 0.13, 162),
+            (0.76, 0.10, 0.85, 0.14, 86),
+        ]
+        let value = min(100, max(0, score))
+        let band = min(4, value / 20)
+        let start = band * 20
+        let end = band == 4 ? 100 : start + 19
+        let progress = Double(value - start) / Double(end - start)
+        let tone = palette[band]
+        let lightness = tone.lightness + (tone.endLightness - tone.lightness) * progress
+        let chroma = tone.chroma + (tone.endChroma - tone.chroma) * progress
+        let angle = tone.hue * .pi / 180
+        let a = chroma * cos(angle)
+        let b = chroma * sin(angle)
+        let l = pow(lightness + 0.3963377774 * a + 0.2158037573 * b, 3)
+        let m = pow(lightness - 0.1055613458 * a - 0.0638541728 * b, 3)
+        let s = pow(lightness - 0.0894841775 * a - 1.291485548 * b, 3)
+        func encoded(_ linear: Double) -> Double {
+            let channel = min(1, max(0, linear))
+            return channel <= 0.0031308 ? 12.92 * channel : 1.055 * pow(channel, 1 / 2.4) - 0.055
+        }
+        return Color(
+            .sRGB,
+            red: encoded(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+            green: encoded(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+            blue: encoded(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)
+        )
+    }
+
+    private func displayedScore(_ result: GameResult) -> Int? {
+        guard result.submitted != false, result.choiceSubmitted != false, result.excluded != true,
+              snapshot.roundOutcome?.hasPrefix("VOID_") != true else { return nil }
+        return result.total
+    }
+
+    private func scoreGradient(_ score: Int?) -> LinearGradient {
+        let tone = scoreColor(score)
+        return LinearGradient(
+            colors: [tone.opacity(0.18), tone.opacity(0.07), tone.opacity(0)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 
     private func objectDisplayName(_ result: GameResult) -> String {

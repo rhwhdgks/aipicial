@@ -365,8 +365,11 @@ describe("absurd naming contest", () => {
         expect(scoreProperties.feedback.description).toContain("칭찬과 비판을 억지로 함께 넣지 않는다");
         expect(scoreProperties.feedback.description).not.toContain("중간 점수면 먹힌 부분과 아쉬운 지점을 한 문장에 함께");
       }
-      // Without numeric bands both games collapsed to two poles; see the 2026-09-15 ledger entry.
-      expect(instruction).toContain("Most submissions that contain a real joke belong here");
+      // Keep numeric anchors without making the middle the default population.
+      expect(instruction).not.toContain("Most submissions that contain a real joke belong here");
+      expect(instruction).toContain("0..19, 20..39, 40..59, 60..79, and 80..100");
+      expect(instruction).toContain("aim for roughly one fifth in each region");
+      expect(instruction).toContain("never a quota for the current round or request");
       expect(instruction).toContain("never decide a win or lose verdict first and fill in scores to match it");
       expect(instruction).toContain("Answers of different quality must receive different totals");
       expect(instruction).not.toContain("Only a few answers in a game should reach this");

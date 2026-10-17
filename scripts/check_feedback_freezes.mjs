@@ -15,6 +15,7 @@ assert.deepEqual(Object.keys(manifest.components).sort(), [
   'OBJ_SYSTEM_INSTRUCTION', 'NAM_INLINE_TEMPLATE', 'OBJ_COMPACT_TRANSFORM',
   'ACT_SYSTEM_INSTRUCTION', 'BALANCE_SYSTEM_INSTRUCTION',
   'COOK_JUDGE_SYSTEM_INSTRUCTION', 'PICTURE_SYSTEM_INSTRUCTION',
+  'SCORE_DISTRIBUTION_GUIDANCE',
 ].sort());
 const source = await readFile(resolve(root, manifest.source), 'utf8');
 const ledger = await readFile(resolve(root, manifest.ledger), 'utf8');
@@ -38,7 +39,7 @@ function extract(text, name) {
   if (name === 'OBJ_COMPACT_TRANSFORM') {
     return unique(text.split('\n').filter(line => line.trimStart().startsWith('.replace("Return a short Korean reason supported only by visible evidence.", ')), name).trim();
   }
-  if (!['TEXT_VERDICT_VOICE', 'TEXT_VERDICT_FIELD_DESCRIPTION', 'COOK_JUDGE_SYSTEM_INSTRUCTION', 'OBJ_SYSTEM_INSTRUCTION', 'ACT_SYSTEM_INSTRUCTION', 'BALANCE_SYSTEM_INSTRUCTION', 'PICTURE_SYSTEM_INSTRUCTION'].includes(name)) throw Error(`Unknown freeze component: ${name}`);
+  if (!['TEXT_VERDICT_VOICE', 'TEXT_VERDICT_FIELD_DESCRIPTION', 'COOK_JUDGE_SYSTEM_INSTRUCTION', 'OBJ_SYSTEM_INSTRUCTION', 'ACT_SYSTEM_INSTRUCTION', 'BALANCE_SYSTEM_INSTRUCTION', 'PICTURE_SYSTEM_INSTRUCTION', 'SCORE_DISTRIBUTION_GUIDANCE'].includes(name)) throw Error(`Unknown freeze component: ${name}`);
   const pattern = new RegExp('^const ' + name + ' = (?:`[\\s\\S]*?`|"(?:\\\\.|[^"\\\\])*");', 'gm');
   return unique([...text.matchAll(pattern)].map(match => match[0]), name);
 }

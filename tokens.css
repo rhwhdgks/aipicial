@@ -17,6 +17,16 @@
   --color-focus: oklch(96% 0.008 80);
   --color-positive: oklch(76% 0.105 162);
   --color-warning: oklch(82% 0.115 86);
+  --color-score-very-low-start: oklch(76% 0.09 29);
+  --color-score-very-low-end: oklch(78% 0.125 29);
+  --color-score-low-start: oklch(76% 0.09 55);
+  --color-score-low-end: oklch(81% 0.12 55);
+  --color-score-mid-start: oklch(76% 0.08 235);
+  --color-score-mid-end: oklch(83% 0.09 235);
+  --color-score-high-start: oklch(76% 0.09 162);
+  --color-score-high-end: oklch(83% 0.13 162);
+  --color-score-top-start: oklch(76% 0.10 86);
+  --color-score-top-end: oklch(85% 0.14 86);
   --color-game-act: oklch(82% 0.13 55);
   --color-game-bal: oklch(82% 0.13 300);
   --color-game-cook: oklch(82% 0.13 135);

@@ -393,20 +393,22 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('종료 순간의 점수와 공동 순위가 서버에 고정됐어요.');
     expect(html).not.toContain("주제 전달 '+r.topicClear");
     expect(html).toContain(
-      "function scoreTone(total){return !Number.isFinite(total)||total<50?'score-low':total<65?'score-mid':total<80?'score-high':'score-top'}",
+      "total<20?'score-very-low':total<40?'score-low':total<60?'score-mid':total<80?'score-high':'score-top'",
     );
-    expect(html).toContain(".score-low{--result-tone:var(--color-muted);");
+    expect(html).toContain(".score-very-low{--score-start:var(--color-score-very-low-start);");
+    expect(html).toContain(".score-mid{--score-start:var(--color-score-mid-start);");
+    expect(html).toContain(".score-graded{--result-tone:color-mix(in oklab,var(--score-start),var(--score-end) var(--score-mix,0%));");
     expect(html).toContain(".cook-fail{--result-tone:var(--color-accent-text);");
     expect(html.match(/background-image:linear-gradient\(110deg/g)).toHaveLength(3);
     expect(html).toContain("var(--result-tone) 18%,var(--color-paper-2)");
     expect(html).toContain("var(--result-tint) 48%,var(--color-paper-2) 100%)");
-    expect(html).toContain(".score-top{--result-tone:var(--color-warning);");
+    expect(html).toContain(".score-top{--score-start:var(--color-score-top-start);");
     expect(html).toContain(".cook-pass{--result-tone:var(--color-positive);");
     expect(html).toContain("body[data-active-game=\"BAL\"]{--game-accent:var(--color-game-bal)}");
     expect(html).toContain(".round-label{color:var(--game-accent)");
     expect(html).not.toContain("document.body.dataset.game=");
     expect(html).toContain("results-hero '+scoreTone(actWinner.total)");
-    expect(html).toContain("result '+scoreTone(r.total)+' ");
+    expect(html).toContain("result '+scoreTone(missing||excluded?null:r.total)+' ");
     expect(html).toContain("r.passed?'cook-pass ':'cook-fail '");
     expect(html).not.toContain('class="balance-average"');
     expect(html).toContain("reveal-stage '+tone+'");

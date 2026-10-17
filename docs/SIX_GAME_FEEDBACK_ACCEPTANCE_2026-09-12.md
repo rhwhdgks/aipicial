@@ -1,6 +1,35 @@
 # Six-game feedback completion ledger
 
-## Current checkpoint: 2026-10-16 six-game prompt refinement
+## Current checkpoint: 2026-10-17 score calibration
+
+The user explicitly clarified that `1/n꼴로 골고루` means the actual AI score
+distribution, not equally sized color intervals. Only ACT/BAL/NAM/PIC scoring
+guidance is reopened. Five roughly equally weighted quality regions replace
+the default-middle/exceptionally-rare-high anchors. This is a population-level
+calibration goal, not a guaranteed uniform distribution or a current-round quota.
+
+Model, score dimensions, sums, ties, schemas, safety decisions and transport are
+unchanged. Feedback instructions in all four changed prompts and the complete
+COOK/OBJ components were compared with the saved baseline and are byte-for-byte
+unchanged. No score remapping, random target, extra call, or forced spread is added.
+See [synthetic comparison and limitations](SCORE_DISTRIBUTION_2026-10-17.md).
+This is the reviewed source checkpoint. Cloudflare deployment records determine
+whether it is serving live; this ledger does not by itself prove deployment.
+
+| Changed component | SHA-256 |
+| --- | --- |
+| SCORE_DISTRIBUTION_GUIDANCE | `a50b943990e8c56c1e4c46afccf0795926ec8963daa5e44190e86096b7191feb` |
+| NAM_INLINE_TEMPLATE | `d703cec85edd6bbc77b04745d3c0d0a008aa81d2d63e9e71f85a85f5bfa7a585` |
+| BALANCE_SYSTEM_INSTRUCTION | `b0f091643665c40f718b7ec616ef445f0cfcdb251c25618340d2722fc8ffcbaa` |
+| PICTURE_SYSTEM_INSTRUCTION | `098e8def81120fe0b189447c7d38a16597674ec313a89ad9be8dd4bacc38ab18` |
+| ACT_SYSTEM_INSTRUCTION | `5b65f1a2df70ec858085c35bdf031352bdceb62b00f225c06ddf958702a1d7e0` |
+
+The other five current components retain the hashes below. The entire previous
+nine-component checkpoint is also retained against
+[its pre-change source snapshot](experiments/game-feedback-1792209820625.json),
+alongside the earlier NAM/OBJ history. The read-only guard never refreshes hashes.
+
+## Previous checkpoint: 2026-10-16 six-game prompt refinement
 
 The user explicitly requested finishing all six prompts, reopening the earlier
 NAM/OBJ wording checkpoint. See [current implementation and evidence](SIX_GAME_PROMPT_REFINEMENT_2026-10-16.md).
@@ -8,9 +37,9 @@ The model, score dimensions/ranges, input/output structure and transport setting
 are unchanged. This records a usable natural-voice revision, not perfect humor,
 universal accuracy or proof that generation repetition can never recur.
 
-The active manifest pins these reviewed components. The previous five NAM/OBJ
-hashes remain in its history and are checked against the saved pre-refinement
-source, rather than erased or automatically regenerated.
+At that checkpoint the manifest pinned the nine reviewed components below.
+The current manifest retains them and the earlier five NAM/OBJ hashes in history,
+checked against saved source rather than erased or automatically regenerated.
 
 | Component | SHA-256 |
 | --- | --- |

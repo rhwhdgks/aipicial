@@ -11,7 +11,7 @@ async function rules() {
   const html = await page();
   const match = html.match(/var GAME_RULES=(\{[^\n]+\}),lastRulesTrigger/);
   expect(match).not.toBeNull();
-  return JSON.parse(match![1]!) as Record<string, {title: string; needs: string; steps: string[]}>;
+  return JSON.parse(match![1]!) as Record<string, {title: string; steps: string[]}>;
 }
 
 describe("landing rules and eight-player admission", () => {
@@ -30,7 +30,11 @@ describe("landing rules and eight-player admission", () => {
       expect(html).toContain(`data-rule-game="${game}" aria-haspopup="dialog" aria-controls="rulesDialog"`);
     }
     expect(html).toContain('<dialog id="rulesDialog"');
-    expect(html).toContain('aria-labelledby="rulesTitle" aria-describedby="rulesNeed"');
+    expect(html).toContain('aria-labelledby="rulesTitle"');
+    expect(html).not.toContain('rulesNeed');
+    expect(html).not.toContain('rules-need');
+    expect(html).not.toContain('카메라 필요');
+    expect(html).not.toContain('한 문장으로 변론하기');
     expect(html).toContain(".showModal()");
     expect(html).toContain("lastRulesTrigger.focus({preventScroll:true})");
     expect(html).toContain("if(event.target!==this)return");
@@ -43,7 +47,7 @@ describe("landing rules and eight-player admission", () => {
     const button = { dataset: { ruleGame: 'ACT' }, onclick: undefined as undefined | (() => void), isConnected: true, focus: vi.fn() };
     const dialog = { dataset: {}, showModal: vi.fn(), close: vi.fn(), addEventListener: vi.fn() };
     const nodes: Record<string, Record<string, unknown>> = {
-      rulesDialog: dialog, rulesTitle: {}, rulesNeed: {}, rulesSteps: {}, closeRules: { focus: vi.fn() }, browseGames: {},
+      rulesDialog: dialog, rulesTitle: {}, rulesSteps: {}, closeRules: { focus: vi.fn() }, browseGames: {},
     };
     const documentStub = {
       getElementById: (id: string) => nodes[id],
@@ -71,14 +75,21 @@ describe("landing rules and eight-player admission", () => {
   it("uses authoritative timings and answer limits in all six three-step rules", async () => {
     const all = await rules();
     expect(Object.keys(all).sort()).toEqual(["ACT", "BAL", "COOK", "NAM", "OBJ", "PIC"]);
-    for (const rule of Object.values(all)) expect(rule.steps).toHaveLength(3);
+    for (const rule of Object.values(all)) {
+      expect(Object.keys(rule).sort()).toEqual(['steps', 'title']);
+      expect(rule.steps).toHaveLength(3);
+    }
     expect(all.ACT!.steps[0]).toContain(`${timing.PROTOTYPE_ACT_PREPARE_DURATION_MS / 1000}초`);
     expect(all.ACT!.steps[1]).toContain(`${timing.PROTOTYPE_ACT_CAPTURE_DURATION_MS / 1000}초`);
     expect(all.ACT!.steps[2]).toContain(`${timing.PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS / 1000}초`);
-    expect(all.ACT!.steps[2]).toContain('삭제를 시도');
+    expect(all.ACT!.steps[2]).toContain('동안만 볼 수 있어요');
+    expect(all.ACT!.steps[2]).not.toMatch(/삭제(?:돼|해)요/);
     expect(all.BAL!.steps[0]).toContain(`${timing.PROTOTYPE_BAL_CHOICE_DURATION_MS / 1000}초`);
     expect(all.BAL!.steps[1]).toContain(`${timing.PROTOTYPE_BAL_ANSWER_DURATION_MS / 1000}초`);
     expect(all.BAL!.steps[1]).toContain(`${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}자`);
+    expect(all.BAL!.steps[2]).toContain('개인 순위');
+    expect(all.BAL!.steps[2]).toContain('5·3·2점');
+    expect(all.BAL!.steps[2]).toContain('동점은 공동 순위');
     expect(all.COOK!.steps[1]).toContain(`${timing.PROTOTYPE_COOK_ANSWER_DURATION_MS / 1000}초`);
     expect(all.NAM!.steps[1]).toContain(`${timing.PROTOTYPE_NAM_ANSWER_DURATION_MS / 1000}초`);
     expect(all.NAM!.steps[1]).toContain(`${timing.PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES}자`);
@@ -95,6 +106,7 @@ describe("landing rules and eight-player admission", () => {
     expect(html).toContain('placeholder="숫자 4자리"');
     expect(html).toContain('#landing #joinCode:placeholder-shown{font-family:var(--font-body);letter-spacing:normal;');
     expect(html).toContain('<span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span>');
+    expect(html).toContain('Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.');
     expect(html).toContain('각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.');
     expect(html).toContain("ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.'");
   });

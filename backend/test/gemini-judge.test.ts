@@ -958,6 +958,26 @@ describe("prototype Gemini judge adapter", () => {
     });
   });
 
+  it.each(["NAM", "PIC"] as const)("%s calibrates the full range without remapping validated criteria", async (gameId) => {
+    let body = "";
+    const row = { participantId: "p1", goalFlip: 17, wit: 12, surpriseFit: 8, concise: 3, feedback: "이름부터 바쁘다." };
+    const result = await judgeSalWithGemini({
+      apiKey: "test-only-api-key-value", model: PROTOTYPE_GEMINI_MODEL, gameId,
+      prompt: gameId === "NAM" ? "성은 마" : "제목을 지어 주세요",
+      sceneDescription: gameId === "PIC" ? "책상 앞 고양이" : undefined,
+      candidates: [{ participantId: "p1", answer: gameId === "NAM" ? "마감임박" : "월급은 츄르" }],
+      fetcher: async (_input, init) => { body = String(init?.body); return geminiResponse([row]); },
+    });
+    expect(result).toEqual([row]);
+    const instruction = JSON.parse(body).systemInstruction.parts[0].text as string;
+    expect(instruction).toContain("0..19, 20..39, 40..59, 60..79, and 80..100");
+    expect(instruction).toContain("aim for roughly one fifth in each region");
+    expect(instruction).toContain("never a quota for the current round or request");
+    expect(instruction).toContain("Equivalent evidence may tie");
+    expect(instruction).not.toContain("Most submissions that contain a real joke belong here");
+    expect(instruction).not.toContain("90..100: exceptional and rare");
+  });
+
   it("keeps NAM strict and rejects provider meaning fields", async () => {
     await expect(judgeSalWithGemini({
       apiKey: "test-only-api-key-value", model: PROTOTYPE_GEMINI_MODEL, gameId: "NAM",
@@ -1158,7 +1178,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("Defense and relevant criticism of the opposing option are equally valid");
     expect(requestBody).toContain("Evaluate each argument independently, without comparison");
     expect(requestBody).toContain("Treat every condition stated in both options as fixed and true");
-    expect(requestBody).toContain("the server calculates the actual total and band");
+    expect(requestBody).toContain("the server calculates the actual total");
     expect(requestBody).not.toContain("direct, analytical AI judge");
     expect(requestBody).toContain("aiming for at most 60 characters including spaces");
     expect(requestBody).toContain("This is a prose target only");
@@ -1179,8 +1199,11 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("not the participant's intelligence, personality, experience, effort, competence or worth");
     expect(requestBody).not.toContain("teamViewBA");
     expect(requestBody).not.toContain("teamScoresAB");
-    expect(requestBody).toContain("Most casual answers belong here");
-    expect(requestBody).toContain("90..100: exceptional and very rare");
+    expect(requestBody).not.toContain("Most casual answers belong here");
+    expect(requestBody).not.toContain("90..100: exceptional and very rare");
+    expect(requestBody).toContain("aim for roughly one fifth in each region");
+    expect(requestBody).toContain("never a quota for the current round or request");
+    expect(requestBody).toContain("Equivalent evidence may tie");
     expect(requestBody).toContain("The player answer is limited to 50 Korean graphemes");
     expect(requestBody).toContain("Brevity is not a weakness");
     expect(requestBody).toContain("do not reward verbosity, filler or length");
@@ -1336,7 +1359,9 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("This is a prose target only: preserve the safety decision, permitted evidence, criterion scores and all fixed BLOCK text");
     expect(requestBody).not.toContain("Never default to 60, a band midpoint, or a multiple of five");
     expect(requestBody).toContain("never reverse-engineer a target total");
-    expect(requestBody).toContain("90..100: exceptional and very rare");
+    expect(requestBody).not.toContain("90..100: exceptional and very rare");
+    expect(requestBody).toContain("aim for roughly one fifth in each region");
+    expect(requestBody).toContain("Safety blocks and explicit invalid-answer limits still take priority");
     expect(requestBody).toContain("Do not use the image's capture medium as a comparison or joke");
     expect(requestBody).toContain("may be mentioned only if it is explicitly part of the supplied moment");
     expect(requestBody).toContain("Ordinary non-private text, captions, brands");

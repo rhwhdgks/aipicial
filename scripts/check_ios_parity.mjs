@@ -24,6 +24,30 @@ const built = await build({entryPoints:[fileURLToPath(new URL('backend/src/proto
 const {prototypePage} = await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
 const renderedBrowser = prototypePage();
 stop();
+const tokens = await readFile(new URL('tokens.css', root), 'utf8');
+const scoreBands = ['very-low', 'low', 'mid', 'high', 'top'];
+const nativeScorePalette = resultsView.match(/let palette:[\s\S]*?= \[([\s\S]*?)\n        \]/u)?.[1];
+const nativeScoreRows = [...(nativeScorePalette ?? '').matchAll(/\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)/gu)]
+  .map(match => match.slice(1).map(Number));
+if (nativeScoreRows.length !== scoreBands.length) throw Error('IOS_SCORE_BAND_COUNT_DRIFT');
+for (const [index, band] of scoreBands.entries()) {
+  const native = nativeScoreRows[index];
+  for (const [endpoint, expected] of [['start', [native[0] * 100, native[1], native[4]]], ['end', [native[2] * 100, native[3], native[4]]]]) {
+    const name = `--color-score-${band}-${endpoint}`;
+    const pattern = new RegExp(`${name}:\\s*oklch\\(([^)]+)\\)`);
+    const values = [renderedBrowser, tokens].map(source => source.match(pattern)?.[1].trim().split(/\s+/u).map(parseFloat));
+    if (values.some(row => row?.length !== 3 || row.some((value, i) => Math.abs(value - expected[i]) > 0.000001))) {
+      throw Error(`IOS_SCORE_PALETTE_DRIFT:${name}`);
+    }
+  }
+}
+if (!resultsView.includes('let value = min(100, max(0, score))') ||
+    !resultsView.includes('let band = min(4, value / 20)') ||
+    !resultsView.includes('let end = band == 4 ? 100 : start + 19') ||
+    !resultsView.includes('let progress = Double(value - start) / Double(end - start)') ||
+    !resultsView.includes('tone.endLightness - tone.lightness') ||
+    !resultsView.includes('tone.endChroma - tone.chroma') ||
+    !resultsView.includes('scoreGradient(displayedScore(result))')) throw Error('IOS_SCORE_SHADE_DRIFT');
 const entry = await readFile(new URL('apps/ios/Aipicial/Features/Entry/EntryView.swift', root), 'utf8');
 const contracts = await readFile(new URL('backend/src/prototype/contracts.ts', root), 'utf8');
 const webLimit = Number(contracts.match(/PROTOTYPE_MAX_PLAYERS = (\d+)/)?.[1]);
