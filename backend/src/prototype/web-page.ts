@@ -386,10 +386,14 @@ export function prototypePage(): string {
     #landing .hero{font-size:clamp(2rem,5vw,3.5rem);line-height:1.16;letter-spacing:-.055em}
     #landing .hero span{color:var(--color-accent)}
     #landing .lead{margin-top:var(--space-sm);color:var(--color-ink-2);font-size:var(--text-md);font-weight:500;line-height:1.5}
-    #landing .entry-panel{margin:0;padding:var(--space-md) var(--space-lg);border:0;background:var(--color-paper-2);color:var(--color-ink);overflow:visible}
+    #landing .entry-panel{margin:0;padding:var(--space-md) var(--space-lg);border:0;border-top:var(--space-2xs) solid var(--color-accent);background:var(--color-paper-2);color:var(--color-ink);overflow:visible}
     #landing .entry-title{margin-bottom:var(--space-lg);font-size:var(--text-md);font-weight:800;line-height:1.4}
     #landing .field-label{color:var(--color-ink-2);font-size:var(--text-sm);font-weight:500;letter-spacing:0;text-transform:none}
     #landing input:not([type="checkbox"]){font-size:var(--text-base)}
+    #landing label[for="name"]{color:var(--color-ink);font-weight:700}
+    #landing #name{min-height:64px;font-size:var(--text-md);font-weight:700}
+    #landing #create{min-height:56px;font-size:1.0625rem}
+    #landing #name::placeholder{font-weight:400}
     /* Hallmark · component: entry consent · genre: editorial · theme: Sport
      * states: default · hover · focus · active · disabled · loading · error · success
      * pre-emit critique: P4 H4 E4 S4 R5 V3
@@ -439,7 +443,7 @@ export function prototypePage(): string {
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}}
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
-    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}}
+    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .entry-panel{align-self:stretch;display:flex;flex-direction:column}#landing #create{margin-bottom:var(--space-md)}#landing .entry-join{margin-top:auto;padding:var(--space-sm) var(--space-md) var(--space-md);border-radius:var(--radius-input);background:var(--color-paper)}#landing .entry-join .entry-divider{margin:0 0 var(--space-sm)}}
     @media(max-width:40rem){
       #landing .landing-shell{gap:var(--space-md)}
       #landing .landing-intro{padding:0}
@@ -535,11 +539,13 @@ export function prototypePage(): string {
             <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
           </div>
           <button id="create" class="button">내 방 만들기</button>
-          <div class="entry-divider">초대받았다면</div>
-          <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
-          <div class="join-row">
-            <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" inputmode="numeric" pattern="[0-9]*" placeholder="숫자 4자리" autocomplete="off" aria-label="숫자 4자리 초대 코드">
-            <button id="join" class="button violet">코드로 입장</button>
+          <div class="entry-join">
+            <div class="entry-divider">초대받았다면</div>
+            <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
+            <div class="join-row">
+              <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" inputmode="numeric" pattern="[0-9]*" placeholder="숫자 4자리" autocomplete="off" aria-label="숫자 4자리 초대 코드">
+              <button id="join" class="button violet">코드로 입장</button>
+            </div>
           </div>
         </div>
         <section id="gamePreview" class="game-preview" aria-label="현재 플레이 가능한 게임">
