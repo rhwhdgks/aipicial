@@ -121,8 +121,8 @@ export function prototypePage(): string {
     details summary{list-style:none}details summary::-webkit-details-marker{display:none}
     button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:var(--rule-fine) solid var(--color-focus);outline-offset:1px}
     button:disabled{cursor:not-allowed;opacity:.42}
-    .app{width:100%;max-width:900px;min-height:100dvh;margin:0 auto;padding:var(--space-lg) var(--space-lg) max(var(--space-2xl),env(safe-area-inset-bottom))}
-    .brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-md);margin-bottom:var(--space-xl);padding-bottom:var(--space-md);border-bottom:var(--rule-hair) solid var(--color-rule)}
+    .app{width:100%;max-width:900px;min-height:100dvh;margin:0 auto;padding:var(--space-md) var(--space-lg) max(var(--space-2xl),env(safe-area-inset-bottom))}
+    .brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-md);margin-bottom:var(--space-md);padding-bottom:var(--space-sm);border-bottom:var(--rule-hair) solid var(--color-rule)}
     .brand-lockup{display:flex;align-items:baseline;gap:var(--space-sm);font-family:var(--font-display);font-size:var(--text-md);font-weight:900;letter-spacing:-.045em}
     .brand-lockup small{color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.08em}
     .brand-mark{display:none}
@@ -309,7 +309,7 @@ export function prototypePage(): string {
     #game>.panel,#game>.prompt-card,#game>.results-hero,#game>.verdict{animation:enter var(--dur-long) var(--ease-out) both}
     @media(hover:hover) and (pointer:fine){.button:hover:not(:disabled){background:var(--color-accent-strong);border-color:var(--color-accent-strong)}.button.violet:hover:not(:disabled),.button.dark:hover:not(:disabled),.button.ghost:hover:not(:disabled){background:var(--color-rule)}.game-card:hover:not(:disabled),.balance-option:hover:not(:disabled){border-color:var(--color-ink-2);background:var(--color-paper-3)}}
     @media(min-width:45rem){.landing-shell{grid-template-columns:minmax(0,1.1fr) minmax(20rem,.9fr);grid-template-areas:"intro entry" "preview entry";align-items:start;column-gap:var(--space-lg);row-gap:var(--space-xl)}.entry-panel{margin-top:var(--space-sm)}}
-    @media(max-width:38.75rem){.app{padding:var(--space-md) var(--space-sm) max(var(--space-xl),env(safe-area-inset-bottom))}.brand{margin-bottom:var(--space-lg)}.game-grid{grid-template-columns:1fr}.panel{padding:var(--space-md)}.play-panel{padding:0}.section-head h2{font-size:1.7rem}.room-code{font-size:1.125rem}.answer{font-size:var(--text-base)}.balance-option{min-height:148px;padding:var(--space-sm)}.result-actions{grid-template-columns:1fr}.action-cue strong{font-size:var(--text-base)}}
+    @media(max-width:38.75rem){.app{padding:var(--space-md) var(--space-sm) max(var(--space-xl),env(safe-area-inset-bottom))}.brand{margin-bottom:var(--space-sm)}.game-grid{grid-template-columns:1fr}.panel{padding:var(--space-md)}.play-panel{padding:0}.section-head h2{font-size:1.7rem}.room-code{font-size:1.125rem}.answer{font-size:var(--text-base)}.balance-option{min-height:148px;padding:var(--space-sm)}.result-actions{grid-template-columns:1fr}.action-cue strong{font-size:var(--text-base)}}
     @media(max-width:30rem){.game-preview-row{grid-template-columns:minmax(0,1fr)}.game-preview-row span{grid-column:1;text-align:left}.join-row{grid-template-columns:1fr}.join-row .button{width:100%}.balance-options,.balance-verdict-options{grid-template-columns:1fr}.balance-option{min-height:auto}.balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;min-height:88px;column-gap:var(--space-sm);row-gap:var(--space-2xs);align-items:center}.balance-option:not(.balance-answer-option)>b{grid-row:1 / -1;margin-bottom:0}.balance-option:not(.balance-answer-option)>.choice-state{grid-column:2;margin-top:0}.balance-option span{font-size:var(--text-sm)}.balance-answer-option{min-height:auto}.balance-verdict-option{padding:var(--space-sm) 0}.balance-average-item{padding:var(--space-sm) var(--space-xs)}.balance-average-item strong{font-size:var(--text-md)}.prompt-card{margin-bottom:var(--space-md);padding:var(--space-sm) 0 var(--space-lg)}.prompt-card .section-head{min-height:60px;margin-bottom:var(--space-sm)}.section-head:has(>.timer){padding-right:calc(var(--space-2xl) + var(--space-md))}.timer{width:72px;height:56px;font-size:var(--text-base)}.prompt{max-width:none;font-size:clamp(1.5rem,6.4vw,1.75rem)}.camera-stage{position:relative}.camera-actions{position:absolute;z-index:var(--z-raised);left:var(--space-sm);right:var(--space-sm);bottom:var(--space-sm);padding:var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-card);background:var(--color-paper-2)}.result{padding:var(--space-md) 0}.feedback{padding-top:var(--space-sm);line-height:1.55}.results-hero{grid-template-columns:auto minmax(0,1fr);gap:var(--space-md);padding:var(--space-lg) var(--space-md)}.winner-index{font-size:2.75rem}.result-top{align-items:flex-start}.result-stars{font-size:.6875rem;white-space:nowrap}.balance-result-score{min-width:80px;padding-left:var(--space-xs)}.balance-result-score strong{font-size:1.75rem}.balance-scoreline{grid-template-columns:repeat(2,minmax(0,1fr))}.balance-scoreline .chip:nth-child(2n){border-right:0}.balance-scoreline .chip:nth-child(-n+2){border-bottom:var(--rule-hair) solid var(--color-rule)}}
     @media(max-width:24.375rem){.hero{font-size:2.65rem}.brand-lockup{font-size:1.125rem}.section-head:has(>.timer){padding-right:calc(var(--space-2xl) + var(--space-sm))}.timer{width:68px;height:54px}.prompt{font-size:1.5rem}body.round-active .connection{max-width:98px;overflow:hidden;text-overflow:ellipsis}.round-status{padding:var(--space-sm)}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition-duration:1ms!important}}
@@ -382,11 +382,11 @@ export function prototypePage(): string {
     .brand-lockup small{font-size:var(--text-xs);font-weight:400;letter-spacing:0}
     #landing .landing-shell{gap:var(--space-xl)}
     #landing .landing-intro{padding:0 0 var(--space-sm)}
-    #landing .hero-kicker{margin-bottom:var(--space-md);color:var(--color-accent-text);font-weight:700}
+    #landing .hero-kicker{margin-bottom:var(--space-xs);color:var(--color-accent-text);font-weight:700}
     #landing .hero{font-size:clamp(2rem,5vw,3.5rem);line-height:1.16;letter-spacing:-.055em}
     #landing .hero span{color:var(--color-accent)}
-    #landing .lead{margin-top:var(--space-md);color:var(--color-ink-2);font-size:var(--text-md);font-weight:500;line-height:1.5}
-    #landing .entry-panel{margin:0;padding:var(--space-lg);border:0;background:var(--color-paper-2);color:var(--color-ink);overflow:visible}
+    #landing .lead{margin-top:var(--space-sm);color:var(--color-ink-2);font-size:var(--text-md);font-weight:500;line-height:1.5}
+    #landing .entry-panel{margin:0;padding:var(--space-md) var(--space-lg);border:0;background:var(--color-paper-2);color:var(--color-ink);overflow:visible}
     #landing .entry-title{margin-bottom:var(--space-lg);font-size:var(--text-md);font-weight:800;line-height:1.4}
     #landing .field-label{color:var(--color-ink-2);font-size:var(--text-sm);font-weight:500;letter-spacing:0;text-transform:none}
     #landing input:not([type="checkbox"]){font-size:var(--text-base)}
@@ -394,7 +394,7 @@ export function prototypePage(): string {
      * states: default · hover · focus · active · disabled · loading · error · success
      * pre-emit critique: P4 H4 E4 S4 R5 V3
      * scope: existing tokens and copy; natural wrapping and shared form edges */
-    #landing .consent-box{padding:0;border:0;border-radius:0;background:transparent;color:var(--color-ink);gap:0}
+    #landing .consent-box{padding:0;border:0;border-radius:0;background:transparent;color:var(--color-ink);gap:0;margin-top:var(--space-xs)}
     #landing .entry-consent{width:100%;min-width:0;min-height:44px;grid-template-columns:1.25rem minmax(0,1fr);align-items:start;color:var(--color-ink-2);font-size:var(--text-sm);font-weight:400;line-height:1.5;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
     #landing .entry-consent input{appearance:none;-webkit-appearance:none;display:grid;place-content:center;width:1.25rem;height:1.25rem;min-height:1.25rem;margin:var(--space-3xs) 0 0;padding:0;border:var(--rule-hair) solid var(--color-ink-2);border-radius:var(--space-2xs);background:transparent;color:var(--color-paper-2);cursor:pointer;transition:none}
     #landing .entry-consent input:before{content:'';width:.625rem;height:.375rem;border-left:var(--rule-fine) solid currentColor;border-bottom:var(--rule-fine) solid currentColor;transform:translateY(-1px) rotate(-45deg);opacity:0}
@@ -409,11 +409,12 @@ export function prototypePage(): string {
     #landing .consent-error{display:flex;align-items:center;min-height:44px;margin:0;color:var(--color-accent-text);font-size:var(--text-xs);line-height:1.5}
     #landing .consent-error[hidden]{display:none}
     #landing .consent-details{margin:0;border:0}
+    #landing #create{margin-top:0}
     #landing .consent-details summary{display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--space-xs);font-weight:400;line-height:1.5;white-space:nowrap;list-style:none}
     #landing .consent-details summary::-webkit-details-marker{display:none}
     #landing .consent-details summary:after{content:'';width:var(--space-2xs);height:var(--space-2xs);border-right:var(--rule-hair) solid currentColor;border-bottom:var(--rule-hair) solid currentColor;transform:translateY(-1px) rotate(45deg)}
     #landing .consent-details[open] summary:after{transform:translateY(1px) rotate(225deg)}
-    #landing .entry-divider{margin:var(--space-lg) 0 var(--space-md);font-size:var(--text-xs);letter-spacing:0}
+    #landing .entry-divider{margin:var(--space-md) 0 var(--space-sm);font-size:var(--text-xs);letter-spacing:0}
     #landing .join-row{grid-template-columns:minmax(0,1fr) auto}
     #landing .game-preview{border-top:var(--rule-hair) solid var(--color-rule-2)}
     #landing .game-preview-row{grid-template-columns:minmax(0,1fr);gap:var(--space-2xs) var(--space-sm);padding:var(--space-sm) 0}
@@ -438,9 +439,9 @@ export function prototypePage(): string {
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}}
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
-    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-lg)}}
+    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}}
     @media(max-width:40rem){
-      #landing .landing-shell{gap:var(--space-lg)}
+      #landing .landing-shell{gap:var(--space-md)}
       #landing .landing-intro{padding:0}
       #landing .hero{max-width:none;font-size:var(--text-xl)}
       #landing .hero span:before{content:' '}
@@ -486,7 +487,7 @@ export function prototypePage(): string {
     .game-preview-head{grid-column:1 / -1;padding-bottom:var(--space-xs)}
     .game-preview-head h2{margin:0;font-size:var(--text-md);font-weight:800;line-height:1.4}
     .game-preview-head p{margin:var(--space-2xs) 0 0;color:var(--color-muted);font-size:var(--text-sm);line-height:1.5;word-break:keep-all}
-    #landing button.game-preview-row{width:100%;min-height:80px;color:var(--color-ink);text-align:left;cursor:pointer}
+    #landing button.game-preview-row{width:100%;min-height:64px;color:var(--color-ink);text-align:left;cursor:pointer}
     #landing button.game-preview-row:focus-visible{outline:var(--rule-fine) solid var(--color-focus);outline-offset:var(--space-2xs)}
     #landing button.game-preview-row:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
     #landing button.game-preview-row:disabled{cursor:not-allowed;opacity:.55}
@@ -515,7 +516,7 @@ export function prototypePage(): string {
   <div class="noise"></div>
   <main class="app">
     <header class="brand">
-      <div class="brand-lockup"><span>AI피셜</span><small>오늘의 판정</small></div>
+      <div class="brand-lockup"><span>AI피셜</span></div>
     </header>
 
     <section id="landing">

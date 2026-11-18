@@ -335,7 +335,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('<div class="game-preview-row"><b>');
     expect(html).toContain(".results-screen .verdict{padding:var(--space-md)}");
     expect(html).toContain("timer.textContent=seconds+'초'");
-    expect(html).toContain("오늘의 판정");
+    expect(html).not.toContain("<small>오늘의 판정</small>");
     expect(html).not.toContain("6가지 게임");
     expect(html).not.toContain("개발판");
     expect(html).toContain('data-game="OBJ"');
