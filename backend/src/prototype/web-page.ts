@@ -430,17 +430,17 @@ export function prototypePage(): string {
     #landing label[for="name"]{color:var(--color-ink);font-weight:700}
     #landing #name{min-height:64px;font-size:var(--text-md);font-weight:700}
     #landing #create{min-height:56px;font-size:1.0625rem}
-    #landing .sample-rounds{position:relative;display:grid;align-content:start;margin:0;padding:var(--space-md) var(--space-lg);border-top:var(--rule-fine) solid var(--game-tone);border-radius:var(--radius-card);background:var(--color-paper-2);transition:border-color var(--dur-long) var(--ease-out)}
+    #landing .sample-rounds{position:relative;display:grid;align-content:stretch;margin:0;padding:var(--space-md) var(--space-lg);border-top:var(--rule-fine) solid var(--game-tone);border-radius:var(--radius-card);background:var(--color-paper-2);transition:border-color var(--dur-long) var(--ease-out)}
     #landing .sample-round{grid-area:1 / 1;display:flex;flex-direction:column;gap:var(--space-xs);min-width:0;opacity:0;visibility:hidden;transition:opacity var(--dur-long) var(--ease-out),visibility 0s linear var(--dur-long)}
     #landing .sample-round.is-active{opacity:1;visibility:visible;transition-delay:0s}
     #landing .sample-round p{margin:0}
     #landing .sample-label{padding-right:5rem;color:var(--color-muted);font-size:var(--text-xs)}
     #landing .sample-label span{color:var(--game-tone);font-weight:700}
     #landing .sample-prompt{display:grid;gap:var(--space-3xs);color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.45;word-break:keep-all}
-    #landing .sample-rows{display:grid;gap:var(--space-sm);margin:var(--space-2xs) 0 0;padding:var(--space-sm) 0 0;border-top:var(--rule-hair) solid var(--color-rule);list-style:none}
-    #landing .sample-row{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;column-gap:var(--space-sm);row-gap:var(--space-3xs);align-items:center}
+    #landing .sample-rows{flex:1;display:grid;gap:var(--space-xs);margin:var(--space-2xs) 0 0;padding:0;list-style:none}
+    #landing .sample-row{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;align-content:center;column-gap:var(--space-sm);row-gap:var(--space-3xs);align-items:center;padding:var(--space-xs) var(--space-sm);border-radius:var(--radius-input);background:var(--color-paper)}
     #landing .sample-rows.is-unranked .sample-row{grid-template-columns:minmax(0,1fr) auto}
-    #landing .sample-rank{grid-row:1 / 3;align-self:start;display:grid;place-items:center;width:1.5rem;height:1.5rem;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink-2);font-family:var(--font-outlier);font-size:var(--text-xs);font-weight:900}
+    #landing .sample-rank{grid-row:1 / 3;align-self:center;display:grid;place-items:center;width:1.5rem;height:1.5rem;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink-2);font-family:var(--font-outlier);font-size:var(--text-xs);font-weight:900}
     #landing .sample-row:first-child .sample-rank{border:var(--rule-fine) solid var(--color-warning);color:var(--color-ink)}
     #landing .sample-answer{min-width:0;color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
     #landing .sample-answer strong{margin-right:var(--space-xs);color:var(--color-ink);font-weight:700}
@@ -506,7 +506,7 @@ export function prototypePage(): string {
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}}
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
-    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .landing-shell{grid-template-rows:auto 1fr}#landing .landing-side{grid-area:entry;align-self:stretch;display:flex;flex-direction:column;gap:var(--space-md);min-width:0}#landing .sample-rounds{flex:1}#landing .landing-shell>.game-preview{align-self:stretch;grid-template-columns:minmax(0,1fr);grid-template-rows:auto repeat(6,1fr)}}
+    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .landing-shell{grid-template-rows:auto 1fr}#landing .landing-side{grid-area:entry;align-self:stretch;display:flex;flex-direction:column;gap:var(--space-md);min-width:0}#landing .sample-rounds{flex:1}#landing .sample-rows{grid-auto-rows:1fr}#landing .landing-shell>.game-preview{align-self:stretch;grid-template-columns:minmax(0,1fr);grid-template-rows:auto repeat(6,1fr)}}
     @media(max-width:40rem){
       #landing .landing-shell{gap:var(--space-md)}
       #landing .landing-intro{padding:0}
