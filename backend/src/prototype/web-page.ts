@@ -577,6 +577,46 @@ export function prototypePage(): string {
     @media(max-width:40rem){.rules-sheet{inset:auto 0 0;width:100%;max-height:90dvh;margin:0;padding:var(--space-lg) var(--space-md) calc(var(--space-lg) + env(safe-area-inset-bottom,0px));border-bottom:0;border-radius:var(--radius-card) var(--radius-card) 0 0}}
     @media(min-width:75rem){body:has(#landing:not(.hidden)) .app{max-width:1040px}}
     @media(prefers-reduced-motion:reduce){.rules-sheet[open]{animation:none}#landing button.game-preview-row:active:not(:disabled){transform:none}}
+    /* Room polish: visible roster, single invite, compact results and answer options. */
+    .timer{row-gap:var(--space-3xs)}
+    .timer:before{line-height:1.25}
+    .lobby-panel .game-card[data-game-tone] .game-icon{display:none}
+    body.room-lobby .room-code{color:var(--color-ink);font-size:1.75rem;letter-spacing:.14em}
+    .lobby-names{display:flex;flex-wrap:wrap;gap:var(--space-xs);margin:var(--space-sm) 0 var(--space-xs);padding:0;list-style:none}
+    .lobby-name{display:inline-flex;align-items:center;gap:var(--space-xs);min-height:36px;padding:var(--space-2xs) var(--space-sm) var(--space-2xs) var(--space-2xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-pill);background:var(--color-paper-2);font-size:var(--text-sm)}
+    .lobby-name .avatar{width:28px;height:28px;border-radius:50%;font-size:.6875rem}
+    .lobby-name b{font-weight:700}
+    .lobby-name small{color:var(--color-muted);font-size:var(--text-xs)}
+    .lobby-name small.host-tag{color:var(--color-warning)}
+    .lobby-name.is-away{opacity:.55}
+    .results-screen .balance-card-summary{padding:var(--space-sm) var(--space-md)}
+    .results-screen .balance-card-summary .balance-verdict-options{grid-template-columns:minmax(0,1fr);gap:var(--space-2xs);margin-top:var(--space-xs)}
+    .results-screen .balance-card-summary .balance-verdict-option{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-sm);padding:0;border-top:0}
+    .results-screen .balance-card-summary .balance-verdict-option b{margin:0}
+    .results-screen .balance-card-summary .balance-verdict-option span{font-weight:600}
+    .results-screen .result-list{margin-top:var(--space-sm)}
+    .results-screen .result{padding-top:var(--space-sm);padding-bottom:var(--space-sm)}
+    .results-screen .balance-result-top{align-items:center}
+    .results-screen .balance-result-person{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-xs)}
+    .results-screen .balance-result-name{margin-top:0;font-size:var(--text-base)}
+    .results-screen .result .rank{width:auto;min-width:2.25rem;height:1.75rem;padding:0 var(--space-xs);font-size:var(--text-xs)}
+    .results-screen .balance-result-score{min-width:0;padding-left:var(--space-sm)}
+    .results-screen .balance-result-score>span{display:none}
+    .results-screen .balance-result-score strong{font-size:var(--text-lg)}
+    .results-screen .balance-result-score em{margin-top:var(--space-3xs)}
+    .results-screen .result .answer{margin:var(--space-xs) 0 0}
+    .results-screen .result .feedback{display:block;margin-top:var(--space-xs);padding-top:var(--space-xs);font-size:var(--text-sm);line-height:1.5}
+    .results-screen .result-top:not(.balance-result-top){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-xs)}
+    .results-screen .result-top:not(.balance-result-top) .result-stars{justify-self:auto}
+    @media(min-width:40.0625rem){.lobby-panel .game-card[data-game-tone]{min-height:0;padding:var(--space-md) var(--space-lg)}}
+    .results-screen .result .feedback:not(:empty):before{content:"AI";display:inline-block;margin-right:var(--space-xs);padding:0 var(--space-2xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--space-2xs);color:var(--color-muted);font-size:.625rem;font-weight:800;line-height:1.5;vertical-align:1px}
+    @media(max-width:40rem){
+      .prompt-card .balance-answer-option{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;column-gap:var(--space-sm);align-items:center;padding:var(--space-xs) var(--space-sm)}
+      .prompt-card .balance-answer-option .balance-answer-option-head{display:contents}
+      .prompt-card .balance-answer-option .balance-answer-option-head b{grid-column:1;grid-row:1}
+      .prompt-card .balance-answer-option>span{grid-column:2;grid-row:1}
+      .prompt-card .balance-answer-option .balance-answer-option-head em{grid-column:3;grid-row:1}
+    }
   </style>
 </head>
 <body>
@@ -631,8 +671,7 @@ export function prototypePage(): string {
       <div class="room-head">
         <div class="room-code-wrap">
           <div><span class="micro-label">방 코드</span><span id="roomCode" class="room-code"></span></div>
-          <button id="copy" class="button ghost" aria-label="초대 링크 복사">링크 복사</button>
-          <button id="share" class="button ghost" aria-label="초대 링크 공유">공유</button>
+          <button id="share" class="button ghost" aria-label="초대 링크 보내기">초대하기</button>
         </div>
         <div class="room-actions"><span id="connection" class="connection"><i></i><span>연결 중</span></span><button id="leave" class="button ghost">나가기</button></div>
       </div>
@@ -856,6 +895,7 @@ export function prototypePage(): string {
     function submittedCount(){return app.snapshot.participants.filter(function(p){return p.submitted}).length}
     function submissionObject(s){return s.gameId==='COOK'?'재료를':s.gameId==='NAM'?'이름을':s.gameId==='PIC'?'제목을':isPhotoGame(s)?'사진을':'답변을'}
     function submissionWait(s){return '다른 사람의 '+submissionObject(s)+' 기다리고 있어요.'}
+    function lobbyNames(){return '<ul class="lobby-names" aria-label="참가자">'+app.snapshot.participants.filter(function(p){return !p.left}).map(function(p){return '<li class="lobby-name'+(p.connected?'':' is-away')+'"><span class="avatar a'+(((p.seatOrdinal-1)%4)+1)+'">'+esc(initial(p.displayName))+'</span><b>'+esc(p.displayName)+'</b>'+(p.participantId===app.snapshot.meParticipantId?'<small>나</small>':'')+(p.isHost?'<small class="host-tag">방장</small>':'')+(p.connected?'':'<small>재접속 대기</small>')+'</li>'}).join('')+'</ul>'}
     function people(showScore){
       var visibleParticipants=app.snapshot.state==='LOBBY'
         ?app.snapshot.participants.filter(function(p){return !p.left})
@@ -1048,7 +1088,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         var namCard='<span class="game-icon">NAM</span><span class="game-arrow">→</span><strong>이름 짓기</strong><p>'+esc(gameDescription('NAM'))+'</p>';
         var picCard='<span class="game-icon">PIC</span><span class="game-arrow">→</span><strong>그림 제목 짓기</strong><p>'+esc(gameDescription('PIC'))+'</p>';
         var lobbyGuide=!host?'방장이 게임을 고르고 있어요. 시작 전 규칙을 확인해 보세요.':activeCount===1?'게임을 누르면 바로 시작해요. 혼자 해도 돼요.':enough?'게임을 누르면 바로 시작해요. 준비되면 골라주세요.':'최소 '+s.minimumPlayers+'명까지 '+(s.minimumPlayers-activeCount)+'명 남았어요.';
-        html+='<div class="panel panel-glow lobby-panel"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / ${PROTOTYPE_MAX_PLAYERS}</span></div><details class="lobby-roster"><summary>참가자 보기</summary>'+people(false)+'</details><details class="lobby-rules"><summary>게임 규칙 보기</summary><div class="lobby-rule-links">'+['ACT','BAL','COOK','NAM','PIC','OBJ'].map(function(id){return '<button type="button" class="button ghost" data-rule-game="'+id+'" aria-haspopup="dialog" aria-controls="rulesDialog">'+esc(gameTitle(id))+'</button>'}).join('')+'</div></details><div class="game-grid">';
+        html+='<div class="panel panel-glow lobby-panel"><div class="section-head"><div><span class="micro-label">대기실</span><h2>'+activeCount+'명이 모였어요</h2><p>'+lobbyGuide+'</p></div><span class="count-pill">'+activeCount+' / ${PROTOTYPE_MAX_PLAYERS}</span></div>'+lobbyNames()+'<details class="lobby-rules"><summary>게임 규칙 보기</summary><div class="lobby-rule-links">'+['ACT','BAL','COOK','NAM','PIC','OBJ'].map(function(id){return '<button type="button" class="button ghost" data-rule-game="'+id+'" aria-haspopup="dialog" aria-controls="rulesDialog">'+esc(gameTitle(id))+'</button>'}).join('')+'</div></details><div class="game-grid">';
         if(host)html+='<button class="game-card" data-game="ACT" data-game-tone="ACT" '+(enough?'':'disabled')+'>'+actCard+'</button><button class="game-card balance" data-game="BAL" data-game-tone="BAL" '+(enough?'':'disabled')+'>'+balCard+'</button><button class="game-card" data-game="COOK" data-game-tone="COOK" '+(enough?'':'disabled')+'>'+cookCard+'</button><button class="game-card" data-game="NAM" data-game-tone="NAM" '+(enough?'':'disabled')+'>'+namCard+'</button><button class="game-card" data-game="PIC" data-game-tone="PIC" '+(enough?'':'disabled')+'>'+picCard+'</button>';
         else html+='<div class="game-card" data-game-tone="ACT">'+actCard+'</div><div class="game-card balance" data-game-tone="BAL">'+balCard+'</div><div class="game-card" data-game-tone="COOK">'+cookCard+'</div><div class="game-card" data-game-tone="NAM">'+namCard+'</div><div class="game-card" data-game-tone="PIC">'+picCard+'</div>';
         html+=host?'<button class="game-card" data-game="OBJ" data-game-tone="OBJ" '+(enough?'':'disabled')+'>'+objCard+'</button>':'<div class="game-card" data-game-tone="OBJ">'+objCard+'</div>';
@@ -1140,7 +1180,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
           var outcomeTitle=completedBalancePractice?'1인 플레이 결과':s.roundOutcome==='VOID_MIN_CHOICES'?'선택 부족':s.roundOutcome==='VOID_MIN_ARGUMENTS'?'답변 부족':'';
           var outcomeText=s.roundOutcome==='VOID_MIN_CHOICES'?'선택이 부족해 이번 판은 모두 0점이에요.':s.roundOutcome==='VOID_MIN_ARGUMENTS'?'답변이 부족해 이번 판은 모두 0점이에요.':'';
           var balanceOption=function(side,text){return '<div class="balance-verdict-option '+(side==='B'?'side-b':'')+'"><b>'+side+' 선택</b><span>'+esc(text||'—')+'</span></div>'};
-          html+='<div class="verdict">'+(outcomeTitle?'<h2>'+outcomeTitle+'</h2>':'<span class="micro-label">이번 카드</span>')+(outcomeText?'<p>'+outcomeText+'</p>':'')+'<div class="balance-verdict-options">'+balanceOption('A',s.optionA)+balanceOption('B',s.optionB)+'</div></div>';
+          html+='<div class="verdict balance-card-summary">'+(outcomeTitle?'<h2>'+outcomeTitle+'</h2>':'<span class="micro-label">이번 카드</span>')+(outcomeText?'<p>'+outcomeText+'</p>':'')+'<div class="balance-verdict-options">'+balanceOption('A',s.optionA)+balanceOption('B',s.optionB)+'</div></div>';
           var balanceResults=s.results.slice().sort(function(left,right){var submittedDifference=Number(right.choiceSubmitted!==false&&right.submitted!==false)-Number(left.choiceSubmitted!==false&&left.submitted!==false);return submittedDifference||right.total-left.total});
           var balanceResultCards=balanceResults.map(function(r){
             var choiceMissing=r.choiceSubmitted===false,argumentMissing=r.submitted===false;
@@ -1219,9 +1259,9 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
     el('joinCode').oninput=function(){this.value=this.value.replace(/[^0-9]/g,'')};
     el('joinCode').onkeydown=function(event){if(event.key==='Enter')joinRoom()};
     el('name').onkeydown=function(event){if(event.key==='Enter'&&!el('joinCode').value)createRoom()};
-    function copyInvite(){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){el('copy').textContent='복사됨';setTimeout(function(){el('copy').textContent='링크 복사'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}
-    el('copy').onclick=copyInvite;
-    el('share').onclick=function(){var link=inviteUrl();if(navigator.share)navigator.share({title:'AI피셜 초대',text:'AI피셜 방 '+app.code+'에 들어와!',url:link}).catch(function(error){if(error.name!=='AbortError')copyInvite()});else copyInvite()};
+    function copyInvite(){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){el('share').textContent='복사됨';setTimeout(function(){el('share').textContent='초대하기'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}
+    
+    el('share').onclick=function(){var link=inviteUrl();if(navigator.share&&window.matchMedia('(pointer:coarse)').matches)navigator.share({title:'AI피셜 초대',text:'AI피셜 방 '+app.code+'에 들어와!',url:link}).catch(function(error){if(error.name!=='AbortError')copyInvite()});else copyInvite()};
     el('leave').onclick=leaveRoom;
     document.addEventListener('pointerdown',prepareRevealAudio,{once:true,passive:true});
     document.addEventListener('keydown',prepareRevealAudio,{once:true});

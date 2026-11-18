@@ -236,6 +236,11 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("판정은 AI에게");
     expect(html).toContain('<aside id="sampleRounds" class="sample-rounds" data-game-tone="BAL" aria-label="게임 결과 예시">');
     expect(html.match(/class="sample-round[ "]/g)).toHaveLength(3);
+    expect(html).toContain('<button id="share" class="button ghost" aria-label="초대 링크 보내기">초대하기</button>');
+    expect(html).not.toContain('id="copy"');
+    expect(html).toContain('<ul class=\"lobby-names\" aria-label=\"참가자\">');
+    expect(html).not.toContain('<summary>참가자 보기</summary>');
+    expect(html).toContain('<div class=\"verdict balance-card-summary\">');
     expect(html).toContain("내 방 만들기");
     expect(html).toContain("초대받았다면");
     expect(html).toContain('for="joinCode">친구에게 받은 4자리 코드</label>');
