@@ -52,7 +52,7 @@ const entry = await readFile(new URL('apps/ios/Aipicial/Features/Entry/EntryView
 const contracts = await readFile(new URL('backend/src/prototype/contracts.ts', root), 'utf8');
 const webLimit = Number(contracts.match(/PROTOTYPE_MAX_PLAYERS = (\d+)/)?.[1]);
 const iosLimit = Number(models.match(/static let maximumPlayers = (\d+)/)?.[1]);
-if (!Number.isSafeInteger(webLimit) || iosLimit !== webLimit || !renderedBrowser.includes(`방마다 최대 ${webLimit}명`)) throw Error('IOS_ROOM_CAPACITY_DRIFT');
+if (!Number.isSafeInteger(webLimit) || iosLimit !== webLimit || !renderedBrowser.includes(`이미 ${webLimit}명으로 가득 찼어요`)) throw Error('IOS_ROOM_CAPACITY_DRIFT');
 if (!entry.includes('각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.')) throw Error('IOS_ENTRY_LEAD_DRIFT');
 const [objectView, objectCamera, roomRoot] = await Promise.all([
   readFile(new URL("apps/ios/Aipicial/Features/Games/ObjectHuntGameView.swift", root), "utf8"),

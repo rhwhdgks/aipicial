@@ -231,7 +231,7 @@ describe("browser multiplayer prototype", () => {
     const response = await exports.default.fetch("https://prototype.test/");
     const html = await response.text();
     expect(html).toContain("어떻게 시작할까요?");
-    expect(html).toContain("내가 방을 열어요");
+    expect(html).not.toContain("내가 방을 열어요");
     expect(html).toContain("방을 만든 뒤 친구에게 코드를 공유해요.");
     expect(html).toContain("내 방 만들기");
     expect(html).toContain("초대받았다면");

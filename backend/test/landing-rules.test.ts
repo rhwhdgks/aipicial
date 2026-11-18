@@ -38,7 +38,8 @@ describe("landing rules and eight-player admission", () => {
     expect(html).toContain(".showModal()");
     expect(html).toContain("lastRulesTrigger.focus({preventScroll:true})");
     expect(html).toContain("if(event.target!==this)return");
-    expect(html).toContain('방마다 최대 8명 · 눌러서 규칙 보기');
+    expect(html).not.toContain('방마다 최대');
+    expect(html).not.toContain('눌러서 규칙 보기');
   });
   it("initializes rule controls before opening a sheet", async () => {
     const html = await page();

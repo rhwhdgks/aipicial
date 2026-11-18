@@ -545,7 +545,7 @@ export function prototypePage(): string {
             <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
             <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
           </div>
-          <p class="entry-choice-copy"><strong>내가 방을 열어요</strong><span>방을 만든 뒤 친구에게 코드를 공유해요.</span></p>
+          <p class="entry-choice-copy"><span>방을 만든 뒤 친구에게 코드를 공유해요.</span></p>
           <button id="create" class="button">내 방 만들기</button>
           <div class="entry-divider">초대받았다면</div>
           <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
@@ -555,7 +555,7 @@ export function prototypePage(): string {
           </div>
         </div>
         <section id="gamePreview" class="game-preview" aria-label="현재 플레이 가능한 게임">
-          <div class="game-preview-head"><h2 id="gamePreviewTitle" tabindex="-1">이런 게임을 해요</h2><p>방마다 최대 ${PROTOTYPE_MAX_PLAYERS}명 · 눌러서 규칙 보기</p></div>
+          <div class="game-preview-head"><h2 id="gamePreviewTitle" tabindex="-1">이런 게임을 해요</h2></div>
           <button type="button" class="game-preview-row" data-game-tone="ACT" data-rule-game="ACT" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>AI 연기대결</strong><span>${gameDescriptions.ACT}</span></button>
           <button type="button" class="game-preview-row" data-game-tone="BAL" data-rule-game="BAL" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>지옥의 밸런스게임</strong><span>${gameDescriptions.BAL}</span></button>
           <button type="button" class="game-preview-row" data-game-tone="COOK" data-rule-game="COOK" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>오늘은 내가 요리사</strong><span>${gameDescriptions.COOK}</span></button>
