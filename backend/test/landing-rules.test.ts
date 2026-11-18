@@ -48,7 +48,7 @@ describe("landing rules and eight-player admission", () => {
     const button = { dataset: { ruleGame: 'ACT' }, onclick: undefined as undefined | (() => void), isConnected: true, focus: vi.fn() };
     const dialog = { dataset: {}, showModal: vi.fn(), close: vi.fn(), addEventListener: vi.fn() };
     const nodes: Record<string, Record<string, unknown>> = {
-      rulesDialog: dialog, rulesTitle: {}, rulesSteps: {}, closeRules: { focus: vi.fn() }, browseGames: {},
+      rulesDialog: dialog, rulesTitle: {}, rulesSteps: {}, closeRules: { focus: vi.fn() },
     };
     const documentStub = {
       getElementById: (id: string) => nodes[id],
@@ -57,7 +57,6 @@ describe("landing rules and eight-player admission", () => {
     };
     expect(() => new Function('document', bootstrap)(documentStub)).not.toThrow();
     expect(nodes.closeRules!.onclick).toEqual(expect.any(Function));
-    expect(nodes.browseGames!.onclick).toEqual(expect.any(Function));
     button.onclick!();
     expect(dialog.showModal).toHaveBeenCalledOnce();
     expect(nodes.rulesTitle!.textContent).toBe('AI 연기대결');
@@ -102,8 +101,8 @@ describe("landing rules and eight-player admission", () => {
   });
   it("makes navigation and the empty code field understandable without changing consent", async () => {
     const html = await page();
-    expect(html).toContain('<button type="button" id="browseGames"');
-    expect(html).toContain("target.scrollIntoView(");
+    expect(html).not.toContain('browseGames');
+    expect(html).not.toContain('6가지 게임');
     expect(html).toContain('placeholder="숫자 4자리"');
     expect(html).toContain('#landing #joinCode:placeholder-shown{font-family:var(--font-body);letter-spacing:normal;');
     expect(html).toContain('<span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span>');

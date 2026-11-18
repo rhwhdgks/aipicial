@@ -127,7 +127,6 @@ export function prototypePage(): string {
     .brand-lockup small{color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.08em}
     .brand-mark{display:none}
     .mode-badge,.connection{display:inline-flex;align-items:center;gap:var(--space-xs);padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.04em;white-space:nowrap}
-    .mode-short{display:none}
     .mode-badge i,.connection i{display:block;width:6px;height:6px;border-radius:50%;background:var(--color-warning)}
     .connection.live{color:var(--color-ink-2)}.connection.live i{background:var(--color-positive)}.connection.live{border-color:transparent;background:transparent;padding-inline:var(--space-2xs)}.connection.live span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .landing-shell{display:grid;gap:var(--space-lg);grid-template-areas:"intro" "entry" "preview"}.landing-intro{grid-area:intro}.entry-panel{grid-area:entry}.game-preview{grid-area:preview}
@@ -145,7 +144,6 @@ export function prototypePage(): string {
     .panel-glow{padding:0;border:0;background:transparent;overflow:visible}.panel-glow:after{content:none}
     .entry-panel{align-self:start}
     .entry-title{margin:0 0 var(--space-lg);font-family:var(--font-display);font-size:var(--text-lg);letter-spacing:-.04em}
-    .entry-choice-copy{display:grid;gap:var(--space-2xs);margin:var(--space-md) 0 0}.entry-choice-copy strong{font-size:var(--text-sm);letter-spacing:-.02em}.entry-choice-copy span{color:var(--color-muted);font-size:var(--text-xs);line-height:1.45;word-break:keep-all}
     .field-label,.micro-label{display:block;margin:0 0 var(--space-xs);color:var(--color-muted);font-size:.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
     input,textarea{width:100%;min-height:50px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper);color:var(--color-ink);padding:var(--space-sm) var(--space-md);outline:var(--rule-fine) solid transparent;transition:border-color var(--dur-micro) var(--ease-out),background var(--dur-micro) var(--ease-out)}
     input::placeholder,textarea::placeholder{color:var(--color-muted)}
@@ -171,7 +169,6 @@ export function prototypePage(): string {
     .button:disabled{cursor:not-allowed;opacity:.55;border-color:var(--color-rule-2);background:var(--color-rule)}
     .button.end{margin-top:var(--space-sm);border-color:var(--color-accent);background:transparent;color:var(--color-ink)}
     .button[aria-busy="true"]{cursor:progress}
-    .app-footer{display:flex;justify-content:space-between;gap:var(--space-md);margin-top:var(--space-xl);padding-top:var(--space-sm);border-top:var(--rule-hair) solid var(--color-rule);color:var(--color-muted);font-size:.625rem;letter-spacing:.04em}
     .room-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);flex-wrap:wrap;margin:0 0 var(--space-lg)}
     .room-actions{display:flex;align-items:center;gap:var(--space-xs);margin-left:auto}
     .room-code-wrap{display:flex;align-items:center;gap:var(--space-xs);flex-wrap:wrap}.room-code{font-family:var(--font-outlier);font-size:var(--text-md);font-weight:800;letter-spacing:.15em;font-variant-numeric:tabular-nums}
@@ -313,8 +310,8 @@ export function prototypePage(): string {
     @media(hover:hover) and (pointer:fine){.button:hover:not(:disabled){background:var(--color-accent-strong);border-color:var(--color-accent-strong)}.button.violet:hover:not(:disabled),.button.dark:hover:not(:disabled),.button.ghost:hover:not(:disabled){background:var(--color-rule)}.game-card:hover:not(:disabled),.balance-option:hover:not(:disabled){border-color:var(--color-ink-2);background:var(--color-paper-3)}}
     @media(min-width:45rem){.landing-shell{grid-template-columns:minmax(0,1.1fr) minmax(20rem,.9fr);grid-template-areas:"intro entry" "preview entry";align-items:start;column-gap:var(--space-lg);row-gap:var(--space-xl)}.entry-panel{margin-top:var(--space-sm)}}
     @media(max-width:38.75rem){.app{padding:var(--space-md) var(--space-sm) max(var(--space-xl),env(safe-area-inset-bottom))}.brand{margin-bottom:var(--space-lg)}.game-grid{grid-template-columns:1fr}.panel{padding:var(--space-md)}.play-panel{padding:0}.section-head h2{font-size:1.7rem}.room-code{font-size:1.125rem}.answer{font-size:var(--text-base)}.balance-option{min-height:148px;padding:var(--space-sm)}.result-actions{grid-template-columns:1fr}.action-cue strong{font-size:var(--text-base)}}
-    @media(max-width:30rem){.game-preview-row{grid-template-columns:minmax(0,1fr)}.game-preview-row span{grid-column:1;text-align:left}.join-row{grid-template-columns:1fr}.join-row .button{width:100%}.balance-options,.balance-verdict-options{grid-template-columns:1fr}.balance-option{min-height:auto}.balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;min-height:88px;column-gap:var(--space-sm);row-gap:var(--space-2xs);align-items:center}.balance-option:not(.balance-answer-option)>b{grid-row:1 / -1;margin-bottom:0}.balance-option:not(.balance-answer-option)>.choice-state{grid-column:2;margin-top:0}.balance-option span{font-size:var(--text-sm)}.balance-answer-option{min-height:auto}.balance-verdict-option{padding:var(--space-sm) 0}.balance-average-item{padding:var(--space-sm) var(--space-xs)}.balance-average-item strong{font-size:var(--text-md)}.prompt-card{margin-bottom:var(--space-md);padding:var(--space-sm) 0 var(--space-lg)}.prompt-card .section-head{min-height:60px;margin-bottom:var(--space-sm)}.section-head:has(>.timer){padding-right:calc(var(--space-2xl) + var(--space-md))}.timer{width:72px;height:56px;font-size:var(--text-base)}.prompt{max-width:none;font-size:clamp(1.5rem,6.4vw,1.75rem)}.camera-stage{position:relative}.camera-actions{position:absolute;z-index:var(--z-raised);left:var(--space-sm);right:var(--space-sm);bottom:var(--space-sm);padding:var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-card);background:var(--color-paper-2)}.result{padding:var(--space-md) 0}.feedback{padding-top:var(--space-sm);line-height:1.55}.results-hero{grid-template-columns:auto minmax(0,1fr);gap:var(--space-md);padding:var(--space-lg) var(--space-md)}.winner-index{font-size:2.75rem}.result-top{align-items:flex-start}.result-stars{font-size:.6875rem;white-space:nowrap}.balance-result-score{min-width:80px;padding-left:var(--space-xs)}.balance-result-score strong{font-size:1.75rem}.balance-scoreline{grid-template-columns:repeat(2,minmax(0,1fr))}.balance-scoreline .chip:nth-child(2n){border-right:0}.balance-scoreline .chip:nth-child(-n+2){border-bottom:var(--rule-hair) solid var(--color-rule)}.app-footer{display:grid}}
-    @media(max-width:24.375rem){.hero{font-size:2.65rem}.brand-lockup{font-size:1.125rem}.mode-badge{font-size:.625rem}.mode-full{display:none}.mode-short{display:inline}.section-head:has(>.timer){padding-right:calc(var(--space-2xl) + var(--space-sm))}.timer{width:68px;height:54px}.prompt{font-size:1.5rem}body.round-active .connection{max-width:98px;overflow:hidden;text-overflow:ellipsis}.round-status{padding:var(--space-sm)}}
+    @media(max-width:30rem){.game-preview-row{grid-template-columns:minmax(0,1fr)}.game-preview-row span{grid-column:1;text-align:left}.join-row{grid-template-columns:1fr}.join-row .button{width:100%}.balance-options,.balance-verdict-options{grid-template-columns:1fr}.balance-option{min-height:auto}.balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;min-height:88px;column-gap:var(--space-sm);row-gap:var(--space-2xs);align-items:center}.balance-option:not(.balance-answer-option)>b{grid-row:1 / -1;margin-bottom:0}.balance-option:not(.balance-answer-option)>.choice-state{grid-column:2;margin-top:0}.balance-option span{font-size:var(--text-sm)}.balance-answer-option{min-height:auto}.balance-verdict-option{padding:var(--space-sm) 0}.balance-average-item{padding:var(--space-sm) var(--space-xs)}.balance-average-item strong{font-size:var(--text-md)}.prompt-card{margin-bottom:var(--space-md);padding:var(--space-sm) 0 var(--space-lg)}.prompt-card .section-head{min-height:60px;margin-bottom:var(--space-sm)}.section-head:has(>.timer){padding-right:calc(var(--space-2xl) + var(--space-md))}.timer{width:72px;height:56px;font-size:var(--text-base)}.prompt{max-width:none;font-size:clamp(1.5rem,6.4vw,1.75rem)}.camera-stage{position:relative}.camera-actions{position:absolute;z-index:var(--z-raised);left:var(--space-sm);right:var(--space-sm);bottom:var(--space-sm);padding:var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-card);background:var(--color-paper-2)}.result{padding:var(--space-md) 0}.feedback{padding-top:var(--space-sm);line-height:1.55}.results-hero{grid-template-columns:auto minmax(0,1fr);gap:var(--space-md);padding:var(--space-lg) var(--space-md)}.winner-index{font-size:2.75rem}.result-top{align-items:flex-start}.result-stars{font-size:.6875rem;white-space:nowrap}.balance-result-score{min-width:80px;padding-left:var(--space-xs)}.balance-result-score strong{font-size:1.75rem}.balance-scoreline{grid-template-columns:repeat(2,minmax(0,1fr))}.balance-scoreline .chip:nth-child(2n){border-right:0}.balance-scoreline .chip:nth-child(-n+2){border-bottom:var(--rule-hair) solid var(--color-rule)}}
+    @media(max-width:24.375rem){.hero{font-size:2.65rem}.brand-lockup{font-size:1.125rem}.section-head:has(>.timer){padding-right:calc(var(--space-2xl) + var(--space-sm))}.timer{width:68px;height:54px}.prompt{font-size:1.5rem}body.round-active .connection{max-width:98px;overflow:hidden;text-overflow:ellipsis}.round-status{padding:var(--space-sm)}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition-duration:1ms!important}}
     .naming-surname{margin-top:16px;font-size:24px;font-weight:800;line-height:1.3}
     .naming-instruction{margin:var(--space-sm) 0 0;font-size:var(--text-base);font-weight:500;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
@@ -383,7 +380,6 @@ export function prototypePage(): string {
      * audience: friends on phones · use: create, join, choose · tone: game lounge
      * enrichment: none · scope: entry and lobby only */
     .brand-lockup small{font-size:var(--text-xs);font-weight:400;letter-spacing:0}
-    .brand .mode-badge{padding:0;border:0;background:transparent;color:var(--color-muted);font-size:var(--text-xs);font-weight:400;letter-spacing:0}
     #landing .landing-shell{gap:var(--space-xl)}
     #landing .landing-intro{padding:0 0 var(--space-sm)}
     #landing .hero-kicker{margin-bottom:var(--space-md);color:var(--color-accent-text);font-weight:700}
@@ -417,16 +413,12 @@ export function prototypePage(): string {
     #landing .consent-details summary::-webkit-details-marker{display:none}
     #landing .consent-details summary:after{content:'';width:var(--space-2xs);height:var(--space-2xs);border-right:var(--rule-hair) solid currentColor;border-bottom:var(--rule-hair) solid currentColor;transform:translateY(-1px) rotate(45deg)}
     #landing .consent-details[open] summary:after{transform:translateY(1px) rotate(225deg)}
-    #landing .entry-choice-copy{margin-top:var(--space-xs);gap:var(--space-xs)}
-    #landing .entry-choice-copy strong{font-weight:500}
-    #landing .entry-choice-copy span{font-size:var(--text-xs);font-weight:400}
     #landing .entry-divider{margin:var(--space-lg) 0 var(--space-md);font-size:var(--text-xs);letter-spacing:0}
     #landing .join-row{grid-template-columns:minmax(0,1fr) auto}
     #landing .game-preview{border-top:var(--rule-hair) solid var(--color-rule-2)}
     #landing .game-preview-row{grid-template-columns:minmax(0,1fr);gap:var(--space-2xs) var(--space-sm);padding:var(--space-sm) 0}
     #landing .game-preview-row strong{font-size:var(--text-base);font-weight:700;white-space:nowrap}
     #landing .game-preview-row span{grid-column:1;font-size:var(--text-sm);text-align:left}
-    #landing .app-footer{font-size:var(--text-xs);letter-spacing:0;padding-top:var(--space-md)}
     .lobby-panel .section-head{border-bottom:var(--rule-hair) solid var(--color-rule-2);padding-bottom:var(--space-lg)}
     .lobby-panel .section-head:has(>.count-pill){padding-right:0}
     .lobby-panel .section-head .micro-label{display:none}
@@ -489,8 +481,6 @@ export function prototypePage(): string {
     .final-podium .star-total,.final-rest .star-total{font-family:var(--font-outlier);color:var(--color-ink-2)}
     /* Hallmark · scope: landing refinement and native rule sheet · theme: Sport
      * pre-emit critique: P4 H4 E4 S4 R5 V3 · existing palette and form stay locked */
-    #browseGames{min-width:44px;min-height:44px}
-    #browseGames:active{color:var(--color-ink)}
     #landing #joinCode:placeholder-shown{font-family:var(--font-body);letter-spacing:normal;font-weight:400;text-transform:none}
     #landing .game-preview{scroll-margin-top:var(--space-md)}
     .game-preview-head{grid-column:1 / -1;padding-bottom:var(--space-xs)}
@@ -514,7 +504,7 @@ export function prototypePage(): string {
     body.rules-open{overflow-y:hidden}
     html:has(#rulesDialog[open]){overflow-y:hidden}
     @keyframes rules-enter{from{opacity:0;transform:translateY(var(--space-xs))}to{opacity:1;transform:none}}
-    @media(hover:hover) and (pointer:fine){#browseGames:hover{color:var(--color-ink)}#landing button.game-preview-row:hover:not(:disabled){border-color:var(--game-tone)}}
+    @media(hover:hover) and (pointer:fine){#landing button.game-preview-row:hover:not(:disabled){border-color:var(--game-tone)}}
     @media(max-width:25rem){#landing .game-preview{grid-template-columns:minmax(0,1fr)}}
     @media(max-width:40rem){.rules-sheet{inset:auto 0 0;width:100%;max-height:90dvh;margin:0;padding:var(--space-lg) var(--space-md) calc(var(--space-lg) + env(safe-area-inset-bottom,0px));border-bottom:0;border-radius:var(--radius-card) var(--radius-card) 0 0}}
     @media(min-width:75rem){body:has(#landing:not(.hidden)) .app{max-width:1040px}}
@@ -526,7 +516,6 @@ export function prototypePage(): string {
   <main class="app">
     <header class="brand">
       <div class="brand-lockup"><span>AI피셜</span><small>오늘의 판정</small></div>
-      <button type="button" id="browseGames" class="mode-badge" aria-controls="gamePreview"><span class="mode-full">6가지 게임</span><span class="mode-short">6가지 게임</span></button>
     </header>
 
     <section id="landing">
@@ -537,7 +526,6 @@ export function prototypePage(): string {
           <p class="lead">각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.</p>
         </div>
         <div class="panel entry-panel">
-          <h2 class="entry-title">어떻게 시작할까요?</h2>
           <label class="field-label" for="name">닉네임</label>
           <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
           <div class="consent-box" id="consentBox">
@@ -545,7 +533,6 @@ export function prototypePage(): string {
             <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
             <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
           </div>
-          <p class="entry-choice-copy"><span>방을 만든 뒤 친구에게 코드를 공유해요.</span></p>
           <button id="create" class="button">내 방 만들기</button>
           <div class="entry-divider">초대받았다면</div>
           <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
@@ -564,7 +551,6 @@ export function prototypePage(): string {
           <button type="button" class="game-preview-row" data-game-tone="OBJ" data-rule-game="OBJ" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>그거 찍어와</strong><span>${gameDescriptions.OBJ}</span></button>
         </section>
       </div>
-      <footer class="app-footer"><span>AI피셜</span><span>친구끼리, 판정은 AI에게</span></footer>
     </section>
 
     <section id="room" class="hidden">
@@ -607,7 +593,6 @@ export function prototypePage(): string {
     // The close button is the sheet's only interactive control.
     el('rulesDialog').addEventListener('keydown',function(event){if(event.key==='Tab'){event.preventDefault();el('closeRules').focus()}});
     el('rulesDialog').onclick=function(event){if(event.target!==this)return;var rect=this.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeGameRules()};
-    el('browseGames').onclick=function(){var target=el('landing').classList.contains('hidden')?document.querySelector('.game-grid'):el('gamePreview');if(!target)return;target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});if(target.id==='gamePreview')el('gamePreviewTitle').focus({preventScroll:true})};
     var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_AUTO_CAPTURE_LEAD_MS=750,PHOTO_FETCH_RETRY_DELAY_MS=300,RESULT_REVEAL_MAX_STEP_MS=3000,WS_HEARTBEAT_INTERVAL_MS=15000,WS_HEARTBEAT_TIMEOUT_MS=40000,WS_RECONNECT_NOTICE_DELAY_MS=1800;
     var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,connectionNoticeTimer:null,hasConnectedOnce:false,heartbeatTimer:null,lastPongAtMs:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,autoCameraStartKey:null,autoCaptureKey:null,autoCaptureTimer:null,autoCaptureDiagnostics:{},captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoCaptureInFlight:false,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,cameraVideo:null,actResultUrls:[],actPhotoExpiryTimer:null,audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
     function loadInstallId(){

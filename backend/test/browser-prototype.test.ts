@@ -230,9 +230,10 @@ describe("browser multiplayer prototype", () => {
 
     const response = await exports.default.fetch("https://prototype.test/");
     const html = await response.text();
-    expect(html).toContain("어떻게 시작할까요?");
+    expect(html).not.toContain("어떻게 시작할까요?");
     expect(html).not.toContain("내가 방을 열어요");
-    expect(html).toContain("방을 만든 뒤 친구에게 코드를 공유해요.");
+    expect(html).not.toContain("방을 만든 뒤 친구에게 코드를 공유해요.");
+    expect(html).not.toContain("판정은 AI에게");
     expect(html).toContain("내 방 만들기");
     expect(html).toContain("초대받았다면");
     expect(html).toContain('for="joinCode">친구에게 받은 4자리 코드</label>');
@@ -335,7 +336,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain(".results-screen .verdict{padding:var(--space-md)}");
     expect(html).toContain("timer.textContent=seconds+'초'");
     expect(html).toContain("오늘의 판정");
-    expect(html).toContain("6가지 게임");
+    expect(html).not.toContain("6가지 게임");
     expect(html).not.toContain("개발판");
     expect(html).toContain('data-game="OBJ"');
     expect(html).toContain("촬영 마감까지");
