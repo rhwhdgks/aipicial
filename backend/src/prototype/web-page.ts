@@ -385,7 +385,7 @@ export function prototypePage(): string {
     .brand-lockup small{font-size:var(--text-xs);font-weight:400;letter-spacing:0}
     .brand .mode-badge{padding:0;border:0;background:transparent;color:var(--color-muted);font-size:var(--text-xs);font-weight:400;letter-spacing:0}
     #landing .landing-shell{gap:var(--space-xl)}
-    #landing .landing-intro{padding:var(--space-sm) 0}
+    #landing .landing-intro{padding:0 0 var(--space-sm)}
     #landing .hero-kicker{margin-bottom:var(--space-md);color:var(--color-accent-text);font-weight:700}
     #landing .hero{font-size:clamp(2rem,5vw,3.5rem);line-height:1.16;letter-spacing:-.055em}
     #landing .hero span{color:var(--color-accent)}
@@ -446,7 +446,7 @@ export function prototypePage(): string {
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}}
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
-    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-lg)}#landing .landing-intro{padding-top:var(--space-lg)}}
+    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-lg)}}
     @media(max-width:40rem){
       #landing .landing-shell{gap:var(--space-lg)}
       #landing .landing-intro{padding:0}
