@@ -356,8 +356,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("var max=isBalance?50:isCook?30:s.gameId==='NAM'?12:40");
     expect(html).toContain("isNaming?max+'자 이내'");
     expect(html).toContain(".naming-play-panel textarea{min-height:96px;height:96px");
-    expect(html).toContain("if(winner&&!namingSolo)");
-    expect(html).toContain("else if(!winner)");
+    expect(html).not.toContain("if(winner&&!namingSolo)");
+    expect(html).toContain("if(!winner)html+='<div class=\"verdict\"><h2>이번 판은 판정 없이 마쳐요</h2>");
     expect(html).toContain("if(compactNamingSolo)");
     expect(html.indexOf('class="panel entry-panel"')).toBeLessThan(html.indexOf('class="game-preview"'));
     expect(html).not.toContain("서버 snapshot에서");
@@ -706,7 +706,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("data-draft-key=");
     expect(html).toContain("app.answerDraft=answer.value");
     expect(html).toContain("keepAnswerDraft=!!nextAnswerDraftKey");
-    expect(html).toContain("if(name==='answer')clearAnswerDraft()");
+    expect(html).toContain("if(name==='answer'){clearAnswerDraft();app.mySubmitted=");
     expect(html).toContain("restoredAnswer.setSelectionRange");
     expect(html).not.toContain("⌘/Ctrl + Enter로 바로 제출");
     expect(html).not.toContain("답변은 줄바꿈과 URL 없이");
