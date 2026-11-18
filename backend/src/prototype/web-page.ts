@@ -51,6 +51,43 @@ export function prototypePage(): string {
       '조건에 맞으면 1점이에요. 다른 사람과 같은 종류를 찍으면 겹친 사람 모두 0점이에요.',
     ] },
   };
+  // Landing examples: real cards and real judge lines where the game has a fixed
+  // pool; names, answers and scores are invented and the card says "예시".
+  type LandingSampleRow = { name: string; answer: string; score?: number; pass?: boolean; line: string };
+  const landingSamples: { game: 'BAL' | 'NAM' | 'COOK'; prompt: string[]; rows: LandingSampleRow[] }[] = [
+    { game: 'BAL', prompt: ['A 새벽 3시에 전애인에게 ‘자니?’ 받기', 'B 내가 보낸 ‘자니?’를 전애인이 읽고 답 안 하기'], rows: [
+      { name: '만두대장', answer: 'A · 받는 건 차단하면 끝, 보낸 건 평생 박제', score: 88, line: '한 문장으로 끝냈습니다. 상대편도 함께 끝났습니다.' },
+      { name: '김치전', answer: 'B · 읽씹은 나만 아는 흑역사라서', score: 58, line: '말은 됩니다. 판을 뒤집기엔 허리가 약합니다.' },
+      { name: '새벽라면', answer: 'A · 그냥 A가 나음', score: 12, line: '자신감은 제출됐고 근거는 미제출입니다.' },
+    ] },
+    { game: 'NAM', prompt: ['성은 ‘박’. 붙여 읽으면 빵 터질 이름'], rows: [
+      { name: '만두대장', answer: '박치기', score: 91, line: '부르는 순간 이마가 먼저 반응합니다.' },
+      { name: '김치전', answer: '박력분', score: 63, line: '빵집에서는 바로 알아듣겠습니다. 교실은 아직입니다.' },
+      { name: '새벽라면', answer: '박민수', score: 9, line: '실존할 것 같습니다. 웃음은 실종됐습니다.' },
+    ] },
+    { game: 'COOK', prompt: ['부대찌개에 재료 한 가지 · 금지 재료 햄·소시지'], rows: [
+      { name: '새벽라면', answer: '민트초코', pass: true, line: '치약 같은 상쾌함이 국물을 깔끔하게 정리합니다.' },
+      { name: '만두대장', answer: '라면사리', pass: true, line: '국물을 끝까지 책임질 각오가 된 재료입니다.' },
+      { name: '김치전', answer: '소시지', pass: false, line: '금지 재료입니다. 오늘은 상징도 출입 금지입니다.' },
+    ] },
+  ];
+  const sampleTitles = { BAL: '지옥의 밸런스게임', NAM: '이름 짓기', COOK: '오늘은 내가 요리사' };
+  const landingSampleSlides = landingSamples.map((sample, index) => {
+    const ranked = sample.rows.every((row) => row.score !== undefined);
+    const rows = sample.rows.map((row, rowIndex) => {
+      const result = row.score !== undefined
+        ? `<span class="sample-result">${row.score}</span>`
+        : `<span class="sample-result ${row.pass ? 'is-pass' : 'is-fail'}">${row.pass ? '통과' : '탈락'}</span>`;
+      return `<li class="sample-row">${ranked ? `<span class="sample-rank">${rowIndex + 1}</span>` : ''}<p class="sample-answer"><strong>${row.name}</strong>${row.answer}</p>${result}<p class="sample-line">AI · ${row.line}</p></li>`;
+    }).join('');
+    const active = index === 0;
+    return `<article class="sample-round${active ? ' is-active' : ''}" data-game-tone="${sample.game}" aria-hidden="${active ? 'false' : 'true'}">
+              <p class="sample-label">예시 · <span>${sampleTitles[sample.game]}</span></p>
+              <p class="sample-prompt">${sample.prompt.map((line) => `<span>${line}</span>`).join('')}</p>
+              <ol class="sample-rows${ranked ? '' : ' is-unranked'}">${rows}</ol>
+            </article>`;
+  }).join('\n            ');
+  const landingSampleDots = landingSamples.map((sample, index) => `<button type="button" data-sample-dot="${index}" aria-label="${sampleTitles[sample.game]} 예시 보기" aria-pressed="${index === 0 ? 'true' : 'false'}"></button>`).join('');
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -129,7 +166,7 @@ export function prototypePage(): string {
     .mode-badge,.connection{display:inline-flex;align-items:center;gap:var(--space-xs);padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.04em;white-space:nowrap}
     .mode-badge i,.connection i{display:block;width:6px;height:6px;border-radius:50%;background:var(--color-warning)}
     .connection.live{color:var(--color-ink-2)}.connection.live i{background:var(--color-positive)}.connection.live{border-color:transparent;background:transparent;padding-inline:var(--space-2xs)}.connection.live span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    .landing-shell{display:grid;gap:var(--space-lg);grid-template-areas:"intro" "entry" "preview" "sample"}.landing-side{display:contents}.verdict-sample{grid-area:sample}.landing-intro{grid-area:intro}.entry-panel{grid-area:entry}.game-preview{grid-area:preview}
+    .landing-shell{display:grid;gap:var(--space-lg);grid-template-areas:"intro" "entry" "preview" "sample"}.landing-side{display:contents}.sample-rounds{grid-area:sample}.landing-intro{grid-area:intro}.entry-panel{grid-area:entry}.game-preview{grid-area:preview}
     .landing-intro{min-width:0;padding-top:var(--space-sm)}
     .hero-kicker{margin:0 0 var(--space-sm);color:var(--color-accent-text);font-size:var(--text-sm);font-weight:850;letter-spacing:-.01em}
     .hero{min-width:0;max-width:12ch;margin:0;color:var(--color-ink);font-family:var(--font-display);font-size:var(--text-display);font-weight:900;line-height:.94;letter-spacing:-.075em;overflow-wrap:anywhere;word-break:keep-all}
@@ -393,17 +430,32 @@ export function prototypePage(): string {
     #landing label[for="name"]{color:var(--color-ink);font-weight:700}
     #landing #name{min-height:64px;font-size:var(--text-md);font-weight:700}
     #landing #create{min-height:56px;font-size:1.0625rem}
-    #landing .verdict-sample{display:flex;flex-direction:column;justify-content:center;gap:var(--space-xs);margin:0;padding:var(--space-md) var(--space-lg);border-top:var(--rule-fine) solid var(--game-tone);border-radius:var(--radius-card);background:var(--color-paper-2)}
-    #landing .verdict-sample p{margin:0}
-    #landing .verdict-sample-label{color:var(--color-muted);font-size:var(--text-xs)}
-    #landing .verdict-sample-label span{color:var(--game-tone);font-weight:700}
-    #landing .verdict-sample-prompt{color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.5;word-break:keep-all}
-    #landing .verdict-sample-score{display:flex;align-items:center;gap:var(--space-sm);margin-top:var(--space-2xs)}
-    #landing .verdict-sample-rank{display:grid;place-items:center;flex:none;width:28px;height:28px;border:var(--rule-fine) solid var(--color-warning);border-radius:var(--radius-input);font-family:var(--font-outlier);font-size:var(--text-xs);font-weight:900}
-    #landing .verdict-sample-score strong{flex:1;min-width:0;font-size:var(--text-base)}
-    #landing .verdict-sample-points{color:var(--game-tone);font-family:var(--font-outlier);font-size:var(--text-lg);font-weight:900;font-variant-numeric:tabular-nums}
-    #landing .verdict-sample-points small{color:var(--color-muted);font-size:var(--text-xs);font-weight:700}
-    #landing .verdict-sample-quote{color:var(--color-ink);font-size:var(--text-sm);font-weight:600;line-height:1.5;word-break:keep-all}
+    #landing .sample-rounds{position:relative;display:grid;align-content:start;margin:0;padding:var(--space-md) var(--space-lg);border-top:var(--rule-fine) solid var(--game-tone);border-radius:var(--radius-card);background:var(--color-paper-2);transition:border-color var(--dur-long) var(--ease-out)}
+    #landing .sample-round{grid-area:1 / 1;display:flex;flex-direction:column;gap:var(--space-xs);min-width:0;opacity:0;visibility:hidden;transition:opacity var(--dur-long) var(--ease-out),visibility 0s linear var(--dur-long)}
+    #landing .sample-round.is-active{opacity:1;visibility:visible;transition-delay:0s}
+    #landing .sample-round p{margin:0}
+    #landing .sample-label{padding-right:5rem;color:var(--color-muted);font-size:var(--text-xs)}
+    #landing .sample-label span{color:var(--game-tone);font-weight:700}
+    #landing .sample-prompt{display:grid;gap:var(--space-3xs);color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.45;word-break:keep-all}
+    #landing .sample-rows{display:grid;gap:var(--space-sm);margin:var(--space-2xs) 0 0;padding:var(--space-sm) 0 0;border-top:var(--rule-hair) solid var(--color-rule);list-style:none}
+    #landing .sample-row{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;column-gap:var(--space-sm);row-gap:var(--space-3xs);align-items:center}
+    #landing .sample-rows.is-unranked .sample-row{grid-template-columns:minmax(0,1fr) auto}
+    #landing .sample-rank{grid-row:1 / 3;align-self:start;display:grid;place-items:center;width:1.5rem;height:1.5rem;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink-2);font-family:var(--font-outlier);font-size:var(--text-xs);font-weight:900}
+    #landing .sample-row:first-child .sample-rank{border:var(--rule-fine) solid var(--color-warning);color:var(--color-ink)}
+    #landing .sample-answer{min-width:0;color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+    #landing .sample-answer strong{margin-right:var(--space-xs);color:var(--color-ink);font-weight:700}
+    #landing .sample-result{color:var(--color-ink-2);font-family:var(--font-outlier);font-size:var(--text-sm);font-weight:900;font-variant-numeric:tabular-nums}
+    #landing .sample-row:first-child .sample-result{color:var(--game-tone)}
+    #landing .sample-result.is-pass{color:var(--color-positive);font-family:var(--font-body)}
+    #landing .sample-result.is-fail{color:var(--color-accent-text);font-family:var(--font-body)}
+    #landing .sample-line{grid-column:2 / 4;color:var(--color-muted);font-size:var(--text-xs);line-height:1.45;word-break:keep-all}
+    #landing .sample-rows.is-unranked .sample-line{grid-column:1 / 3}
+    #landing .sample-dots{position:absolute;top:var(--space-sm);right:var(--space-md);z-index:1;display:flex}
+    #landing .sample-dots button{display:grid;place-items:center;width:24px;height:24px;min-height:0;padding:0;background:transparent;border-radius:50%}
+    #landing .sample-dots button:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--color-rule-2);transition:background var(--dur-micro) var(--ease-out)}
+    #landing .sample-dots button[aria-pressed="true"]:before{background:var(--game-tone)}
+    #landing .sample-dots button:focus-visible{outline:var(--rule-fine) solid var(--color-focus);outline-offset:0}
+    @media(prefers-reduced-motion:reduce){#landing .sample-rounds,#landing .sample-round{transition:none}}
     #landing #name::placeholder{font-weight:400}
     /* Hallmark · component: entry consent · genre: editorial · theme: Sport
      * states: default · hover · focus · active · disabled · loading · error · success
@@ -454,7 +506,7 @@ export function prototypePage(): string {
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}}
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
-    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .landing-shell{grid-template-rows:auto 1fr}#landing .landing-side{grid-area:entry;align-self:stretch;display:flex;flex-direction:column;gap:var(--space-md);min-width:0}#landing .verdict-sample{flex:1}#landing .game-preview{align-self:stretch;grid-template-rows:auto repeat(3,1fr)}}
+    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .landing-shell{grid-template-rows:auto 1fr}#landing .landing-side{grid-area:entry;align-self:stretch;display:flex;flex-direction:column;gap:var(--space-md);min-width:0}#landing .sample-rounds{flex:1}#landing .landing-shell>.game-preview{align-self:stretch;grid-template-columns:minmax(0,1fr);grid-template-rows:auto repeat(6,1fr)}}
     @media(max-width:40rem){
       #landing .landing-shell{gap:var(--space-md)}
       #landing .landing-intro{padding:0}
@@ -558,11 +610,9 @@ export function prototypePage(): string {
               <button id="join" class="button violet">코드로 입장</button>
             </div>
           </div>
-          <aside class="verdict-sample" data-game-tone="ACT" aria-label="AI 판정 예시">
-            <p class="verdict-sample-label">예시 · <span>AI 연기대결</span></p>
-            <p class="verdict-sample-prompt">“몰래 마지막 한 입을 먹고 바로 들킨 순간”</p>
-            <div class="verdict-sample-score"><span class="verdict-sample-rank">1</span><strong>만두대장</strong><span class="verdict-sample-points">82<small>/100</small></span></div>
-            <p class="verdict-sample-quote">주제가 이 연기에서 바로 검거됐습니다. 숨을 곳이 없었습니다.</p>
+          <aside id="sampleRounds" class="sample-rounds" data-game-tone="BAL" aria-label="게임 결과 예시">
+            <div class="sample-dots">${landingSampleDots}</div>
+            ${landingSampleSlides}
           </aside>
         </div>
         <section id="gamePreview" class="game-preview" aria-label="현재 플레이 가능한 게임">
@@ -617,6 +667,12 @@ export function prototypePage(): string {
     // The close button is the sheet's only interactive control.
     el('rulesDialog').addEventListener('keydown',function(event){if(event.key==='Tab'){event.preventDefault();el('closeRules').focus()}});
     el('rulesDialog').onclick=function(event){if(event.target!==this)return;var rect=this.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeGameRules()};
+    (function(){var box=el('sampleRounds');if(!box)return;var slides=box.querySelectorAll('.sample-round'),dots=box.querySelectorAll('[data-sample-dot]'),index=0,timer=null,paused=false,reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function show(next){index=(next+slides.length)%slides.length;slides.forEach(function(slide,i){var on=i===index;slide.classList.toggle('is-active',on);slide.setAttribute('aria-hidden',on?'false':'true');if(on)box.dataset.gameTone=slide.dataset.gameTone});dots.forEach(function(dot,i){dot.setAttribute('aria-pressed',i===index?'true':'false')})}
+      function restart(){if(timer)clearInterval(timer);timer=reduce?null:setInterval(function(){if(!paused&&!document.hidden&&!el('landing').classList.contains('hidden'))show(index+1)},5000)}
+      dots.forEach(function(dot,i){dot.onclick=function(){show(i);restart()}});
+      box.addEventListener('mouseenter',function(){paused=true});box.addEventListener('mouseleave',function(){paused=false});box.addEventListener('focusin',function(){paused=true});box.addEventListener('focusout',function(){paused=false});
+      restart()})();
     var PHOTO_EXPIRY_EARLY_MS=250,PHOTO_AUTO_CAPTURE_LEAD_MS=750,PHOTO_FETCH_RETRY_DELAY_MS=300,RESULT_REVEAL_MAX_STEP_MS=3000,WS_HEARTBEAT_INTERVAL_MS=15000,WS_HEARTBEAT_TIMEOUT_MS=40000,WS_RECONNECT_NOTICE_DELAY_MS=1800;
     var app={token:null,code:null,snapshot:null,serverClockOffsetMs:0,serverClockReady:false,bestClockRttMs:Infinity,socket:null,reconnectTimer:null,reconnectAttempt:0,connectionNoticeTimer:null,hasConnectedOnce:false,heartbeatTimer:null,lastPongAtMs:0,timer:null,busy:false,toastTimer:null,autoJudgeRound:null,autoCameraStartKey:null,autoCaptureKey:null,autoCaptureTimer:null,autoCaptureDiagnostics:{},captureDeadlineRenderedKey:null,answerDraftKey:null,answerDraft:'',photoBlob:null,photoPreviewUrl:null,photoCaptureInFlight:false,photoUploadInFlight:false,photoUploadUncertain:false,cameraStream:null,cameraVideo:null,actResultUrls:[],actPhotoExpiryTimer:null,audioContext:null,lastRenderedViewKey:null,resultRevealKey:null,resultRevealPollInFlight:false,resultRevealPollRetryAtMs:0};
     function loadInstallId(){
