@@ -129,7 +129,7 @@ export function prototypePage(): string {
     .mode-badge,.connection{display:inline-flex;align-items:center;gap:var(--space-xs);padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-muted);font-size:.625rem;font-weight:700;letter-spacing:.04em;white-space:nowrap}
     .mode-badge i,.connection i{display:block;width:6px;height:6px;border-radius:50%;background:var(--color-warning)}
     .connection.live{color:var(--color-ink-2)}.connection.live i{background:var(--color-positive)}.connection.live{border-color:transparent;background:transparent;padding-inline:var(--space-2xs)}.connection.live span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    .landing-shell{display:grid;gap:var(--space-lg);grid-template-areas:"intro" "entry" "preview"}.landing-intro{grid-area:intro}.entry-panel{grid-area:entry}.game-preview{grid-area:preview}
+    .landing-shell{display:grid;gap:var(--space-lg);grid-template-areas:"intro" "entry" "preview" "sample"}.landing-side{display:contents}.verdict-sample{grid-area:sample}.landing-intro{grid-area:intro}.entry-panel{grid-area:entry}.game-preview{grid-area:preview}
     .landing-intro{min-width:0;padding-top:var(--space-sm)}
     .hero-kicker{margin:0 0 var(--space-sm);color:var(--color-accent-text);font-size:var(--text-sm);font-weight:850;letter-spacing:-.01em}
     .hero{min-width:0;max-width:12ch;margin:0;color:var(--color-ink);font-family:var(--font-display);font-size:var(--text-display);font-weight:900;line-height:.94;letter-spacing:-.075em;overflow-wrap:anywhere;word-break:keep-all}
@@ -393,6 +393,17 @@ export function prototypePage(): string {
     #landing label[for="name"]{color:var(--color-ink);font-weight:700}
     #landing #name{min-height:64px;font-size:var(--text-md);font-weight:700}
     #landing #create{min-height:56px;font-size:1.0625rem}
+    #landing .verdict-sample{display:flex;flex-direction:column;justify-content:center;gap:var(--space-xs);margin:0;padding:var(--space-md) var(--space-lg);border-top:var(--rule-fine) solid var(--game-tone);border-radius:var(--radius-card);background:var(--color-paper-2)}
+    #landing .verdict-sample p{margin:0}
+    #landing .verdict-sample-label{color:var(--color-muted);font-size:var(--text-xs)}
+    #landing .verdict-sample-label span{color:var(--game-tone);font-weight:700}
+    #landing .verdict-sample-prompt{color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.5;word-break:keep-all}
+    #landing .verdict-sample-score{display:flex;align-items:center;gap:var(--space-sm);margin-top:var(--space-2xs)}
+    #landing .verdict-sample-rank{display:grid;place-items:center;flex:none;width:28px;height:28px;border:var(--rule-fine) solid var(--color-warning);border-radius:var(--radius-input);font-family:var(--font-outlier);font-size:var(--text-xs);font-weight:900}
+    #landing .verdict-sample-score strong{flex:1;min-width:0;font-size:var(--text-base)}
+    #landing .verdict-sample-points{color:var(--game-tone);font-family:var(--font-outlier);font-size:var(--text-lg);font-weight:900;font-variant-numeric:tabular-nums}
+    #landing .verdict-sample-points small{color:var(--color-muted);font-size:var(--text-xs);font-weight:700}
+    #landing .verdict-sample-quote{color:var(--color-ink);font-size:var(--text-sm);font-weight:600;line-height:1.5;word-break:keep-all}
     #landing #name::placeholder{font-weight:400}
     /* Hallmark · component: entry consent · genre: editorial · theme: Sport
      * states: default · hover · focus · active · disabled · loading · error · success
@@ -443,7 +454,7 @@ export function prototypePage(): string {
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}}
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
-    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .entry-panel{align-self:stretch;display:flex;flex-direction:column}#landing #create{margin-bottom:var(--space-md)}#landing .entry-join{margin-top:auto;padding:var(--space-sm) var(--space-md) var(--space-md);border-radius:var(--radius-input);background:var(--color-paper)}#landing .entry-join .entry-divider{margin:0 0 var(--space-sm)}}
+    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .landing-shell{grid-template-rows:auto 1fr}#landing .landing-side{grid-area:entry;align-self:stretch;display:flex;flex-direction:column;gap:var(--space-md);min-width:0}#landing .verdict-sample{flex:1}#landing .game-preview{align-self:stretch;grid-template-rows:auto repeat(3,1fr)}}
     @media(max-width:40rem){
       #landing .landing-shell{gap:var(--space-md)}
       #landing .landing-intro{padding:0}
@@ -530,16 +541,16 @@ export function prototypePage(): string {
           <h1 class="hero">오늘,<br><span>누가 이김?</span></h1>
           <p class="lead">각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.</p>
         </div>
-        <div class="panel entry-panel">
-          <label class="field-label" for="name">닉네임</label>
-          <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
-          <div class="consent-box" id="consentBox">
-            <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span></label>
-            <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
-            <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
-          </div>
-          <button id="create" class="button">내 방 만들기</button>
-          <div class="entry-join">
+        <div class="landing-side">
+          <div class="panel entry-panel">
+            <label class="field-label" for="name">닉네임</label>
+            <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
+            <div class="consent-box" id="consentBox">
+              <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span></label>
+              <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
+              <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
+            </div>
+            <button id="create" class="button">내 방 만들기</button>
             <div class="entry-divider">초대받았다면</div>
             <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
             <div class="join-row">
@@ -547,6 +558,12 @@ export function prototypePage(): string {
               <button id="join" class="button violet">코드로 입장</button>
             </div>
           </div>
+          <aside class="verdict-sample" data-game-tone="ACT" aria-label="AI 판정 예시">
+            <p class="verdict-sample-label">예시 · <span>AI 연기대결</span></p>
+            <p class="verdict-sample-prompt">“몰래 마지막 한 입을 먹고 바로 들킨 순간”</p>
+            <div class="verdict-sample-score"><span class="verdict-sample-rank">1</span><strong>만두대장</strong><span class="verdict-sample-points">82<small>/100</small></span></div>
+            <p class="verdict-sample-quote">주제가 이 연기에서 바로 검거됐습니다. 숨을 곳이 없었습니다.</p>
+          </aside>
         </div>
         <section id="gamePreview" class="game-preview" aria-label="현재 플레이 가능한 게임">
           <div class="game-preview-head"><h2 id="gamePreviewTitle" tabindex="-1">이런 게임을 해요</h2></div>

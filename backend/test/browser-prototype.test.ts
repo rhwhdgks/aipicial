@@ -234,6 +234,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("내가 방을 열어요");
     expect(html).not.toContain("방을 만든 뒤 친구에게 코드를 공유해요.");
     expect(html).not.toContain("판정은 AI에게");
+    expect(html).toContain('<aside class="verdict-sample" data-game-tone="ACT" aria-label="AI 판정 예시">');
     expect(html).toContain("내 방 만들기");
     expect(html).toContain("초대받았다면");
     expect(html).toContain('for="joinCode">친구에게 받은 4자리 코드</label>');
