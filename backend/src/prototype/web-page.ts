@@ -423,7 +423,7 @@ export function prototypePage(): string {
     #landing .hero{font-size:clamp(2rem,5vw,3.5rem);line-height:1.16;letter-spacing:-.055em}
     #landing .hero span{color:var(--color-accent)}
     #landing .lead{margin-top:var(--space-sm);color:var(--color-ink-2);font-size:var(--text-md);font-weight:500;line-height:1.5}
-    #landing .entry-panel{margin:0;padding:var(--space-md) var(--space-lg);border:0;border-top:var(--space-2xs) solid var(--color-accent);background:var(--color-paper-2);color:var(--color-ink);overflow:visible}
+    #landing .entry-panel{margin:0;padding:var(--space-md) var(--space-lg);border:0;background:var(--color-paper-2);color:var(--color-ink);overflow:visible}
     #landing .entry-title{margin-bottom:var(--space-lg);font-size:var(--text-md);font-weight:800;line-height:1.4}
     #landing .field-label{color:var(--color-ink-2);font-size:var(--text-sm);font-weight:500;letter-spacing:0;text-transform:none}
     #landing input:not([type="checkbox"]){font-size:var(--text-base)}
@@ -595,7 +595,8 @@ export function prototypePage(): string {
     .results-screen .balance-card-summary .balance-verdict-option{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-sm);padding:0;border-top:0}
     .results-screen .balance-card-summary .balance-verdict-option b{margin:0}
     .results-screen .balance-card-summary .balance-verdict-option span{font-weight:600}
-    .results-screen .result-list{margin-top:var(--space-sm)}
+    .results-screen .result-list{margin-top:var(--space-sm);border-top:0}
+    .results-screen .section-head{padding-bottom:0;border-bottom:0}
     .results-screen .result{padding-top:var(--space-sm);padding-bottom:var(--space-sm)}
     .results-screen .balance-result-top{align-items:center}
     .results-screen .balance-result-person{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-xs)}
