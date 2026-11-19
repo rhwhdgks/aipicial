@@ -12,10 +12,17 @@ parser.add_argument('--font', default='/usr/share/fonts/opentype/noto/NotoSansCJ
 args = parser.parse_args()
 target = Path(__file__).resolve().parents[1] / 'backend/public/dev/assets/app'
 target.mkdir(parents=True, exist_ok=True)
-canvas = Image.new('RGB', (1024, 1024), '#211817')
+canvas = Image.new('RGB', (1024, 1024), '#161325')
+# Same soft violet glow as the page top: oklch(38% .13 300) at 55% fading out.
+glow = Image.new('L', (1024, 1024), 0)
+glow_draw = ImageDraw.Draw(glow)
+for step in range(120, 0, -1):
+    t = step / 120
+    glow_draw.ellipse((512 - 760 * t, -300 - 520 * t, 512 + 760 * t, -300 + 520 * t + 480 * t), fill=int(140 * (1 - t) ** 1.6))
+canvas.paste(Image.new('RGB', (1024, 1024), '#4e2c7c'), (0, 0), glow)
 draw = ImageDraw.Draw(canvas)
 font = ImageFont.truetype(args.font, 252)
-for label, center_y, color in [('AI', 365, '#eeeae4'), ('피셜', 665, '#eeeae4')]:
+for label, center_y, color in [('AI', 365, '#f8f8fc'), ('피셜', 665, '#f8f8fc')]:
     left, top, right, bottom = draw.textbbox((0, 0), label, font=font)
     draw.text(((1024 - (right - left)) / 2 - left, center_y - (bottom - top) / 2 - top), label, font=font, fill=color)
 for name, size in [('apple-touch-icon.png', 180), ('icon-192.png', 192), ('icon-512.png', 512)]:
