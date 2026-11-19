@@ -617,6 +617,9 @@ export function prototypePage(): string {
       .prompt-card .balance-answer-option .balance-answer-option-head b{grid-column:1;grid-row:1}
       .prompt-card .balance-answer-option>span{grid-column:2;grid-row:1}
       .prompt-card .balance-answer-option .balance-answer-option-head em{grid-column:3;grid-row:1}
+      .results-screen .next-actions{border-top:0}
+      .results-screen .next-actions:before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--space-xl);background:linear-gradient(to bottom,transparent,var(--color-paper));pointer-events:none}
+      body.results-screen #game{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
     }
   </style>
 </head>
