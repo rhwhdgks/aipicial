@@ -663,6 +663,15 @@ export function prototypePage(): string {
     .entry-back{justify-self:start;min-height:36px;margin:0 0 var(--space-xs);padding:0;border:0;background:none;color:var(--color-muted);font-size:var(--text-sm)}
     #landing .entry-join-only{display:grid;margin-top:var(--space-md)}
     .entry-panel[data-entry="join"] .entry-join-only{margin-top:var(--space-sm)}
+    /* PC breathing room: more air around the header, entry content centred in the space left. */
+    @media(min-width:45rem){
+      body:not(.round-active) .app{padding-top:var(--space-xl)}
+      body:not(.round-active) .brand{margin-bottom:var(--space-lg);padding-bottom:var(--space-md)}
+      #landing:not(.hidden){display:grid;align-content:center;min-height:calc(100dvh - 11rem);padding-bottom:var(--space-xl)}
+      #landing .landing-shell{column-gap:var(--space-2xl);row-gap:var(--space-lg)}
+      #landing .landing-intro .hero{font-size:clamp(2.5rem,5.4vw,4.25rem)}
+      #landing .lead{margin-top:var(--space-md)}
+    }
   </style>
 </head>
 <body>
