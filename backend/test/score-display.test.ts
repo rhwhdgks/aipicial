@@ -56,7 +56,8 @@ describe("score display boundaries", () => {
       expect(html).toContain(`.${surface}.score-graded`);
     }
     expect(html).toContain(".result.score-graded .balance-result-score strong");
-    for (const input of ["total", "actWinner.total", "missing||namingVoid?null:r.total", "missing||excluded?null:r.total", "choiceMissing||argumentMissing?null:r.total"]) {
+    expect(html).toContain(`style="'+scoreStyle(total)+fx.style+'"`);
+    for (const input of ["actWinner.total", "missing||namingVoid?null:r.total", "missing||excluded?null:r.total", "choiceMissing||argumentMissing?null:r.total"]) {
       expect(html).toContain(`style="'+scoreStyle(${input})+'"`);
     }
     expect(html).toContain("scoreTone(missing||excluded?null:r.total)");

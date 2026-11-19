@@ -419,7 +419,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("result '+scoreTone(missing||excluded?null:r.total)+' ");
     expect(html).toContain("r.passed?'cook-pass ':'cook-fail '");
     expect(html).not.toContain('class="balance-average"');
-    expect(html).toContain("reveal-stage '+tone+'");
+    expect(html).toContain("reveal-stage '+tone+fx.cls+'");
     expect(html).toContain('.timer:before{content:"남은 시간"');
     expect(html).toContain('class="panel play-panel"');
     expect(html).toContain('.balance-options,.balance-verdict-options{grid-template-columns:1fr}');
