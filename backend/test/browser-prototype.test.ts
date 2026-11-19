@@ -242,7 +242,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('<summary>참가자 보기</summary>');
     expect(html).toContain('<div class=\"verdict balance-card-summary\">');
     expect(html).toContain("내 방 만들기");
-    expect(html).toContain("초대받았다면");
+    expect(html).not.toContain("초대받았다면");
+    expect(html).toContain('<div class="panel entry-panel" id="entryPanel" data-entry="choose">');
+    expect(html).toContain('<button type="button" id="chooseJoin" class="button entry-choice entry-choice-join">초대 코드로 입장</button>');
     expect(html).toContain('for="joinCode">친구에게 받은 4자리 코드</label>');
     expect(html).toContain("코드로 입장");
     expect(html).not.toContain("또는 4자리 코드");

@@ -506,7 +506,7 @@ export function prototypePage(): string {
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){.lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}}
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
-    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .landing-shell{grid-template-rows:auto 1fr}#landing .landing-side{grid-area:entry;align-self:stretch;display:flex;flex-direction:column;gap:var(--space-md);min-width:0}#landing .sample-rounds{flex:1}#landing .sample-rows{grid-auto-rows:1fr}#landing .landing-shell>.game-preview{align-self:stretch;grid-template-columns:minmax(0,1fr);grid-template-rows:auto repeat(6,1fr)}}
+    @media(min-width:45rem){#landing .landing-shell{column-gap:var(--space-xl);row-gap:var(--space-md)}#landing .landing-shell{grid-template-rows:auto 1fr}#landing .landing-side{grid-area:entry;align-self:stretch;display:flex;flex-direction:column;gap:var(--space-md);min-width:0}#landing .sample-rounds{flex:1}#landing .sample-rows{grid-auto-rows:1fr}#landing .landing-shell>.game-preview{align-self:start;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}#landing .landing-side .entry-panel{align-self:stretch}}
     @media(max-width:40rem){
       #landing .landing-shell{gap:var(--space-md)}
       #landing .landing-intro{padding:0}
@@ -651,6 +651,17 @@ export function prototypePage(): string {
       #landing .game-preview-row strong{font-size:var(--text-base);line-height:1.3;word-break:keep-all}
       #landing .game-preview-row span{color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.4;text-align:left;word-break:keep-all}
     }
+    /* Entry: two choices first, then only the chosen path's fields. */
+    .entry-panel[data-entry="choose"] .entry-form{display:none}
+    .entry-panel:not([data-entry="choose"]) .entry-choices{display:none}
+    #landing .entry-panel[data-entry="create"] .entry-join-only,#landing .entry-panel[data-entry="join"] .entry-create-only{display:none}
+    .entry-choices{display:grid;gap:var(--space-sm)}
+    #landing .entry-choice{width:100%;min-height:58px;margin:0;font-size:1.0625rem}
+    #landing .entry-choice-join{border-color:var(--color-rule-2);background:transparent;color:var(--color-ink)}
+    .entry-form{display:grid}
+    .entry-back{justify-self:start;min-height:36px;margin:0 0 var(--space-xs);padding:0;border:0;background:none;color:var(--color-muted);font-size:var(--text-sm)}
+    #landing .entry-join-only{display:grid;margin-top:var(--space-md)}
+    .entry-panel[data-entry="join"] .entry-join-only{margin-top:var(--space-sm)}
   </style>
 </head>
 <body>
@@ -668,20 +679,28 @@ export function prototypePage(): string {
           <p class="lead">각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.</p>
         </div>
         <div class="landing-side">
-          <div class="panel entry-panel">
-            <label class="field-label" for="name">닉네임</label>
-            <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
-            <div class="consent-box" id="consentBox">
-              <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span></label>
-              <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
-              <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
+          <div class="panel entry-panel" id="entryPanel" data-entry="choose">
+            <div class="entry-choices">
+              <button type="button" id="chooseCreate" class="button entry-choice">내 방 만들기</button>
+              <button type="button" id="chooseJoin" class="button entry-choice entry-choice-join">초대 코드로 입장</button>
             </div>
-            <button id="create" class="button">내 방 만들기</button>
-            <div class="entry-divider">초대받았다면</div>
-            <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
-            <div class="join-row">
-              <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" inputmode="numeric" pattern="[0-9]*" placeholder="숫자 4자리" autocomplete="off" aria-label="숫자 4자리 초대 코드">
-              <button id="join" class="button violet">코드로 입장</button>
+            <div class="entry-form">
+              <button type="button" id="entryBack" class="entry-back">← 처음으로</button>
+              <label class="field-label" for="name">닉네임</label>
+              <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
+              <div class="consent-box" id="consentBox">
+                <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span></label>
+                <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
+                <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
+              </div>
+              <div class="entry-create-only"><button id="create" class="button">내 방 만들기</button></div>
+              <div class="entry-join-only">
+                <label class="field-label" for="joinCode">친구에게 받은 ${PROTOTYPE_ROOM_CODE_LENGTH}자리 코드</label>
+                <div class="join-row">
+                  <input id="joinCode" class="code-input" maxlength="${PROTOTYPE_ROOM_CODE_LENGTH}" inputmode="numeric" pattern="[0-9]*" placeholder="숫자 4자리" autocomplete="off" aria-label="숫자 4자리 초대 코드">
+                  <button id="join" class="button violet">코드로 입장</button>
+                </div>
+              </div>
             </div>
           </div>
           <aside id="sampleRounds" class="sample-rounds" data-game-tone="BAL" aria-label="게임 결과 예시">
@@ -1288,7 +1307,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
         var judge=el('judge'),mine=me(),phaseKey=app.snapshot.roundId+':'+app.snapshot.state,advanceDeadline=app.snapshot.state==='CAPTURING'&&app.snapshot.gameId==='ACT'&&Number.isFinite(app.snapshot.photoUploadDeadlineMs)?app.snapshot.photoUploadDeadlineMs:app.snapshot.deadlineMs,uploadGraceComplete=serverNow()>=advanceDeadline;var canAdvance=uploadGraceComplete&&app.snapshot.state!=='PREPARING'&&(app.snapshot.gameId==='BAL'||isPhotoGame(app.snapshot)||app.snapshot.gameId==='COOK'||isNamingGame(app.snapshot)||submittedCount()>=(app.snapshot.minimumValidAnswers||1));if(canAdvance&&!app.busy&&mine&&mine.isHost&&app.autoJudgeRound!==phaseKey){app.autoJudgeRound=phaseKey;if(judge){judge.disabled=false;judge.textContent='진행 중…'}action('judge',null,judge,'진행 중…')}
       }
     }
-    el('create').onclick=createRoom;el('join').onclick=joinRoom;
+    el('create').onclick=createRoom;function setEntryMode(mode){var panel=el('entryPanel');if(!panel)return;panel.dataset.entry=mode;if(mode==='choose'){el(app.lastEntryChoice||'chooseCreate').focus({preventScroll:true});return}app.lastEntryChoice=mode==='join'?'chooseJoin':'chooseCreate';var target=!el('name').value.trim()?el('name'):mode==='join'&&!el('joinCode').value.trim()?el('joinCode'):null;if(target)target.focus({preventScroll:true})}el('chooseCreate').onclick=function(){setEntryMode('create')};el('chooseJoin').onclick=function(){setEntryMode('join')};el('entryBack').onclick=function(){setEntryMode('choose')};el('join').onclick=joinRoom;
     el('baseConsent').onchange=function(){delete el('consentBox').dataset.state;el('consentInfoLabel').hidden=false;el('consentError').hidden=true;this.removeAttribute('aria-invalid')};
     el('joinCode').oninput=function(){this.value=this.value.replace(/[^0-9]/g,'')};
     el('joinCode').onkeydown=function(event){if(event.key==='Enter')joinRoom()};
@@ -1309,7 +1328,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       sessionStorage.removeItem('aipicial-access');
       el('name').value=sessionStorage.getItem('aipicial-name')||'';
       var requested=(new URL(location.href)).searchParams.get('room');requested=requested?requested.toUpperCase().replace(/[^0-9ABCDEFGHJKMNPQRSTVWXYZ]/g,''):'';
-      if(requested.length===${PROTOTYPE_ROOM_CODE_LENGTH}){el('joinCode').value=requested}
+      if(requested.length===${PROTOTYPE_ROOM_CODE_LENGTH}){el('joinCode').value=requested;el('entryPanel').dataset.entry='join'}
       var raw=sessionStorage.getItem('aipicial-session');if(!raw)return;
       try{
         var saved=JSON.parse(raw);if(!saved||typeof saved.token!=='string'||typeof saved.code!=='string'||(requested&&requested!==saved.code)){sessionStorage.removeItem('aipicial-session');return}
