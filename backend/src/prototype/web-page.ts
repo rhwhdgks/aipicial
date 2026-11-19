@@ -628,6 +628,27 @@ export function prototypePage(): string {
     @keyframes sparkle-sweep{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
     @keyframes sparkle-twinkle{0%{opacity:0;transform:scale(.92)}25%{opacity:1;transform:scale(1)}65%{opacity:.8}100%{opacity:0;transform:scale(1.05)}}
     @media(prefers-reduced-motion:reduce){.sparkle:before,.sparkle:after{animation:none;opacity:0}}
+    /* Mobile polish: game-cover hero, tile lobby, fewer divider lines in rounds. */
+    @media(max-width:40rem){
+      #landing .landing-intro .hero-kicker{display:block;margin:0 0 var(--space-xs)}
+      #landing .landing-intro .hero{font-size:clamp(2.5rem,12.5vw,3.25rem);line-height:1.04;letter-spacing:-.06em}
+      #landing .landing-intro .hero br{display:inline}
+      #landing .landing-intro .hero span:before{content:none}
+      #landing .landing-intro .lead{margin-top:var(--space-sm);font-size:var(--text-base);line-height:1.5}
+      .lobby-panel .game-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs)}
+      .lobby-panel .game-card[data-game-tone]{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:108px;padding:var(--space-sm)}
+      .lobby-panel .game-card[data-game-tone] strong{margin:0 0 var(--space-2xs);font-size:var(--text-base);line-height:1.3;word-break:keep-all}
+      .lobby-panel .game-card[data-game-tone] p{margin:0;color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.4;word-break:keep-all}
+      .lobby-panel .game-card[data-game-tone] .game-arrow{position:absolute;top:var(--space-sm);right:var(--space-sm);font-size:var(--text-sm)}
+      body.round-active .room-head{padding-bottom:var(--space-xs);border-bottom:0}
+      .prompt-card{padding-bottom:var(--space-md);border-bottom:0}
+      .prompt-card .section-head{min-height:0;margin-bottom:var(--space-sm);padding-bottom:0;border-bottom:0}
+      .capture-rule-strip{padding:var(--space-sm);border:0;border-radius:var(--radius-input);background:var(--color-paper-2)}
+      #landing .game-preview{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:96px;padding:var(--space-sm);gap:var(--space-2xs)}
+      #landing .game-preview-row strong{font-size:var(--text-base);line-height:1.3;word-break:keep-all}
+      #landing .game-preview-row span{color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.4;text-align:left;word-break:keep-all}
+    }
   </style>
 </head>
 <body>
@@ -1054,7 +1075,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       if(!eligible)return {phase:'done',key:'done'};var now=serverNow(),remaining=s.resultRevealAtMs-now;if(remaining>0){var count=Math.max(1,Math.ceil(remaining/1000));return {phase:'countdown',count:count,key:'countdown:'+count}}
       var rows=resultRevealRows(s);if(authoritative){if(s.resultRevealComplete===true)return {phase:'done',key:'done'};if(rows.length>0)return {phase:'rank',row:rows[rows.length-1],index:rows.length-1,key:'rank:'+(rows.length-1)};return {phase:'countdown',count:1,key:'awaiting-first-row'}}var index=Math.floor((now-s.resultRevealAtMs)/resultRevealStepMs(s,rows.length));if(index<rows.length)return {phase:'rank',row:rows[Math.max(0,index)],index:index,key:'rank:'+index};return {phase:'done',key:'done'};
     }
-    function sparkle(key){app.sparkles=app.sparkles||{};var now=Date.now(),started=app.sparkles[key];if(started===undefined){started=now;app.sparkles[key]=now}var elapsed=now-started;return elapsed>1600?{cls:'',style:''}:{cls:' sparkle',style:'--sparkle-offset:-'+elapsed+'ms;'}}
+    function sparkle(key){app.sparkles=app.sparkles||{};var now=Date.now(),started=app.sparkles[key];if(started===undefined){started=now;app.sparkles[key]=now}var elapsed=now-started;return elapsed>1600?{cls:'',style:''}:{cls:' sparkle',style:';--sparkle-offset:-'+elapsed+'ms'}}
     function resultRevealMarkup(state,s){
       if(state.phase==='countdown')return '<div class="reveal-stage" aria-live="polite"><div><span class="micro-label">AI피셜 결과 공개</span><div class="reveal-count">'+state.count+'</div></div></div>';
       var row=state.row,total=row.submitted===false||row.excluded===true||row.choiceSubmitted===false||String(s.roundOutcome||'').indexOf('VOID_')===0?null:row.total,content='',label='낮은 점수부터 한 명씩 공개',score='점수 '+row.total+'/100',tone=scoreTone(total);if(isNamingGame(s)){label=s.gameId==='PIC'?'한 명씩 엉뚱한 제목 공개':'한 명씩 엉뚱한 이름 공개';content=namingPicture(s)+'<div class="reveal-entry-content reveal-answer">'+(row.submitted===false?'답변 미제출':'“'+esc(row.answer)+'”')+'</div><div class="feedback">'+esc(row.feedback||'')+'</div>'}else if(s.gameId==='OBJ'){label='한 명씩 사물 판정 공개';content='<div class="reveal-entry-content reveal-answer">'+esc(objectDisplayName(row))+'</div><div class="feedback">'+esc(objectVerdict(row))+' · '+esc(row.feedback||'')+'</div>';score=(row.passed?'통과':'0점')+(s.requiredSubmissionCount===1?' · 1인 플레이':' · 누적 +'+row.stars+'점');tone=objectResultTone(row)}else if(s.gameId==='ACT')content='<div class="feedback">'+esc(row.feedback||'평가를 준비하지 못했어요.')+'</div>';else if(s.gameId==='BAL'&&row.argument)content='<div class="reveal-entry-content reveal-answer">“'+esc(row.argument)+'”</div>';else if(s.gameId==='COOK'){label='한 명씩 재료 판정 공개';content='<div class="reveal-entry-content reveal-answer">'+(row.submitted?'“'+esc(row.ingredient)+'”':'재료 미제출')+'</div><div class="feedback">'+esc(row.reason)+'</div>';score=row.forbiddenIngredientRejected===true?'금지 재료 탈락 · 0점':row.passed?'통과 · 누적 +'+row.stars+'점':'탈락 · 0점';tone=row.passed?'cook-pass':'cook-fail'}var fx=total!==null&&row.competitionRank===1&&s.gameId!=='COOK'&&s.gameId!=='OBJ'?sparkle('reveal:'+s.roundId+':'+row.participantId):{cls:'',style:''};return '<div class="reveal-stage '+tone+fx.cls+'" style="'+scoreStyle(total)+fx.style+'" aria-live="polite"><div><span class="micro-label">'+label+'</span><h2>'+esc(row.displayName)+'</h2>'+content+'<span class="reveal-score">'+score+'</span></div></div>';
@@ -1072,6 +1093,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
     if(window.visualViewport){window.visualViewport.addEventListener('resize',scheduleAnswerViewport);window.visualViewport.addEventListener('scroll',scheduleAnswerViewport)}
     window.addEventListener('resize',scheduleAnswerViewport);document.addEventListener('focusin',scheduleAnswerViewport);document.addEventListener('focusout',scheduleAnswerViewport);
     function prioritizeResultActions(s){
+      if(s.state==='RESULTS')document.querySelectorAll('#game .result-list .result').forEach(function(row,i){var rank=row.querySelector('.rank');if(!rank||rank.textContent.trim()!=='1위'||row.classList.contains('score-unrated'))return;var fx=sparkle('list:'+s.roundId+':'+i);if(!fx.cls)return;row.classList.add('sparkle');row.setAttribute('style',(row.getAttribute('style')||'')+fx.style)});
       if(s.state==='RESULTS'){var lobbyButton=el('lobby'),actions=lobbyButton&&lobbyButton.closest('.result-actions'),list=actions&&actions.parentElement.querySelector('.result-list');if(actions&&window.matchMedia('(max-width:40rem)').matches)el('game').prepend(actions);else if(list)list.before(actions)}
       if(s.state==='FINAL_RESULTS'){var newRoom=el('newRoom'),finalActions=newRoom&&newRoom.closest('.next-actions'),board=document.querySelector('#game .scoreboard');if(finalActions&&window.matchMedia('(max-width:40rem)').matches)el('game').prepend(finalActions);else if(finalActions&&board)board.before(finalActions)}
     }
