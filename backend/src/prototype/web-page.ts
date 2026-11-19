@@ -636,10 +636,12 @@ export function prototypePage(): string {
       #landing .landing-intro .hero span:before{content:none}
       #landing .landing-intro .lead{margin-top:var(--space-sm);font-size:var(--text-base);line-height:1.5}
       .lobby-panel .game-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs)}
-      .lobby-panel .game-card[data-game-tone]{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:108px;padding:var(--space-sm)}
-      .lobby-panel .game-card[data-game-tone] strong{margin:0 0 var(--space-2xs);font-size:var(--text-base);line-height:1.3;word-break:keep-all}
-      .lobby-panel .game-card[data-game-tone] p{margin:0;color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.4;word-break:keep-all}
-      .lobby-panel .game-card[data-game-tone] .game-arrow{position:absolute;top:var(--space-sm);right:var(--space-sm);font-size:var(--text-sm)}
+      .lobby-panel .section-head{padding-bottom:var(--space-sm);border-bottom:0}
+      .lobby-panel .lobby-names{margin-top:0}
+      .lobby-panel .game-card[data-game-tone]{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:start;gap:var(--space-2xs) var(--space-xs);min-height:0;padding:var(--space-sm)}
+      .lobby-panel .game-card[data-game-tone] strong{grid-column:1;grid-row:1;margin:0;font-size:var(--text-base);line-height:1.3;word-break:keep-all}
+      .lobby-panel .game-card[data-game-tone] p{grid-column:1 / -1;grid-row:2;margin:0;color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.4;word-break:keep-all}
+      .lobby-panel .game-card[data-game-tone] .game-arrow{position:static;grid-column:2;grid-row:1;align-self:center;font-size:var(--text-sm)}
       body.round-active .room-head{padding-bottom:var(--space-xs);border-bottom:0}
       .prompt-card{padding-bottom:var(--space-md);border-bottom:0}
       .prompt-card .section-head{min-height:64px;margin-bottom:var(--space-sm);padding-bottom:0;border-bottom:0}
