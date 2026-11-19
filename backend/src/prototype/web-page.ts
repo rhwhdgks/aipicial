@@ -93,7 +93,7 @@ export function prototypePage(): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#211817">
+  <meta name="theme-color" content="#161325">
   <link rel="manifest" href="/dev/assets/app/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/dev/assets/app/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -106,20 +106,20 @@ export function prototypePage(): string {
     /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · scope: entry and lobby; locked-system consistency */
     :root{
       color-scheme:dark;
-      --color-paper:oklch(22% .014 32);
-      --color-paper-2:oklch(27% .016 32);
-      --color-paper-3:oklch(31% .018 32);
-      --color-rule:oklch(39% .018 32);
-      --color-rule-2:oklch(58% .018 32);
-      --color-muted:oklch(76% .012 45);
-      --color-neutral:oklch(82% .010 55);
-      --color-ink-2:oklch(88% .009 70);
-      --color-ink:oklch(96% .008 80);
+      --color-paper:oklch(20% .035 292);
+      --color-paper-2:oklch(25.5% .04 292);
+      --color-paper-3:oklch(30.5% .045 292);
+      --color-rule:oklch(37% .045 292);
+      --color-rule-2:oklch(58% .04 292);
+      --color-muted:oklch(78% .025 292);
+      --color-neutral:oklch(85% .015 292);
+      --color-ink-2:oklch(92% .01 292);
+      --color-ink:oklch(98% .006 292);
       --color-accent:oklch(55% .220 29);
       --color-accent-text:oklch(70% .180 29);
       --color-accent-strong:oklch(49% .220 29);
-      --color-accent-ink:oklch(97% .008 80);
-      --color-focus:oklch(96% .008 80);
+      --color-accent-ink:oklch(98% .006 292);
+      --color-focus:oklch(98% .006 292);
       --color-positive:oklch(76% .105 162);
       --color-warning:oklch(82% .115 86);
       --color-score-very-low-start:oklch(76% .09 29);
@@ -151,7 +151,7 @@ export function prototypePage(): string {
     }
     *{box-sizing:border-box}
     html{min-height:100%;background:var(--color-paper);overflow-x:clip;scrollbar-color:var(--color-rule-2) var(--color-paper)}
-    body{margin:0;width:100%;max-width:100%;min-height:100vh;min-height:100dvh;background:var(--color-paper);color:var(--color-ink);font-family:var(--font-body);overflow-x:clip}
+    body{margin:0;width:100%;max-width:100%;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse 120% 480px at 50% -80px,oklch(38% .13 300 / .55),transparent 70%) no-repeat,var(--color-paper);color:var(--color-ink);font-family:var(--font-body);overflow-x:clip}
     .noise{display:none}
     button,input,textarea{font:inherit}
     button{border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}

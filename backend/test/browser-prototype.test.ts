@@ -328,10 +328,10 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("app.autoCaptureKey!==captureKey&&!photoUploadDeadlinePassed();if(autoCaptureWaiting)return");
     expect(html).not.toContain("이 사진으로 잠그기");
     expect(html).toContain("--color-accent-text:oklch(70% .180 29)");
-    expect(html).toContain("--color-paper:oklch(22% .014 32)");
-    expect(html).toContain("--color-paper-2:oklch(27% .016 32)");
-    expect(html).toContain("--color-paper-3:oklch(31% .018 32)");
-    expect(html).toContain('name="theme-color" content="#211817"');
+    expect(html).toContain("--color-paper:oklch(20% .035 292)");
+    expect(html).toContain("--color-paper-2:oklch(25.5% .04 292)");
+    expect(html).toContain("--color-paper-3:oklch(30.5% .045 292)");
+    expect(html).toContain('name="theme-color" content="#161325"');
     expect(html).not.toContain('id="promptPeek"');
     expect(html).toContain('height:var(--question-height)');
     expect(html).toContain("root.style.setProperty('--question-top',v.offsetTop+'px')");

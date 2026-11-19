@@ -1,20 +1,20 @@
 /* Hallmark · genre: editorial · tone: live-scoreboard · palette: warm-charcoal/signal-red · macrostructure: Workbench · theme: Sport · design-system: design.md · designed-as-app · nav: N9 · footer: Ft2 · contrast: pass (40–41) · slop: pass (42–45) · honest: pass (46) · chrome: pass (47) · tokens: pass (48) · responsive: pass (49) · icons: pass (30) · mobile: pass (34,49,50–57) */
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 */
 :root {
-  --color-paper: oklch(22% 0.014 32);
-  --color-paper-2: oklch(27% 0.016 32);
-  --color-paper-3: oklch(31% 0.018 32);
-  --color-rule: oklch(39% 0.018 32);
-  --color-rule-2: oklch(58% 0.018 32);
-  --color-muted: oklch(76% 0.012 45);
-  --color-neutral: oklch(82% 0.010 55);
-  --color-ink-2: oklch(88% 0.009 70);
-  --color-ink: oklch(96% 0.008 80);
+  --color-paper: oklch(20% 0.035 292);
+  --color-paper-2: oklch(25.5% 0.04 292);
+  --color-paper-3: oklch(30.5% 0.045 292);
+  --color-rule: oklch(37% 0.045 292);
+  --color-rule-2: oklch(58% 0.04 292);
+  --color-muted: oklch(78% 0.025 292);
+  --color-neutral: oklch(85% 0.015 292);
+  --color-ink-2: oklch(92% 0.01 292);
+  --color-ink: oklch(98% 0.006 292);
   --color-accent: oklch(55% 0.220 29);
   --color-accent-text: oklch(70% 0.180 29);
   --color-accent-strong: oklch(49% 0.220 29);
-  --color-accent-ink: oklch(97% 0.008 80);
-  --color-focus: oklch(96% 0.008 80);
+  --color-accent-ink: oklch(98% 0.006 292);
+  --color-focus: oklch(98% 0.006 292);
   --color-positive: oklch(76% 0.105 162);
   --color-warning: oklch(82% 0.115 86);
   --color-score-very-low-start: oklch(76% 0.09 29);

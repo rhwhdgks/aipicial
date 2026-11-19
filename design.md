@@ -14,9 +14,9 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 
 ## Theme
 
-- Paper: warm charcoal, `oklch(22% 0.014 32)`
-- 브라우저 표면은 paper 22% → 카드 27% → 강조 표면 31%로 구분한다. 기존 먹색·빨강 계열을 유지하면서 거의 검게 뭉치던 배경을 밝힌다. 네이티브 iOS 색상 적용은 별도 확인 대상이다.
-- Ink: warm off-white, `oklch(96% 0.008 80)`
+- Paper: party purple(보랏빛 어두운 바탕), `oklch(20% 0.035 292)`
+- 브라우저 표면은 paper 20% → 카드 25.5% → 강조 표면 30.5%로 구분한다. 2026-11-19에 갈색 숯색(hue 32)이 휴대폰에서 탁해 보여 보랏빛 바탕(hue 292)으로 바꿨다. 화면 위쪽에는 `oklch(38% .13 300 / .55)` 보라 빛을 480px 높이 타원으로 은은하게 깔고 아래로 갈수록 바탕색만 남긴다. 빨강 강조·게임 식별색·점수 색은 그대로다. 브라우저 상단 색·홈 화면 앱 바탕은 `#161325`. 네이티브 iOS 색상 적용은 별도 확인 대상이다.
+- Ink: cool off-white, `oklch(98% 0.006 292)`
 - Accent: signal red, `oklch(55% 0.220 29)`, viewport의 약 3% 이하
 - Accent text: 작은 글자에는 대비를 확보한 `oklch(70% 0.180 29)`만 사용한다. 버튼·선·큰 제목의 signal red와 역할을 분리한다.
 - Operational states: 연결·통과·완료는 `oklch(76% 0.105 162)`, 1위·누적 점수·주의는 `oklch(82% 0.115 86)`를 사용한다. 100점 AI 평가는 아래 다섯 점수 구간 색을 별도로 사용한다.
@@ -84,13 +84,13 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 
 ```css
 @theme {
-  --color-paper: oklch(22% 0.014 32);
-  --color-paper-2: oklch(27% 0.016 32);
-  --color-paper-3: oklch(31% 0.018 32);
-  --color-rule: oklch(39% 0.018 32);
-  --color-rule-2: oklch(58% 0.018 32);
-  --color-muted: oklch(76% 0.012 45);
-  --color-ink: oklch(96% 0.008 80);
+  --color-paper: oklch(20% 0.035 292);
+  --color-paper-2: oklch(25.5% 0.04 292);
+  --color-paper-3: oklch(30.5% 0.045 292);
+  --color-rule: oklch(37% 0.045 292);
+  --color-rule-2: oklch(58% 0.04 292);
+  --color-muted: oklch(78% 0.025 292);
+  --color-ink: oklch(98% 0.006 292);
   --color-accent: oklch(55% 0.220 29);
   --color-accent-text: oklch(70% 0.180 29);
   --color-accent-strong: oklch(49% 0.220 29);
@@ -131,8 +131,8 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 {
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "color": {
-    "paper": { "$value": "oklch(22% 0.014 32)", "$type": "color" },
-    "ink": { "$value": "oklch(96% 0.008 80)", "$type": "color" },
+    "paper": { "$value": "oklch(20% 0.035 292)", "$type": "color" },
+    "ink": { "$value": "oklch(98% 0.006 292)", "$type": "color" },
     "accent": { "$value": "oklch(55% 0.220 29)", "$type": "color" },
     "accentText": { "$value": "oklch(70% 0.180 29)", "$type": "color" },
     "accentStrong": { "$value": "oklch(49% 0.220 29)", "$type": "color" },
@@ -154,7 +154,7 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
     "game-nam": { "$value": "oklch(82% 0.13 235)", "$type": "color" },
     "game-pic": { "$value": "oklch(82% 0.13 350)", "$type": "color" },
     "game-obj": { "$value": "oklch(82% 0.13 185)", "$type": "color" },
-    "focus": { "$value": "oklch(96% 0.008 80)", "$type": "color" }
+    "focus": { "$value": "oklch(98% 0.006 292)", "$type": "color" }
   },
   "space": {
     "sm": { "$value": "0.75rem", "$type": "dimension" },
@@ -173,19 +173,19 @@ Editorial. `Sport`의 빠르고 단정한 경기 중계 문법을 사용하되, 
 
 ```css
 :root {
-  --background: 22% 0.014 32;
-  --foreground: 96% 0.008 80;
-  --card: 27% 0.016 32;
-  --card-foreground: 96% 0.008 80;
+  --background: 20% 0.035 292;
+  --foreground: 98% 0.006 292;
+  --card: 25.5% 0.04 292;
+  --card-foreground: 98% 0.006 292;
   --primary: 55% 0.220 29;
-  --primary-foreground: 97% 0.008 80;
-  --secondary: 31% 0.018 32;
-  --secondary-foreground: 88% 0.009 70;
-  --muted: 39% 0.018 32;
-  --muted-foreground: 76% 0.012 45;
-  --border: 39% 0.018 32;
-  --input: 58% 0.018 32;
-  --ring: 96% 0.008 80;
+  --primary-foreground: 98% 0.006 292;
+  --secondary: 30.5% 0.045 292;
+  --secondary-foreground: 92% 0.01 292;
+  --muted: 37% 0.045 292;
+  --muted-foreground: 78% 0.025 292;
+  --border: 37% 0.045 292;
+  --input: 58% 0.04 292;
+  --ring: 98% 0.006 292;
   --radius: 0.5rem;
   --score-very-low-start: 76% 0.09 29;
   --score-very-low-end: 78% 0.125 29;
