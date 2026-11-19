@@ -647,7 +647,7 @@ export function prototypePage(): string {
       .prompt-card .section-head{min-height:64px;margin-bottom:var(--space-sm);padding-bottom:0;border-bottom:0}
       .capture-rule-strip{padding:var(--space-sm);border:0;border-radius:var(--radius-input);background:var(--color-paper-2)}
       #landing .game-preview{grid-template-columns:repeat(2,minmax(0,1fr))}
-      #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:96px;padding:var(--space-sm);gap:var(--space-2xs)}
+      #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;justify-items:start;min-height:0;padding:var(--space-sm);gap:var(--space-2xs)}
       #landing .game-preview-row strong{font-size:var(--text-base);line-height:1.3;word-break:keep-all}
       #landing .game-preview-row span{color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.4;text-align:left;word-break:keep-all}
     }
