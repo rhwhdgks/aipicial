@@ -642,7 +642,7 @@ export function prototypePage(): string {
       .lobby-panel .game-card[data-game-tone] .game-arrow{position:absolute;top:var(--space-sm);right:var(--space-sm);font-size:var(--text-sm)}
       body.round-active .room-head{padding-bottom:var(--space-xs);border-bottom:0}
       .prompt-card{padding-bottom:var(--space-md);border-bottom:0}
-      .prompt-card .section-head{min-height:0;margin-bottom:var(--space-sm);padding-bottom:0;border-bottom:0}
+      .prompt-card .section-head{min-height:64px;margin-bottom:var(--space-sm);padding-bottom:0;border-bottom:0}
       .capture-rule-strip{padding:var(--space-sm);border:0;border-radius:var(--radius-input);background:var(--color-paper-2)}
       #landing .game-preview{grid-template-columns:repeat(2,minmax(0,1fr))}
       #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:96px;padding:var(--space-sm);gap:var(--space-2xs)}
