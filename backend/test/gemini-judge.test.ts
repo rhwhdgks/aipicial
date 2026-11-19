@@ -365,10 +365,10 @@ describe("prototype Gemini judge adapter", () => {
   });
 
   it("pins the text-game hedge budgets and does not hedge a fast BAL or COOK result", async () => {
-    expect(PROTOTYPE_BAL_HEDGE_DELAY_MS).toBe(3_500);
-    expect(PROTOTYPE_BAL_REQUEST_TIMEOUT_MS).toBe(8_500);
-    expect(PROTOTYPE_COOK_HEDGE_DELAY_MS).toBe(3_500);
-    expect(PROTOTYPE_COOK_REQUEST_TIMEOUT_MS).toBe(6_500);
+    expect(PROTOTYPE_BAL_HEDGE_DELAY_MS).toBe(5_000);
+    expect(PROTOTYPE_BAL_REQUEST_TIMEOUT_MS).toBe(15_000);
+    expect(PROTOTYPE_COOK_HEDGE_DELAY_MS).toBe(5_000);
+    expect(PROTOTYPE_COOK_REQUEST_TIMEOUT_MS).toBe(15_000);
 
     let balanceCalls = 0;
     let balanceChecks = 0;

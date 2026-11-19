@@ -35,10 +35,10 @@ export const PROTOTYPE_ACT_REQUEST_BYTES_BUCKET_SIZE = 65_536 as const;
 // Text-only judges can hedge the same batch when a provider attempt is slow.
 // The second attempt starts after the short delay and gets its own absolute
 // provider budget.
-export const PROTOTYPE_BAL_HEDGE_DELAY_MS = 3_500 as const;
-export const PROTOTYPE_BAL_REQUEST_TIMEOUT_MS = 8_500 as const;
-export const PROTOTYPE_COOK_HEDGE_DELAY_MS = 3_500 as const;
-export const PROTOTYPE_COOK_REQUEST_TIMEOUT_MS = 6_500 as const;
+export const PROTOTYPE_BAL_HEDGE_DELAY_MS = 5_000 as const;
+export const PROTOTYPE_BAL_REQUEST_TIMEOUT_MS = 15_000 as const;
+export const PROTOTYPE_COOK_HEDGE_DELAY_MS = 5_000 as const;
+export const PROTOTYPE_COOK_REQUEST_TIMEOUT_MS = 15_000 as const;
 export const PROTOTYPE_NAMING_HEDGE_DELAY_MS = 5_000 as const;
 export const PROTOTYPE_NAMING_ATTEMPT_TIMEOUT_MS = 15_000 as const;
 

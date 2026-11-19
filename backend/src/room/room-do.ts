@@ -190,8 +190,9 @@ export function prototypeAiRoundQuotaKey(roomId: string, roundId: string): strin
 
 // The provider hedges finish within about 12s for BAL and 10s for COOK. Keep
 // the 15s Room lease so quota RPCs and the durable result commit have headroom.
-const PROTOTYPE_BAL_VERDICT_JUDGE_TIMEOUT_MS = 15_000;
-const PROTOTYPE_COOK_JUDGE_TIMEOUT_MS = 15_000;
+// 2026-11-19: Gemini text latency measured 9-13.5s; match the naming budget.
+const PROTOTYPE_BAL_VERDICT_JUDGE_TIMEOUT_MS = 25_000;
+const PROTOTYPE_COOK_JUDGE_TIMEOUT_MS = 25_000;
 const PROTOTYPE_NAMING_JUDGE_TIMEOUT_MS = 25_000;
 const PROTOTYPE_PHOTO_MAX_BYTES = 512_000;
 const PROTOTYPE_PHOTO_UPLOAD_GRACE_MS = 5_000;
