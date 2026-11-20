@@ -92,6 +92,18 @@ describe("home-screen web app", () => {
     expect(html).toContain(`<p>'+esc(gameDescription('${gameId}'))+'</p>`);
   });
 
+  it("serves the self-hosted display font as woff2 and preloads it", async () => {
+    const url = "https://prototype.test/dev/assets/fonts/BlackHanSans-Regular.woff2";
+    const response = await exports.default.fetch(url);
+    expect(response.status).toBe(200);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(String.fromCharCode(...bytes.slice(0, 4))).toBe("wOF2");
+    const html = await (await exports.default.fetch("https://prototype.test/")).text();
+    expect(html).toContain('<link rel="preload" href="/dev/assets/fonts/BlackHanSans-Regular.woff2" as="font" type="font/woff2" crossorigin>');
+    expect(html).toContain('font-display:swap');
+    expect(await handlePrototypeRequest(new Request(url), { ...env, ENVIRONMENT_MODE: 'disabled' } as Env)).toBeNull();
+  });
+
   it.each([['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]] as const)("serves %s as a real square PNG", async (name, size) => {
     const url = `https://prototype.test/dev/assets/app/${name}`;
     const response = await exports.default.fetch(url);
