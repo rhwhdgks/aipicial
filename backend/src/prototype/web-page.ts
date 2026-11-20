@@ -797,6 +797,19 @@ export function prototypePage(): string {
       .verdict-stamp{position:absolute;right:var(--space-md);bottom:var(--space-md);z-index:3;transform:rotate(-10deg);padding:var(--space-3xs) var(--space-xs);border:var(--rule-fine) solid var(--color-accent-text);border-radius:var(--radius-input);color:var(--color-accent-text);font-family:var(--font-display);font-size:.9375rem;pointer-events:none}
       .results-screen .result.is-top .verdict-stamp{display:block}
     }
+    /* Waiting screens: round context sits on the card as one centred block; balance options fit one line where possible. */
+    .wait-stage{justify-content:flex-start}
+    .wait-main{display:grid;gap:var(--space-sm);margin-block:auto}
+    .wait-stage>.wait-foot{margin-top:var(--space-lg)}
+    .wait-context{padding:0 var(--space-sm);border-top:0;border-radius:0;background:none;text-align:center}
+    .wait-context p{display:block}
+    .wait-main .judging .micro-label,.wait-main .judging .judging-next{display:none}
+    @media(max-width:40rem){
+      .prompt-card .balance-answer-option,.play-panel .balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-xs);min-height:0;padding:var(--space-sm)}
+      .prompt-card .balance-answer-option .balance-answer-option-head b,.play-panel .balance-option:not(.balance-answer-option)>b{width:auto;height:auto;min-height:0;margin:0;border:0;border-radius:0;background:none;color:var(--game-accent);font-family:var(--font-display);font-size:var(--text-base);font-weight:400}
+      .prompt-card .balance-answer-option.selected .balance-answer-option-head b,.play-panel .balance-option.selected>b{background:none;color:var(--color-ink)}
+      .prompt-card .balance-answer-option>span,.play-panel .balance-option span{text-wrap:balance}
+    }
   </style>
 </head>
 <body>
@@ -1281,7 +1294,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       var s=app.snapshot;if(!s)return;syncCameraGame(s);var previousAnswer=el('answer'),restoreAnswerFocus=!!(previousAnswer&&document.activeElement===previousAnswer),restoreAnswerStart=previousAnswer&&previousAnswer.selectionStart,restoreAnswerEnd=previousAnswer&&previousAnswer.selectionEnd,nextAnswerDraftKey=answerDraftKey(s),nextAnswerParticipant=s.participants.find(function(p){return p.participantId===s.meParticipantId}),keepAnswerDraft=!!nextAnswerDraftKey&&!(nextAnswerParticipant&&nextAnswerParticipant.submitted);if(previousAnswer&&keepAnswerDraft){app.answerDraftKey=previousAnswer.getAttribute('data-draft-key');app.answerDraft=previousAnswer.value}if(!keepAnswerDraft)clearAnswerDraft();else if(app.answerDraftKey!==nextAnswerDraftKey){app.answerDraftKey=nextAnswerDraftKey;app.answerDraft=''}document.body.classList.toggle('round-active',s.state!=='LOBBY');document.body.dataset.activeGame=s.state==='LOBBY'||s.state==='FINAL_RESULTS'?'':s.gameId||'';var viewKey=(s.roundId||'ROOM')+':'+s.state,viewChanged=viewKey!==app.lastRenderedViewKey;app.lastRenderedViewKey=viewKey;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight){if(s.state==='CAPTURING'||s.state==='JUDGING')releaseCapturedPhoto();else clearPhotoPreview()}}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
-      var revealState=resultRevealState(s);if(s.state==='RESULTS'&&revealState.phase!=='done'){html+='<div class="wait-stage">'+roundContextMarkup(s)+resultRevealMarkup(revealState,s)+waitFooterMarkup(s,revealState)+'</div>';el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,100);return}
+      var revealState=resultRevealState(s);if(s.state==='RESULTS'&&revealState.phase!=='done'){html+='<div class="wait-stage"><div class="wait-main">'+roundContextMarkup(s)+resultRevealMarkup(revealState,s)+'</div>'+waitFooterMarkup(s,revealState)+'</div>';el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,100);return}
       if(s.state==='LOBBY'){
         var activePlayers=s.participants.filter(function(p){return !p.left&&p.connected}),activeCount=activePlayers.length;var enough=activeCount>=s.minimumPlayers;
         var actCard='<span class="game-icon">ACT</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>'+esc(gameDescription('ACT'))+'</p>';
@@ -1353,10 +1366,10 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       }
       if(s.state==='JUDGING'){
         var judgingTitle='판정 중…';
-        html+='<div class="wait-stage">'+roundContextMarkup(s)+'<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span><h2>'+judgingTitle+'</h2>'
+        html+='<div class="wait-stage"><div class="wait-main">'+roundContextMarkup(s)+'<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span><h2>'+judgingTitle+'</h2>'
           +'<p class="judging-line" id="judgingLine">'+esc(judgingLine(s))+'</p>'
           +(isPhotoGame(s)&&app.photoPreviewUrl?'<img class="judging-photo" src="'+app.photoPreviewUrl+'" alt="내가 보낸 사진"><span class="judging-caption">내가 보낸 사진 · 나만 보여요</span>':'')
-          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p><p class="judging-next">판정이 끝나면 결과가 자동으로 공개돼요.</p></div>'+waitFooterMarkup(s,null)+'</div>';
+          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p><p class="judging-next">판정이 끝나면 결과가 자동으로 공개돼요.</p></div></div>'+waitFooterMarkup(s,null)+'</div>';
       }
       if(s.state==='RESULTS'){
         if(s.gameId==='SAL'||isNamingGame(s)){
