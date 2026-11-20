@@ -693,6 +693,23 @@ export function prototypePage(): string {
     .wait-chip.is-done em{color:var(--color-positive)}
     .wait-chip.is-waiting{opacity:.6}
     .wait-chip.is-hidden b{color:var(--color-muted);letter-spacing:.2em}
+    /* Calm rounds and results: game-colour selection instead of white outlines, fewer boxed labels and rules, lighter weights. */
+    .balance-option.selected{border:var(--rule-hair) solid color-mix(in oklab,var(--game-accent) 75%,transparent);background:color-mix(in oklab,var(--game-accent) 12%,var(--color-paper-2))}
+    .balance-option b{border:0;border-radius:50%;background:var(--color-paper-3)}
+    .balance-option.selected b{border:0;background:var(--game-accent);color:var(--color-paper)}
+    .balance-option span{font-weight:650}
+    .balance-answer-option-head em{border:0;background:color-mix(in oklab,var(--game-accent) 24%,transparent);color:var(--color-ink);font-size:var(--text-xs);padding:var(--space-2xs) var(--space-xs)}
+    .round-label{font-size:var(--text-xs)}
+    @media(max-width:40rem){.prompt-card .balance-answer-option .balance-answer-option-head b{width:32px;height:32px;font-size:var(--text-xs)}}
+    textarea:focus,textarea:focus-visible{outline:0;border-color:color-mix(in oklab,var(--game-accent) 85%,var(--color-ink-2))}
+    input:not([type="checkbox"]):focus-visible{outline:0;border-color:var(--color-ink-2)}
+    .results-screen .result .answer{font-weight:600}
+    .results-screen .result .feedback{margin-top:var(--space-xs);padding-top:0;border-top:0;color:var(--color-ink-2);font-weight:400}
+    .results-screen .result .feedback:not(:empty):before{margin-right:var(--space-xs);padding:0;border:0;color:var(--color-muted);font-weight:700}
+    .results-screen .side-chip{padding:0;border:0;color:var(--color-muted);font-weight:600}
+    .results-screen .result-list .result .rank{min-width:0;height:auto;padding:0;border:0;font-size:var(--text-sm);font-weight:800}
+    .results-screen .balance-result-score{border-left:0}
+    .results-screen .result.score-graded,.results-screen .result.cook-pass,.results-screen .result.cook-fail{border-bottom-color:var(--color-rule);background-image:linear-gradient(110deg,color-mix(in oklab,var(--result-tone) 10%,var(--color-paper-2)),var(--color-paper-2) 65%)}
   </style>
 </head>
 <body>

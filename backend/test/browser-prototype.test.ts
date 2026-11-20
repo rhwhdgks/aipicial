@@ -410,7 +410,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain(".score-mid{--score-start:var(--color-score-mid-start);");
     expect(html).toContain(".score-graded{--result-tone:color-mix(in oklab,var(--score-start),var(--score-end) var(--score-mix,0%));");
     expect(html).toContain(".cook-fail{--result-tone:var(--color-accent-text);");
-    expect(html.match(/background-image:linear-gradient\(110deg/g)).toHaveLength(3);
+    expect(html.match(/background-image:linear-gradient\(110deg/g)).toHaveLength(4);
+    expect(html).toContain(".results-screen .result.score-graded,.results-screen .result.cook-pass,.results-screen .result.cook-fail{border-bottom-color:var(--color-rule);background-image:linear-gradient(110deg,color-mix(in oklab,var(--result-tone) 10%,var(--color-paper-2)),var(--color-paper-2) 65%)}");
     expect(html).toContain("var(--result-tone) 18%,var(--color-paper-2)");
     expect(html).toContain("var(--result-tint) 48%,var(--color-paper-2) 100%)");
     expect(html).toContain(".score-top{--score-start:var(--color-score-top-start);");
