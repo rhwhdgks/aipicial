@@ -240,6 +240,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('id="copy"');
     expect(html).toContain('<ul class=\"lobby-names\" aria-label=\"참가자\">');
     expect(html).not.toContain('<summary>참가자 보기</summary>');
+    expect(html).toContain("if(s&&s.state!=='RESULTS'&&s.state!=='FINAL_RESULTS')return '';");
     expect(html).toContain('<div class=\"verdict balance-card-summary\">');
     expect(html).toContain("내 방 만들기");
     expect(html).not.toContain("초대받았다면");
