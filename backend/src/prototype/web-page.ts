@@ -672,6 +672,27 @@ export function prototypePage(): string {
       #landing .landing-intro .hero{font-size:clamp(2.5rem,5.4vw,4.25rem)}
       #landing .lead{margin-top:var(--space-md)}
     }
+    /* Waiting moments (judging, countdown, one-by-one reveal): round context on top, card centred, people below. */
+    .wait-stage{display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-md);min-height:calc(100dvh - 7rem)}
+    .wait-stage>.panel,.wait-stage>.reveal-stage{margin:0}
+    .wait-context{padding:var(--space-sm) var(--space-md);border-top:var(--rule-fine) solid var(--game-tone);border-radius:var(--radius-card);background:var(--color-paper-2)}
+    .wait-context .round-label{display:block;margin-bottom:var(--space-2xs);color:var(--game-tone)}
+    .wait-context p{margin:0;color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+    .wait-context p b{margin-right:var(--space-xs);color:var(--color-ink)}
+    .wait-foot{display:grid;gap:var(--space-xs);justify-items:center;text-align:center}
+    .wait-foot>span{color:var(--color-muted);font-size:var(--text-sm)}
+    .wait-dots{display:flex;gap:6px}
+    .wait-dots i{width:8px;height:8px;border-radius:50%;background:var(--color-rule-2)}
+    .wait-dots i.on{background:var(--color-ink)}
+    .wait-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs);width:100%;max-width:22rem;margin:0;padding:0;list-style:none}
+    .wait-people>li:last-child:nth-child(odd){grid-column:1 / -1;justify-self:center;width:calc((100% - var(--space-xs)) / 2)}
+    .wait-chip{display:flex;align-items:center;gap:var(--space-xs);min-width:0;min-height:40px;padding:var(--space-2xs) var(--space-sm) var(--space-2xs) var(--space-2xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-pill);background:var(--color-paper-2);font-size:var(--text-sm)}
+    .wait-chip .avatar{flex:none;width:28px;height:28px;border-radius:50%;font-size:.6875rem}
+    .wait-chip b{flex:1;min-width:0;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+    .wait-chip em{flex:none;font-family:var(--font-outlier);font-style:normal;font-weight:800}
+    .wait-chip.is-done em{color:var(--color-positive)}
+    .wait-chip.is-waiting{opacity:.6}
+    .wait-chip.is-hidden b{color:var(--color-muted);letter-spacing:.2em}
   </style>
 </head>
 <body>
@@ -1107,6 +1128,19 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       var rows=resultRevealRows(s);if(authoritative){if(s.resultRevealComplete===true)return {phase:'done',key:'done'};if(rows.length>0)return {phase:'rank',row:rows[rows.length-1],index:rows.length-1,key:'rank:'+(rows.length-1)};return {phase:'countdown',count:1,key:'awaiting-first-row'}}var index=Math.floor((now-s.resultRevealAtMs)/resultRevealStepMs(s,rows.length));if(index<rows.length)return {phase:'rank',row:rows[Math.max(0,index)],index:index,key:'rank:'+index};return {phase:'done',key:'done'};
     }
     function sparkle(key){app.sparkles=app.sparkles||{};var now=Date.now(),started=app.sparkles[key];if(started===undefined){started=now;app.sparkles[key]=now}var elapsed=now-started;return elapsed>1600?{cls:'',style:''}:{cls:' sparkle',style:';--sparkle-offset:-'+elapsed+'ms'}}
+    function roundContextMarkup(s){var t='';if(s.gameId==='BAL')t='<p><b>A</b>'+esc(s.optionA||'')+'</p><p><b>B</b>'+esc(s.optionB||'')+'</p>';else if(s.gameId==='COOK')t='<p><b>오늘의 음식</b>'+esc(s.prompt||'')+(s.cookForbiddenIngredient?' · 금지 재료 '+esc(s.cookForbiddenIngredient):'')+'</p>';else if(s.gameId==='ACT')t='<p><b>주제</b>“'+esc(s.prompt||'')+'”</p>';else if(s.gameId==='OBJ')t='<p><b>조건</b>'+esc(s.prompt||'')+'</p>';else if(s.gameId==='NAM')t='<p>'+esc(String(s.prompt||'').split('.')[0])+'</p>';else if(s.gameId==='PIC')t='<p>같은 그림에 엉뚱한 제목 붙이기</p>';return '<div class="wait-context" data-game-tone="'+esc(s.gameId)+'"><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span>'+t+'</div>'}
+    function waitChip(name,seat,mark,cls){return '<li class="wait-chip '+cls+'"><span class="avatar a'+((((seat||1)-1)%4)+1)+'">'+(name?esc(initial(name)):'?')+'</span><b>'+(name?esc(name):'???')+'</b>'+(mark?'<em>'+esc(mark)+'</em>':'')+'</li>'}
+    function waitFooterMarkup(s,state){
+      var people=(s.participants||[]).filter(function(p){return !p.left&&p.roundEligible!==false});
+      if(!state){var done=people.filter(function(p){return p.submitted});return '<div class="wait-foot"><span>'+done.length+'명의 '+(isPhotoGame(s)?'사진':'답')+'을 채점하고 있어요</span><ul class="wait-people">'+people.map(function(p){return waitChip(p.displayName,p.seatOrdinal,p.submitted?'✓':'',p.submitted?'is-done':'is-waiting')}).join('')+'</ul></div>'}
+      var rows=resultRevealRows(s),total=Number.isFinite(s.resultRevealTotalCount)?s.resultRevealTotalCount:rows.length,ranked=s.gameId!=='COOK'&&s.gameId!=='OBJ',chips='',i;
+      if(state.phase==='countdown'){for(i=0;i<total;i++)chips+=waitChip('',i+1,'','is-hidden');return '<div class="wait-foot"><span>'+total+'명 '+(ranked?'중 누가 1위일까요':'판정을 하나씩 공개해요')+'</span><ul class="wait-people">'+chips+'</ul></div>'}
+      var shown=rows.slice(0,state.index+1),seat=function(id){var p=(s.participants||[]).find(function(x){return x.participantId===id});return p?p.seatOrdinal:1};
+      chips=shown.map(function(r){var mark=s.gameId==='COOK'?(r.passed?'통과':'탈락'):s.gameId==='OBJ'?(r.passed?'통과':'0점'):(Number.isFinite(r.total)?String(r.total):'—');return waitChip(r.displayName,seat(r.participantId),mark,'is-shown')}).join('');
+      for(i=shown.length;i<total;i++)chips+=waitChip('',i+1,'','is-hidden');
+      var dots='';for(i=0;i<total;i++)dots+='<i'+(i<shown.length?' class="on"':'')+'></i>';
+      return '<div class="wait-foot"><span>공개 '+shown.length+' / '+total+'</span><div class="wait-dots">'+dots+'</div><ul class="wait-people">'+chips+'</ul></div>';
+    }
     function resultRevealMarkup(state,s){
       if(state.phase==='countdown')return '<div class="reveal-stage" aria-live="polite"><div><span class="micro-label">AI피셜 결과 공개</span><div class="reveal-count">'+state.count+'</div></div></div>';
       var row=state.row,total=row.submitted===false||row.excluded===true||row.choiceSubmitted===false||String(s.roundOutcome||'').indexOf('VOID_')===0?null:row.total,content='',label='낮은 점수부터 한 명씩 공개',score='점수 '+row.total+'/100',tone=scoreTone(total);if(isNamingGame(s)){label=s.gameId==='PIC'?'한 명씩 엉뚱한 제목 공개':'한 명씩 엉뚱한 이름 공개';content=namingPicture(s)+'<div class="reveal-entry-content reveal-answer">'+(row.submitted===false?'답변 미제출':'“'+esc(row.answer)+'”')+'</div><div class="feedback">'+esc(row.feedback||'')+'</div>'}else if(s.gameId==='OBJ'){label='한 명씩 사물 판정 공개';content='<div class="reveal-entry-content reveal-answer">'+esc(objectDisplayName(row))+'</div><div class="feedback">'+esc(objectVerdict(row))+' · '+esc(row.feedback||'')+'</div>';score=(row.passed?'통과':'0점')+(s.requiredSubmissionCount===1?' · 1인 플레이':' · 누적 +'+row.stars+'점');tone=objectResultTone(row)}else if(s.gameId==='ACT')content='<div class="feedback">'+esc(row.feedback||'평가를 준비하지 못했어요.')+'</div>';else if(s.gameId==='BAL'&&row.argument)content='<div class="reveal-entry-content reveal-answer">“'+esc(row.argument)+'”</div>';else if(s.gameId==='COOK'){label='한 명씩 재료 판정 공개';content='<div class="reveal-entry-content reveal-answer">'+(row.submitted?'“'+esc(row.ingredient)+'”':'재료 미제출')+'</div><div class="feedback">'+esc(row.reason)+'</div>';score=row.forbiddenIngredientRejected===true?'금지 재료 탈락 · 0점':row.passed?'통과 · 누적 +'+row.stars+'점':'탈락 · 0점';tone=row.passed?'cook-pass':'cook-fail'}var fx=total!==null&&row.competitionRank===1&&s.gameId!=='COOK'&&s.gameId!=='OBJ'?sparkle('reveal:'+s.roundId+':'+row.participantId):{cls:'',style:''};return '<div class="reveal-stage '+tone+fx.cls+'" style="'+scoreStyle(total)+fx.style+'" aria-live="polite"><div><span class="micro-label">'+label+'</span><h2>'+esc(row.displayName)+'</h2>'+content+'<span class="reveal-score">'+score+'</span></div></div>';
@@ -1143,7 +1177,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       var s=app.snapshot;if(!s)return;syncCameraGame(s);var previousAnswer=el('answer'),restoreAnswerFocus=!!(previousAnswer&&document.activeElement===previousAnswer),restoreAnswerStart=previousAnswer&&previousAnswer.selectionStart,restoreAnswerEnd=previousAnswer&&previousAnswer.selectionEnd,nextAnswerDraftKey=answerDraftKey(s),nextAnswerParticipant=s.participants.find(function(p){return p.participantId===s.meParticipantId}),keepAnswerDraft=!!nextAnswerDraftKey&&!(nextAnswerParticipant&&nextAnswerParticipant.submitted);if(previousAnswer&&keepAnswerDraft){app.answerDraftKey=previousAnswer.getAttribute('data-draft-key');app.answerDraft=previousAnswer.value}if(!keepAnswerDraft)clearAnswerDraft();else if(app.answerDraftKey!==nextAnswerDraftKey){app.answerDraftKey=nextAnswerDraftKey;app.answerDraft=''}document.body.classList.toggle('round-active',s.state!=='LOBBY');document.body.dataset.activeGame=s.state==='LOBBY'||s.state==='FINAL_RESULTS'?'':s.gameId||'';var viewKey=(s.roundId||'ROOM')+':'+s.state,viewChanged=viewKey!==app.lastRenderedViewKey;app.lastRenderedViewKey=viewKey;var currentParticipant=me();if(s.state!=='CAPTURING'||currentParticipant&&currentParticipant.submitted){app.photoUploadUncertain=false;if(!app.photoUploadInFlight){if(s.state==='CAPTURING'||s.state==='JUDGING')releaseCapturedPhoto();else clearPhotoPreview()}}if(app.cameraStream&&s.state!=='CAPTURING')stopCamera();if(!app.photoUploadInFlight)app.busy=false;
       el('leave').disabled=false;el('leave').textContent='나가기';
       var mine=me();var host=mine&&mine.isHost;var html=s.state==='FINAL_RESULTS'?'':mockNote();
-      var revealState=resultRevealState(s);if(s.state==='RESULTS'&&revealState.phase!=='done'){html+=resultRevealMarkup(revealState,s);el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,100);return}
+      var revealState=resultRevealState(s);if(s.state==='RESULTS'&&revealState.phase!=='done'){html+='<div class="wait-stage">'+roundContextMarkup(s)+resultRevealMarkup(revealState,s)+waitFooterMarkup(s,revealState)+'</div>';el('game').innerHTML=html;bindActions();loadVisiblePhotos();updateTimer();clearInterval(app.timer);app.timer=setInterval(updateTimer,100);return}
       if(s.state==='LOBBY'){
         var activePlayers=s.participants.filter(function(p){return !p.left&&p.connected}),activeCount=activePlayers.length;var enough=activeCount>=s.minimumPlayers;
         var actCard='<span class="game-icon">ACT</span><span class="game-arrow">→</span><strong>AI 연기대결</strong><p>'+esc(gameDescription('ACT'))+'</p>';
@@ -1215,10 +1249,10 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       }
       if(s.state==='JUDGING'){
         var judgingTitle='판정 중…';
-        html+='<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span><h2>'+judgingTitle+'</h2>'
+        html+='<div class="wait-stage">'+roundContextMarkup(s)+'<div class="panel judging"><div class="judge-orb" aria-hidden="true"></div><span class="micro-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span><h2>'+judgingTitle+'</h2>'
           +'<p class="judging-line" id="judgingLine">'+esc(judgingLine(s))+'</p>'
           +(isPhotoGame(s)&&app.photoPreviewUrl?'<img class="judging-photo" src="'+app.photoPreviewUrl+'" alt="내가 보낸 사진"><span class="judging-caption">내가 보낸 사진 · 나만 보여요</span>':'')
-          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p><p class="judging-next">판정이 끝나면 결과가 자동으로 공개돼요.</p></div>';
+          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p><p class="judging-next">판정이 끝나면 결과가 자동으로 공개돼요.</p></div>'+waitFooterMarkup(s,null)+'</div>';
       }
       if(s.state==='RESULTS'){
         if(s.gameId==='SAL'||isNamingGame(s)){
