@@ -239,7 +239,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('<button id="share" class="button ghost" aria-label="초대 링크 보내기">초대 링크 보내기</button>');
     expect(html).not.toContain('id="copy"');
     expect(html).toContain('<ul class=\"lobby-names seats\" aria-label=\"참가자\">');
-    expect(html).toContain('<button type=\"button\" class=\"seat-invite\" data-invite aria-label=\"빈자리에 친구 초대하기\">+</button>');
+    expect(html).not.toContain('class=\"seat-invite\"');
     expect(html).not.toContain('<summary>참가자 보기</summary>');
     expect(html).toContain("if(s&&s.state!=='RESULTS'&&s.state!=='FINAL_RESULTS')return '';");
     expect(html).toContain('<div class=\"verdict balance-card-summary\">');
@@ -480,7 +480,7 @@ describe("browser multiplayer prototype", () => {
     expect(capturingMarkup).not.toContain('표정으로 보여주세요');
     expect(capturingMarkup).not.toContain('안 누르면 자동 촬영');
     expect(html).toContain('class="status-count"');
-    expect(html).toContain('내 선택 · 확정');
+    expect(html).not.toContain('내 선택 · 확정');
     expect(html).toContain('.scoreline{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))');
     expect(html).toContain('.chip{display:flex;align-items:center;min-height:44px');
     expect(html).toContain('function roundStatus(label,done,total,completeLabel,pendingLabel)');
