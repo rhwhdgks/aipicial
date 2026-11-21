@@ -867,6 +867,7 @@ export function prototypePage(): string {
     .capture-countdown.danger{background:color-mix(in oklab,var(--color-accent) 18%,var(--color-paper-2))}
     .photo-placeholder{border:0;background:var(--color-paper-2)}
     .cook-forbidden{border:0;border-radius:18px;background:color-mix(in oklab,var(--color-accent) 16%,var(--color-paper-2))}
+    .toast{border:0;border-radius:14px}
     #landing .game-preview,#landing .landing-shell>.game-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;gap:var(--space-xs)}
     #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{justify-content:center;width:100%;min-height:52px;padding:var(--space-xs) var(--space-sm);border-radius:16px;text-align:center}
     #landing .game-preview-row strong{line-height:1.3;word-break:keep-all;text-wrap:balance}
@@ -1639,11 +1640,12 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
     el('joinCode').oninput=function(){this.value=this.value.replace(/[^0-9]/g,'')};
     el('joinCode').onkeydown=function(event){if(event.key==='Enter')joinRoom()};
     el('name').onkeydown=function(event){if(event.key==='Enter'&&!el('joinCode').value)createRoom()};
-    function copyInvite(){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){el('share').textContent='복사됨';setTimeout(function(){el('share').textContent='초대 링크 보내기'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}
+    function copyInvite(fromPanel){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){if(fromPanel){toast('초대 링크를 복사했어요. 친구에게 붙여넣어 보내세요.');return}el('share').textContent='복사됨';setTimeout(function(){el('share').textContent='초대 링크 보내기'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}
     
-    el('share').onclick=function(){var link=inviteUrl();if(navigator.share&&window.matchMedia('(pointer:coarse)').matches)navigator.share({title:'AI피셜 초대',text:'AI피셜 방 '+app.code+'에 들어와!',url:link}).catch(function(error){if(error.name!=='AbortError')copyInvite()});else copyInvite()};
+    function shareInvite(fromPanel){var link=inviteUrl();if(navigator.share&&window.matchMedia('(pointer:coarse)').matches)navigator.share({title:'AI피셜 초대',text:'AI피셜 방 '+app.code+'에 들어와!',url:link}).catch(function(error){if(error.name!=='AbortError')copyInvite(fromPanel)});else copyInvite(fromPanel)}
+    el('share').onclick=function(){shareInvite(false)};
     el('leave').onclick=leaveRoom;
-    el('roomPanel').addEventListener('click',function(event){if(event.target.closest('[data-panel-invite]'))el('share').click()});
+    el('roomPanel').addEventListener('click',function(event){if(event.target.closest('[data-panel-invite]'))shareInvite(true)});
     // PC keyboard: A/B picks a side when no field is focused.
     document.addEventListener('keydown',function(event){if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return;var target=event.target,tag=target&&target.tagName;if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(target&&target.isContentEditable))return;var key=String(event.key||'').toUpperCase();if(key!=='A'&&key!=='B')return;var option=document.querySelector('#game [data-side="'+key+'"]');if(option&&!option.disabled){event.preventDefault();option.click()}});
     document.addEventListener('pointerdown',prepareRevealAudio,{once:true,passive:true});
