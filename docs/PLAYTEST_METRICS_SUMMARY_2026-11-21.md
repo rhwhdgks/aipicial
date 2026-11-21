@@ -1,82 +1,103 @@
 # 플레이테스트 지표 요약 · 2026-11-21
 
-Cloudflare Analytics Engine `aipicial_playtest_round_metrics_v1`에서 뽑은 지표다. 기록 계약은 [PLAYTEST_METRICS.md](PLAYTEST_METRICS.md)를 따른다. Analytics Engine은 3개월만 보관하므로 범위는 **2026-08-21 ~ 2026-11-21**이다. 개수는 모두 `SUM(_sample_interval)`로 셌다.
+Cloudflare Analytics Engine `aipicial_playtest_round_metrics_v1`에서 뽑은 지표다. 기록 계약은 [PLAYTEST_METRICS.md](PLAYTEST_METRICS.md)를 따른다. Analytics Engine은 3개월만 보관하므로 범위는 **2026-08-21 ~ 2026-11-21**이다. 개수는 모두 `SUM(_sample_interval)`로 셌다. 시각은 UTC다.
 
-## 이 데이터는 실사용이 아니라 플레이테스트다
+## 읽기 전에
 
-- 이 기간의 판은 진행자가 모아서 연 **플레이테스트 세션**과 개발 테스트에서 나왔다. 스스로 찾아와 한 실사용 데이터가 아니다.
-- 그래서 **판 수, 방당 판 수, 다음 판으로 이어 간 비율은 진행 방식이 정한 숫자**다. 재미나 재방문의 근거로 쓰지 않는다.
-- 판정 시간, 판정 성공률, 백업 판정 비율, 제출률, 재연결처럼 **시스템이 실제 사람·폰·네트워크에서 어떻게 버텼는지는 유효**하다.
-- 방·참가자 식별자를 기록하지 않으므로 개발 테스트를 따로 걸러낼 수 없다. 1인 라운드(223판)는 대부분 개발·연습으로 보고, **2인 이상 라운드를 플레이테스트의 기준**으로 삼는다.
+- **실사용이 아니라 플레이테스트다.** 진행자가 모아서 연 세션과 개발 테스트에서 나온 판이라, 판 수·방당 판 수·이어 간 비율은 진행 방식이 정한 숫자다.
+- **여러 버전이 섞여 있다.** 같은 기간에 판정 방식, 시간 예산, 프롬프트, 화면이 계속 바뀌었다. 전체 합계는 지금 버전의 성능이 아니다.
+- 그래서 이 문서는 **고친 시점 전후 비교**를 중심으로 본다. 같은 플레이테스트 조건에서 무엇을 고쳤고 무엇이 달라졌는지가 이 데이터로 말할 수 있는 가장 정직한 내용이다.
+- 방·참가자 식별자를 기록하지 않으므로 개발 테스트를 따로 걸러낼 수 없다.
 
-## 시스템 지표 (2인 이상 184판, 2026-08-21 ~ 2026-10-15)
+## 고친 전후
 
-| 지표 | 값 |
-|---|---|
-| 판정 결과가 나온 판 | 165 / 184 = 90% |
-| 무효가 된 판 | AI 판정 실패 11 · 제출 인원 부족 7 · 사진 안전 차단 1 |
-| 백업 판정(결정론 채점) 비율 | 7 / 184 = 3.8% |
-| 참가자 제출률 | 78% (요리사 96% · 그림 제목 94% · 이름 짓기 93% · 밸런스 80% · 연기대결 72%) |
-| 평균 인원 | 3.4명, 최대 8명 방도 처리 |
+### 연기대결 사진 판정 (기준: 2026-08-27 12:21 UTC)
 
-### AI 판정 시간 (Gemini, 전체 기간)
+2026-08-22 ~ 08-27에 사진 판정을 연달아 고쳤다. 마지막 수정 시각을 기준으로 나눴다.
 
-| 게임 | 판 수 | 중앙값 | 90% |
-|---|---|---|---|
-| 글 게임(밸런스·요리사·이름·그림) | 102 | 1.7초 | 3.3초 |
-| 연기대결(사진) 전체 | 197 | 3.9초 | 36초 |
-| 연기대결 정상 처리분 | 170 | 2.3초 | 9.5초 |
+- `9534178` 한 번에 묶어 판정, `4e82765`·`8975f27` 큰 묶음 나누기
+- `02994a3` 요청 수 줄이기, `0e419e8` 시간 예산 늘리기, `6f98265` 사진 전체를 Gemini 요청 하나로
+- `09f7786` 느린 요청에 두 번째 요청을 병렬로(헤지), `7d03997` 빨리 실패한 요청 재시도와 제공자 예산 확대
 
-연기대결의 긴 꼬리는 사진 처리 실패 27판(약 35초에 끝남)에서 온다. 글 게임 백업 판정은 2026-11-19 밸런스·요리사 판정 시간 예산을 늘린 뒤 다시 지켜본다.
+| | 전 (08-21 ~ 08-27) | 후 (08-27 ~ 11-21) |
+|---|---|---|
+| 판정 실패 | 27 / 148 = 18% | **0 / 49** |
+| AI 실패로 무효가 된 판 | 16 / 166 = 9.6% | **0 / 52** |
+| Gemini 시간 초과 요청 | 12 | **0** (느린 요청 14건은 병렬 두 번째 요청이 먼저 끝냄) |
+| Gemini 판정 시간 중앙값 | 2.4초 | 2.7초 |
+| Gemini 판정 시간 90% | 35초 | **9.4초** |
 
-### 연결
+중앙값은 거의 그대로이고 느린 꼬리와 실패가 사라졌다. 헤지가 겨냥한 그대로의 결과다.
 
-- WebSocket 연결 391번 중 41%가 재연결이었다.
-- 종료 376번 중 87%가 비정상 종료(close frame 없음)였다. 폰이 잠기거나 앱을 바꾸면 이렇게 끊기므로, 재접속 처리가 필수였다는 근거다.
+### 글 게임 판정 (기준: 2026-08-27 04:46 UTC, `d17227a` 느린 글 게임 판정 헤지)
 
-## 진행 방식에 좌우되는 숫자 (참고만)
+| | 전 | 후 |
+|---|---|---|
+| 판 수 | 72 | 112 |
+| 백업 판정(결정론 채점) | 9판 = 12.5% | **4판 = 3.6%** |
+| 판정 시간 중앙값 | 1.9초 | 1.6초 |
+| 판정 시간 90% | 10.2초 | **5.0초** |
+
+"후"에는 이름 짓기·그림 제목이 새로 들어간 기간도 포함된다. 밸런스·요리사 시간 예산은 2026-11-19(`fac0a17`)에 한 번 더 늘렸고, 그 뒤 데이터는 아직 적다.
+
+## 버전과 크게 상관없는 관찰
+
+- **연결**: WebSocket 연결 391번 중 41%가 재연결이었고, 종료 376번 중 87%가 close frame 없는 비정상 종료였다. 폰이 잠기거나 앱을 바꾸면 이렇게 끊긴다. 재접속 처리가 필수였다는 근거다.
+- **제출률**(2인 이상): 요리사 96% · 그림 제목 94% · 이름 짓기 93% · 밸런스 80% · 연기대결 72%. 사진을 찍어야 하는 연기대결이 가장 낮다.
+
+## 참고만 (진행 방식과 버전이 섞인 합계)
 
 | 지표 | 값 |
 |---|---|
 | 전체 라운드 | 408판 (완료 이벤트 407판), 30일 |
-| 2인 이상 | 184판, 51개 방, 12일 |
+| 2인 이상 | 184판, 51개 방, 평균 3.4명, 최대 8명 |
 | 게임별 판 수 | 연기대결 218 · 요리사 64 · 밸런스 58 · 이름 짓기 35 · 그림 제목 27 · 그거 찍어와 6 |
-| 2인 이상 방의 판 수 | 평균 3.6판, 두 번째 판까지 51%, 다섯 번째까지 31%, 가장 긴 방 16판 |
 
 ## 아직 없는 것
 
-- 실사용 지표(스스로 찾아온 방 수, 재방문, 이어 하기)는 공개 이후에만 생긴다.
+- 실사용 지표(스스로 찾아온 방, 재방문, 이어 하기)는 공개 이후에만 생긴다.
 - 2026-11 리디자인 이후의 2인 이상 플레이는 아직 없다(마지막 2인 이상 판 2026-10-15).
-- 점수 분포는 2026-09-15 이후 점수 있는 2인 이상 판이 6판뿐이라 싣지 않았다.
 
 ## 쿼리
 
 ```sql
--- 2인 이상 라운드: 게임별 판 수, 평균 인원, 제출률
-SELECT blob3 AS game, SUM(_sample_interval) AS rounds,
-       SUM(_sample_interval*double3)/SUM(_sample_interval) AS avg_players,
-       SUM(_sample_interval*double4)/SUM(_sample_interval*double3) AS submit_ratio
+-- 연기대결 사진 판정 전후
+SELECT if(timestamp < toDateTime('2026-08-27 12:21:00'), '1 before', '2 after') AS period,
+       SUM(_sample_interval) AS n,
+       SUM(if(blob7 != 'OK', _sample_interval, 0)) AS failed,
+       quantileExactWeighted(0.5)(double7, _sample_interval) AS p50,
+       quantileExactWeighted(0.9)(double7, _sample_interval) AS p90
 FROM aipicial_playtest_round_metrics_v1
-WHERE blob1='v1' AND blob2='ROUND_COMPLETED' AND double3>=2
-GROUP BY game;
+WHERE blob1 = 'v2' AND blob2 = 'ACT_JUDGE_TIMING'
+GROUP BY period ORDER BY period;
 
--- 2인 이상 라운드 결과
-SELECT blob6 AS outcome, SUM(_sample_interval) AS rounds
+-- 연기대결 AI 실패 무효 판 전후
+SELECT if(timestamp < toDateTime('2026-08-27 12:21:00'), '1 before', '2 after') AS period,
+       SUM(_sample_interval) AS rounds,
+       SUM(if(blob6 = 'VOID_PHOTO_AI_FAILURE', _sample_interval, 0)) AS ai_void
 FROM aipicial_playtest_round_metrics_v1
-WHERE blob1='v1' AND blob2='ROUND_COMPLETED' AND double3>=2
-GROUP BY outcome;
+WHERE blob1 = 'v1' AND blob2 = 'ROUND_COMPLETED' AND blob3 = 'ACT'
+GROUP BY period ORDER BY period;
 
--- Gemini 판정 시간 분포
-SELECT blob3 AS game, SUM(_sample_interval) AS n,
+-- 연기대결 Gemini 시도 결과 전후
+SELECT if(timestamp < toDateTime('2026-08-27 12:21:00'), '1 before', '2 after') AS period,
+       blob3 AS outcome, SUM(_sample_interval) AS n
+FROM aipicial_playtest_round_metrics_v1
+WHERE blob1 = 'v3' AND blob2 = 'ACT_GEMINI_ATTEMPT_TIMING'
+GROUP BY period, outcome ORDER BY period, n DESC;
+
+-- 글 게임 백업 판정과 판정 시간 전후
+SELECT if(timestamp < toDateTime('2026-08-27 04:46:00'), '1 before', '2 after') AS period,
+       SUM(_sample_interval) AS rounds, SUM(_sample_interval * double7) AS fallback
+FROM aipicial_playtest_round_metrics_v1
+WHERE blob1 = 'v1' AND blob2 = 'ROUND_COMPLETED' AND blob3 IN ('BAL', 'COOK', 'NAM', 'PIC')
+GROUP BY period ORDER BY period;
+
+SELECT if(timestamp < toDateTime('2026-08-27 04:46:00'), '1 before', '2 after') AS period,
+       SUM(_sample_interval) AS n,
        quantileExactWeighted(0.5)(double5, _sample_interval) AS p50,
        quantileExactWeighted(0.9)(double5, _sample_interval) AS p90
 FROM aipicial_playtest_round_metrics_v1
-WHERE blob1='v1' AND blob2='JUDGE_FINISHED' AND blob5='GEMINI_3_5_FLASH_LITE'
-GROUP BY game;
-
--- 2인 이상 방이 몇 판째까지 진행됐나 (진행 방식의 영향을 받음)
-SELECT double2 AS round_in_room, SUM(_sample_interval) AS rounds
-FROM aipicial_playtest_round_metrics_v1
-WHERE blob1='v1' AND blob2='ROUND_STARTED' AND double3>=2
-GROUP BY round_in_room ORDER BY round_in_room;
+WHERE blob1 = 'v1' AND blob2 = 'JUDGE_FINISHED' AND blob3 IN ('BAL', 'COOK', 'NAM', 'PIC')
+GROUP BY period ORDER BY period;
 ```
