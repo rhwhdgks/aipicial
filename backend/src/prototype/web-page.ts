@@ -864,7 +864,14 @@ export function prototypePage(): string {
     .cook-forbidden{border:0;border-radius:18px;background:color-mix(in oklab,var(--color-accent) 16%,var(--color-paper-2))}
     .toast{border:0;border-radius:14px}
     .judging-photo{border:0;border-radius:18px}
+    @media(max-width:40rem) and (max-height:720px){
+      #landing .landing-intro .hero{margin-top:var(--space-sm);font-size:3rem}
+      #landing .landing-intro .lead{margin-top:var(--space-xs)}
+      #landing .landing-shell{gap:var(--space-sm)}
+    }
     @media(max-width:40rem){
+      body:has(.entry-panel[data-entry="choose"]:not(.hidden)) .toast{bottom:calc(132px + env(safe-area-inset-bottom,0px))}
+      body.room-lobby .toast,body.results-screen .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       #landing:has(.entry-panel:not([data-entry="choose"])) .landing-intro,#landing:has(.entry-panel:not([data-entry="choose"])) .landing-shell>.game-preview,#landing:has(.entry-panel:not([data-entry="choose"])) .sample-rounds{display:none}
     }
     #landing .game-preview,#landing .landing-shell>.game-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;gap:var(--space-xs)}
@@ -973,7 +980,7 @@ export function prototypePage(): string {
             <div class="entry-form">
               <button type="button" id="entryBack" class="entry-back">← 처음으로</button>
               <label class="field-label" for="name">닉네임</label>
-              <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname">
+              <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname" enterkeyhint="go">
               <div class="consent-box" id="consentBox">
                 <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span></label>
                 <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
@@ -1633,7 +1640,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
     el('baseConsent').onchange=function(){delete el('consentBox').dataset.state;el('consentInfoLabel').hidden=false;el('consentError').hidden=true;this.removeAttribute('aria-invalid')};
     el('joinCode').oninput=function(){this.value=this.value.replace(/[^0-9]/g,'')};
     el('joinCode').onkeydown=function(event){if(event.key==='Enter')joinRoom()};
-    el('name').onkeydown=function(event){if(event.key==='Enter'&&!el('joinCode').value)createRoom()};
+    el('name').onkeydown=function(event){if(event.key!=='Enter'||event.isComposing||event.keyCode===229)return;event.preventDefault();if(el('entryPanel').dataset.entry==='join')joinRoom();else createRoom()};
     function copyInvite(fromPanel){var link=inviteUrl();return navigator.clipboard.writeText(link).then(function(){if(fromPanel){toast('초대 링크를 복사했어요. 친구에게 붙여넣어 보내세요.');return}el('share').textContent='복사됨';setTimeout(function(){el('share').textContent='초대 링크 보내기'},1500)}).catch(function(){window.prompt('이 링크를 복사해 친구에게 보내주세요.',link)})}
     
     function shareInvite(fromPanel){var link=inviteUrl();if(navigator.share&&window.matchMedia('(pointer:coarse)').matches)navigator.share({title:'AI피셜 초대',text:'AI피셜 방 '+app.code+'에 들어와!',url:link}).catch(function(error){if(error.name!=='AbortError')copyInvite(fromPanel)});else copyInvite(fromPanel)}
