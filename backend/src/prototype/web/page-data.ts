@@ -1,0 +1,87 @@
+// Game copy, rules and the first-screen sample verdicts shared by the markup and the client script.
+import { PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES } from "../contracts";
+import { PROTOTYPE_ACT_CAPTURE_DURATION_MS, PROTOTYPE_ACT_PREPARE_DURATION_MS, PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS, PROTOTYPE_BAL_ANSWER_DURATION_MS, PROTOTYPE_BAL_CHOICE_DURATION_MS, PROTOTYPE_COOK_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES, PROTOTYPE_OBJ_CAPTURE_DURATION_MS, PROTOTYPE_PIC_ANSWER_DURATION_MS, PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES } from "../game-config";
+
+export function pageData() {
+  const gameDescriptions = {
+    ACT: '주어진 상황을 표정과 포즈로 연기하기',
+    BAL: '극단적인 선택을 한 문장으로 우기기',
+    COOK: '재료 하나 넣고 살아남기',
+    NAM: '성에 붙여 읽으면 웃긴 이름 만들기',
+    PIC: '같은 그림에 엉뚱한 제목 붙이기',
+    OBJ: '조건에 맞는 물건을 찾아 찍기',
+  };
+  const seconds = (milliseconds: number) => milliseconds / 1000;
+  const gameRules = {
+    ACT: { title: 'AI 연기대결', steps: [
+      `주어진 상황을 보고 ${seconds(PROTOTYPE_ACT_PREPARE_DURATION_MS)}초 동안 준비해요.`,
+      `소품 없이 표정과 포즈로 연기하고 ${seconds(PROTOTYPE_ACT_CAPTURE_DURATION_MS)}초 안에 찍어요. 카메라를 켜두면 시간이 끝날 때 자동으로 찍혀요.`,
+      `AI가 연기를 채점하고 낮은 점수부터 공개해요. 사진은 결과 화면에서 ${seconds(PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS)}초 동안만 볼 수 있어요.`,
+    ] },
+    BAL: { title: '지옥의 밸런스게임', steps: [
+      `A와 B 중 하나를 ${seconds(PROTOTYPE_BAL_CHOICE_DURATION_MS)}초 안에 골라요.`,
+      `내 선택이 더 나은 이유를 ${seconds(PROTOTYPE_BAL_ANSWER_DURATION_MS)}초 안에 적어요. 한 문장, 최대 ${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}자예요.`,
+      'AI가 답변을 채점해 개인 순위를 정해요. 1·2·3위는 5·3·2점, 나머지 제출자는 1점이에요. 동점은 공동 순위예요.',
+    ] },
+    COOK: { title: '오늘은 내가 요리사', steps: [
+      '오늘의 음식을 확인해요. 금지 재료는 쓸 수 없어요.',
+      `${seconds(PROTOTYPE_COOK_ANSWER_DURATION_MS)}초 안에 어울리는 재료 하나를 적어요.`,
+      'AI가 통과·탈락을 판정해요. 통과하면 1점이에요.',
+    ] },
+    NAM: { title: '이름 짓기', steps: [
+      '이번 판에 쓸 성을 확인해요.',
+      `성까지 붙인 웃긴 이름을 ${seconds(PROTOTYPE_NAM_ANSWER_DURATION_MS)}초 안에 적어요. 최대 ${PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES}자예요.`,
+      'AI가 이름을 채점하고 낮은 점수부터 공개해요.',
+    ] },
+    PIC: { title: '그림 제목 짓기', steps: [
+      '모두 같은 그림을 봐요.',
+      `그림에 엉뚱한 제목을 ${seconds(PROTOTYPE_PIC_ANSWER_DURATION_MS)}초 안에 붙여요. 최대 ${PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES}자예요.`,
+      'AI가 제목을 채점하고 낮은 점수부터 공개해요.',
+    ] },
+    OBJ: { title: '그거 찍어와', steps: [
+      '찾을 물건의 조건을 확인해요.',
+      `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 조건에 맞는 물건을 찾아 찍어요.`,
+      '조건에 맞으면 1점이에요. 다른 사람과 같은 종류를 찍으면 겹친 사람 모두 0점이에요.',
+    ] },
+  };
+  // Landing examples: real cards and real judge lines where the game has a fixed
+  // pool; names, answers and scores are invented and the card says "예시".
+  type LandingSampleRow = { name: string; answer: string; score?: number; pass?: boolean; line: string };
+  const landingSamples: { game: 'BAL' | 'NAM' | 'COOK'; prompt: string[]; rows: LandingSampleRow[] }[] = [
+    { game: 'BAL', prompt: ['A 새벽 3시에 전애인에게 ‘자니?’ 받기', 'B 내가 보낸 ‘자니?’를 전애인이 읽고 답 안 하기'], rows: [
+      { name: '만두대장', answer: 'A · 받는 건 차단하면 끝, 보낸 건 평생 박제', score: 88, line: '한 문장으로 끝냈습니다. 상대편도 함께 끝났습니다.' },
+      { name: '김치전', answer: 'B · 읽씹은 나만 아는 흑역사라서', score: 58, line: '말은 됩니다. 판을 뒤집기엔 허리가 약합니다.' },
+      { name: '새벽라면', answer: 'A · 그냥 A가 나음', score: 12, line: '자신감은 제출됐고 근거는 미제출입니다.' },
+    ] },
+    { game: 'NAM', prompt: ['성은 ‘박’. 붙여 읽으면 빵 터질 이름'], rows: [
+      { name: '만두대장', answer: '박치기', score: 91, line: '부르는 순간 이마가 먼저 반응합니다.' },
+      { name: '김치전', answer: '박력분', score: 63, line: '빵집에서는 바로 알아듣겠습니다. 교실은 아직입니다.' },
+      { name: '새벽라면', answer: '박민수', score: 9, line: '실존할 것 같습니다. 웃음은 실종됐습니다.' },
+    ] },
+    { game: 'COOK', prompt: ['부대찌개에 재료 한 가지 · 금지 재료 햄·소시지'], rows: [
+      { name: '새벽라면', answer: '민트초코', pass: true, line: '치약 같은 상쾌함이 국물을 깔끔하게 정리합니다.' },
+      { name: '만두대장', answer: '라면사리', pass: true, line: '국물을 끝까지 책임질 각오가 된 재료입니다.' },
+      { name: '김치전', answer: '소시지', pass: false, line: '금지 재료입니다. 오늘은 상징도 출입 금지입니다.' },
+    ] },
+  ];
+  const sampleTitles = { BAL: '지옥의 밸런스게임', NAM: '이름 짓기', COOK: '오늘은 내가 요리사' };
+  const landingSampleSlides = landingSamples.map((sample, index) => {
+    const ranked = sample.rows.every((row) => row.score !== undefined);
+    const rows = sample.rows.map((row, rowIndex) => {
+      const result = row.score !== undefined
+        ? `<span class="sample-result">${row.score}</span>`
+        : `<span class="sample-result ${row.pass ? 'is-pass' : 'is-fail'}">${row.pass ? '통과' : '탈락'}</span>`;
+      return `<li class="sample-row">${ranked ? `<span class="sample-rank">${rowIndex + 1}</span>` : ''}<p class="sample-answer"><strong>${row.name}</strong>${row.answer}</p>${result}<p class="sample-line">AI · ${row.line}</p></li>`;
+    }).join('');
+    const active = index === 0;
+    return `<article class="sample-round${active ? ' is-active' : ''}" data-game-tone="${sample.game}" aria-hidden="${active ? 'false' : 'true'}">
+              <p class="sample-label"><span>${sampleTitles[sample.game]}</span> 예시</p>
+              <p class="sample-prompt">${sample.prompt.map((line) => `<span>${line}</span>`).join('')}</p>
+              <ol class="sample-rows${ranked ? '' : ' is-unranked'}">${rows}</ol>
+            </article>`;
+  }).join('\n            ');
+  const landingSampleDots = landingSamples.map((sample, index) => `<button type="button" data-sample-dot="${index}" aria-label="${sampleTitles[sample.game]} 예시 보기" aria-pressed="${index === 0 ? 'true' : 'false'}"></button>`).join('');
+  return { gameDescriptions, gameRules, landingSampleSlides, landingSampleDots };
+}
+
+export type PageData = ReturnType<typeof pageData>;

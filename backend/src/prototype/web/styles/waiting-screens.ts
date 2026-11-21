@@ -1,0 +1,46 @@
+// Judging and reveal: VS board, topic card, AI orb and the unboxed reveal.
+
+export const waitingScreensStyles = `    /* Waiting screens: round context sits on the card as one centred block; balance options fit one line where possible. */
+    .wait-stage{justify-content:flex-start}
+    .wait-main{display:grid;gap:var(--space-sm);margin-block:auto}
+    .wait-stage>.wait-foot{margin-top:var(--space-lg)}
+    .wait-main .judging .micro-label,.wait-main .judging .judging-next{display:none}
+    .prompt-card .balance-answer-option,.play-panel .balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-xs);min-height:0;padding:var(--space-sm)}
+    .prompt-card .balance-answer-option .balance-answer-option-head b,.play-panel .balance-option:not(.balance-answer-option)>b{width:auto;height:auto;min-height:0;margin:0;border:0;border-radius:0;background:none;color:var(--game-accent);font-family:var(--font-display);font-size:var(--text-base);font-weight:400}
+    .prompt-card .balance-answer-option.selected .balance-answer-option-head b,.play-panel .balance-option.selected>b{background:none;color:var(--color-ink)}
+    .prompt-card .balance-answer-option>span,.play-panel .balance-option span{text-wrap:balance}
+    /* Waiting screens: the question as a VS board (balance) or a game-colour topic card, the AI orb on it while judging, and an unboxed reveal below. */
+    .round-tag{min-width:0;overflow:hidden;color:var(--game-accent,var(--color-ink-2));font-size:var(--text-sm);font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+    .round-tag[hidden]{display:none}
+    .vs-board{--vs-a:oklch(70% .16 22);--vs-b:oklch(72% .12 238);display:grid;border-radius:22px;overflow:hidden}
+    .vs-row{--vs-side:var(--vs-a);display:flex;align-items:center;gap:var(--space-sm);padding:var(--space-md);background:color-mix(in oklab,var(--vs-side) 18%,var(--color-paper-2));transition:opacity var(--dur-micro) var(--ease-out)}
+    .vs-row.vs-a{padding-bottom:calc(var(--space-md) + 20px);clip-path:polygon(0 0,100% 0,100% calc(100% - 24px),0 100%)}
+    .vs-row.vs-b{--vs-side:var(--vs-b);flex-direction:row-reverse;margin-top:-18px;padding-top:calc(var(--space-md) + 20px);text-align:right;clip-path:polygon(0 24px,100% 0,100% 100%,0 100%)}
+    .vs-board.is-judging .vs-row.vs-a{padding-bottom:calc(var(--space-md) + 34px)}
+    .vs-board.is-judging .vs-row.vs-b{padding-top:calc(var(--space-md) + 34px)}
+    .vs-row b{flex:none;color:var(--vs-side);font-family:var(--font-display);font-size:2rem;font-weight:800;line-height:1}
+    .vs-row span{min-width:0;color:var(--color-ink);font-size:.9375rem;font-weight:600;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+    .vs-row.is-dim{opacity:.35}
+    .vs-mark{position:relative;z-index:2;height:0;justify-self:center}
+    .vs-mark>span{position:absolute;left:50%;top:0;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--color-paper);color:var(--color-ink);font-family:var(--font-display);font-size:1.2rem;font-weight:800;transform:translate(-50%,calc(-50% - 9px)) rotate(-4deg)}
+    .orb-seat{position:absolute;left:50%;display:grid;place-items:center;width:70px;height:70px;border-radius:50%;background:var(--color-paper)}
+    .orb-seat>.judge-orb{width:58px;height:58px;margin:0}
+    .vs-mark>.orb-seat{top:0;transform:translate(-50%,calc(-50% - 9px))}
+    .topic-card>.orb-seat{bottom:0;transform:translate(-50%,50%)}
+    .topic-card{position:relative;display:grid;justify-items:center;gap:var(--space-2xs);padding:var(--space-md) var(--space-md) calc(var(--space-md) + 4px);border-radius:22px;background:color-mix(in oklab,var(--game-tone) 16%,var(--color-paper-2));text-align:center}
+    .topic-card.is-judging{padding-bottom:calc(var(--space-md) + 30px)}
+    .topic-label{color:var(--game-tone);font-size:var(--text-sm);font-weight:700}
+    .topic-main{color:var(--color-ink);font-family:var(--font-display);font-size:1.5rem;font-weight:800;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+    .topic-main.is-long{font-family:var(--font-body);font-size:1.0625rem;font-weight:700;line-height:1.45}
+    .topic-ban{margin-top:var(--space-2xs);padding:3px 12px;border-radius:var(--radius-pill);background:color-mix(in oklab,oklch(62% .2 25) 24%,transparent);color:var(--color-ink);font-size:var(--text-sm);font-weight:600}
+    .topic-card .naming-picture-wrap{width:100%}
+    .topic-card .naming-picture{max-height:30svh;margin:0;border-radius:14px}
+    .wait-main>.topic-card~.reveal-stage .naming-picture-wrap{display:none}
+    .wait-main>.panel.judging{padding:calc(var(--space-md) + 34px) 0 0;border:0;background:none}
+    .wait-main>.reveal-stage{padding:var(--space-lg) 0 0;border:0;border-radius:0;background:none}
+    .wait-main>.reveal-stage h2{margin-top:var(--space-xs);font-size:1.75rem}
+    .wait-main>.reveal-stage .reveal-answer{width:auto;margin-top:var(--space-sm);padding:0 var(--space-sm);border:0;color:var(--color-ink);font-size:1.0625rem;font-weight:700}
+    .wait-main>.reveal-stage .feedback{margin-top:var(--space-sm);padding-top:0;border-top:0;text-align:center}
+    .wait-main>.reveal-stage .reveal-score{margin-top:var(--space-md);padding:0;border:0;font-family:var(--font-display);font-size:1.25rem;font-weight:800;line-height:1}
+    .reveal-score b{font-size:3rem;font-weight:800;letter-spacing:-.02em}
+    .reveal-score small{margin-left:2px;color:var(--color-muted);font-family:var(--font-body);font-size:.875rem;font-weight:600}`;

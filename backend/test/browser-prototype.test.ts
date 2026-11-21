@@ -429,7 +429,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('class="panel play-panel"');
     expect(html).toContain('.balance-options,.balance-verdict-options{grid-template-columns:1fr}');
     expect(html).toContain('.balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr)');
-    expect(html).toContain('.camera-stage{position:relative}.camera-actions{position:absolute;z-index:var(--z-raised)');
+    expect(html).toContain('.camera-stage{position:relative}');
+    expect(html).toContain('.camera-actions{position:absolute;z-index:var(--z-raised)');
     expect(html).toContain('--z-sticky:200');
     expect(html).toContain('class="prompt-card capture-prompt"');
     const choosingMarkup = html.slice(
@@ -518,8 +519,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('class="scoreline balance-scoreline"');
     expect(html).toContain('.balance-verdict-option span{display:block;min-width:0');
     expect(html).toContain('overflow-wrap:anywhere;word-break:keep-all');
-    expect(html).toContain('.balance-scoreline{grid-template-columns:repeat(4,minmax(0,1fr))}');
-    expect(html).toContain('.balance-scoreline{grid-template-columns:repeat(2,minmax(0,1fr))}');
+    expect(html).not.toContain('.balance-scoreline{');
     expect(html).not.toContain("'+averageText+'<div class=\"balance-verdict-options\">'");
     const balanceResultMarkupStart = html.indexOf("var scoreSummary=choiceMissing");
     const balanceResultMarkup = html.slice(

@@ -3,11 +3,19 @@ import { build, stop } from "esbuild";
 import { fileURLToPath } from "node:url";
 
 const root = new URL("../", import.meta.url);
+// The browser UI is assembled from web-page.ts and the modules under web/; read them all as one source.
+async function readWebPageSource() {
+  const { readdir } = await import("node:fs/promises");
+  const dir = new URL("backend/src/prototype/web/", root);
+  const files = (await readdir(dir, { recursive: true })).filter((name) => name.endsWith(".ts")).sort();
+  const parts = await Promise.all([new URL("backend/src/prototype/web-page.ts", root), ...files.map((name) => new URL(name, dir))].map((url) => readFile(url, "utf8")));
+  return parts.join("\n");
+}
 const [configText, models, lobby, browser, apiClient, sessionStore, actingView, balanceView, cookView, resultsView, cameraController, infoPlist, namingView] = await Promise.all([
   readFile(new URL("backend/wrangler.playtest.jsonc", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Core/Models/PrototypeModels.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Room/LobbyView.swift", root), "utf8"),
-  readFile(new URL("backend/src/prototype/web-page.ts", root), "utf8"),
+  readWebPageSource(),
   readFile(new URL("apps/ios/Aipicial/Core/Networking/APIClient.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Core/Session/SessionStore.swift", root), "utf8"),
   readFile(new URL("apps/ios/Aipicial/Features/Games/ActingGameView.swift", root), "utf8"),

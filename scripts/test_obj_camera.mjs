@@ -1,11 +1,14 @@
 // Browser-only mocked camera checks: not real iPhone/WebKit or server evidence.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import {build,stop} from 'esbuild';
+import {fileURLToPath} from 'node:url';
 let playwright;
 try { playwright = await import('playwright'); }
 catch { playwright = await import('/home/jonghan/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'); }
-const source = await readFile(new URL('../backend/src/prototype/web-page.ts', import.meta.url), 'utf8');
-const html = new Function('PROTOTYPE_ROOM_CODE_LENGTH', source.replace(/^import .*;\n/, '').replace('export function prototypePage(): string', 'function prototypePage()') + ';return prototypePage()')(4);
+const built = await build({entryPoints:[fileURLToPath(new URL('../backend/src/prototype/web-page.ts', import.meta.url))],bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent'});
+const {prototypePage} = await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+const html = prototypePage();
+stop();
 assert.doesNotThrow(() => new Function(html.match(/<script>([\s\S]*)<\/script>/)[1]));
 const browser = await playwright.chromium.launch({ headless: true });
 try {
