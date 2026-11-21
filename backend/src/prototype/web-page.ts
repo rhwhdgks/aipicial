@@ -906,9 +906,6 @@ export function prototypePage(): string {
       .room-panel-people em.is-done{color:var(--color-positive)}
       .room-panel-people em.is-wait{color:var(--color-muted);font-size:var(--text-sm);font-weight:600}
       .room-panel-people em.is-score{font-family:var(--font-display);font-size:1.25rem}
-      .room-panel-add{display:flex;flex:1;align-items:center;gap:var(--space-xs);min-height:38px;padding:0;border:0;background:none;color:var(--color-muted);font:inherit;text-align:left;cursor:pointer}
-      .room-panel-add .avatar{border:1.5px dashed var(--color-rule-2);background:none;color:var(--color-muted)}
-      .room-panel-add:hover b,.room-panel-add:hover .avatar{border-color:var(--color-ink-2);color:var(--color-ink)}
       /* people now live in the room panel */
       .lobby-panel>.seats,body.room-lobby #share,#game .round-status,#game .roster-details,.wait-stage>.wait-foot{display:none}
       /* lobby stage: pick a game */
@@ -1398,7 +1395,7 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       return '<div class="topic-card'+(judging?' is-judging':'')+'" data-game-tone="'+esc(s.gameId)+'">'+body+orb+'</div>';
     }
     function roomPanelMarkup(s,state){
-      var phase=s.state,people=(s.participants||[]).filter(function(p){return !p.left}),photo=isPhotoGame(s),label='',count='',marks={},order=null,i;
+      var phase=s.state,people=(s.participants||[]).filter(function(p){return !p.left}),photo=isPhotoGame(s),label='',count='',marks={},order=null;
       var done=people.filter(function(p){return p.roundEligible!==false&&p.submitted}).length,total=people.filter(function(p){return p.roundEligible!==false}).length;
       var scoreMark=function(r){return s.gameId==='COOK'?(r.passed?'통과':'탈락'):s.gameId==='OBJ'?(r.passed?'통과':'0점'):Number.isFinite(r.total)?String(r.total):'—'};
       if(phase==='LOBBY'){label='모인 사람';count=people.length+' / ${PROTOTYPE_MAX_PLAYERS}'}
@@ -1409,7 +1406,6 @@ var authoritative=Number.isFinite(s.resultRevealStepMs)&&Number.isFinite(s.resul
       else if(phase==='FINAL_RESULTS'){var st=(s.standings||[]).slice().sort(function(a,b){return a.competitionRank-b.competitionRank});label='최종 점수';order=st.map(function(r){return r.participantId});st.forEach(function(r){marks[r.participantId]=[r.totalStars+'점','is-score']})}
       if(order){var rank=function(p){var k=order.indexOf(p.participantId);return k<0?order.length+p.seatOrdinal:k};people=people.slice().sort(function(a,b){return rank(a)-rank(b)})}
       var list=people.map(function(p){var m=p.roundEligible===false&&phase!=='LOBBY'?['다음 판','is-wait']:!p.connected?['재접속 대기','is-wait']:marks[p.participantId],tags=(p.participantId===s.meParticipantId?'<small>나</small>':'')+(p.isHost&&phase==='LOBBY'?'<small>방장</small>':'');return '<li class="'+(p.participantId===s.meParticipantId?'is-me':'')+'"><span class="avatar a'+(((p.seatOrdinal-1)%4)+1)+'">'+esc(initial(p.displayName))+'</span><b>'+esc(p.displayName)+'</b>'+tags+(m?'<em class="'+m[1]+'">'+esc(m[0])+'</em>':'')+'</li>'}).join('');
-      if(phase==='LOBBY')for(i=people.length;i<Math.min(people.length+1,${PROTOTYPE_MAX_PLAYERS});i++)list+='<li class="is-empty"><button type="button" class="room-panel-add" data-panel-invite><span class="avatar">+</span><b>친구 부르기</b></button></li>';
       return '<div class="room-panel-head"><span>방 코드</span><strong class="room-panel-code">'+esc(app.code||s.roomCode||'')+'</strong></div><button type="button" class="button ghost room-panel-invite" data-panel-invite>초대 링크 보내기</button><div class="room-panel-status"><span>'+label+'</span><b>'+esc(count)+'</b></div><ul class="room-panel-people">'+list+'</ul>';
     }
     function waitChip(name,seat,mark,cls){return '<li class="wait-chip '+cls+'"><span class="avatar a'+((((seat||1)-1)%4)+1)+'">'+(name?esc(initial(name)):'?')+'</span><b>'+(name?esc(name):'???')+'</b>'+(mark?'<em>'+esc(mark)+'</em>':'')+'</li>'}
