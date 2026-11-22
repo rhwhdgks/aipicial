@@ -73,10 +73,9 @@ export const pcLayoutStyles = `    /* PC: the phone design language with a wide-
       .wait-main>.reveal-stage h2{font-size:2.5rem}
       .wait-main>.reveal-stage .reveal-answer{font-size:1.3125rem}
       .reveal-score b{font-size:4.5rem}
-      /* results: the winner's verdict card left, everyone else right; actions sit above, not docked */
+      /* results: the winner's verdict card across the top, everyone else in rows of three below; actions sit above, not docked */
       .results-screen .next-actions{position:static;transform:none;width:auto;padding:0;background:none}
       body.results-screen #game{padding-bottom:0}
-      .results-screen .result-list{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:var(--space-xl);align-items:start}
-      .results-screen .result-list>.result{grid-column:2}
-      .results-screen .result-list>.result.is-top{grid-column:1;grid-row:1 / span 12}
+      .results-screen .result-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--space-lg);align-items:start}
+      .results-screen .result-list>.result.is-top{grid-column:1 / -1}
     }`;
