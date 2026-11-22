@@ -86,15 +86,24 @@ describe("NAM/PIC shared text hedge", () => {
     expect(signals[0]!.aborted).toBe(true);
   });
 
-  it("preserves fast failure without a new retry, and hides provider bodies", async () => {
-    for (const status of [429, 500]) {
-      const beforeHedge = vi.fn(() => true);
-      const fetcher = vi.fn(async () => new Response("private answer text", { status }));
-      await expect(judgeSalWithGemini({ ...base, beforeHedge, fetcher }))
-        .rejects.toMatchObject({ message: status === 429 ? "GEMINI_RATE_LIMITED" : "GEMINI_PROVIDER_UNAVAILABLE" });
-      expect(beforeHedge).not.toHaveBeenCalled();
-      expect(fetcher).toHaveBeenCalledTimes(1);
-    }
+  it("does not retry a fast rate limit, and hides provider bodies", async () => {
+    const beforeHedge = vi.fn(() => true);
+    const fetcher = vi.fn(async () => new Response("private answer text", { status: 429 }));
+    await expect(judgeSalWithGemini({ ...base, retryDelayMs: 1, beforeHedge, fetcher }))
+      .rejects.toMatchObject({ message: "GEMINI_RATE_LIMITED" });
+    expect(beforeHedge).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a fast provider 5xx up to three requests, and hides provider bodies", async () => {
+    const beforeHedge = vi.fn(() => true);
+    const fetcher = vi.fn(async () => new Response("private answer text", { status: 500 }));
+    const failure = await judgeSalWithGemini({ ...base, retryDelayMs: 1, beforeHedge, fetcher })
+      .then(() => null, (error: unknown) => error);
+    expect(failure).toMatchObject({ message: "GEMINI_PROVIDER_UNAVAILABLE" });
+    expect(String((failure as Error).message)).not.toContain("private answer text");
+    expect(beforeHedge).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
   it("recognizes provider safety responses before any hedge", async () => {
@@ -110,16 +119,16 @@ describe("NAM/PIC shared text hedge", () => {
     }
   });
 
-  it("stops after both attempts fail without issuing a third request", async () => {
+  it("sends one more request after both hedged attempts fail fast with 5xx, and stops at three", async () => {
     let calls = 0;
     const fetcher: typeof fetch = async () => {
       calls += 1;
       if (calls === 1) await wait(15);
       return new Response("private provider error", { status: 503 });
     };
-    await expect(judgeSalWithGemini({ ...base, beforeHedge: () => true, fetcher }))
+    await expect(judgeSalWithGemini({ ...base, retryDelayMs: 1, beforeHedge: () => true, fetcher }))
       .rejects.toMatchObject({ code: "GEMINI_PROVIDER_UNAVAILABLE" });
-    expect(calls).toBe(2);
+    expect(calls).toBe(3);
   });
 
   it("bounds both attempts by the shared absolute deadline even for a stuck fetch", async () => {

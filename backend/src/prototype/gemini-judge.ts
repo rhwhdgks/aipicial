@@ -41,6 +41,16 @@ export const PROTOTYPE_COOK_HEDGE_DELAY_MS = 5_000 as const;
 export const PROTOTYPE_COOK_REQUEST_TIMEOUT_MS = 15_000 as const;
 export const PROTOTYPE_NAMING_HEDGE_DELAY_MS = 5_000 as const;
 export const PROTOTYPE_NAMING_ATTEMPT_TIMEOUT_MS = 15_000 as const;
+// A provider 5xx that comes back quickly is usually a short burst on the
+// provider side: on 2026-11-22 two 503s two seconds apart voided an ACT round
+// and the next naming round. The next request waits a moment so it does not
+// land inside the same burst. Text judges may then try up to three requests;
+// photo judges keep their two-transmission cap and only gain the wait. Only
+// failures inside the fast window are retried, because a slow failure has
+// already spent the time another request would need.
+export const PROTOTYPE_GEMINI_RETRY_DELAY_MS = 1_500 as const;
+export const PROTOTYPE_TEXT_GEMINI_MAX_ATTEMPTS = 3 as const;
+export const PROTOTYPE_GEMINI_FAST_FAILURE_WINDOW_MS = 8_000 as const;
 
 const PROTOTYPE_ACT_TIMEOUT_ABORT_REASON = "prototype-gemini-act-timeout";
 const PROTOTYPE_ACT_HEDGE_LOSER_ABORT_REASON = "prototype-gemini-act-hedge-loser";
@@ -111,6 +121,14 @@ export interface PrototypeCookJudgeResult {
   readonly participantId: string;
   readonly verdict: "PASS" | "FAIL";
   readonly reason: string;
+}
+
+function prototypeGeminiProviderUnavailable(error: unknown): boolean {
+  return error instanceof PrototypeGeminiError && error.code === "GEMINI_PROVIDER_UNAVAILABLE";
+}
+
+function prototypeGeminiRetryDelay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export class PrototypeGeminiError extends Error {
@@ -970,9 +988,12 @@ export async function judgeSalWithGemini(input: PrototypeNamingGeminiInput & {
   /** Room owns quota reservation; called only while the first attempt is pending. */
   readonly beforeHedge?: () => boolean | Promise<boolean>;
   readonly hedgeDelayMs?: number;
+  /** Wait before a request that follows a fast provider 5xx. */
+  readonly retryDelayMs?: number;
 }): Promise<readonly PrototypeJudgeScore[]> {
   return runPrototypeTextGeminiHedge({
     hedgeDelayMs: input.hedgeDelayMs ?? PROTOTYPE_NAMING_HEDGE_DELAY_MS,
+    retryDelayMs: input.retryDelayMs,
     beforeHedge: input.beforeHedge,
     startAttempt: (controller) => judgeSalWithGeminiOnce(input, controller),
   });
@@ -1106,6 +1127,8 @@ type ActGeminiBatchJudgeInput = {
   readonly beforeHedge?: () => boolean | Promise<boolean>;
   /** Test seam; production uses PROTOTYPE_ACT_HEDGE_DELAY_MS. */
   readonly hedgeDelayMs?: number;
+  /** Wait before a request that follows a fast provider 5xx. */
+  readonly retryDelayMs?: number;
 };
 
 type ActGeminiJudgeInput = {
@@ -1577,6 +1600,11 @@ async function judgePhotoBatchWithGemini(
     if (prototypeActGeminiAttemptIsFinal(settledFirstAttempt)) {
       return prototypeActGeminiAttemptValue(settledFirstAttempt);
     }
+    // The second transmission is the last one, so a fast provider 5xx gets a
+    // moment to pass before it is spent.
+    if (!settledFirstAttempt.ok && prototypeGeminiProviderUnavailable(settledFirstAttempt.error)) {
+      await prototypeGeminiRetryDelay(input.retryDelayMs ?? PROTOTYPE_GEMINI_RETRY_DELAY_MS);
+    }
   }
 
   let hedgeAllowed = false;
@@ -1829,11 +1857,57 @@ async function readGeminiTextWithAbort(
 }
 
 /**
- * Run the two-attempt race used by the text-only BAL, COOK, NAM and PIC judges.
- * The callback owns Room state/quota checks and is called exactly once, only
- * after the first attempt remains unsettled at the hedge delay.
+ * Text-only BAL, COOK, NAM and PIC judges: the two-attempt hedge race, then,
+ * when every request so far failed fast with a provider 5xx, a short wait and
+ * another request, up to PROTOTYPE_TEXT_GEMINI_MAX_ATTEMPTS in all. The
+ * callback owns Room state/quota checks and is consulted once before every
+ * request after the first.
  */
 async function runPrototypeTextGeminiHedge<T>(input: {
+  readonly startAttempt: (controller: AbortController) => Promise<T>;
+  readonly beforeHedge?: () => boolean | Promise<boolean>;
+  readonly hedgeDelayMs: number;
+  readonly retryDelayMs?: number;
+}): Promise<T> {
+  const startedAtMs = Date.now();
+  let attempts = 0;
+  const startAttempt = (controller: AbortController): Promise<T> => {
+    attempts += 1;
+    return input.startAttempt(controller);
+  };
+  try {
+    return await runPrototypeTextGeminiHedgePair({ ...input, startAttempt });
+  } catch (error) {
+    let lastError = error;
+    while (
+      input.beforeHedge !== undefined &&
+      prototypeGeminiProviderUnavailable(lastError) &&
+      attempts < PROTOTYPE_TEXT_GEMINI_MAX_ATTEMPTS &&
+      Date.now() - startedAtMs < PROTOTYPE_GEMINI_FAST_FAILURE_WINDOW_MS
+    ) {
+      await prototypeGeminiRetryDelay(input.retryDelayMs ?? PROTOTYPE_GEMINI_RETRY_DELAY_MS);
+      let allowed = false;
+      try {
+        allowed = await input.beforeHedge();
+      } catch {
+        // A failed quota or lease check fails closed.
+      }
+      if (!allowed) break;
+      try {
+        return await startAttempt(new AbortController());
+      } catch (retryError) {
+        lastError = retryError;
+      }
+    }
+    throw lastError;
+  }
+}
+
+/**
+ * The two-attempt race. The callback is called at most once, only after the
+ * first attempt remains unsettled at the hedge delay.
+ */
+async function runPrototypeTextGeminiHedgePair<T>(input: {
   readonly startAttempt: (controller: AbortController) => Promise<T>;
   readonly beforeHedge?: () => boolean | Promise<boolean>;
   readonly hedgeDelayMs: number;
@@ -2123,9 +2197,12 @@ export async function judgeBalanceWithGemini(input: PrototypeBalanceGeminiInput 
   readonly beforeHedge?: () => boolean | Promise<boolean>;
   /** Test seam; production uses PROTOTYPE_BAL_HEDGE_DELAY_MS. */
   readonly hedgeDelayMs?: number;
+  /** Wait before a request that follows a fast provider 5xx. */
+  readonly retryDelayMs?: number;
 }): Promise<PrototypeBalanceJudgeResult> {
   return runPrototypeTextGeminiHedge({
     hedgeDelayMs: input.hedgeDelayMs ?? PROTOTYPE_BAL_HEDGE_DELAY_MS,
+    retryDelayMs: input.retryDelayMs,
     beforeHedge: input.beforeHedge,
     startAttempt: (controller) => judgeBalanceWithGeminiOnce(input, controller),
   });
@@ -2392,9 +2469,12 @@ export async function judgeCookWithGemini(input: PrototypeCookGeminiInput & {
   readonly beforeHedge?: () => boolean | Promise<boolean>;
   /** Test seam; production uses PROTOTYPE_COOK_HEDGE_DELAY_MS. */
   readonly hedgeDelayMs?: number;
+  /** Wait before a request that follows a fast provider 5xx. */
+  readonly retryDelayMs?: number;
 }): Promise<readonly PrototypeCookJudgeResult[]> {
   return runPrototypeTextGeminiHedge({
     hedgeDelayMs: input.hedgeDelayMs ?? PROTOTYPE_COOK_HEDGE_DELAY_MS,
+    retryDelayMs: input.retryDelayMs,
     beforeHedge: input.beforeHedge,
     startAttempt: (controller) => judgeCookWithGeminiOnce(input, controller),
   });

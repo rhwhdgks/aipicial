@@ -242,6 +242,7 @@ describe("prototype Gemini judge adapter", () => {
   it("retries a fast provider failure without waiting for the hedge delay", async () => {
     let calls = 0;
     let hedgeChecks = 0;
+    const startedAt: number[] = [];
     const outcomes: string[] = [];
     const scores = [{
       participantId: "actor-1",
@@ -260,8 +261,9 @@ describe("prototype Gemini judge adapter", () => {
       photos: [{ participantId: "actor-1", jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }],
       timeoutMs: 200,
       // The delay never elapses; only the failed first attempt can start the
-      // second request.
+      // second request, after a short wait for the provider burst to pass.
       hedgeDelayMs: 10_000,
+      retryDelayMs: 60,
       beforeHedge: () => {
         hedgeChecks += 1;
         return true;
@@ -269,6 +271,7 @@ describe("prototype Gemini judge adapter", () => {
       onAttemptTiming: (timing) => outcomes.push(timing.outcome),
       fetcher: async () => {
         calls += 1;
+        startedAt.push(Date.now());
         if (calls === 1) return new Response("upstream unavailable", { status: 503 });
         return geminiResponse(scores);
       },
@@ -278,6 +281,7 @@ describe("prototype Gemini judge adapter", () => {
     expect(calls).toBe(2);
     expect(hedgeChecks).toBe(1);
     expect(outcomes.sort()).toEqual(["HTTP_5XX", "OK"]);
+    expect(startedAt[1]! - startedAt[0]!).toBeGreaterThanOrEqual(50);
   });
 
   it("does not retry an ACT request the provider rejected outright", async () => {
@@ -612,6 +616,96 @@ describe("prototype Gemini judge adapter", () => {
     })).rejects.toMatchObject({ message: "GEMINI_TIMEOUT" });
     expect(calls).toBe(1);
     expect(checks).toBe(1);
+  });
+
+  it("waits briefly, then retries a BAL batch that failed fast with a provider 5xx", async () => {
+    let calls = 0;
+    let checks = 0;
+    const startedAt: number[] = [];
+    const result = await judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      hedgeDelayMs: 10_000,
+      retryDelayMs: 60,
+      timeoutMs: 1_000,
+      beforeHedge: () => { checks += 1; return true; },
+      fetcher: async () => {
+        calls += 1;
+        startedAt.push(Date.now());
+        if (calls === 1) return new Response("upstream unavailable", { status: 503 });
+        return balanceGeminiResponse();
+      },
+    });
+    expect(result.personalScores[0]?.participantId).toBe("p1");
+    expect(calls).toBe(2);
+    expect(checks).toBe(1);
+    expect(startedAt[1]! - startedAt[0]!).toBeGreaterThanOrEqual(50);
+  });
+
+  it("stops a text judge after three fast provider 5xx responses", async () => {
+    let calls = 0;
+    let checks = 0;
+    await expect(judgeCookWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      foodName: "김치찌개",
+      candidates: [{ participantId: "p1", ingredient: "두부", judgmentStyle: "CONVENTIONAL_NORMAL" }],
+      hedgeDelayMs: 10_000,
+      retryDelayMs: 5,
+      timeoutMs: 1_000,
+      beforeHedge: () => { checks += 1; return true; },
+      fetcher: async () => {
+        calls += 1;
+        return new Response("upstream unavailable", { status: 503 });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_PROVIDER_UNAVAILABLE" });
+    expect(calls).toBe(3);
+    expect(checks).toBe(2);
+  });
+
+  it("does not retry a text 5xx without Room permission for another request", async () => {
+    for (const beforeHedge of [undefined, () => false]) {
+      let calls = 0;
+      await expect(judgeBalanceWithGemini({
+        apiKey: "test-only-api-key-value",
+        model: PROTOTYPE_GEMINI_MODEL,
+        optionA: "매일 작은 혜택",
+        optionB: "가끔 큰 혜택",
+        candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+        hedgeDelayMs: 10_000,
+        retryDelayMs: 5,
+        timeoutMs: 1_000,
+        beforeHedge,
+        fetcher: async () => {
+          calls += 1;
+          return new Response("upstream unavailable", { status: 503 });
+        },
+      })).rejects.toMatchObject({ message: "GEMINI_PROVIDER_UNAVAILABLE" });
+      expect(calls).toBe(1);
+    }
+  });
+
+  it("does not retry a text request the provider rejected outright", async () => {
+    let calls = 0;
+    await expect(judgeBalanceWithGemini({
+      apiKey: "test-only-api-key-value",
+      model: PROTOTYPE_GEMINI_MODEL,
+      optionA: "매일 작은 혜택",
+      optionB: "가끔 큰 혜택",
+      candidates: [{ participantId: "p1", selectedOption: "A", argument: "매일 쓸 수 있다" }],
+      hedgeDelayMs: 10_000,
+      retryDelayMs: 5,
+      timeoutMs: 1_000,
+      beforeHedge: () => true,
+      fetcher: async () => {
+        calls += 1;
+        return new Response("bad request", { status: 400 });
+      },
+    })).rejects.toMatchObject({ message: "GEMINI_REQUEST_REJECTED" });
+    expect(calls).toBe(1);
   });
 
   it("returns the first BAL result even if the hedge quota check never settles", async () => {
