@@ -75,6 +75,28 @@ describe("OBJ condition and duplicate rules", () => {
   it.each(["머그컵", "종이컵", "유리컵", "텀블러", "플라스틱컵", "빨간 컵"])("canonicalizes cup alias %s", value => {
     expect(normalizePrototypeObjKind(value)).toBe("컵");
   });
+  it("does not merge unrelated objects that the judge files under a container word like 통", () => {
+    // Playtest 2026-11-22, card "ㅌ": a deodorant spray and a different tub both came back as kind 통.
+    const rows = adjudicatePrototypeObjSubmissions(card("KO_INITIAL", "ㅌ"), [
+      { ...score, objectName: "탈취제", englishName: "deodorizer spray", objectKind: "통" },
+      { ...score, participantId: "p2", objectName: "통", englishName: "tub", objectKind: "통" },
+    ]);
+    expect(rows.map(r => r.duplicate)).toEqual([false, false]);
+    expect(rows.map(r => r.passed)).toEqual([true, true]);
+    expect(rows.map(r => r.objectKind)).toEqual(["탈취제", "통"]);
+  });
+  it("still merges two objects whose names agree under a container word, and concrete kinds like 캔", () => {
+    const tubs = adjudicatePrototypeObjSubmissions(card("COLOR", "RED"), [
+      { ...score, objectName: "통", objectKind: "용기" },
+      { ...score, participantId: "p2", objectName: "통", objectKind: "통" },
+    ]);
+    expect(tubs.map(r => r.duplicateCount)).toEqual([2, 2]);
+    const cans = adjudicatePrototypeObjSubmissions(card("COLOR", "RED"), [
+      { ...score, objectName: "콜라캔", objectKind: "캔" },
+      { ...score, participantId: "p2", objectName: "맥주캔", objectKind: "캔" },
+    ]);
+    expect(cans.map(r => r.duplicate)).toEqual([true, true]);
+  });
   it("rejects duplicate participant identity", () => {
     expect(() => adjudicatePrototypeObjSubmissions(card("COLOR", "RED"), [score, score])).toThrow("PROTOTYPE_OBJ_DUPLICATE_PARTICIPANT");
   });

@@ -13,6 +13,12 @@ const KIND_ALIASES: Readonly<Record<string, string>> = {
   "냅킨": "냅킨", "냅킨휴지": "냅킨", "티슈": "휴지", "휴지": "휴지",
 };
 
+// Container and catch-all words say what something is kept in, or only that it is a thing.
+// Two unrelated objects can both come back as "통", so these never decide a duplicate on their own.
+const GENERIC_KINDS: ReadonlySet<string> = new Set([
+  "통", "용기", "케이스", "봉지", "봉투", "물건", "물체", "제품", "용품", "생활용품", "도구", "기계", "기기", "전자기기", "소품",
+]);
+
 export function normalizePrototypeObjKind(value: string): string {
   const compact = value.normalize("NFKC").trim().replace(/\s+/gu, "");
   // Colors/materials do not create a distinct everyday object kind.
@@ -35,6 +41,13 @@ export function prototypeObjConditionMatches(card: PrototypeObjCard, row: Protot
   return row.matchesCondition;
 }
 
+/** The kind two submissions are compared by: the judge's kind, or the object's own name when that kind is a generic container word. */
+export function prototypeObjComparableKind(objectKind: string, objectName: string): string {
+  const kind = normalizePrototypeObjKind(objectKind);
+  if (!GENERIC_KINDS.has(kind)) return kind;
+  return normalizePrototypeObjKind(objectName) || kind;
+}
+
 export interface PrototypeObjAdjudication {
   readonly participantId: string;
   readonly objectName: string;
@@ -55,7 +68,7 @@ export function adjudicatePrototypeObjSubmissions(
   if (new Set(scores.map(row => row.participantId)).size !== scores.length) throw new Error("PROTOTYPE_OBJ_DUPLICATE_PARTICIPANT");
   const kindByParticipant = new Map(scores.map(row => [row.participantId,
     row.safetyFlag === "ALLOW" && row.objectName.trim() && row.objectKind.trim()
-      ? normalizePrototypeObjKind(row.objectKind) : ""]));
+      ? prototypeObjComparableKind(row.objectKind, row.objectName) : ""]));
   const counts = new Map<string, number>();
   for (const kind of kindByParticipant.values()) if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   return scores.map(row => {
