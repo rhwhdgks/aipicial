@@ -2,20 +2,36 @@
   "schemaVersion": 1,
   "source": "backend/src/prototype/gemini-judge.ts",
   "ledger": "docs/SIX_GAME_FEEDBACK_ACCEPTANCE_2026-09-12.md",
-  "note": "On 2026-10-17 the user confirmed a request to spread actual AI scores more evenly. Current hashes pin the reviewed scoring-calibration revision, including its shared guidance. Feedback prose, model, schemas, safety boundaries and binary games are unchanged. Both earlier checkpoints remain checked against saved source. Hashes are manually recorded, never automatically refreshed. Constants include their declarations through semicolon; NAM includes question mark through closing backtick; OBJ compact uses its trimmed replacement line.",
+  "note": "On 2026-11-23 the user asked again for scores spread across 0..100 after a playtest showed answers bunching near 7, 24 and 76. Current hashes pin the reviewed NAM, PIC and BAL rubric revision; ACT is unchanged by the user's decision. Feedback prose, model, schemas, safety boundaries and binary games are unchanged. Every earlier checkpoint remains checked against saved source. Hashes are manually recorded, never automatically refreshed. Constants include their declarations through semicolon; NAM includes question mark through closing backtick; OBJ compact uses its trimmed replacement line.",
   "components": {
     "TEXT_VERDICT_VOICE": {"sha256": "f24f5ba5e32c1264193448e2da74d4569caa409fb460d463c8705c5895beeb28", "documented": true},
     "TEXT_VERDICT_FIELD_DESCRIPTION": {"sha256": "da797b027101f0b6566602383a6cb90a28cd41741c2ceb2c20ea38db166cbdc3", "documented": true},
     "SCORE_DISTRIBUTION_GUIDANCE": {"sha256": "a50b943990e8c56c1e4c46afccf0795926ec8963daa5e44190e86096b7191feb", "documented": true},
-    "NAM_INLINE_TEMPLATE": {"sha256": "d703cec85edd6bbc77b04745d3c0d0a008aa81d2d63e9e71f85a85f5bfa7a585", "documented": true},
-    "BALANCE_SYSTEM_INSTRUCTION": {"sha256": "b0f091643665c40f718b7ec616ef445f0cfcdb251c25618340d2722fc8ffcbaa", "documented": true},
-    "PICTURE_SYSTEM_INSTRUCTION": {"sha256": "098e8def81120fe0b189447c7d38a16597674ec313a89ad9be8dd4bacc38ab18", "documented": true},
+    "NAM_INLINE_TEMPLATE": {"sha256": "65744d9d368f99443fe20ebc9b59055604cdd5185e41fcfc04b0cd7932e3aa6a", "documented": true},
+    "BALANCE_SYSTEM_INSTRUCTION": {"sha256": "155b50c105fa0f98aaa2109e831619dfb80855ff44a2202af19250391f622f13", "documented": true},
+    "PICTURE_SYSTEM_INSTRUCTION": {"sha256": "5540a6fcc07c29d8b60286905bc6536d64f024993a633473d95317549a80d6a2", "documented": true},
     "COOK_JUDGE_SYSTEM_INSTRUCTION": {"sha256": "a4a0088161e4b8e26c361301bd39bbbed7c60cc1c890fa98ed7b459af1942d39", "documented": true},
     "ACT_SYSTEM_INSTRUCTION": {"sha256": "5b65f1a2df70ec858085c35bdf031352bdceb62b00f225c06ddf958702a1d7e0", "documented": true},
     "OBJ_SYSTEM_INSTRUCTION": {"sha256": "c9eda09d9665539717180752446bf77bf5b352e717ab3116030156c3f6418542", "documented": true},
     "OBJ_COMPACT_TRANSFORM": {"sha256": "213134ee31119168ba0617a95c03822d51631b0753d2d42d2cc3d8c5f6d7a60b", "documented": true}
   },
   "history": [{
+    "label": "2026-10-17 score calibration before the 2026-11-23 NAM/PIC/BAL spread revision",
+    "sourceSnapshotReport": "docs/experiments/score-spread-2026-11-23.json",
+    "sourceSha256": "92c0ab19984836957e919c81ef49d1fb45770589c0e1ec20930d2961bd5e9d7d",
+    "components": {
+      "TEXT_VERDICT_VOICE": {"sha256": "f24f5ba5e32c1264193448e2da74d4569caa409fb460d463c8705c5895beeb28", "documented": true},
+      "TEXT_VERDICT_FIELD_DESCRIPTION": {"sha256": "da797b027101f0b6566602383a6cb90a28cd41741c2ceb2c20ea38db166cbdc3", "documented": true},
+      "SCORE_DISTRIBUTION_GUIDANCE": {"sha256": "a50b943990e8c56c1e4c46afccf0795926ec8963daa5e44190e86096b7191feb", "documented": true},
+      "NAM_INLINE_TEMPLATE": {"sha256": "d703cec85edd6bbc77b04745d3c0d0a008aa81d2d63e9e71f85a85f5bfa7a585", "documented": true},
+      "BALANCE_SYSTEM_INSTRUCTION": {"sha256": "b0f091643665c40f718b7ec616ef445f0cfcdb251c25618340d2722fc8ffcbaa", "documented": true},
+      "PICTURE_SYSTEM_INSTRUCTION": {"sha256": "098e8def81120fe0b189447c7d38a16597674ec313a89ad9be8dd4bacc38ab18", "documented": true},
+      "COOK_JUDGE_SYSTEM_INSTRUCTION": {"sha256": "a4a0088161e4b8e26c361301bd39bbbed7c60cc1c890fa98ed7b459af1942d39", "documented": true},
+      "ACT_SYSTEM_INSTRUCTION": {"sha256": "5b65f1a2df70ec858085c35bdf031352bdceb62b00f225c06ddf958702a1d7e0", "documented": true},
+      "OBJ_SYSTEM_INSTRUCTION": {"sha256": "c9eda09d9665539717180752446bf77bf5b352e717ab3116030156c3f6418542", "documented": true},
+      "OBJ_COMPACT_TRANSFORM": {"sha256": "213134ee31119168ba0617a95c03822d51631b0753d2d42d2cc3d8c5f6d7a60b", "documented": true}
+    }
+  }, {
     "label": "2026-10-16 six-game checkpoint before user-requested score calibration",
     "sourceSnapshotReport": "docs/experiments/game-feedback-1792209820625.json",
     "sourceSha256": "4a5e1685b694ecbf9232ffd182e981b660c74d79a047aa9f844bfe4b5fa4b59e",

@@ -1,6 +1,37 @@
 # Six-game feedback completion ledger
 
-## Current checkpoint: 2026-10-17 score calibration
+## Current checkpoint: 2026-11-23 NAM/PIC/BAL score spread
+
+After a playtest the user reported totals bunching near 7, 24 and 76 and asked
+again for scores spread across the whole 0..100 range. Only the NAM, PIC and BAL
+rubric bands are revised. The user decided to leave ACT unchanged after a derived-
+photo experiment found no revision that beat the current ACT rubric.
+
+- A valid but ordinary answer (a name that follows the surname rule, a literal
+  title) now scores as plain (20..39) instead of as a failure (0..19). 0..19 is
+  kept for answers that break the game: ignoring the surname, an unrelated title,
+  blank or noise.
+- 60..79 is named as the home of most good answers, and 80..100 is opened up for
+  the round-winning kind across its whole width.
+- Mixed answers are told to land in the middle, because criteria that move
+  together otherwise push totals to either end.
+
+Model, score dimensions and ranges, sums, ties, schemas, safety decisions,
+feedback prose, transport and the shared SCORE_DISTRIBUTION_GUIDANCE are unchanged.
+No score remapping or forced spread is added. See
+[comparison and limitations](SCORE_SPREAD_2026-11-23.md).
+
+| Changed component | SHA-256 |
+| --- | --- |
+| NAM_INLINE_TEMPLATE | `65744d9d368f99443fe20ebc9b59055604cdd5185e41fcfc04b0cd7932e3aa6a` |
+| BALANCE_SYSTEM_INSTRUCTION | `155b50c105fa0f98aaa2109e831619dfb80855ff44a2202af19250391f622f13` |
+| PICTURE_SYSTEM_INSTRUCTION | `5540a6fcc07c29d8b60286905bc6536d64f024993a633473d95317549a80d6a2` |
+
+The other seven components keep the 2026-10-17 hashes below. The whole 2026-10-17
+checkpoint is retained against
+[its pre-change source snapshot](experiments/score-spread-2026-11-23.json).
+
+## Previous checkpoint: 2026-10-17 score calibration
 
 The user explicitly clarified that `1/n꼴로 골고루` means the actual AI score
 distribution, not equally sized color intervals. Only ACT/BAL/NAM/PIC scoring
@@ -29,7 +60,7 @@ nine-component checkpoint is also retained against
 [its pre-change source snapshot](experiments/game-feedback-1792209820625.json),
 alongside the earlier NAM/OBJ history. The read-only guard never refreshes hashes.
 
-## Previous checkpoint: 2026-10-16 six-game prompt refinement
+## Earlier checkpoint: 2026-10-16 six-game prompt refinement
 
 The user explicitly requested finishing all six prompts, reopening the earlier
 NAM/OBJ wording checkpoint. See [current implementation and evidence](SIX_GAME_PROMPT_REFINEMENT_2026-10-16.md).
