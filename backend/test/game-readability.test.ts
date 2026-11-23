@@ -88,7 +88,7 @@ describe("game instructions and waiting states", () => {
     expect(capture).toContain('카메라를 켜두면 0초에 자동으로 찍혀요.');
     expect(capture).toContain('사람·개인정보는 담지 마세요.');
     expect(capture).toContain('실제 소품은 쓰지 않아요.');
-    expect(html).toContain('같은 종류는 색·모델이 달라도 중복 0점');
+    expect(html).toContain('같은 종류는 색·모델이 달라도 겹치면 탈락');
     expect(html).toContain('Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.');
     expect(html).toContain('발표 뒤 같은 방에서 30초 함께 봅니다.');
     expect(html).toContain('성까지 붙여 웃긴 이름을 써 주세요.');

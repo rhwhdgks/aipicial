@@ -1,4 +1,4 @@
-// Participants, lobby seats, round status and scoreboards.
+// Participants, lobby seats, round status and final standings.
 
 export const peopleScript = `    function me(){return app.snapshot.participants.find(function(p){return p.participantId===app.snapshot.meParticipantId})}
     function participantName(id){var p=app.snapshot.participants.find(function(row){return row.participantId===id});return p?p.displayName:'참가자'}
@@ -25,11 +25,6 @@ export const peopleScript = `    function me(){return app.snapshot.participants.
     function roundStatus(label,done,total,completeLabel,pendingLabel){
       var complete=total>0&&done>=total,closed=pendingLabel==='접수 마감',next=closed?'접수된 사진으로 판정을 준비해요.':app.snapshot.state==='CHOOSING'?'모두 고르거나 시간이 끝나면 이유를 적어요.':'모두 제출하거나 시간이 끝나면 자동으로 판정해요.';
       var faces=(app.snapshot.participants||[]).filter(function(p){return !p.left&&p.roundEligible!==false}).map(function(p){return '<li class="'+(p.submitted?'done':'')+'">'+esc(initial(p.displayName))+'</li>'}).join('');return '<div class="round-status"><ol class="round-faces" aria-hidden="true">'+faces+'</ol><div class="round-status-top"><strong><span class="status-count">'+done+'/'+total+'</span><span class="status-label">'+label+' 완료</span></strong><span>'+(closed?pendingLabel:complete?completeLabel:'남은 '+Math.max(0,total-done)+'명')+'</span></div><div class="progress"><span style="width:'+(Math.max(0,Math.min(1,done/Math.max(1,total)))*100)+'%"></span></div><p class="round-next">'+next+'</p><details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>';
-    }
-    function scoreboard(){
-      var rows=app.snapshot.standings||[];
-      if(!rows.length||rows.every(function(p){return p.totalStars===0}))return '<p class="waiting-copy">아직 확정된 점수가 없어요.</p>';
-      return '<div class="scoreboard">'+rows.map(function(p){return '<div class="score-row"><span class="score-rank">'+p.competitionRank+'위</span><b>'+esc(p.displayName)+(p.participantId===app.snapshot.meParticipantId?' (나)':'')+(p.left?' · 나감':'')+'</b><span class="star-total">'+p.totalStars+'점</span></div>'}).join('')+'</div>';
     }
     function finalStandings(s){
       var rows=s.standings||[],name=function(p){return esc(p.displayName)+(p.participantId===s.meParticipantId?' (나)':'')+(p.left?' · 나감':'')};

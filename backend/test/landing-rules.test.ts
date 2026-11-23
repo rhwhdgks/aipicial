@@ -88,7 +88,7 @@ describe("landing rules and eight-player admission", () => {
     expect(all.BAL!.steps[1]).toContain(`${timing.PROTOTYPE_BAL_ANSWER_DURATION_MS / 1000}초`);
     expect(all.BAL!.steps[1]).toContain(`${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}자`);
     expect(all.BAL!.steps[2]).toContain('개인 순위');
-    expect(all.BAL!.steps[2]).toContain('5·3·2점');
+    expect(JSON.stringify(all)).not.toMatch(/5·3·2점|1점이에요|0점이에요/);
     expect(all.BAL!.steps[2]).toContain('동점은 공동 순위');
     expect(all.COOK!.steps[1]).toContain(`${timing.PROTOTYPE_COOK_ANSWER_DURATION_MS / 1000}초`);
     expect(all.NAM!.steps[1]).toContain(`${timing.PROTOTYPE_NAM_ANSWER_DURATION_MS / 1000}초`);
@@ -96,7 +96,7 @@ describe("landing rules and eight-player admission", () => {
     expect(all.PIC!.steps[1]).toContain(`${timing.PROTOTYPE_PIC_ANSWER_DURATION_MS / 1000}초`);
     expect(all.PIC!.steps[1]).toContain(`${timing.PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES}자`);
     expect(all.OBJ!.steps[1]).toContain(`${timing.PROTOTYPE_OBJ_CAPTURE_DURATION_MS / 1000}초`);
-    expect(all.OBJ!.steps[2]).toContain('겹친 사람 모두 0점');
+    expect(all.OBJ!.steps[2]).toContain('겹친 사람 모두 탈락');
     expect(JSON.stringify(all.COOK)).not.toMatch(/ABSURD|FORCED|무조건|억까|억빠|60%|20%/);
   });
   it("makes navigation and the empty code field understandable without changing consent", async () => {

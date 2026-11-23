@@ -67,7 +67,7 @@ export function adjudicatePrototypeObjSubmissions(
     const passed = conditionMatched && !duplicate;
     const reason = row.safetyFlag === "BLOCK" ? "안전 기준상 판정에서 제외됐어요."
       : !identified ? "사진에서 물건을 확인하기 어려워요."
-      : duplicate ? `같은 종류의 물건(${objectKind})이 ${duplicateCount}개 나와 모두 0점이에요.`
+      : duplicate ? `같은 종류의 물건(${objectKind})이 ${duplicateCount}개 나와 모두 탈락이에요.`
       : !conditionMatched ? "찾아온 물건이 이번 조건에 맞지 않아요."
       : "조건에 맞고 다른 사람과 겹치지 않아 통과했어요.";
     return { participantId: row.participantId, objectName: identified ? row.objectName : "", objectKind, identified, conditionMatched, duplicate, duplicateCount, passed, reason };

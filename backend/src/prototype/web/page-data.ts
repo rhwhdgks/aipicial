@@ -21,12 +21,12 @@ export function pageData() {
     BAL: { title: '지옥의 밸런스게임', steps: [
       `A와 B 중 하나를 ${seconds(PROTOTYPE_BAL_CHOICE_DURATION_MS)}초 안에 골라요.`,
       `내 선택이 더 나은 이유를 ${seconds(PROTOTYPE_BAL_ANSWER_DURATION_MS)}초 안에 적어요. 한 문장, 최대 ${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}자예요.`,
-      'AI가 답변을 채점해 개인 순위를 정해요. 1·2·3위는 5·3·2점, 나머지 제출자는 1점이에요. 동점은 공동 순위예요.',
+      'AI가 답변을 채점해 개인 순위를 정해요. 동점은 공동 순위예요.',
     ] },
     COOK: { title: '오늘은 내가 요리사', steps: [
       '오늘의 음식을 확인해요. 금지 재료는 쓸 수 없어요.',
       `${seconds(PROTOTYPE_COOK_ANSWER_DURATION_MS)}초 안에 어울리는 재료 하나를 적어요.`,
-      'AI가 통과·탈락을 판정해요. 통과하면 1점이에요.',
+      'AI가 통과·탈락을 판정해요.',
     ] },
     NAM: { title: '이름 짓기', steps: [
       '이번 판에 쓸 성을 확인해요.',
@@ -41,7 +41,7 @@ export function pageData() {
     OBJ: { title: '그거 찍어와', steps: [
       '찾을 물건의 조건을 확인해요.',
       `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 조건에 맞는 물건을 찾아 찍어요.`,
-      '조건에 맞으면 1점이에요. 다른 사람과 같은 종류를 찍으면 겹친 사람 모두 0점이에요.',
+      '조건에 맞으면 통과예요. 다른 사람과 같은 종류를 찍으면 겹친 사람 모두 탈락이에요.',
     ] },
   };
   // Landing examples: real cards and real judge lines where the game has a fixed

@@ -362,7 +362,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain(".naming-play-panel textarea{min-height:96px;height:96px");
     expect(html).not.toContain("if(winner&&!namingSolo)");
     expect(html).toContain("if(!winner)html+='<div class=\"verdict\"><h2>이번 판은 판정 없이 마쳐요</h2>");
-    expect(html).toContain("if(compactNamingSolo)");
+    expect(html).not.toContain("compactNamingSolo");
     expect(html.indexOf('class="panel entry-panel"')).toBeLessThan(html.indexOf('class="game-preview"'));
     expect(html).not.toContain("서버 snapshot에서");
     expect(html).toContain('class="winner-index"');
@@ -486,7 +486,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('.chip{display:flex;align-items:center;min-height:44px');
     expect(html).toContain('function roundStatus(label,done,total,completeLabel,pendingLabel)');
     expect(html).toContain('<details class="roster-details"><summary>참가자 현황</summary>');
-    expect(html).toContain('<summary>누적 순위 보기</summary>');
+    expect(html).not.toContain('누적');
+    expect(html).not.toContain('endParty');
     expect(html).not.toContain("카메라 영상은 기기 안에서만 미리 봅니다");
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain("s.state==='PREPARING'");
@@ -503,7 +504,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain(".cook-forbidden strong{min-width:0;color:var(--color-accent-text)");
     expect(html).toContain("금지 재료가 있다면 결과에서 탈락해요");
     expect(html).toContain("한 명씩 재료 판정 공개");
-    expect(html).toContain("금지 재료 탈락 · 0점");
+    expect(html).toContain("'금지 재료 탈락'");
     expect(html).not.toContain("이 음식에 어울리는 재료인지 보고 있어요");
     expect(html).toContain("app.snapshot.gameId==='COOK'?20000:app.snapshot.state==='ANSWERING'&&app.snapshot.gameId==='PIC'?40000:30000");
     expect(html).toContain("지옥의 밸런스게임");
@@ -535,7 +536,6 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("new Intl.Segmenter('ko',{granularity:'grapheme'})");
     expect(html).toContain("trimAnswerGraphemes(answer.value,maximum)");
     expect(html).not.toContain("창의성 <b>'+r.novelAngle");
-    expect(html).toContain("1인 플레이는 누적 순위에 반영되지 않아요");
     expect(html).not.toContain("혼자 테스트 중이에요");
     expect(html).not.toContain("연습판");
     expect(html).toContain(
@@ -552,7 +552,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("p.roundEligible===false");
     expect(html).toContain("rows.every(function(p){return p.totalStars===0})");
     expect(html).toContain("choiceMissing=r.choiceSubmitted===false");
-    expect(html).toContain("선택 미제출 · 0");
+    expect(html).toContain("scoreLabel=choiceMissing?'선택 미제출':'변론 미제출'");
     expect(html).toContain("아무도 고르기 전 · 이번 판 1회");
     expect(html).toContain("준비 중 · 이번 판 1회");
     expect(html).toContain("action('skip-card'");
@@ -751,8 +751,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("actWinners=s.results.filter");
     expect(html).toContain("actWinners.length>1?'공동 연기 1위':'오늘의 연기 1위'");
     expect(html).toContain("winner=!missing&&!excluded&&r.competitionRank===1");
-    expect(html).toContain("(s.gameId==='ACT'&&actSolo)");
-    expect(html).toContain("조건에 맞고 겹치지 않으면 1점");
+    expect(html).toContain("조건에 맞고 겹치지 않으면 통과");
     expect(html).toContain("r.duplicateCount>1");
     expect(html).toContain("safetyExcluded=r.resultReason==='SAFETY_EXCLUDED'");
     expect(html).toContain("judgeFailed=r.resultReason==='JUDGE_FAILED'");

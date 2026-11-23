@@ -105,7 +105,7 @@ try {
       answer: '김웃음', ingredient: '김치', objectName: '빨간 컵', matchesCondition: true, passed: true,
       duplicateCount: 1, side: 'A', argument: '아침에 여유가 생겨요.', photoAvailable: false };
     const text = await show(game, 'RESULTS', { results: [row], balanceIsPractice: game === 'BAL', roundOutcome: 'SCORED' });
-    assert.match(text, /1인 플레이/); assert.match(text, /누적 순위/);
+    assert.doesNotMatch(text, /누적/);
     assert.match(text, game === 'COOK' ? /이 재료가 음식에 잘 어울려요/ : /표현의 핵심이 잘 드러났어요/);
     if (!['COOK', 'OBJ'].includes(game)) assert.match(text, /87/);
     else assert.match(text, /통과/);
