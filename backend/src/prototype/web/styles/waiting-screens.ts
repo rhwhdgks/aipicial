@@ -36,7 +36,7 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     .topic-main.is-long{font-family:var(--font-body);font-size:1.0625rem;font-weight:700;line-height:1.45}
     .topic-ban{margin-top:var(--space-2xs);padding:3px 12px;border-radius:var(--radius-pill);background:color-mix(in oklab,oklch(62% .2 25) 24%,transparent);color:var(--color-ink);font-size:var(--text-sm);font-weight:600}
     .topic-card .naming-picture-wrap{width:100%}
-    .topic-card .naming-picture{max-height:30svh;margin:0;border-radius:14px}
+    .topic-card .naming-picture{max-height:clamp(110px,calc(100svh - 34rem),30svh);margin:0;border-radius:14px}
     .wait-main>.topic-card~.reveal-stage .naming-picture-wrap{display:none}
     .wait-main>.panel.judging{padding:calc(var(--space-md) + 34px) 0 0;border:0;background:none}
     .wait-main>.reveal-stage{padding:var(--space-lg) 0 0;border:0;border-radius:0;background:none}
@@ -45,4 +45,32 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     .wait-main>.reveal-stage .feedback{margin-top:var(--space-sm);padding-top:0;border-top:0;text-align:center}
     .wait-main>.reveal-stage .reveal-score{margin-top:var(--space-md);padding:0;border:0;font-family:var(--font-display);font-size:1.25rem;font-weight:800;line-height:1}
     .reveal-score b{font-size:3rem;font-weight:800;letter-spacing:-.02em}
-    .reveal-score small{margin-left:2px;color:var(--color-muted);font-family:var(--font-body);font-size:.875rem;font-weight:600}`;
+    .reveal-score small{margin-left:2px;color:var(--color-muted);font-family:var(--font-body);font-size:.875rem;font-weight:600}
+    /* Short phones (iPhone SE class): tighter waiting screens so judging and reveal fit without scrolling. */
+    @media (max-width:40rem) and (max-height:680px){
+      .vs-row{padding:var(--space-sm) var(--space-md)}
+      .vs-row.vs-a{padding-bottom:calc(var(--space-sm) + 20px)}
+      .vs-row.vs-b{padding-top:calc(var(--space-sm) + 20px)}
+      .vs-board.is-judging .vs-row.vs-a{padding-bottom:calc(var(--space-sm) + 30px)}
+      .vs-board.is-judging .vs-row.vs-b{padding-top:calc(var(--space-sm) + 30px)}
+      .vs-row b{font-size:1.625rem}
+      .vs-row span{font-size:.875rem}
+      .wait-main>.panel.judging{padding-top:calc(var(--space-xs) + 34px)}
+      .judging .judging-elapsed{margin-top:var(--space-xs)}
+      .wait-main>.reveal-stage{padding-top:var(--space-xs)}
+      .wait-main>.reveal-stage h2{font-size:1.5rem}
+      .wait-main>.reveal-stage .reveal-score{margin-top:var(--space-sm)}
+      .reveal-score b{font-size:2.5rem}
+      .reveal-count{font-size:clamp(5rem,24vw,8rem)}
+      .wait-stage>.wait-foot{margin-top:0}
+      .wait-chip{min-height:34px}
+      .topic-card{padding:var(--space-sm) var(--space-sm) calc(var(--space-sm) + 4px)}
+    }
+    /* Narrow short phones (iPhone SE): the last few pixels so judging, reveal and capture fill exactly one screen. */
+    @media (max-width:380px) and (max-height:680px){
+      .app:has(.wait-stage),body.capture-screen .app{padding-bottom:max(var(--space-md),env(safe-area-inset-bottom))}
+      .wait-stage{gap:var(--space-xs)}
+      .wait-foot,.wait-people{gap:4px}
+      .wait-chip{min-height:30px;padding-block:1px}
+      .wait-chip .avatar{width:24px;height:24px}
+    }`;

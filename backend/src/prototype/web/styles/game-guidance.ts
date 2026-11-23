@@ -79,8 +79,14 @@ export const gameGuidanceStyles = `    /* Game guidance: what to do now, rules s
     .capture-screen .capture-countdown{padding:var(--space-xs);margin-bottom:var(--space-xs)}
     .capture-screen .capture-countdown strong{font-size:var(--text-lg)}
     .capture-screen .photo-placeholder{min-height:80px;padding:var(--space-sm)}
-    .capture-screen .camera-preview{max-height:clamp(140px,30svh,260px);object-fit:contain}
+    .capture-screen .camera-preview{max-height:clamp(120px,calc(100svh - 29rem),260px);object-fit:contain}
+    /* Camera on: the countdown floats on the preview and the close button shares the shutter row, so the screen fits without scrolling. */
+    .capture-screen .camera-stage{position:relative}
+    .capture-screen .camera-stage>.capture-countdown{position:absolute;z-index:var(--z-raised);top:var(--space-xs);left:50%;margin:0;padding:4px var(--space-sm);border-radius:var(--radius-pill);background:color-mix(in oklab,var(--color-paper) 80%,transparent);white-space:nowrap;transform:translateX(-50%)}
+    .capture-screen .camera-stage>.capture-countdown strong{font-size:var(--text-lg)}
     .capture-screen .camera-actions{position:static;padding:0;border:0;background:transparent}
+    .capture-screen .camera-actions{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-xs)}
+    .capture-screen .camera-actions>#takePhoto:nth-last-child(3){grid-column:1 / -1}
     .capture-screen .capture-rule-strip{margin:var(--space-xs) 0;padding:var(--space-xs) 0}
     .results-screen .results-hero{padding:var(--space-md);gap:var(--space-sm)}
     .results-screen .winner-index{font-size:var(--text-xl);letter-spacing:-.05em}
