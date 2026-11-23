@@ -486,13 +486,15 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain('.chip{display:flex;align-items:center;min-height:44px');
     expect(html).toContain('function roundStatus(label,done,total,completeLabel,pendingLabel)');
     expect(html).toContain('<details class="roster-details"><summary>참가자 현황</summary>');
+    expect(html).not.toContain('<span class="locked-icon">5</span>');
+    expect(html).toContain('id="prepareCount" class="prepare-count"');
     expect(html).not.toContain('누적');
     expect(html).not.toContain('endParty');
     expect(html).not.toContain("카메라 영상은 기기 안에서만 미리 봅니다");
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain("s.state==='PREPARING'");
     expect(html).toContain("5초 동안 표정과 포즈를 정하세요");
-    expect(html).toContain("다음 20초 촬영");
+    expect(html).not.toContain("다음 20초 촬영");
     expect(html).toContain("촬영은 다음 화면에서 20초 동안 진행돼요.");
     expect(html).toContain("app.snapshot.gameId==='ACT'?20000:45000");
     expect(html).toContain('<button class="game-card" data-game="ACT"');

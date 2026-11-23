@@ -23,7 +23,7 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     .game-card[data-game-tone]:disabled{opacity:.55;cursor:not-allowed}
     .lobby-panel .game-card[data-game-tone] p+p{grid-row:3}
     .lobby-panel .game-card[data-game-tone] .game-arrow{grid-row:1 / 4}
-    .game-card[data-game-tone][data-state="loading"]{opacity:1;cursor:wait;border-style:dashed}
+    .game-card[data-game-tone][data-state="loading"]{opacity:1;cursor:wait}
     .game-card[data-game-tone][data-state="error"]{border-color:var(--color-accent-text);border-style:dashed}
     .game-card[data-game-tone][data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){

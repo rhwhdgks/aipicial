@@ -46,6 +46,15 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     .wait-main>.reveal-stage .reveal-score{margin-top:var(--space-md);padding:0;border:0;font-family:var(--font-display);font-size:1.25rem;font-weight:800;line-height:1}
     .reveal-score b{font-size:3rem;font-weight:800;letter-spacing:-.02em}
     .reveal-score small{margin-left:2px;color:var(--color-muted);font-family:var(--font-body);font-size:.875rem;font-weight:600}
+    /* Game card while its round opens: the title stays, the line under it says so, and the other cards step back. */
+    .game-card[data-state="loading"] p{color:var(--color-ink)}
+    .game-card[data-state="loading"] .game-arrow{visibility:hidden}
+    .game-card:not([data-state="loading"]):is(:has(~.game-card[data-state="loading"]),.game-card[data-state="loading"]~*){opacity:.45}
+    /* Photo games' 5-second prepare: a live countdown in the game colour, then the same face row as the other rounds. */
+    .prepare-panel{display:grid;justify-items:center;gap:var(--space-xs);padding:var(--space-lg) var(--space-md);border:0;background:none;text-align:center}
+    .prepare-count{color:var(--game-accent);font-family:var(--font-display);font-size:clamp(5rem,24vw,8rem);font-weight:900;line-height:.9;font-variant-numeric:tabular-nums}
+    .prepare-label{margin:0;font-family:var(--font-display);font-size:var(--text-lg);font-weight:800}
+    .prepare-panel>.round-status{width:100%;margin-top:var(--space-sm)}
     /* Short phones (iPhone SE class): tighter waiting screens so judging and reveal fit without scrolling. */
     @media (max-width:40rem) and (max-height:680px){
       .vs-row{padding:var(--space-sm) var(--space-md)}
