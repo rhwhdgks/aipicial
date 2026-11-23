@@ -92,13 +92,13 @@ export const roomStyles = `    /* Room polish: visible roster, single invite, co
     @media(min-width:45rem){
       body:not(.round-active) .app{padding-top:var(--space-xl)}
       body:not(.round-active) .brand{margin-bottom:var(--space-lg);padding-bottom:var(--space-md)}
-      #landing:not(.hidden){display:grid;align-content:center;min-height:calc(100dvh - 11rem);padding-bottom:var(--space-xl)}
+      #landing:not(.hidden){display:grid;align-content:center;min-height:calc(100svh - 11rem);padding-bottom:var(--space-xl)}
       #landing .landing-shell{column-gap:var(--space-2xl);row-gap:var(--space-lg)}
       #landing .landing-intro .hero{font-size:clamp(2.5rem,5.4vw,4.25rem)}
       #landing .lead{margin-top:var(--space-md)}
     }
     /* Waiting moments (judging, countdown, one-by-one reveal): round context on top, card centred, people below. */
-    .wait-stage{display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-md);min-height:calc(100dvh - 7rem)}
+    .wait-stage{display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-md);min-height:calc(100svh - 7.5rem)}
     .wait-stage>.panel,.wait-stage>.reveal-stage{margin:0}
     .wait-foot{display:grid;gap:var(--space-xs);justify-items:center;text-align:center}
     .wait-foot>span{color:var(--color-muted);font-size:var(--text-sm)}

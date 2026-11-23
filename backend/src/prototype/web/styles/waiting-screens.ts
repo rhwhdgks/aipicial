@@ -4,6 +4,8 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     .wait-stage{justify-content:flex-start}
     .wait-main{display:grid;gap:var(--space-sm);margin-block:auto}
     .wait-stage>.wait-foot{margin-top:var(--space-lg)}
+    /* The result buttons dock only after the reveal ends, so the reveal reserves no room for them. */
+    body.results-screen #game:has(.wait-stage){padding-bottom:0}
     .wait-main .judging .micro-label,.wait-main .judging .judging-next{display:none}
     .prompt-card .balance-answer-option,.play-panel .balance-option:not(.balance-answer-option){grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-xs);min-height:0;padding:var(--space-sm)}
     .prompt-card .balance-answer-option .balance-answer-option-head b,.play-panel .balance-option:not(.balance-answer-option)>b{width:auto;height:auto;min-height:0;margin:0;border:0;border-radius:0;background:none;color:var(--game-accent);font-family:var(--font-display);font-size:var(--text-base);font-weight:400}
