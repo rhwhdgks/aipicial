@@ -12,7 +12,7 @@ assert.equal([...host.matchAll(/\bdata-game="/gu)].length,6);
 assert.equal([...guest.matchAll(/\bdata-game="/gu)].length,0);
 for(const html of [host,guest]) {
   assert.equal([...html.matchAll(/\bdata-rule-game="/gu)].length,6);
-  assert.match(html,/<summary>게임 규칙 보기<\/summary>/u);
+  assert.match(html,/<div class="lobby-rules"><span class="lobby-rules-label">규칙<\/span>/u);
 }
 assert.match(host,/게임을 누르면 바로 시작해요/u);
 assert.match(guest,/방장이 게임을 고르고 있어요/u);
@@ -32,7 +32,7 @@ for(const game of ['act','obj']) {
   const capture=rendered.get(game+'-consent');
   assert.match(capture,/Google Gemini/u);
   assert.match(capture,/사업자 보관/u);
-  assert.match(capture,game==='act'?/0초에 자동으로 찍혀요/u:/자동 촬영은 안 해요/u);
+  assert.match(capture,game==='act'?/0초에 자동으로 찍혀요/u:/물건 하나를 직접 찍어요/u);
   assert.match(rendered.get(game+'-submitted'),/다른 사람의 사진을 기다리고 있어요/u);
   assert.match(rendered.get(game+'-upload'),/사진 전송 확인 중/u);
   assert.match(rendered.get(game+'-expired'),/사진 제출 시간이 끝났어요/u);

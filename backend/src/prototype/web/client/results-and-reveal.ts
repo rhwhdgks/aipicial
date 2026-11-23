@@ -2,7 +2,7 @@
 import { PROTOTYPE_MAX_PLAYERS } from "../../contracts";
 import type { PageData } from "../page-data";
 
-export const resultsAndRevealScript = ({ gameDescriptions }: PageData): string => `    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&(s.state==='LOBBY'||s.gameId==='RHY'))return '';if(s&&s.state!=='RESULTS'&&s.state!=='FINAL_RESULTS')return '';if(s&&s.roundOutcome==='VOID_AI_LIMIT_REACHED')return '<div class="mock-note"><b>AI 한도</b><span>오늘 판정 종료</span></div>';if(mode==='GEMINI_PENDING'||mode==='GEMINI_3_5_FLASH_LITE')return '';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '<div class="mock-note fallback"><b>대체 판정</b><span>Gemini 연결 실패</span></div>';return '<div class="mock-note"><b>모의 판정</b><span>AI가 평가한 결과가 아니에요.</span></div>'}
+export const resultsAndRevealScript = ({ gameDescriptions }: PageData): string => `    function mockNote(){var s=app.snapshot,mode=s&&s.judgeMode;if(s&&(s.state==='LOBBY'||s.gameId==='RHY'))return '';if(s&&s.state!=='RESULTS'&&s.state!=='FINAL_RESULTS')return '';if(s&&s.roundOutcome==='VOID_AI_LIMIT_REACHED')return '<div class="mock-note"><b>AI 한도</b><span>오늘 판정 종료</span></div>';if(mode==='GEMINI_PENDING'||mode==='GEMINI_3_5_FLASH_LITE')return '';if(mode==='DETERMINISTIC_MOCK_FALLBACK')return '';return '<div class="mock-note"><b>모의 판정</b><span>AI가 평가한 결과가 아니에요.</span></div>'}
     function prepareRevealAudio(){try{var AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)return;if(!app.audioContext)app.audioContext=new AudioContext();if(app.audioContext.state==='suspended')app.audioContext.resume()}catch(_){}}
     function revealTone(finalTone){
       if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;

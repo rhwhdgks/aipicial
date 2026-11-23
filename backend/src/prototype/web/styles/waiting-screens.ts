@@ -55,6 +55,20 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     .prepare-count{color:var(--game-accent);font-family:var(--font-display);font-size:clamp(5rem,24vw,8rem);font-weight:900;line-height:.9;font-variant-numeric:tabular-nums}
     .prepare-label{margin:0;font-family:var(--font-display);font-size:var(--text-lg);font-weight:800}
     .prepare-panel>.round-status{width:100%;margin-top:var(--space-sm)}
+    /* Lobby rules: one row of short game chips that open each game's rules; it scrolls sideways on narrow phones. */
+    .lobby-panel>.lobby-rules{order:2;display:flex;align-items:center;gap:var(--space-xs);margin:var(--space-sm) 0 var(--space-xs);border-top:0}
+    .lobby-panel>.game-grid{order:3}
+    .lobby-panel>.new-room-link{order:4}
+    /* Lobby content fades out under the invite button instead of being cut by it. */
+    @media (max-width:40rem){body.room-lobby::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:calc(var(--z-sticky) - 1);height:calc(88px + env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--color-paper) 55%);pointer-events:none}}
+    .lobby-rules-label{flex:none;color:var(--color-muted);font-size:var(--text-sm);font-weight:700}
+    .lobby-rules .lobby-rule-links{display:flex;flex:1;gap:6px;min-width:0;padding:2px 0;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+    .lobby-rules .lobby-rule-links::-webkit-scrollbar{display:none}
+    .lobby-rules .lobby-rule-links .button{flex:none;width:auto;min-height:36px;margin:0;padding:0 12px;border:1.5px solid oklch(55% .09 var(--game-hue,292));border-radius:var(--radius-pill);background:none;color:var(--color-ink);font-size:var(--text-sm);white-space:nowrap}
+    /* "새 방 만들기" is the only room action left, so it is a quiet button instead of a fold. */
+    .button.ghost.new-room-link{display:block;width:auto;min-height:40px;margin:var(--space-md) auto 0;padding:0 var(--space-md);border:0;background:none;color:var(--color-muted);font-size:var(--text-sm);text-decoration:underline;text-underline-offset:3px}
+    /* "다른 카드" stands alone on the right; it disappears once it cannot be used. */
+    .card-skip{justify-content:flex-end;margin-top:var(--space-sm);padding-top:0;border-top:0}
     /* Short phones (iPhone SE class): tighter waiting screens so judging and reveal fit without scrolling. */
     @media (max-width:40rem) and (max-height:680px){
       .vs-row{padding:var(--space-sm) var(--space-md)}

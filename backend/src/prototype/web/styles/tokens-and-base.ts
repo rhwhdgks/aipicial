@@ -76,7 +76,6 @@ export const tokensAndBaseStyles = `    /* Tokens (party-purple surfaces, chalk 
     .room-code{font-family:var(--font-outlier);font-size:var(--text-md);font-weight:800;letter-spacing:.15em;font-variant-numeric:tabular-nums}
     .mock-note{display:flex;align-items:center;gap:var(--space-xs);margin-bottom:var(--space-md);padding:var(--space-xs) var(--space-sm);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-muted);font-size:var(--text-xs);font-weight:750;line-height:1.25}
     .mock-note.live{border-color:var(--color-rule);color:var(--color-ink-2)}
-    .mock-note.fallback{border-color:var(--color-warning);color:var(--color-ink-2)}
     .mock-note b{flex:none;color:var(--color-ink)}
     .section-head{position:relative;display:block;margin-bottom:var(--space-lg);padding-right:0;padding-bottom:var(--space-md);border-bottom:var(--rule-fine) solid var(--color-ink)}
     .section-head:has(>.timer){padding-right:calc(var(--space-2xl) + var(--space-xl))}

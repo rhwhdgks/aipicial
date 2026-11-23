@@ -440,7 +440,8 @@ describe("browser multiplayer prototype", () => {
     expect(choosingMarkup.indexOf('class="balance-options"')).toBeLessThan(
       choosingMarkup.indexOf('<div class="capture-rule-strip"><b>진행 규칙</b>'),
     );
-    expect(choosingMarkup).toContain('같은 쪽을 골라도 괜찮아요.');
+    expect(choosingMarkup).toContain('20초 안에 고르면 60초 동안 이유를 써요.');
+    expect(choosingMarkup).not.toContain('id="skipCard"');
     expect(choosingMarkup).not.toContain('<summary>진행 규칙</summary>');
     expect(choosingMarkup).not.toContain('<div class="action-cue"><strong>더 나은 쪽을 선택</strong>');
     const preparingMarkup = html.slice(
@@ -454,11 +455,11 @@ describe("browser multiplayer prototype", () => {
       html.indexOf("if(s.state==='JUDGING')"),
     );
     expect(answeringMarkup).toContain('<div class="capture-rule-strip"><b>진행 규칙</b>');
-    expect(answeringMarkup).toContain('이 음식에 들어간다고 생각하는 재료를 딱 하나만 내세요.');
+    expect(answeringMarkup).toContain('들어갈 재료를 하나만 써요.');
     expect(answeringMarkup).toContain("s.cookForbiddenIngredient");
     expect(answeringMarkup).toContain('class="cook-forbidden" role="note"');
     expect(answeringMarkup).toContain("제출은 되지만 무조건 탈락");
-    expect(answeringMarkup).toContain("중복 제출은 가능하고");
+    expect(answeringMarkup).toContain("다른 사람과 겹쳐도 되고");
     expect(answeringMarkup).not.toContain('<summary>진행 규칙</summary>');
     const capturingMarkup = html.slice(
       html.indexOf("if(s.state==='CAPTURING')"),
@@ -493,9 +494,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("카메라 영상은 기기 안에서만 미리 봅니다");
     expect(html).toContain("Math.min(1,640/longest)");
     expect(html).toContain("s.state==='PREPARING'");
-    expect(html).toContain("5초 동안 표정과 포즈를 정하세요");
+    expect(html).toContain("5초 동안 표정과 포즈를 정해요");
     expect(html).not.toContain("다음 20초 촬영");
-    expect(html).toContain("촬영은 다음 화면에서 20초 동안 진행돼요.");
+    expect(html).toContain("다음 화면에서 20초 안에 찍어요.");
     expect(html).toContain("app.snapshot.gameId==='ACT'?20000:45000");
     expect(html).toContain('<button class="game-card" data-game="ACT"');
     expect(html).toContain('<button class="game-card balance" data-game="BAL"');
@@ -504,7 +505,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain(".cook-forbidden{display:grid");
     expect(html).toContain("border:var(--rule-fine) solid var(--color-accent)");
     expect(html).toContain(".cook-forbidden strong{min-width:0;color:var(--color-accent-text)");
-    expect(html).toContain("금지 재료가 있다면 결과에서 탈락해요");
+    expect(html).toContain("금지 재료를 쓰면 탈락이에요");
     expect(html).toContain("한 명씩 재료 판정 공개");
     expect(html).toContain("'금지 재료 탈락'");
     expect(html).not.toContain("이 음식에 어울리는 재료인지 보고 있어요");
@@ -512,7 +513,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("지옥의 밸런스게임");
     expect(html).toContain("더 나은 쪽은?");
     expect(html).not.toContain("둘 중 하나를 골라라");
-    expect(html).toContain("같은 쪽을 골라도 괜찮아요");
+    expect(html).toContain("누가 뭘 골랐는지는 결과에서 공개돼요");
     expect(html).not.toContain("모두 같은 선택! 개인 순위를 확인하세요.");
     expect(html).not.toContain("AI의 주장을 반박하세요");
     expect(html).not.toContain("AI 반론전");
@@ -555,8 +556,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("rows.every(function(p){return p.totalStars===0})");
     expect(html).toContain("choiceMissing=r.choiceSubmitted===false");
     expect(html).toContain("scoreLabel=choiceMissing?'선택 미제출':'변론 미제출'");
-    expect(html).toContain("아무도 고르기 전 · 이번 판 1회");
-    expect(html).toContain("준비 중 · 이번 판 1회");
+    expect(html).not.toContain("이번 판 1회");
+    expect(html).toContain('<div class="card-skip"><button id="skipCard" class="button ghost">다른 카드</button></div>');
     expect(html).toContain("action('skip-card'");
     expect(html).toContain("function resultRevealState(s)");
     expect(html).toContain("낮은 점수부터 한 명씩 공개");
@@ -571,7 +572,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("data-room-photo");
     expect(html).toContain("row.argument");
     expect(html).toContain("resultRevealAtMs");
-    expect(html).toContain("모두 고르거나 20초가 지나면 60초 변론을 시작해요");
+    expect(html).toContain("20초 안에 고르면 60초 동안 이유를 써요");
     expect(html).not.toContain("AI 반론 돌파");
     expect(html).not.toContain("<strong>딸기당근수박참외메론</strong>");
     expect(html).not.toContain('data-game="RHY"');
@@ -689,12 +690,12 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain("choosePhoto");
     expect(html).toContain("개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요");
     expect(html).not.toContain("로컬 비공개 저장소");
-    expect(html).toContain("얼굴·손·상반신으로 연기해요. 실제 소품은 쓰지 않아요.");
+    expect(html).toContain("소품 없이 얼굴·손·상반신으로 연기해요.");
     expect(html).not.toContain("위험한 소품은 넣지 마세요");
     expect(html).not.toContain('<summary>판정 시점</summary>');
     expect(html).not.toContain('<summary>점수 안내</summary>');
     expect(html).not.toContain('읽히는 글자는 담지 마세요');
-    expect(html).toContain('사람·개인정보는 담지 마세요.');
+    expect(html).toContain('사람과 개인정보는 찍지 마세요.');
     expect(html).toContain('닉네임·답변·게임 사진은');
     expect(html).toContain('뒤 공개 종료');
     expect(html).not.toContain('뒤 자동 삭제');

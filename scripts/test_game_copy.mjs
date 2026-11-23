@@ -72,7 +72,7 @@ try {
     const text = await show(game, 'ANSWERING', game === 'COOK' ? { cookForbiddenIngredient: '돼지고기' } : {});
     assert.equal(await page.locator('#submit').innerText(), label);
     assert.equal(await page.locator('#answer').getAttribute('data-max'), String(limit));
-    if (game === 'COOK') { assert.match(text, /금지 재료/); assert.match(text, /돼지고기/); assert.match(text, /중복 제출은 가능/); }
+    if (game === 'COOK') { assert.match(text, /금지 재료/); assert.match(text, /돼지고기/); assert.match(text, /다른 사람과 겹쳐도 되고/); }
     if (game === 'BAL') { assert.match(text, /내 선택/); assert.match(text, /평생 아침형 인간/); }
     if (game === 'NAM') assert.match(text, /성까지 붙여/);
     if (game === 'PIC') assert.equal(await page.locator('img[alt="모두에게 주어진 공통 그림"]').count(), 1);
@@ -87,7 +87,7 @@ try {
     assert.match(text, /원본 삭제를 시도/); assert.match(text, /사업자 보관/);
     assert.equal(await page.locator('#photoConsent').innerText(), '동의하고 카메라 켜기');
     if (game === 'OBJ') {
-      assert.match(text, /사람·개인정보는 담지 마세요/); assert.match(text, /일반 화면·제품명·책 제목은 괜찮아요/);
+      assert.match(text, /사람과 개인정보는 찍지 마세요/); assert.match(text, /일반 화면·제품명·책 제목은 괜찮아요/);
       assert.match(text, /자동 촬영하지 않으며 45초/); assert.match(text, /같은 종류/);
     } else { assert.match(text, /얼굴·손·상반신/); assert.match(text, /0초에 자동 촬영/); }
     await page.screenshot({ path: `/tmp/llmgame-copy-${game}.png`, fullPage: true });

@@ -8,7 +8,8 @@ describe("game instructions and waiting states", () => {
     const html = await page();
     expect(html).toContain('게임을 누르면 바로 시작해요. 준비되면 골라주세요.');
     expect(html).toContain('방장이 게임을 고르고 있어요. 시작 전 규칙을 확인해 보세요.');
-    expect(html).toContain('<summary>게임 규칙 보기</summary>');
+    expect(html).toContain('<div class="lobby-rules"><span class="lobby-rules-label">규칙</span>');
+    expect(html).not.toContain('<summary>게임 규칙 보기</summary>');
     expect(html).toContain("['ACT','BAL','COOK','NAM','PIC','OBJ'].map(function(id)");
     expect(html).toContain('aria-haspopup="dialog" aria-controls="rulesDialog"');
     expect(html).toContain("function bindActions(){\n      bindGameRuleTriggers();");
@@ -84,11 +85,11 @@ describe("game instructions and waiting states", () => {
   it("makes manual versus automatic capture visible while preserving consent details", async () => {
     const html = await page();
     const capture = html.match(/var captureRules=([^\n]+)/u)![1]!;
-    expect(capture).toContain('자동 촬영은 안 해요.');
-    expect(capture).toContain('카메라를 켜두면 0초에 자동으로 찍혀요.');
-    expect(capture).toContain('사람·개인정보는 담지 마세요.');
-    expect(capture).toContain('실제 소품은 쓰지 않아요.');
-    expect(html).toContain('같은 종류는 색·모델이 달라도 겹치면 탈락');
+    expect(capture).toContain('물건 하나를 직접 찍어요.');
+    expect(capture).toContain('카메라를 켜 두면 0초에 자동으로 찍혀요.');
+    expect(capture).toContain('사람과 개인정보는 찍지 마세요.');
+    expect(capture).toContain('소품 없이 얼굴·손·상반신으로 연기해요.');
+    expect(html).toContain('색·모델이 달라도 같은 종류면 겹친 거예요.');
     expect(html).toContain('Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.');
     expect(html).toContain('발표 뒤 같은 방에서 30초 함께 봅니다.');
     expect(html).toContain('성까지 붙여 웃긴 이름을 써 주세요.');
