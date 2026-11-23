@@ -64,7 +64,7 @@ try {
     await show(game, 'JUDGING', { judgeMode: 'GEMINI_PENDING' });
     assert.equal(await page.locator('.judging h2').innerText(), '판정 중…');
     // The wait shows what the judge is doing and how long it has taken, nothing else.
-    assert.equal(await page.locator('.judging p').count(), 2, 'Judging line and elapsed only');
+    assert.equal(await page.locator('.judging p:visible').count(), 2, 'Judging line and elapsed only');
     assert.ok((await page.locator('.judging .judging-line').innerText()).length > 0, game + ' judging line');
     assert.match(await page.locator('.judging .judging-elapsed').innerText(), /초째/);
   }
