@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { PROTOTYPE_MAX_PLAYERS, PROTOTYPE_MAX_JUDGE_PLAYERS, PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES } from "../src/prototype/contracts";
+import { PROTOTYPE_MAX_PLAYERS, PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES } from "../src/prototype/contracts";
 import { PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST, prototypeActGeminiRequestCount } from "../src/prototype/gemini-judge";
 import * as timing from "../src/prototype/game-config";
 
@@ -15,13 +15,11 @@ async function rules() {
 }
 
 describe("landing rules and eight-player admission", () => {
-  it("keeps legacy judging capacity without raising the new admission limit", () => {
+  it("judges a full eight-player room in one request", () => {
     expect(PROTOTYPE_MAX_PLAYERS).toBe(8);
-    expect(PROTOTYPE_MAX_JUDGE_PLAYERS).toBe(12);
-    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST).toBe(PROTOTYPE_MAX_JUDGE_PLAYERS);
+    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST).toBe(PROTOTYPE_MAX_PLAYERS);
     expect(prototypeActGeminiRequestCount(PROTOTYPE_MAX_PLAYERS)).toBe(1);
-    expect(prototypeActGeminiRequestCount(PROTOTYPE_MAX_JUDGE_PLAYERS)).toBe(1);
-    expect(prototypeActGeminiRequestCount(PROTOTYPE_MAX_JUDGE_PLAYERS + 1)).toBe(0);
+    expect(prototypeActGeminiRequestCount(PROTOTYPE_MAX_PLAYERS + 1)).toBe(0);
   });
   it("initializes rule controls before opening a sheet", async () => {
     const html = await page();

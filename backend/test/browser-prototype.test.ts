@@ -1754,63 +1754,6 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
-  it("converts a legacy BAL OPPONENT stage into opinion writing", async () => {
-    const host = await create("반론생성복구");
-    await action(host, "start", { gameId: "BAL" });
-    expect((await action(host, "choice", { side: "A" })).body.state).toBe("ANSWERING");
-    const room = prototypeRoomHandle(env as Env, host.roomCode);
-    await runInDurableObject(room, async (_instance, state) => {
-      const expiredAtMs = Date.now() - 1;
-      state.storage.sql.exec(
-        `UPDATE prototype_game
-            SET state = 'JUDGING', prompt_text = NULL, deadline_ms = ?,
-                judge_mode = 'GEMINI_PENDING', judge_model = 'gemini-3.5-flash-lite'
-          WHERE singleton_id = 1`,
-        expiredAtMs,
-      );
-      state.storage.sql.exec(
-        `UPDATE due_events
-            SET event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE', ordinal = 1,
-                due_at_ms = ?, payload_json = '{"stage":"OPPONENT"}'
-          WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
-        expiredAtMs,
-      );
-      await state.storage.setAlarm(Date.now() + 1_000);
-    });
-    const beforeRecoveryMs = Date.now();
-    await expect(runDurableObjectAlarm(room)).resolves.toBe(true);
-    const afterRecoveryMs = Date.now();
-    const recovered = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
-      headers: { Authorization: `Bearer ${host.token}` },
-    });
-    expect(recovered.body).toMatchObject({
-      state: "ANSWERING",
-      prompt: null,
-      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
-      balanceJudgeStage: null,
-    });
-    expect(recovered.body.deadlineMs).toBeGreaterThanOrEqual(
-      beforeRecoveryMs + 60_000,
-    );
-    expect(recovered.body.deadlineMs).toBeLessThanOrEqual(
-      afterRecoveryMs + 60_000,
-    );
-    await runInDurableObject(room, async (_instance, state) => {
-      expect(state.storage.sql
-        .exec<{ count: number }>(
-          `SELECT COUNT(*) AS count FROM due_events
-            WHERE event_kind = 'PROTOTYPE_BAL_JUDGE_DEADLINE'`,
-        )
-        .toArray()[0]?.count).toBe(0);
-      expect(state.storage.sql
-        .exec<{ count: number }>(
-          `SELECT COUNT(*) AS count FROM due_events
-            WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'`,
-        )
-        .toArray()[0]?.count).toBe(1);
-    });
-  });
-
   it("recovers a crashed BAL VERDICT stage with deterministic scored results", async () => {
     const host = await create("최종판정복구");
     await action(host, "start", { gameId: "BAL" });

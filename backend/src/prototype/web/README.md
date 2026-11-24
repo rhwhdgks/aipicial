@@ -50,6 +50,5 @@ web/
 
 ## 바꿀 때
 
-- 테스트(`backend/test/browser-prototype.test.ts` 등)는 완성된 HTML 문자열을 확인해요. CSS를 고치면 관련 기대값도 같이 확인하세요.
-- `scripts/check_ios_parity.mjs`는 `web-page.ts`와 이 폴더 전체를 한 소스로 읽어 iOS 앱과 비교해요.
-- 2026-11-21 정리 때는 쪼개기 전후 HTML이 바이트 단위로 같은지, CSS 정리 전후로 폰·PC 180개 화면의 모든 요소(::before/::after 포함) 계산 스타일이 같은지 확인했어요.
+- 화면을 고친 뒤에는 `npm run dev:browser`로 폰 폭과 PC 폭을 둘 다 띄워 확인하세요.
+- `npm run check`로 타입 검사와 테스트를 돌려요.

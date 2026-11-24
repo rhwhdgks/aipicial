@@ -34,8 +34,6 @@ export type PrototypeBalanceCardCategory =
 
 export const PROTOTYPE_RECENT_CARD_LIMIT = 20;
 
-/** Frozen-PRD candidates used only for private playtesting; launch enablement remains gated. */
-/** Selfie-frame curated candidates used only for private playtesting. */
 export const PROTOTYPE_ACT_CARDS: readonly PrototypeActCard[] =
   SELFIE_ACTING_CARDS;
 

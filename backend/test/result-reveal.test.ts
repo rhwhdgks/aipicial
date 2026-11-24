@@ -244,15 +244,4 @@ describe("server-authoritative prototype result reveal", () => {
       expect(stepMs).toBe(3_000);
     }
   });
-
-  it("uses two-second result rows for every 9-to-12 player round", () => {
-    for (let totalCount = 9; totalCount <= 12; totalCount += 1) {
-      expect(prototypeResultRevealStepMs({
-        gameId: "ACT",
-        revealAtMs: 100_000,
-        photoRevealDeadlineMs: 160_000,
-        totalCount,
-      })).toBe(2_000);
-    }
-  });
 });

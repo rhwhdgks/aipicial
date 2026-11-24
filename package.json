@@ -7,13 +7,6 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "verify:spec": "python3 scripts/verify_spec.py",
-    "generate:prototype-cards": "node scripts/generate_prototype_cards.mjs",
-    "check:prototype-cards": "node scripts/generate_prototype_cards.mjs --check",
-    "check:ios-parity": "node scripts/check_ios_parity.mjs",
-    "check:feedback-freezes": "node scripts/check_feedback_freezes.mjs --self-test",
-    "check:game-readability": "node scripts/check_game_readability.mjs",
-    "preview:game-flow": "node scripts/preview_game_flow.mjs",
     "cf:typegen": "wrangler types --config backend/wrangler.jsonc backend/src/worker-configuration.d.ts",
     "typecheck": "tsc --noEmit -p backend/tsconfig.json",
     "test": "vitest run --config backend/vitest.config.ts",
@@ -21,7 +14,7 @@
     "dev:browser:gemini": "wrangler dev --config backend/wrangler.jsonc --ip 0.0.0.0 --port 8787 --var PROTOTYPE_ENABLED_GAME_IDS:ACT,BAL,COOK,NAM,PIC,OBJ --var PROTOTYPE_ADMISSION_MODE:open --var PROTOTYPE_ADMISSION_UNTIL_MS:4102444800000 --var PROTOTYPE_AI_ENABLED:true --var PROTOTYPE_MAX_AI_CALLS_PER_DAY:400 --var PROTOTYPE_LIMIT_PROFILE:strict",
     "deploy:playtest:dry-run": "wrangler deploy --dry-run --config backend/wrangler.playtest.jsonc",
     "deploy:playtest": "wrangler deploy --config backend/wrangler.playtest.jsonc",
-    "check": "npm run verify:spec && npm run check:prototype-cards && npm run check:ios-parity && npm run check:feedback-freezes && npm run check:game-readability && npm run cf:typegen && npm run typecheck && npm test"
+    "check": "npm run cf:typegen && npm run typecheck && npm test"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.20.3",

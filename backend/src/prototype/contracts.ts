@@ -1,19 +1,12 @@
 export type PrototypeGameId = "ACT" | "OBJ" | "BAL" | "COOK" | "NAM" | "PIC";
 export type PrototypeBalanceSide = "A" | "B";
 export const PROTOTYPE_MAX_PLAYERS = 8 as const;
-// Existing rooms may still contain the former twelve-player roster. Admission
-// uses the new limit; judging must not invalidate players who already joined.
-export const PROTOTYPE_MAX_JUDGE_PLAYERS = 12 as const;
 export const PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES = 50;
 export type PrototypeGameState =
   | "LOBBY"
   | "PREPARING"
   | "CHOOSING"
   | "CAPTURING"
-  | "DISCUSSING"
-  | "VOTING"
-  | "RUNOFF"
-  | "GUESSING"
   | "ANSWERING"
   | "JUDGING"
   | "PLAYING"

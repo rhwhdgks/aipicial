@@ -104,7 +104,7 @@ export const renderScript = `    function prioritizeResultActions(s){
           +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p><p class="judging-next">판정이 끝나면 결과가 자동으로 공개돼요.</p></div></div>'+waitFooterMarkup(s,null)+'</div>';
       }
       if(s.state==='RESULTS'){
-        if(s.gameId==='SAL'||isNamingGame(s)){
+        if(isNamingGame(s)){
           var namingResult=isNamingGame(s),namingVoid=namingResult&&s.roundOutcome!=='SCORED',namingSolo=namingResult&&s.requiredSubmissionCount===1,textWinners=s.results.filter(function(r){return r.competitionRank===1&&r.submitted!==false}),winner=textWinners[0];
           if(namingResult)html+='<div class="prompt-card"><span class="round-label">'+(s.gameId==='PIC'?'그림 제목 짓기':'이름 짓기')+'</span>'+namingPrompt(s)+namingPicture(s)+'</div>';
           if(!winner)html+='<div class="verdict"><h2>이번 판은 판정 없이 마쳐요</h2><p>'+(s.roundOutcome==='VOID_NAMING_AI_FAILURE'?'AI 판정을 끝내지 못했어요. 같은 게임 한 판 더로 다시 도전할 수 있어요.':'판정에 필요한 답이 모자랐어요.')+'</p></div>';

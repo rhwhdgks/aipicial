@@ -2603,20 +2603,6 @@ export class RoomDurableObject extends DurableObject<Env> {
     });
   }
 
-  /** Converts an in-flight legacy opponent-generation event into the current opinion flow. */
-  private recoverPrototypeBalanceOpponentWithinTransaction(input: {
-    roundId: string;
-    roundNumber: number;
-    serverNowMs: number;
-  }): void {
-    this.enterPrototypeBalanceAnsweringWithinTransaction({
-      roundId: input.roundId,
-      roundNumber: input.roundNumber,
-      serverNowMs: input.serverNowMs,
-      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
-    });
-  }
-
   private finishPrototypeBalanceFallbackVerdictWithinTransaction(input: {
     roundId: string;
     serverNowMs: number;
@@ -4962,7 +4948,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const game = this.prototypeGame();
     if (
       this.env.ENVIRONMENT_MODE === "development" &&
-      (["ANSWERING", "CHOOSING", "CAPTURING", "DISCUSSING", "VOTING", "RUNOFF", "GUESSING"]
+      (["ANSWERING", "CHOOSING", "CAPTURING"]
         .includes(game.state)) &&
       game.deadline_ms !== null &&
       game.deadline_ms <= serverNowMs
@@ -6639,13 +6625,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           game.round_id === event.scope_id && game.round_number === event.generation &&
           game.deadline_ms === event.due_at_ms
         ) {
-          if (event.ordinal === 1) {
-            this.recoverPrototypeBalanceOpponentWithinTransaction({
-              roundId: event.scope_id,
-              roundNumber: event.generation,
-              serverNowMs,
-            });
-          } else if (event.ordinal === 2) {
+          if (event.ordinal === 2) {
             this.finishPrototypeBalanceFallbackVerdictWithinTransaction({
               roundId: event.scope_id,
               serverNowMs,

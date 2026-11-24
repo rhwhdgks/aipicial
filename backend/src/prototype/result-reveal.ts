@@ -6,10 +6,6 @@ import type {
 
 export const PROTOTYPE_RESULT_REVEAL_DELAY_MS = 3_000;
 export const PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS = 3_000;
-// Retained for pre-change rooms with nine to twelve players. New admission is
-// capped at eight, so their results always use the three-second cadence.
-export const PROTOTYPE_RESULT_REVEAL_LARGE_ROOM_STEP_MS = 2_000;
-export const PROTOTYPE_RESULT_REVEAL_LARGE_ROOM_THRESHOLD = 8;
 
 export interface PrototypeResultRevealProjection {
   readonly results: readonly PrototypeResultView[];
@@ -95,9 +91,6 @@ export function prototypeResultRevealStepMs(input: {
   readonly photoRevealDeadlineMs: number | null;
   readonly totalCount: number;
 }): number {
-  if (input.totalCount > PROTOTYPE_RESULT_REVEAL_LARGE_ROOM_THRESHOLD) {
-    return PROTOTYPE_RESULT_REVEAL_LARGE_ROOM_STEP_MS;
-  }
   return PROTOTYPE_RESULT_REVEAL_MAX_STEP_MS;
 }
 

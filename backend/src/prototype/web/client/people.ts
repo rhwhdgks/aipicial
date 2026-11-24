@@ -12,7 +12,7 @@ export const peopleScript = `    function me(){return app.snapshot.participants.
         ?app.snapshot.participants.filter(function(p){return !p.left})
         :app.snapshot.participants;
       return '<div class="people">'+visibleParticipants.map(function(p){
-        var doneLabel=app.snapshot.state==='CHOOSING'?'선택 완료':app.snapshot.state==='VOTING'||app.snapshot.state==='RUNOFF'?'투표 완료':isPhotoGame(app.snapshot)?'촬영 완료':'제출 완료';
+        var doneLabel=app.snapshot.state==='CHOOSING'?'선택 완료':isPhotoGame(app.snapshot)?'촬영 완료':'제출 완료';
         var state=p.submitted?'<span class="person-state done"><i></i>'+doneLabel+'</span>':'<span class="person-state"><i></i>기다리는 중</span>';
         if(app.snapshot.state==='LOBBY')state='<span class="person-state"><i></i>입장 완료</span>';
         if(showScore)state='<span class="star-total">'+p.totalStars+'점</span>';

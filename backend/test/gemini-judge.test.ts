@@ -1591,15 +1591,15 @@ describe("prototype Gemini judge adapter", () => {
     });
   });
 
-  it("reserves one ACT Gemini request for every valid 1-to-12-photo batch", () => {
-    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST).toBe(12);
-    for (let photoCount = 1; photoCount <= 12; photoCount += 1) {
+  it("reserves one ACT Gemini request for every valid 1-to-8-photo batch", () => {
+    expect(PROTOTYPE_ACT_MAX_PHOTOS_PER_SINGLE_REQUEST).toBe(8);
+    for (let photoCount = 1; photoCount <= 8; photoCount += 1) {
       expect(prototypeActGeminiRequestCount(photoCount)).toBe(1);
     }
     expect(prototypeActGeminiRequestCount(0)).toBe(0);
     expect(prototypeActGeminiRequestCount(-1)).toBe(0);
     expect(prototypeActGeminiRequestCount(1.5)).toBe(0);
-    expect(prototypeActGeminiRequestCount(13)).toBe(0);
+    expect(prototypeActGeminiRequestCount(9)).toBe(0);
   });
 
   it("rejects incomplete or duplicate ACT batch results", async () => {
