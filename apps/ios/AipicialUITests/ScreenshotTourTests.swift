@@ -110,6 +110,7 @@ final class ScreenshotTourTests: XCTestCase {
         app.launchEnvironment["AIPICIAL_API_BASE_URL"] =
             ProcessInfo.processInfo.environment["AIPICIAL_API_BASE_URL"] ?? "http://localhost:8787"
         app.launchEnvironment["AIPICIAL_DISABLE_RESULT_AUDIO"] = "1"
+        app.launchEnvironment["AIPICIAL_RESET_SESSION"] = "1"
         app.launch()
         let entry = app.buttons["chooseCreate"]
         let leave = app.buttons["나가기"]

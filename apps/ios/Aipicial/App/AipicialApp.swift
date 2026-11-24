@@ -8,6 +8,10 @@ struct AipicialApp: App {
     init() {
         let configuration = AppConfiguration.playtest()
         let vault = KeychainSessionVault()
+        // The screenshot tour starts every test on the entry screen, even after a crash.
+        if ProcessInfo.processInfo.environment["AIPICIAL_RESET_SESSION"] == "1" {
+            vault.clearSession()
+        }
         let client = APIClient(configuration: configuration)
         _store = StateObject(
             wrappedValue: SessionStore(
