@@ -242,7 +242,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('class=\"seat-invite\"');
     expect(html).not.toContain('<summary>참가자 보기</summary>');
     expect(html).toContain("if(s&&s.state!=='RESULTS'&&s.state!=='FINAL_RESULTS')return '';");
-    expect(html).toContain('<div class=\"verdict balance-card-summary\">');
+    expect(html).toContain('<div class=\"prompt-card balance-result-card\">');
+    expect(html).not.toContain('balance-card-summary');
     expect(html).toContain("내 방 만들기");
     expect(html).not.toContain("초대받았다면");
     expect(html).toContain('<div class="panel entry-panel" id="entryPanel" data-entry="choose">');

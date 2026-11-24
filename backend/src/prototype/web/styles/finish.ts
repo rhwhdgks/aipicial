@@ -64,4 +64,23 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
     .photo-consent h3{margin:0}
     .photo-consent .photo-details{margin:0;padding:0;border:0}
     .photo-consent .button{margin-top:var(--space-xs)}
+    /* Balance results: the card's two sides under the game name, A and B in the VS board colours. */
+    .prompt-card.balance-result-card .balance-verdict-options{grid-template-columns:minmax(0,1fr);gap:var(--space-xs);margin-top:var(--space-sm)}
+    .prompt-card.balance-result-card .balance-verdict-option{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-sm);align-items:baseline;padding:0;border:0;background:none}
+    .prompt-card.balance-result-card .balance-verdict-option b{margin:0;color:var(--vs-a);font-family:var(--font-display);font-size:1.25rem;line-height:1}
+    .prompt-card.balance-result-card .balance-verdict-option.side-b b{color:var(--vs-b)}
+    .prompt-card.balance-result-card .balance-verdict-option span{color:var(--color-ink);font-size:var(--text-base);font-weight:700;line-height:1.4;text-wrap:balance}
+    @media(min-width:40.0625rem){.prompt-card.balance-result-card .balance-verdict-option b{font-size:1.5rem}.prompt-card.balance-result-card .balance-verdict-option span{font-size:var(--text-md);line-height:1.35}}
+    /* One-by-one reveal of pass/fail games ends on the results pill. */
+    .reveal-stage .reveal-pill{margin-top:var(--space-md);min-height:32px;padding:4px 16px;font-size:var(--text-base)}
+    /* The 5-second prepare uses the capture screen's prompt size, so the topic keeps its size when the camera screen opens. */
+    .prompt-card.capture-prompt{margin-bottom:var(--space-xs);padding:var(--space-xs) 0}
+    .prompt-card.capture-prompt .section-head{margin-bottom:var(--space-xs)}
+    .prompt-card.capture-prompt .prompt{font-size:var(--text-md);line-height:1.35}
+    /* Phones: a smaller winner name, so long names do not stack two heavy poster lines. */
+    @media(max-width:40rem){
+      .results-screen .result.is-top .balance-result-name{font-size:1.625rem;line-height:1.1;text-wrap:balance}
+    }
+    /* The quoted jamo or letter in an object-hunt condition, in the body face so ㅌ never reads as E. */
+    .prompt-key{display:inline-block;margin:0 .1em;padding:.06em .3em .02em;border-radius:.28em;background:color-mix(in oklab,var(--game-accent) 24%,transparent);color:var(--game-accent);font-family:var(--font-body);font-weight:900;line-height:1.1}
 `;

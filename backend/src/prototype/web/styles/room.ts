@@ -13,11 +13,6 @@ export const roomStyles = `    /* Room polish: visible roster, single invite, co
     .lobby-name small.host-tag{color:var(--color-warning)}
     .lobby-name.is-away{opacity:.55}
     .locked .locked-answer{max-width:36ch;margin:var(--space-xs) auto;color:var(--color-ink);font-size:var(--text-base);font-weight:700;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
-    .results-screen .balance-card-summary{padding:var(--space-sm) var(--space-md)}
-    .results-screen .balance-card-summary .balance-verdict-options{grid-template-columns:minmax(0,1fr);gap:var(--space-2xs);margin-top:var(--space-xs)}
-    .results-screen .balance-card-summary .balance-verdict-option{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-sm);padding:0;border-top:0}
-    .results-screen .balance-card-summary .balance-verdict-option b{margin:0}
-    .results-screen .balance-card-summary .balance-verdict-option span{font-weight:600}
     .results-screen .result-list{margin-top:var(--space-sm);border-top:0}
     .results-screen .section-head{padding-bottom:0;border-bottom:0}
     .results-screen .result{padding-top:var(--space-sm);padding-bottom:var(--space-sm)}
