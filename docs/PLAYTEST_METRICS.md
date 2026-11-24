@@ -4,7 +4,7 @@
 
 ## 기록 원칙
 
-- v1 라운드 이벤트: `ROUND_STARTED`, `CARD_SKIPPED`, `JUDGE_FINISHED`, `ROUND_COMPLETED`.
+- v1 라운드 이벤트: `ROUND_STARTED`, `JUDGE_FINISHED`, `ROUND_COMPLETED`. `CARD_SKIPPED`는 "다른 카드" 기능을 없애면서 더 이상 기록하지 않아요. 예전 데이터에만 있어요.
 - v2 진단 이벤트: `ACT_JUDGE_TIMING`, `ACT_PHOTO_FAILURE`, `WS_OPENED`, `WS_CLOSED`, `WS_ERROR`.
 - v3 ACT 제공자 시도 이벤트: `ACT_GEMINI_ATTEMPT_TIMING`.
 - 저장하지 않는 값: 방 ID·방 코드, 참가자·설치·세션 ID, 닉네임, 사진, 답변·변론 원문, IP, 재접속 토큰.
@@ -22,7 +22,7 @@
 | `blob4` | 카드 ID; 사용 전이면 `NONE` |
 | `blob5` | 판정 모드 |
 | `blob6` | 라운드 결과; 판정 전이면 `NONE` |
-| `blob7` | `ORIGINAL` 또는 `SKIPPED` |
+| `blob7` | 항상 `ORIGINAL` (예전 데이터에는 `SKIPPED`도 있어요) |
 | `double1` | event count, 항상 `1` |
 | `double2` | 방 내 라운드 번호 |
 | `double3` | 라운드 roster 인원 |
@@ -226,15 +226,6 @@ SELECT blob3 AS game_id,
        AVG(double5) AS average_judge_ms
 FROM aipicial_playtest_round_metrics_v1
 WHERE blob1 = 'v1' AND blob2 = 'JUDGE_FINISHED'
-GROUP BY game_id;
-
--- 카드 교체율
-SELECT blob3 AS game_id,
-       100.0 * SUM(CASE WHEN blob2 = 'CARD_SKIPPED' THEN double1 ELSE 0 END) /
-       NULLIF(SUM(CASE WHEN blob2 = 'ROUND_STARTED' THEN double1 ELSE 0 END), 0)
-         AS skip_percent
-FROM aipicial_playtest_round_metrics_v1
-WHERE blob1 = 'v1' AND blob2 IN ('ROUND_STARTED', 'CARD_SKIPPED')
 GROUP BY game_id;
 
 -- 최근 ACT 판정의 단계별 시간

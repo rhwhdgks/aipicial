@@ -67,8 +67,6 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     .lobby-rules .lobby-rule-links .button{flex:none;width:auto;min-height:36px;margin:0;padding:0 12px;border:1.5px solid oklch(55% .09 var(--game-hue,292));border-radius:var(--radius-pill);background:none;color:var(--color-ink);font-size:var(--text-sm);white-space:nowrap}
     /* "새 방 만들기" is the only room action left, so it is a quiet button instead of a fold. */
     .button.ghost.new-room-link{display:block;width:auto;min-height:40px;margin:var(--space-md) auto 0;padding:0 var(--space-md);border:0;background:none;color:var(--color-muted);font-size:var(--text-sm);text-decoration:underline;text-underline-offset:3px}
-    /* "다른 카드" stands alone on the right; it disappears once it cannot be used. */
-    .card-skip{justify-content:flex-end;margin-top:var(--space-sm);padding-top:0;border-top:0}
     /* Short phones (iPhone SE class): tighter waiting screens so judging and reveal fit without scrolling. */
     @media (max-width:40rem) and (max-height:680px){
       .vs-row{padding:var(--space-sm) var(--space-md)}

@@ -26,18 +26,6 @@ struct ActingGameView: View {
                         : "소품 없이 얼굴·손·상반신으로 연기해요. 카메라를 켜두면 0초에 자동으로 찍혀요."
                 )
 
-                if snapshot.canSkipCard == true {
-                    HStack {
-                        Spacer()
-                        Button("다른 카드") {
-                            clearPhoto()
-                            Task { await store.skipCard() }
-                        }
-                        .buttonStyle(GhostButtonStyle())
-                        .disabled(store.isBusy)
-                    }
-                }
-
                 if snapshot.state == .preparing {
                     PrepareCountdown(
                         deadlineMs: snapshot.deadlineMs,

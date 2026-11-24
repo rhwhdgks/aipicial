@@ -15,9 +15,6 @@ export const scoresStyles = `    /* Score colours: five bands from very low to t
     .result.score-graded,.result.cook-pass,.result.cook-fail{padding-right:var(--space-sm);padding-left:var(--space-sm);border-bottom-color:var(--result-tone);background:var(--result-tint);background-image:linear-gradient(110deg,color-mix(in oklab,var(--result-tone) 18%,var(--color-paper-2)),var(--result-tint) 48%,var(--color-paper-2) 100%)}
     .result.score-graded .rank,.result.cook-pass .rank,.result.cook-fail .rank,.result.score-graded .result-stars,.result.cook-pass .result-stars,.result.cook-fail .result-stars{border-color:var(--result-tone);color:var(--result-tone)}
     .result.score-graded .chip.total,.result.score-graded .balance-result-score strong{color:var(--result-tone)}
-    .card-skip{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);margin-top:var(--space-md);padding-top:var(--space-sm);border-top:var(--rule-hair) solid var(--color-rule)}
-    .card-skip span{color:var(--color-muted);font-size:var(--text-xs)}
-    .card-skip .button{width:auto;margin:0}
     .reveal-stage{display:grid;place-items:center;min-height:420px;padding:var(--space-xl);border:var(--rule-hair) solid var(--color-rule-2);border-top:var(--rule-fine) solid var(--game-accent);border-radius:var(--radius-card);background:var(--color-paper-2);text-align:center}
     .reveal-stage.score-graded,.reveal-stage.cook-pass,.reveal-stage.cook-fail{border-top-color:var(--result-tone);background:var(--result-tint);background-image:linear-gradient(110deg,color-mix(in oklab,var(--result-tone) 18%,var(--color-paper-2)),var(--result-tint) 48%,var(--color-paper-2) 100%)}
     .reveal-count{font-family:var(--font-display);font-size:clamp(6rem,28vw,11rem);font-weight:900;line-height:.9;color:var(--game-accent);font-variant-numeric:tabular-nums}

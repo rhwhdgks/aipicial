@@ -102,7 +102,7 @@ async function autoJudgedResults(participant: JoinPayload) {
 
 async function action(
   participant: JoinPayload,
-  name: "start" | "skip-card" | "choice" | "answer" | "photo-consent" | "judge" | "lobby" | "end" | "leave",
+  name: "start" | "choice" | "answer" | "photo-consent" | "judge" | "lobby" | "end" | "leave",
   body: Record<string, unknown> = {},
 ) {
   return api(`/dev/api/rooms/${participant.roomCode}/${name}`, {
@@ -384,61 +384,6 @@ describe("browser multiplayer prototype", () => {
     }
     const act = await start("ACT");
     expect(act?.status).toBe(200);
-  });
-
-  it("lets only the host replace one untouched ACT or BAL card per round", async () => {
-    const balanceHost = await create("카드교체방장");
-    const balanceGuest = await join(balanceHost.roomCode, "카드교체손님");
-    const balanceStarted = await action(balanceHost, "start", { gameId: "BAL" });
-    expect(balanceStarted.body.canSkipCard).toBe(true);
-    expect((await action(balanceGuest, "skip-card")).body).toEqual({ error: "NOT_HOST" });
-    const originalBalance = [balanceStarted.body.optionA, balanceStarted.body.optionB];
-    const beforeSkipMs = Date.now();
-    const balanceSkipped = await action(balanceHost, "skip-card");
-    expect(balanceSkipped.body.canSkipCard).toBe(false);
-    expect([balanceSkipped.body.optionA, balanceSkipped.body.optionB]).not.toEqual(originalBalance);
-    expect(balanceSkipped.body.deadlineMs).toBeGreaterThanOrEqual(beforeSkipMs + 20_000);
-    expect((await action(balanceHost, "skip-card")).body).toEqual({
-      error: "CARD_SKIP_UNAVAILABLE",
-    });
-    const balanceRoom = prototypeRoomHandle(env as Env, balanceHost.roomCode);
-    await runInDurableObject(balanceRoom, async (_instance, state) => {
-      const cards = state.storage.sql
-        .exec<{ card_id: string; served_round_number: number }>(
-          `SELECT card_id, served_round_number FROM prototype_recent_cards
-            WHERE game_id = 'BAL' ORDER BY served_round_number`,
-        )
-        .toArray();
-      expect(cards).toHaveLength(2);
-      expect(cards.map((row) => row.served_round_number)).toEqual([2, 3]);
-    });
-
-    const actHost = await create("연기카드교체");
-    const actStarted = await action(actHost, "start", { gameId: "ACT" });
-    expect(actStarted.body.canSkipCard).toBe(true);
-    const actSkipped = await action(actHost, "skip-card");
-    expect(actSkipped.body.prompt).not.toBe(actStarted.body.prompt);
-    expect(actSkipped.body.canSkipCard).toBe(false);
-    expect((await action(actHost, "skip-card")).body).toEqual({
-      error: "CARD_SKIP_UNAVAILABLE",
-    });
-
-    const lockedBalanceHost = await create("선택후교체방장");
-    const lockedBalanceGuest = await join(lockedBalanceHost.roomCode, "선택후교체손님");
-    await action(lockedBalanceHost, "start", { gameId: "BAL" });
-    await action(lockedBalanceGuest, "choice", { side: "A" });
-    expect((await action(lockedBalanceHost, "skip-card")).body).toEqual({
-      error: "CARD_SKIP_UNAVAILABLE",
-    });
-
-    const lockedActHost = await create("사진후교체방장");
-    await action(lockedActHost, "start", { gameId: "ACT" });
-    await advanceActPreparation(lockedActHost);
-    await action(lockedActHost, "photo-consent", { accepted: true });
-    expect((await uploadPhoto(lockedActHost)).response.status).toBe(200);
-    expect((await action(lockedActHost, "skip-card")).body).toEqual({
-      error: "CARD_SKIP_UNAVAILABLE",
-    });
   });
 
   it("requires consent but no admission password to create a room", async () => {

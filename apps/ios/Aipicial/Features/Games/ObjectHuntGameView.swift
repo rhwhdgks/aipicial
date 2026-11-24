@@ -26,18 +26,6 @@ struct ObjectHuntGameView: View {
                         : "물건 하나를 직접 찍어요. 색·모델이 달라도 같은 종류면 겹친 거예요. 사람과 개인정보는 찍지 마세요."
                 )
 
-                if snapshot.canSkipCard == true {
-                    HStack {
-                        Spacer()
-                        Button("다른 카드") {
-                            clearPhoto()
-                            Task { await store.skipCard() }
-                        }
-                        .buttonStyle(GhostButtonStyle())
-                        .disabled(store.isBusy)
-                    }
-                }
-
                 if snapshot.state == .preparing {
                     PrepareCountdown(
                         deadlineMs: snapshot.deadlineMs,

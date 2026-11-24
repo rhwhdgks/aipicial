@@ -52,7 +52,6 @@ export const renderScript = `    function prioritizeResultActions(s){
       }
       if(s.state==='PREPARING'){
         html+='<div class="prompt-card capture-prompt"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+promptText(s)+'</div><div class="capture-rule-strip"><b>진행 규칙</b><span>'+(s.gameId==='OBJ'?'45초 안에 조건에 맞는 물건을 찍어요. 같은 종류를 찍은 사람은 모두 탈락이에요.':'5초 동안 표정과 포즈를 정해요. 다음 화면에서 20초 안에 찍어요.')+'</span></div></div>';
-        if(s.canSkipCard)html+='<div class="card-skip"><button id="skipCard" class="button ghost">다른 카드</button></div>';
         var prepareSeconds=Math.max(0,Math.ceil(((s.deadlineMs||0)-serverNow())/1000));
         html+='<div class="panel prepare-panel"><strong id="prepareCount" class="prepare-count">'+prepareSeconds+'</strong><p class="prepare-label">곧 촬영 시작</p>'+roundStatus('준비',0,s.requiredSubmissionCount,'촬영 시작','준비 중')+'</div>';
       }
@@ -153,12 +152,11 @@ export const renderScript = `    function prioritizeResultActions(s){
     function bindActions(){
       bindGameRuleTriggers();
       bindNamingPictures();
-      var submit=el('submit'),judge=el('judge'),answer=el('answer'),skipCard=el('skipCard'),lobby=el('lobby'),newRoom=el('newRoom'),photoConsent=el('photoConsent'),cameraPreview=el('cameraPreview'),resumeCameraPreviewButton=el('resumeCameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),stopCameraButton=el('stopCamera');
+      var submit=el('submit'),judge=el('judge'),answer=el('answer'),lobby=el('lobby'),newRoom=el('newRoom'),photoConsent=el('photoConsent'),cameraPreview=el('cameraPreview'),resumeCameraPreviewButton=el('resumeCameraPreview'),startCameraButton=el('startCamera'),takePhoto=el('takePhoto'),stopCameraButton=el('stopCamera');
       
       document.querySelectorAll('[data-game]').forEach(function(button){button.onclick=function(){clearPhotoPreview();action('start',{gameId:button.getAttribute('data-game')},button,'게임 여는 중…')}});
       document.querySelectorAll('[data-side]').forEach(function(button){button.onclick=function(){action('choice',{side:button.getAttribute('data-side')},button,'선택 잠그는 중…')}});
       if(submit){submit.dataset.idleText=submit.textContent;submit.onclick=function(){if(answer._composing)return;answer.oninput();action('answer',{answer:answer.value},submit,'답변 잠그는 중…')}};
-      if(skipCard)skipCard.onclick=function(){action('skip-card',null,skipCard,'카드 바꾸는 중…')};
       if(judge)judge.onclick=function(){prepareRevealAudio();action('judge',null,judge,'순위 계산 중…')};
       if(lobby)lobby.onclick=function(){action('lobby',null,lobby,'게임 목록 여는 중…')};
       if(newRoom)newRoom.onclick=function(){if(window.confirm('현재 방을 닫고 새 방을 만들까요? 친구들은 새 코드로 다시 들어와야 해요.'))createNextRoom(newRoom)};
