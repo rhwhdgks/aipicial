@@ -401,22 +401,22 @@ struct ResultsView: View {
     private func topCard(_ row: Row) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(row.rank.map { "\($0)위" } ?? "통과")
-                            .font(Theme.display(22))
-                            .foregroundStyle(accent)
-                        if let tag = row.tag {
+                // Rank and name share a line unless a side tag ("A 선택") sits under the rank, as on the web.
+                if let tag = row.tag {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            rankLabel(row)
                             Text(tag)
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Theme.muted)
                         }
+                        winnerName(row)
                     }
-                    Text(row.name)
-                        .font(Theme.display(26))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        rankLabel(row)
+                        winnerName(row)
+                    }
                 }
                 Spacer(minLength: 0)
                 if let score = row.score {
@@ -470,6 +470,20 @@ struct ResultsView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
+    }
+
+    private func rankLabel(_ row: Row) -> some View {
+        Text(row.rank.map { "\($0)위" } ?? "통과")
+            .font(Theme.display(22))
+            .foregroundStyle(accent)
+    }
+
+    private func winnerName(_ row: Row) -> some View {
+        Text(row.name)
+            .font(Theme.display(26))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
     }
 
     private func rowCard(_ row: Row) -> some View {
