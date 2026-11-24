@@ -135,7 +135,14 @@ final class ScreenshotTourTests: XCTestCase {
         switchOn(app.switches["나는 만 19세 이상입니다."])
         switchOn(app.switches["게임 입력의 Gemini 전송에 동의합니다."])
         tapButton(app, "내 방 만들기")
-        XCTAssertTrue(text(app, "명이 모였어요").waitForExistence(timeout: 20), "Lobby did not appear")
+        if !text(app, "명이 모였어요").waitForExistence(timeout: 20) {
+            let alert = app.alerts.firstMatch
+            let message = alert.exists
+                ? alert.staticTexts.allElementsBoundByIndex.map { $0.label }.joined(separator: " / ")
+                : "no alert"
+            shot("FAIL-create-room")
+            XCTFail("Lobby did not appear: \(message)")
+        }
     }
 
     @MainActor

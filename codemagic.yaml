@@ -170,6 +170,8 @@ workflows:
           xcrun simctl boot "$SIMULATOR_UDID" 2>/dev/null || true
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
 
+          # Sign to run locally (no Apple account): an unsigned app has no keychain
+          # entitlement in the simulator, so saving the room session fails.
           # A failed step still leaves its screenshots, so export them before reporting.
           set +e
           TEST_RUNNER_AIPICIAL_API_BASE_URL=http://localhost:8787 xcodebuild test \
@@ -181,9 +183,9 @@ workflows:
             -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
             -resultBundlePath "$CM_BUILD_DIR/build/Screenshots.xcresult" \
             -parallel-testing-enabled NO \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            DEVELOPMENT_TEAM=
           TEST_STATUS=$?
           set -e
 
