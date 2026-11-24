@@ -133,8 +133,8 @@ const SELFIE_ACTING_ADDITIONS = [
   },
   {
     id: "ACT-042",
-    version: 2,
-    prompt: "취향과 정반대인 선물을 받고, 준 사람 앞에서 억지로 활짝 웃는 순간",
+    version: 3,
+    prompt: "취향과 정반대인 선물을 받고 억지로 활짝 웃는 순간",
     primaryCategory: "HIDDEN_EMOTION",
   },
   {
@@ -253,8 +253,8 @@ const SELFIE_ACTING_ADDITIONS = [
   },
   {
     id: "ACT-062",
-    version: 1,
-    prompt: "친구가 내 아이디어를 자기 것처럼 자랑하는데 화난 티를 못 내고 웃는 순간",
+    version: 2,
+    prompt: "내 아이디어를 가로챈 친구 앞에서 화를 참고 웃는 순간",
     primaryCategory: "HIDDEN_EMOTION",
   },
   {

@@ -15,7 +15,7 @@ describe("OBJ v2 condition deck", () => {
   it("has 30 new versioned IDs and the approved condition mix", () => {
     expect(PROTOTYPE_OBJ_CARDS).toHaveLength(30);
     expect(new Set(PROTOTYPE_OBJ_CARDS.map(c => c.id)).size).toBe(30);
-    expect(PROTOTYPE_OBJ_CARDS.every(c => c.version === 2 && /^OBJ2-[0-9]{2}$/u.test(c.id))).toBe(true);
+    expect(PROTOTYPE_OBJ_CARDS.every(c => c.version === 3 && /^OBJ2-[0-9]{2}$/u.test(c.id))).toBe(true);
     expect(["KO_INITIAL", "EN_INITIAL", "COLOR", "SHAPE", "STATE"].map(t => PROTOTYPE_OBJ_CARDS.filter(c => c.category === t).length)).toEqual([13, 6, 6, 2, 3]);
   });
   it("excludes recent 20 and avoids the last category", () => {
