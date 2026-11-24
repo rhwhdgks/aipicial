@@ -50,4 +50,18 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
     .results-screen .side-chip,.results-screen .result em,.balance-verdict-option b{font-size:.8125rem}
     body.room-lobby #share{border:1.5px solid var(--color-edge);background:var(--color-raised)}
     .lobby-panel .game-card[data-game-tone]{border:1.5px solid oklch(55% .09 var(--game-hue))}
+
+    /* Pass/fail games (cook, object hunt): a filled pill where the scored games show the rank, and a count under the topic. */
+    .pass-pill{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:var(--radius-pill);font-size:.8125rem;font-weight:800;line-height:1.2;white-space:nowrap}
+    .pass-pill.is-pass{background:var(--color-positive);color:var(--color-paper)}
+    .pass-pill.is-fail{background:color-mix(in oklab,var(--color-accent) 34%,var(--color-paper-3));color:var(--color-ink)}
+    .result.cook-pass,.result.cook-fail{border-color:var(--color-rule)}
+    .prompt-card .result-summary{margin:var(--space-xs) 0 0;color:var(--game-accent);font-family:var(--font-display);font-size:var(--text-md);line-height:1.2}
+    /* Photo reveal: one quiet line instead of a yellow box. */
+    .photo-expiry{margin:0 0 var(--space-sm);padding:0;border:0;background:none;color:var(--color-muted);font-size:var(--text-sm);font-weight:600;text-align:center}
+    /* Photo consent: the same box as the rule strips, no rules above and below. */
+    .photo-consent{display:grid;gap:var(--space-xs);padding:var(--space-md);border:0;border-radius:var(--radius-input);background:var(--color-paper-2)}
+    .photo-consent h3{margin:0}
+    .photo-consent .photo-details{margin:0;padding:0;border:0}
+    .photo-consent .button{margin-top:var(--space-xs)}
 `;

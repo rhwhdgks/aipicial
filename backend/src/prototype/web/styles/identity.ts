@@ -73,11 +73,11 @@ export const identityStyles = `    /* Redesign identity (2026-11-20): poster dis
     .results-screen .result{border-radius:0;background:none!important;border-bottom:var(--rule-hair) solid var(--color-rule)!important;padding-left:var(--space-2xs);padding-right:var(--space-2xs)}
     .results-screen .result-list .result .rank{color:var(--color-muted);font-family:var(--font-display);font-size:1.375rem;font-weight:400}
     .results-screen .balance-result-score strong{font-family:var(--font-display);font-weight:400}
-    .results-screen .result.is-top{position:relative;margin-bottom:var(--space-sm);padding:var(--space-lg) var(--space-md) var(--space-md);border:0!important;border-radius:24px;background:linear-gradient(160deg,color-mix(in oklab,var(--color-warning) 22%,var(--color-paper-2)),var(--color-paper-2) 62%)!important}
-    .results-screen .result-list .result.is-top .rank{color:var(--color-warning)}
+    .results-screen .result.is-top{position:relative;margin-bottom:var(--space-sm);padding:var(--space-lg) var(--space-md) var(--space-md);border:0!important;border-radius:24px;background:linear-gradient(160deg,color-mix(in oklab,var(--game-accent) 24%,var(--color-paper-2)),var(--color-paper-2) 62%)!important}
+    .results-screen .result-list .result.is-top .rank{color:var(--game-accent)}
     .results-screen .result.is-top .balance-result-name,.results-screen .result.is-top .result-who b{font-family:var(--font-display);font-size:2rem;font-weight:400;line-height:1.05}
-    .results-screen .result.is-top .balance-result-score strong{color:var(--color-warning);font-size:3.25rem}
+    .results-screen .result.is-top .balance-result-score strong{color:var(--game-accent);font-size:3.25rem}
     .results-screen .result.is-top .answer{font-size:1.125rem}
     .results-screen .result.is-top .feedback{padding-right:6.5rem}
-    .verdict-stamp{position:absolute;right:var(--space-md);bottom:var(--space-md);z-index:3;transform:rotate(-10deg);padding:var(--space-3xs) var(--space-xs);border:var(--rule-fine) solid var(--color-accent-text);border-radius:var(--radius-input);color:var(--color-accent-text);font-family:var(--font-display);font-size:.9375rem;pointer-events:none}
+    .verdict-stamp{position:absolute;right:var(--space-md);bottom:var(--space-md);z-index:3;transform:rotate(-10deg);padding:var(--space-3xs) var(--space-xs);border:var(--rule-fine) solid var(--game-accent);border-radius:var(--radius-input);color:var(--game-accent);font-family:var(--font-display);font-size:.9375rem;pointer-events:none}
     .results-screen .result.is-top .verdict-stamp{display:block}`;

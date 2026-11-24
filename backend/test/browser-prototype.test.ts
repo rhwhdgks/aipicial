@@ -420,7 +420,8 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("body[data-active-game=\"BAL\"]{--game-accent:var(--color-game-bal)}");
     expect(html).toContain(".round-label{color:var(--game-accent)");
     expect(html).not.toContain("document.body.dataset.game=");
-    expect(html).toContain("results-hero '+scoreTone(actWinner.total)");
+    expect(html).not.toContain("results-hero '+scoreTone(actWinner.total)");
+    expect(html).toContain("<span class=\"round-label\">'+esc(gameTitle('ACT'))+'</span>");
     expect(html).toContain("result '+scoreTone(missing||excluded?null:r.total)+' ");
     expect(html).toContain("r.passed?'cook-pass ':'cook-fail '");
     expect(html).not.toContain('class="balance-average"');
@@ -549,7 +550,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("var s=app.snapshot;if(!s)return false");
     expect(html).toContain("document.visibilityState==='visible'&&s.state==='CAPTURING'");
     expect(html).toContain("s.roundId===roundId&&s.meRoundEligible===true");
-    expect(html).toContain("진행 중 들어와 현재 라운드에는 참여하지 않아요");
+    expect(html).toContain("이번 판은 구경하고 다음 판부터 같이 해요");
     expect(html).toContain("r.photoAvailable&&s.meRoundEligible===true");
     expect(html).toContain("app.snapshot.resultRevealComplete===true");
     expect(html).toContain("p.roundEligible===false");
@@ -697,7 +698,7 @@ describe("browser multiplayer prototype", () => {
     expect(html).not.toContain('읽히는 글자는 담지 마세요');
     expect(html).toContain('사람과 개인정보는 찍지 마세요.');
     expect(html).toContain('닉네임·답변·게임 사진은');
-    expect(html).toContain('뒤 공개 종료');
+    expect(html).toContain('뒤에 사라져요');
     expect(html).not.toContain('뒤 자동 삭제');
     expect(html).not.toContain('이번 게임의 최종 1위예요.');
     for (const label of ['재료 제출', '제목 제출', '이름 제출', '답변 제출']) {
@@ -752,9 +753,9 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("pagehide',function(){clearPhotoPreview();expireVisiblePhotos()}");
 
     expect(html).toContain("actWinners=s.results.filter");
-    expect(html).toContain("actWinners.length>1?'공동 연기 1위':'오늘의 연기 1위'");
+    expect(html).not.toContain("actWinners.length>1?'공동 연기 1위':'오늘의 연기 1위'");
     expect(html).toContain("winner=!missing&&!excluded&&r.competitionRank===1");
-    expect(html).toContain("조건에 맞고 겹치지 않으면 통과");
+    expect(html).toContain("<p class=\"result-summary\">'+(objScored?objPassed+'명 통과'");
     expect(html).toContain("r.duplicateCount>1");
     expect(html).toContain("safetyExcluded=r.resultReason==='SAFETY_EXCLUDED'");
     expect(html).toContain("judgeFailed=r.resultReason==='JUDGE_FAILED'");
