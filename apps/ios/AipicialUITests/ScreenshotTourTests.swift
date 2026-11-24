@@ -109,6 +109,7 @@ final class ScreenshotTourTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["AIPICIAL_API_BASE_URL"] =
             ProcessInfo.processInfo.environment["AIPICIAL_API_BASE_URL"] ?? "http://localhost:8787"
+        app.launchEnvironment["AIPICIAL_DISABLE_RESULT_AUDIO"] = "1"
         app.launch()
         let entry = app.buttons["내 방 만들기"]
         let leave = app.buttons["나가기"]

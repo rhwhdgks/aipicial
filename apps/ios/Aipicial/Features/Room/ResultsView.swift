@@ -87,7 +87,7 @@ struct ResultsView: View {
             revealNowMs = store.serverNowMs()
             lastRevealCue = ""
             guard isRevealableRound else { return }
-            let audio = ResultCueAudioEngine()
+            let audio = ResultCueAudioEngine.isEnabled ? ResultCueAudioEngine() : nil
             resultCueAudio = audio
             while !Task.isCancelled && isResultRevealPending {
                 revealNowMs = store.serverNowMs()
@@ -96,7 +96,7 @@ struct ResultsView: View {
                     lastRevealCue = cue
                     if !reduceMotion {
                         let finalCue = cue == "done"
-                        audio.scheduleBeat(
+                        audio?.scheduleBeat(
                             atServerMs: store.serverNowMs(),
                             serverClockOffsetMs: store.serverClockOffsetMs,
                             accent: finalCue
@@ -113,7 +113,7 @@ struct ResultsView: View {
             revealNowMs = store.serverNowMs()
             if lastRevealCue != "done", !reduceMotion {
                 lastRevealCue = "done"
-                audio.scheduleBeat(
+                audio?.scheduleBeat(
                     atServerMs: store.serverNowMs(),
                     serverClockOffsetMs: store.serverClockOffsetMs,
                     accent: true

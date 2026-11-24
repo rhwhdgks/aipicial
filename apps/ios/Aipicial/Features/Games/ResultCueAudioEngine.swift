@@ -14,6 +14,12 @@ final class ResultCueAudioEngine {
 
     private var started = false
 
+    /// CI simulators have no audio output, and building the engine there aborts the
+    /// app, so the screenshot tour turns the cue off.
+    static var isEnabled: Bool {
+        ProcessInfo.processInfo.environment["AIPICIAL_DISABLE_RESULT_AUDIO"] != "1"
+    }
+
     init() {
         engine.attach(beatPlayer)
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
