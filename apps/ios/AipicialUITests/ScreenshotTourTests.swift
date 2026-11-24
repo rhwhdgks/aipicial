@@ -25,7 +25,7 @@ final class ScreenshotTourTests: XCTestCase {
         createRoom(app)
         startGame(app, "BAL")
 
-        XCTAssertTrue(text(app, "둘 중 더 나은 쪽을 골라라").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "더 나은 쪽은?").waitForExistence(timeout: 15))
         shot("bal-1-choose")
         let choiceA = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "A")).firstMatch
         XCTAssertTrue(choiceA.waitForExistence(timeout: 5))
@@ -35,8 +35,7 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(answer.waitForExistence(timeout: 15))
         shot("bal-2-answer")
         answer.tap()
-        answer.typeText("A is clearly the better deal\n")
-        tapButton(app, "답변 잠그기")
+        typeAndSubmit(app, field: answer, text: "A is clearly the better deal", button: "답변 제출")
         shot("bal-3-locked")
 
         waitForResults(app, prefix: "bal")
@@ -53,8 +52,7 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(ingredient.waitForExistence(timeout: 15))
         shot("cook-1-answer")
         ingredient.tap()
-        ingredient.typeText("salt\n")
-        tapButton(app, "이 재료로 잠그기")
+        typeAndSubmit(app, field: ingredient, text: "salt", button: "재료 제출")
 
         waitForResults(app, prefix: "cook")
         leaveRoom(app)
@@ -65,7 +63,7 @@ final class ScreenshotTourTests: XCTestCase {
         let app = launch()
         createRoom(app)
         startGame(app, "NAM")
-        submitTextAnswer(app, prefix: "nam", answer: "Tester")
+        submitTextAnswer(app, prefix: "nam", answer: "Tester", button: "이름 제출")
         waitForResults(app, prefix: "nam")
         leaveRoom(app)
     }
@@ -75,7 +73,7 @@ final class ScreenshotTourTests: XCTestCase {
         let app = launch()
         createRoom(app)
         startGame(app, "PIC")
-        submitTextAnswer(app, prefix: "pic", answer: "Monday meeting")
+        submitTextAnswer(app, prefix: "pic", answer: "Monday meeting", button: "제목 제출")
         waitForResults(app, prefix: "pic")
         leaveRoom(app)
     }
@@ -157,17 +155,29 @@ final class ScreenshotTourTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10), "No start tile for \(game)")
         scrollIntoView(app, button)
         button.tap()
-        XCTAssertTrue(text(app, "ROUND").waitForExistence(timeout: 15), "\(game) did not start")
+        XCTAssertTrue(text(app, "라운드").waitForExistence(timeout: 15), "\(game) did not start")
     }
 
     @MainActor
-    private func submitTextAnswer(_ app: XCUIApplication, prefix: String, answer: String) {
+    private func submitTextAnswer(_ app: XCUIApplication, prefix: String, answer: String, button: String) {
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 20))
         shot("\(prefix)-1-answer")
         field.tap()
-        field.typeText(answer + "\n")
-        tapButton(app, "이걸로 잠그기")
+        typeAndSubmit(app, field: field, text: answer, button: button)
+    }
+
+    /// Types an answer and locks it with the button; falls back to the keyboard's
+    /// return key, which also submits, when the keyboard hides the button.
+    @MainActor
+    private func typeAndSubmit(_ app: XCUIApplication, field: XCUIElement, text: String, button label: String) {
+        field.typeText(text)
+        let button = app.buttons[label]
+        if button.waitForExistence(timeout: 3), button.isHittable {
+            button.tap()
+        } else {
+            field.typeText("\n")
+        }
     }
 
     @MainActor

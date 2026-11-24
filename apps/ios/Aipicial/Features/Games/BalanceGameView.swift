@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Balance game: pick A or B, then argue for it in one line (web CHOOSING / ANSWERING).
 struct BalanceGameView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
@@ -8,25 +9,10 @@ struct BalanceGameView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Text("ROUND \(snapshot.roundNumber) · 지옥의 밸런스게임")
-                        .font(.caption.bold())
-                        .foregroundStyle(.pink)
-                    Spacer()
-                    DeadlineBadge(
-                        deadlineMs: snapshot.deadlineMs,
-                        serverClockOffsetMs: store.serverClockOffsetMs
-                    )
-                }
+            VStack(alignment: .leading, spacing: 16) {
+                RoundTopBar(snapshot: snapshot, serverClockOffsetMs: store.serverClockOffsetMs)
 
-                if snapshot.meRoundEligible != true {
-                    ContentUnavailableView(
-                        "다음 판부터 참가해요",
-                        systemImage: "eye",
-                        description: Text("진행 중 들어와 현재 라운드에는 참여하지 않아요. 다음 판부터 선택할 수 있어요.")
-                    )
-                } else if snapshot.state == .choosing {
+                if snapshot.state == .choosing {
                     choosingContent
                 } else {
                     answeringContent
@@ -35,169 +21,113 @@ struct BalanceGameView: View {
                 SubmissionProgress(
                     participants: snapshot.participants.filter { !$0.left },
                     requiredCount: snapshot.requiredSubmissionCount,
-                    label: snapshot.state == .choosing ? "선택" : "답변"
+                    label: snapshot.state == .choosing ? "선택" : "답변",
+                    accent: GameID.balance.accent
                 )
-
-                let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
-                let complete = submitted >= snapshot.requiredSubmissionCount
-                Text(
-                    complete
-                        ? snapshot.state == .choosing
-                            ? "모든 선택이 도착해 답변 단계로 넘어가요."
-                            : "모든 답변이 도착해 자동 판정을 시작해요."
-                        : "전원 제출 시 바로 진행하고, 미제출이 있으면 제한시간 종료 후 진행해요."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .padding(.top, 4)
             }
-            .padding(20)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: snapshot.roundId) { _, _ in answer = "" }
     }
 
     @ViewBuilder
     private var choosingContent: some View {
-        Text("둘 중 더 나은 쪽을 골라라")
-            .font(.largeTitle.bold())
+        PromptTitle(text: "더 나은 쪽은?")
 
-        Text("선택은 변론이 끝날 때까지 비공개예요. 모두 고르거나 20초가 지나면 60초 변론을 시작해요.")
-            .foregroundStyle(.secondary)
-
-        if snapshot.canSkipCard == true {
-            HStack {
-                Text("아무도 고르기 전 · 이번 판 1회")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("다른 카드") {
-                    Task { await store.skipCard() }
-                }
-                .buttonStyle(.bordered)
-                .disabled(store.isBusy)
+        if snapshot.meRoundEligible != true {
+            LockedPanel(title: "다음 판부터 참가해요", text: "이번 판은 구경하고 다음 판부터 같이 해요.")
+        } else {
+            VStack(spacing: 8) {
+                choiceRow(side: .a, text: snapshot.optionA ?? "A")
+                choiceRow(side: .b, text: snapshot.optionB ?? "B")
             }
         }
 
-        choiceButton(side: .a, text: snapshot.optionA ?? "A")
-        choiceButton(side: .b, text: snapshot.optionB ?? "B")
-
-        if let choice = snapshot.myChoice {
-            Label("\(choice.rawValue) 선택을 잠갔어요", systemImage: "lock.fill")
-                .foregroundStyle(.green)
-            Text("A/B 인원과 모든 의견은 결과에서 공개해요.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        if snapshot.canSkipCard == true {
+            HStack {
+                Spacer()
+                Button("다른 카드") { Task { await store.skipCard() } }
+                    .buttonStyle(GhostButtonStyle(height: 36, radius: 12))
+                    .disabled(store.isBusy)
+            }
         }
+
+        RuleStrip(text: "20초 안에 고르면 60초 동안 이유를 써요. 누가 뭘 골랐는지는 결과에서 공개돼요.")
     }
 
     @ViewBuilder
     private var answeringContent: some View {
-        if let side = snapshot.myChoice,
-           let optionA = snapshot.optionA,
-           let optionB = snapshot.optionB {
-            Text("두 선택지를 비교해 한 줄로 밀어붙이세요")
-                .font(.title.bold())
+        PromptTitle(text: "내 선택이 더 나은 이유는?")
 
-            VStack(spacing: 12) {
-                balanceAnswerOption(side: .a, text: optionA, selected: side == .a)
-                balanceAnswerOption(side: .b, text: optionB, selected: side == .b)
+        if let side = snapshot.myChoice {
+            VStack(spacing: 8) {
+                optionRow(side: .a, text: snapshot.optionA ?? "A", selected: side == .a)
+                optionRow(side: .b, text: snapshot.optionB ?? "B", selected: side == .b)
             }
 
             if snapshot.me?.submitted == true {
-                Label("답변을 잠갔어요", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                Text("결과가 공개될 때까지 다른 사람의 답은 보이지 않아요.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SubmittedNote(text: "답변을 냈어요. 결과에서 다 같이 봐요.")
             } else {
-                TextField(
-                    "내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요. 50자 안에 핵심만.",
-                    text: $answer,
-                    axis: .vertical
-                )
-                .lineLimit(3...6)
-                .textFieldStyle(.roundedBorder)
-                .onChange(of: answer) { _, value in
-                    answer = String(value.prefix(50))
-                }
-
-                HStack {
-                    Text("\(answer.count) / 50")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("답변 잠그기") {
-                        let value = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !value.isEmpty else { return }
-                        Task { await store.submitAnswer(value) }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(
-                        store.isBusy ||
-                            answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    )
-                }
+                AnswerBox(text: $answer, placeholder: "50자 이내", limit: 50, multiline: true)
+                Button("답변 제출") { submit() }
+                    .buttonStyle(PrimaryButtonStyle(height: 56))
+                    .disabled(store.isBusy || trimmedAnswer.isEmpty)
             }
         } else {
-            ContentUnavailableView(
-                "다음 판부터 참가해요",
-                systemImage: "eye",
-                description: Text("선택 시간이 지나 다음 판부터 다시 참여할 수 있어요.")
-            )
+            LockedPanel(title: "다음 판부터 참가해요", text: "선택 시간이 지나 이번 판은 구경해요.")
         }
     }
 
-    private func balanceAnswerOption(side: BalanceSide, text: String, selected: Bool) -> some View {
-        let tint: Color = side == .a ? .pink : .purple
-
-        return HStack(alignment: .top, spacing: 12) {
-            Text(side.rawValue)
-                .font(.caption.bold())
-                .foregroundStyle(tint)
-                .frame(width: 32, height: 32)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(tint, lineWidth: 1)
-                }
-
-            Text(text)
-                .font(.headline)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            if selected {
-                Text("내 선택")
-                    .font(.caption2.bold())
-                    .foregroundStyle(tint)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(tint.opacity(0.12))
-                    .clipShape(Capsule())
-            }
-        }
-        .padding(16)
-        .background(tint.opacity(selected ? 0.12 : 0.04))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(tint.opacity(selected ? 1 : 0.25), lineWidth: selected ? 2 : 1)
-        }
+    private var trimmedAnswer: String {
+        answer.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func choiceButton(side: BalanceSide, text: String) -> some View {
+    private func submit() {
+        let value = trimmedAnswer
+        guard !value.isEmpty, !store.isBusy else { return }
+        Task { await store.submitAnswer(value) }
+    }
+
+    private static func sideColor(_ side: BalanceSide) -> Color {
+        side == .a ? Color(hex: 0xfa6a59) : Color(hex: 0x6fb4ff)
+    }
+
+    /// A/B row as a button while choosing (web .balance-option).
+    private func choiceRow(side: BalanceSide, text: String) -> some View {
         Button {
             Task { await store.choose(side) }
         } label: {
-            HStack(spacing: 16) {
-                Text(side.rawValue).font(.title.bold())
-                Text(text).font(.title3.bold()).multilineTextAlignment(.leading)
-                Spacer()
-            }
-            .frame(maxWidth: .infinity)
-            .padding(18)
+            optionRow(side: side, text: text, selected: snapshot.myChoice == side)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(side == .a ? .pink : .purple)
+        .buttonStyle(.plain)
         .disabled(store.isBusy || snapshot.myChoice != nil)
     }
 
+    private func optionRow(side: BalanceSide, text: String, selected: Bool) -> some View {
+        let tint = Self.sideColor(side)
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(side.rawValue)
+                .font(Theme.display(17))
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
+        .background(
+            selected ? tint.opacity(0.22) : Theme.paper2,
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(tint.opacity(selected ? 1 : 0.55), lineWidth: selected ? 2 : 1)
+        )
+    }
 }

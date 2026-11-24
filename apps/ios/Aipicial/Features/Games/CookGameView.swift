@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Cook game: today's dish, the banned ingredient, and one ingredient to submit.
 struct CookGameView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
@@ -8,90 +9,68 @@ struct CookGameView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Text("ROUND \(snapshot.roundNumber) · 오늘은 내가 요리사")
-                        .font(.caption.bold())
-                        .foregroundStyle(.orange)
-                    Spacer()
-                    DeadlineBadge(
-                        deadlineMs: snapshot.deadlineMs,
-                        serverClockOffsetMs: store.serverClockOffsetMs
-                    )
+            VStack(alignment: .leading, spacing: 16) {
+                RoundTopBar(snapshot: snapshot, serverClockOffsetMs: store.serverClockOffsetMs)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("오늘의 음식")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                    PromptTitle(text: snapshot.prompt ?? "음식")
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("오늘의 음식")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
-                    Text(snapshot.prompt ?? "음식")
-                        .font(.largeTitle.bold())
-                    if let forbiddenIngredient = snapshot.cookForbiddenIngredient {
-                        Label("금지 재료 · \(forbiddenIngredient)", systemImage: "nosign")
-                            .font(.headline)
-                            .foregroundStyle(.red)
-                        Text("제출은 되지만 결과에서 무조건 탈락해요.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text("20초 안에 이 음식에 들어간다고 생각하는 재료를 딱 하나만 내세요.")
-                        .foregroundStyle(.secondary)
+                if let forbidden = snapshot.cookForbiddenIngredient {
+                    forbiddenBox(forbidden)
                 }
+
+                RuleStrip(text: "들어갈 재료를 하나만 써요. 다른 사람과 겹쳐도 되고, 금지 재료를 쓰면 탈락이에요.")
 
                 if snapshot.meRoundEligible != true {
-                    ContentUnavailableView(
-                        "다음 판부터 참가해요",
-                        systemImage: "eye",
-                        description: Text("진행 중 들어와 현재 라운드에는 참여하지 않아요. 다음 판부터 재료를 낼 수 있어요.")
-                    )
+                    LockedPanel(title: "다음 판부터 참가해요", text: "이번 판은 구경하고 다음 판부터 같이 해요.")
                 } else if snapshot.me?.submitted == true {
-                    Label("재료를 잠갔어요", systemImage: "checkmark.circle.fill")
-                        .font(.headline)
-                        .foregroundStyle(.green)
-                    Text("결과가 공개될 때까지 다른 사람의 재료는 보이지 않아요.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    SubmittedNote(text: "재료를 냈어요. 결과에서 다 같이 봐요.")
                 } else {
-                    TextField("예: 김치", text: $ingredient)
-                        .textFieldStyle(.roundedBorder)
-                        .submitLabel(.done)
-                        .onSubmit(submitIngredient)
-                        .onChange(of: ingredient) { _, value in
-                            ingredient = String(value.prefix(30))
-                        }
-
-                    HStack {
-                        Text("\(ingredient.count) / 30")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("이 재료로 잠그기", action: submitIngredient)
-                            .buttonStyle(.borderedProminent)
-                            .tint(.orange)
-                            .disabled(store.isBusy || normalizedIngredient.isEmpty)
-                    }
+                    AnswerBox(text: $ingredient, placeholder: "예: 김치", limit: 30, onSubmit: submitIngredient)
+                    Button("재료 제출", action: submitIngredient)
+                        .buttonStyle(PrimaryButtonStyle(height: 56))
+                        .disabled(store.isBusy || normalizedIngredient.isEmpty)
                 }
 
                 SubmissionProgress(
                     participants: snapshot.participants.filter { !$0.left },
                     requiredCount: snapshot.requiredSubmissionCount,
-                    label: "재료 제출"
+                    label: "재료 제출",
+                    accent: GameID.cook.accent
                 )
-
-                let submitted = snapshot.participants.filter {
-                    !$0.left && $0.roundEligible != false && $0.submitted
-                }.count
-                Text(
-                    submitted >= snapshot.requiredSubmissionCount
-                        ? "모든 재료가 도착해 자동 판정을 시작해요."
-                        : "전원 제출 시 바로 판정하고, 미제출이 있으면 20초 종료 후 진행해요."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .padding(.top, 4)
             }
-            .padding(20)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: snapshot.roundId) { _, _ in ingredient = "" }
+    }
+
+    /// Red box with the banned ingredient (web .cook-forbidden).
+    private func forbiddenBox(_ forbidden: String) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text("금지 재료")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Theme.accentText)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(forbidden)
+                    .font(Theme.display(22))
+                    .foregroundStyle(Theme.accentText)
+                Text("다른 이름·부위도 포함 · 제출은 되지만 무조건 탈락")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var normalizedIngredient: String {

@@ -2,10 +2,11 @@ import Foundation
 import SwiftUI
 import UIKit
 
+/// Round results, laid out like the web: the countdown and one-by-one reveal, then
+/// the game header, the winner card, everyone else, and the host's next actions.
 struct ResultsView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
-    @State private var confirmsEndParty = false
     @State private var resultCueAudio: ResultCueAudioEngine?
     @State private var revealNowMs: Int64 = 0
     @State private var lastRevealCue = ""
@@ -15,73 +16,39 @@ struct ResultsView: View {
         ScrollView {
             if isResultRevealPending {
                 resultRevealView
-                    .padding(20)
-                    .frame(maxWidth: .infinity, minHeight: 520)
+                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity, minHeight: 560)
             } else {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 14) {
                     resultHeader
-
-                    if snapshot.gameId != .cook,
-                       snapshot.state == .results {
-                        JudgeModeBadge(mode: snapshot.judgeMode, roundOutcome: snapshot.roundOutcome)
-                    }
-
                     if snapshot.state == .results {
-                        roundResults
-                    }
-
-                    if isPracticeRound {
-                        Label("연습판은 누적 점수에 반영되지 않아요.", systemImage: "figure.play")
-                            .font(.headline)
-                            .foregroundStyle(.secondary)
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-                    } else {
-                        Text(snapshot.state == .finalResults ? "최종 순위" : "누적 순위")
-                            .font(.title2.bold())
-                        standings
-                    }
-
-                    if snapshot.state == .finalResults {
-                        Button("새 게임 시작하기") {
-                            Task { await store.createNextRoom() }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(store.isBusy)
-                    } else if snapshot.me?.isHost == true {
-                        if let game = snapshot.gameId, GameID.activeCases.contains(game) {
-                            Button("같은 게임 한 판 더") {
-                                Task { await store.start(game) }
+                        resultList
+                        if isHost {
+                            Button("새 방 만들기") {
+                                Task { await store.createNextRoom() }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(UnderlineLinkStyle(size: 15))
+                            .disabled(store.isBusy)
+                            .frame(maxWidth: .infinity)
+                        } else {
+                            Text("방장이 다음 게임을 준비하고 있어요.")
+                                .font(.system(size: 14))
+                                .foregroundStyle(Theme.muted)
+                                .frame(maxWidth: .infinity)
                         }
-                        Button("다른 게임 고르기") {
-                            Task { await store.returnToLobby() }
-                        }
-                        .buttonStyle(.bordered)
-                        Button("게임 끝내기") {
-                            confirmsEndParty = true
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(.red)
-                    } else if snapshot.state == .results {
-                        Text("방장이 다음 게임을 준비하고 있어요.")
-                            .foregroundStyle(.secondary)
+                    } else {
+                        finalStandings
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
         }
-        .confirmationDialog(
-            "지금 게임을 끝내고 최종 순위를 확정할까요?",
-            isPresented: $confirmsEndParty,
-            titleVisibility: .visible
-        ) {
-            Button("최종 순위 확정", role: .destructive) {
-                Task { await store.endParty() }
+        .safeAreaInset(edge: .bottom) {
+            if !isResultRevealPending {
+                actionDock
             }
-            Button("취소", role: .cancel) {}
         }
         .task(id: resultRevealCueTaskKey) {
             revealNowMs = store.serverNowMs()
@@ -212,77 +179,131 @@ struct ResultsView: View {
         "\(snapshot.roundId ?? "none"):\(snapshot.resultRevealAtMs ?? 0):\(snapshot.resultRevealStepMs ?? 0)"
     }
 
+    // MARK: Reveal
+
     @ViewBuilder
     private var resultRevealView: some View {
-        VStack(spacing: 18) {
-            if snapshot.gameId?.isNaming == true {
-                NamingPromptView(store: store, snapshot: snapshot)
-            }
+        VStack(spacing: 22) {
+            Spacer(minLength: 24)
+            revealContext
             if let revealAt = snapshot.resultRevealAtMs, effectiveRevealNowMs < revealAt {
-                Text(snapshot.gameId?.isNaming == true
-                     ? "\(snapshot.gameId?.title ?? "") 결과 공개"
-                     : "AI피셜 결과 공개")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
                 Text("\(max(1, Int(ceil(Double(revealAt - effectiveRevealNowMs) / 1_000))))")
-                    .font(.system(size: 112, weight: .black, design: .rounded))
-                    .foregroundStyle(.pink)
+                    .font(Theme.display(120))
+                    .foregroundStyle(accent)
                     .contentTransition(.numericText())
-                Text("모두 같은 순간에 결과를 봅니다.")
-                    .foregroundStyle(.secondary)
-            } else if let row = currentRevealRow {
-                Text(snapshot.gameId == .picture ? "한 명씩 그림 제목 공개"
-                     : snapshot.gameId == .naming ? "한 명씩 이름 공개"
-                     : snapshot.gameId == .objectHunt ? "한 명씩 사물 판정 공개"
-                     : snapshot.gameId == .cook ? "한 명씩 재료 판정 공개"
-                     : "낮은 점수부터 한 명씩 공개")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-                Text(row.displayName)
-                    .font(.largeTitle.bold())
-                    .multilineTextAlignment(.center)
-                if snapshot.gameId == .objectHunt {
-                    Text(objectDisplayName(row)).font(.title2.bold())
-                    Text(objectVerdict(row)).font(.headline)
-                    Text(row.feedback ?? "").foregroundStyle(.secondary)
-                } else if snapshot.gameId == .acting {
-                    Text(row.feedback ?? "평가를 준비하지 못했어요.")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                } else if snapshot.gameId?.isNaming == true {
-                    Text("“\(row.answer ?? "미제출")”")
-                        .font(.title.bold())
-                    Text(row.feedback ?? "")
-                        .foregroundStyle(.secondary)
-                } else if snapshot.gameId == .balance,
-                          let argument = row.argument,
-                          !argument.isEmpty {
-                    Text("“\(argument)”")
-                        .font(.title3.bold())
-                        .multilineTextAlignment(.center)
-                        .padding(.vertical, 12)
-                } else if snapshot.gameId == .cook {
-                    Text(row.submitted == true ? "“\(row.ingredient ?? "")”" : "재료 미제출")
-                        .font(.title3.bold())
-                        .multilineTextAlignment(.center)
-                        .padding(.vertical, 8)
-                    Text(row.reason ?? "판정 이유가 없어요.")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                Text(revealFooter)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.muted)
+            } else if let result = currentRevealRow {
+                revealCard(makeRow(result))
+            }
+            Spacer(minLength: 24)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var revealContext: some View {
+        switch snapshot.gameId {
+        case .balance:
+            versusBoard
+        case .cook:
+            VStack(spacing: 8) {
+                Text("오늘의 음식")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(accent)
+                Text(snapshot.prompt ?? "")
+                    .font(Theme.display(24))
+                    .foregroundStyle(Theme.ink)
+                if let forbidden = snapshot.cookForbiddenIngredient {
+                    Text("금지 재료 \(forbidden)")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Theme.accentText)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Theme.accent.opacity(0.18), in: Capsule())
                 }
-                Text(snapshot.gameId == .objectHunt ? objectScoreLabel(row) : snapshot.gameId?.isNaming == true ? "별 \(row.stars)개" : snapshot.gameId == .cook ? cookScoreLabel(row) : "AI 평가 \(row.total ?? 0)/100")
-                    .font(.title2.bold())
-                    .foregroundStyle(
-                        (snapshot.gameId == .cook || snapshot.gameId == .objectHunt)
-                            ? cookResultColor(row)
-                            : scoreColor(row.total)
-                    )
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity)
+            .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        case .naming, .picture:
+            NamingPromptView(store: store, snapshot: snapshot, showsInstruction: false)
+        case .objectHunt:
+            ObjectPromptTitle(text: snapshot.prompt ?? "")
+        default:
+            PromptTitle(text: snapshot.prompt ?? "", size: 22)
+        }
+    }
+
+    private var revealFooter: String {
+        let count = snapshot.resultRevealTotalCount ?? max(revealRows.count, 1)
+        return isPassFailGame ? "\(count)명 판정을 하나씩 공개해요" : "\(count)명 중 누가 1위일까요"
+    }
+
+    private func revealCard(_ row: Row) -> some View {
+        VStack(spacing: 12) {
+            Text(row.name)
+                .font(Theme.display(28))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+            if let quote = row.quote {
+                Text("“\(quote)”")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+            }
+            if let line = row.line, !line.isEmpty {
+                Text(line)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.ink2)
+                    .multilineTextAlignment(.center)
+            }
+            if let score = row.score {
+                Text("\(score)")
+                    .font(Theme.display(72))
+                    .foregroundStyle(scoreColor(score))
+            } else if let pill = row.pill {
+                passPill(pill, passed: row.passed == true, large: true)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .multilineTextAlignment(.center)
+        .padding(22)
+        .frame(maxWidth: .infinity)
+        .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private var versusBoard: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("A").font(Theme.display(26)).foregroundStyle(Self.sideA)
+                Text(snapshot.optionA ?? "")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 18)
+            .background(Self.sideA.opacity(0.22))
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Spacer(minLength: 0)
+                Text(snapshot.optionB ?? "")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.trailing)
+                Text("B").font(Theme.display(26)).foregroundStyle(Self.sideB)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 18)
+            .background(Self.sideB.opacity(0.22))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            Text("VS")
+                .font(Theme.display(15))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 40, height: 40)
+                .background(Theme.paper, in: Circle())
+        }
     }
 
     private var currentRevealRow: GameResult? {
@@ -293,70 +314,367 @@ struct ResultsView: View {
         return revealRows[resultRevealIndex]
     }
 
+    // MARK: Results
+
     @ViewBuilder
     private var resultHeader: some View {
-        if snapshot.state == .finalResults {
-            let winners = snapshot.standings.filter { $0.competitionRank == 1 }
-            Text("최종 순위").font(.caption.bold()).foregroundStyle(.pink)
-            Text(winners.map(\.displayName).joined(separator: " · ").isEmpty ? "최종 순위 없음" : winners.map(\.displayName).joined(separator: " · "))
-                .font(.largeTitle.bold())
-            Text(
-                winners.isEmpty
-                    ? "아직 지급된 점수가 없어 순위를 만들지 않았어요."
-                    : winners.count > 1
-                        ? "공동 1위로 게임을 마쳤어요."
-                        : "이번 게임의 최종 1위예요."
-            )
-            .foregroundStyle(.secondary)
-        } else if snapshot.gameId == .balance {
-            Text("AI BALANCE VERDICT").font(.caption.bold()).foregroundStyle(.pink)
-            Text(balanceOutcomeTitle).font(.largeTitle.bold())
-            Text(balanceOutcomeDescription).foregroundStyle(.secondary)
-            balanceOptionsSummary
-            balanceAverageSummary
-        } else if snapshot.gameId == .cook {
-            Text("오늘은 내가 요리사").font(.caption.bold()).foregroundStyle(.orange)
-            Text(isCookPracticeRound ? "혼자 연습 결과" : "재료 판정 완료")
-                .font(.largeTitle.bold())
-            Text("오늘의 음식 · \(snapshot.prompt ?? "음식")")
-                .font(.headline)
-            Text(
-                isCookPracticeRound
-                    ? "통과 여부와 이유를 확인해요. 1인 연습은 누적 0점이에요."
-                    : "통과한 재료는 1점, 탈락하거나 미제출한 재료는 0점이에요."
-            )
-            .foregroundStyle(.secondary)
-        } else if snapshot.gameId == .objectHunt {
-            Text("그거 찍어와").font(.caption.bold()).foregroundStyle(.pink)
-            Text(snapshot.roundOutcome == "SCORED" ? "\(snapshot.results.filter { $0.passed == true }.count)명 통과" : "이번 판 판정 없음")
-                .font(.largeTitle.bold())
-            Text("조건 · \(snapshot.prompt ?? "")").font(.headline)
-            Text("조건에 맞고 겹치지 않으면 1점. 같은 종류는 색·모델이 달라도 모두 0점이에요.")
-                .foregroundStyle(.secondary)
-        } else if snapshot.gameId == .acting {
-            Text(actResultEyebrow)
-                .font(.caption.bold())
-                .foregroundStyle(.pink)
-            Text("주제 · “\(snapshot.prompt ?? "")”")
-                .font(.headline)
-            if snapshot.roundOutcome == "SCORED", let winner = actWinner {
-                Text(actWinners.map(\.displayName).joined(separator: " · "))
-                    .font(.largeTitle.bold())
-                Text(
-                    "AI 평가 \(winner.total ?? 0)/100 · " +
-                        (isScoredActPractice ? "연습판" : "누적 +\(winner.stars)점")
-                )
-                    .foregroundStyle(scoreColor(winner.total))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(snapshot.state == .finalResults ? "게임 끝" : (snapshot.gameId?.title ?? "결과"))
+                .font(.system(size: 13, weight: .heavy))
+                .tracking(0.6)
+                .foregroundStyle(accent)
+            if snapshot.state == .finalResults {
+                PromptTitle(text: "최종 순위")
             } else {
-                Text(actVoidTitle)
-                    .font(.largeTitle.bold())
-                Text(actVoidDescription)
-                .foregroundStyle(.secondary)
+                switch snapshot.gameId {
+                case .balance:
+                    VStack(alignment: .leading, spacing: 6) {
+                        optionLine(.a, snapshot.optionA ?? "")
+                        optionLine(.b, snapshot.optionB ?? "")
+                    }
+                case .naming, .picture:
+                    NamingPromptView(store: store, snapshot: snapshot, showsInstruction: false)
+                case .objectHunt:
+                    ObjectPromptTitle(text: snapshot.prompt ?? "")
+                default:
+                    PromptTitle(text: snapshot.prompt ?? "", size: 22)
+                }
+                if let summary = passFailSummary {
+                    Text(summary)
+                        .font(Theme.display(17))
+                        .foregroundStyle(accent)
+                }
             }
-        } else if snapshot.gameId?.isNaming == true {
-            Text("\(snapshot.gameId?.title ?? "") 결과").font(.largeTitle.bold())
-        } else {
-            Text("이번 판 결과").font(.largeTitle.bold())
+        }
+        .padding(.bottom, 6)
+    }
+
+    private func optionLine(_ side: BalanceSide, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(side.rawValue)
+                .font(Theme.display(17))
+                .foregroundStyle(side == .a ? Self.sideA : Self.sideB)
+            Text(text)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var resultList: some View {
+        if let voidInfo {
+            LockedPanel(title: voidInfo.title, text: voidInfo.text)
+        }
+        if snapshot.gameId?.isPhoto == true, let expiry = snapshot.photoRevealDeadlineMs {
+            PhotoDeletionCountdown(deadlineMs: expiry, serverClockOffsetMs: store.serverClockOffsetMs)
+        }
+        let all = orderedRows
+        ForEach(Array(all.enumerated()), id: \.element.id) { index, row in
+            if index == 0, row.rank == 1 || row.passed == true {
+                topCard(row)
+            } else {
+                rowCard(row)
+            }
+        }
+    }
+
+    private func topCard(_ row: Row) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(row.rank.map { "\($0)위" } ?? "통과")
+                            .font(Theme.display(20))
+                            .foregroundStyle(accent)
+                        if let tag = row.tag {
+                            Text(tag)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.muted)
+                        }
+                    }
+                    Text(row.name)
+                        .font(Theme.display(26))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                if let score = row.score {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(score)")
+                            .font(Theme.display(52))
+                            .foregroundStyle(accent)
+                        Text("/100")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+            if let photoId = row.photoId {
+                PhotoResultImage(store: store, participantId: photoId, expiresAtMs: snapshot.photoRevealDeadlineMs)
+                    .id(photoId)
+            }
+            if let quote = row.quote {
+                Text("“\(quote)”")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(alignment: .bottom, spacing: 10) {
+                if let line = row.line, !line.isEmpty {
+                    aiLine(line)
+                }
+                Spacer(minLength: 0)
+                Text("AI피셜 판정")
+                    .font(Theme.display(14))
+                    .foregroundStyle(accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(accent, lineWidth: 2))
+                    .rotationEffect(.degrees(-10))
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 20)
+        .padding(.bottom, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                Theme.paper2
+                LinearGradient(
+                    colors: [accent.opacity(0.26), accent.opacity(0)],
+                    startPoint: .topLeading,
+                    endPoint: UnitPoint(x: 0.75, y: 0.8)
+                )
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+    }
+
+    private func rowCard(_ row: Row) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                if row.score == nil, let pill = row.pill {
+                    passPill(pill, passed: row.passed == true)
+                } else if let rank = row.rank {
+                    Text("\(rank)위")
+                        .font(Theme.display(16))
+                        .foregroundStyle(Theme.muted)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.name)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    if let tag = row.tag {
+                        Text(tag)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                Spacer(minLength: 0)
+                if let score = row.score {
+                    Text("\(score)")
+                        .font(Theme.display(26))
+                        .foregroundStyle(scoreColor(score))
+                }
+            }
+            if let photoId = row.photoId {
+                PhotoResultImage(store: store, participantId: photoId, expiresAtMs: snapshot.photoRevealDeadlineMs)
+                    .id(photoId)
+            }
+            if let quote = row.quote {
+                Text("“\(quote)”")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let line = row.line, !line.isEmpty {
+                aiLine(line)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func aiLine(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("AI")
+                .font(.system(size: 11, weight: .heavy))
+                .foregroundStyle(Theme.muted)
+            Text(text)
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func passPill(_ text: String, passed: Bool, large: Bool = false) -> some View {
+        Text(text)
+            .font(.system(size: large ? 16 : 12, weight: .bold))
+            .foregroundStyle(passed ? Theme.paper : Theme.ink)
+            .padding(.horizontal, large ? 14 : 8)
+            .padding(.vertical, large ? 6 : 4)
+            .background(passed ? Theme.positive : Theme.accent, in: Capsule())
+    }
+
+    private var finalStandings: some View {
+        VStack(spacing: 8) {
+            ForEach(snapshot.standings) { standing in
+                HStack(spacing: 10) {
+                    Text("\(standing.competitionRank)위")
+                        .font(Theme.display(16))
+                        .foregroundStyle(standing.competitionRank == 1 ? Theme.warning : Theme.muted)
+                    Text(standing.displayName)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.ink)
+                    Spacer()
+                }
+                .padding(14)
+                .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var actionDock: some View {
+        if snapshot.state == .finalResults {
+            Button("새 게임 시작하기") {
+                Task { await store.createNextRoom() }
+            }
+            .buttonStyle(PrimaryButtonStyle(height: 54))
+            .disabled(store.isBusy)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Theme.paper.opacity(0.92))
+        } else if isHost {
+            HStack(spacing: 8) {
+                if let game = snapshot.gameId {
+                    Button("같은 게임 한 판 더") {
+                        Task { await store.start(game) }
+                    }
+                    .buttonStyle(PrimaryButtonStyle(height: 52))
+                }
+                Button("다른 게임 고르기") {
+                    Task { await store.returnToLobby() }
+                }
+                .buttonStyle(GhostButtonStyle(height: 52, radius: 18, expands: true))
+            }
+            .disabled(store.isBusy)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Theme.paper.opacity(0.92))
+        }
+    }
+
+    // MARK: Row model
+
+    /// One result line, whatever the game.
+    private struct Row: Identifiable {
+        let id: String
+        let rank: Int?
+        let name: String
+        let tag: String?
+        let score: Int?
+        let passed: Bool?
+        let pill: String?
+        let quote: String?
+        let line: String?
+        let photoId: String?
+    }
+
+    private var isHost: Bool { snapshot.me?.isHost == true }
+    private var accent: Color { snapshot.gameId?.accent ?? Theme.rule2 }
+    private var isPassFailGame: Bool { snapshot.gameId == .cook || snapshot.gameId == .objectHunt }
+    private static let sideA = Color(hex: 0xfa6a59)
+    private static let sideB = Color(hex: 0x6fb4ff)
+
+    /// Pass first for pass/fail games; ranked rows first, then everyone without a score.
+    private var orderedRows: [Row] {
+        if isPassFailGame {
+            let passed = snapshot.results.filter { $0.passed == true }
+            let others = snapshot.results.filter { $0.passed != true }
+            return (passed + others).map(makeRow)
+        }
+        let all = snapshot.results.map(makeRow)
+        return all.filter { $0.score != nil } + all.filter { $0.score == nil }
+    }
+
+    private func makeRow(_ result: GameResult) -> Row {
+        let name = result.participantId == snapshot.meParticipantId
+            ? "\(result.displayName) (나)"
+            : result.displayName
+        let canSeePhoto = snapshot.meRoundEligible == true && result.photoAvailable == true
+        switch snapshot.gameId {
+        case .cook:
+            let pill = result.submitted == false ? "미제출"
+                : result.forbiddenIngredientRejected == true ? "금지 재료"
+                : result.passed == true ? "통과" : "탈락"
+            return Row(
+                id: result.id, rank: nil, name: name, tag: nil, score: nil,
+                passed: result.passed == true, pill: pill,
+                quote: result.submitted == true ? result.ingredient : nil,
+                line: result.reason, photoId: nil
+            )
+        case .objectHunt:
+            return Row(
+                id: result.id, rank: nil, name: name, tag: nil, score: nil,
+                passed: result.passed == true,
+                pill: result.passed == true ? "통과" : objectVerdict(result),
+                quote: result.submitted == false ? nil : objectDisplayName(result),
+                line: result.feedback,
+                photoId: canSeePhoto ? result.participantId : nil
+            )
+        default:
+            let score = displayedScore(result)
+            let missing: String? = result.choiceSubmitted == false ? "선택 안 함"
+                : result.submitted == false ? "미제출"
+                : result.excluded == true ? (result.resultReason == "JUDGE_FAILED" ? "판정 실패" : "안전 기준 제외")
+                : nil
+            let rawQuote = snapshot.gameId == .balance ? result.argument
+                : snapshot.gameId == .acting ? nil : result.answer
+            let quote = rawQuote.flatMap { $0.isEmpty ? nil : $0 }
+            let tag: String? = snapshot.gameId == .balance && result.choiceSubmitted != false
+                ? result.side.map { "\($0.rawValue) 선택" }
+                : nil
+            return Row(
+                id: result.id,
+                rank: score == nil ? nil : result.competitionRank,
+                name: name, tag: tag, score: score,
+                passed: missing == nil ? nil : false,
+                pill: missing, quote: quote, line: result.feedback,
+                photoId: snapshot.gameId == .acting && canSeePhoto ? result.participantId : nil
+            )
+        }
+    }
+
+    private var passFailSummary: String? {
+        guard isPassFailGame, snapshot.roundOutcome == "SCORED" else { return nil }
+        let passed = snapshot.results.filter { $0.passed == true }.count
+        let failed = snapshot.results.count - passed
+        let parts = [passed > 0 ? "\(passed)명 통과" : nil, failed > 0 ? "\(failed)명 탈락" : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var voidInfo: (title: String, text: String)? {
+        guard let outcome = snapshot.roundOutcome, outcome.hasPrefix("VOID_") else { return nil }
+        if snapshot.gameId?.isPhoto == true {
+            return (actVoidTitle, actVoidDescription)
+        }
+        switch outcome {
+        case "VOID_AI_LIMIT_REACHED":
+            return ("오늘의 AI 판정 한도 소진", "오늘 허용된 AI 판정 횟수를 모두 썼어요. 내일 다시 해 주세요.")
+        case "VOID_MIN_CHOICES":
+            return ("선택 부족", "A·B를 고른 사람이 없어 이번 판은 점수 없이 끝났어요.")
+        case "VOID_MIN_ARGUMENTS", "VOID_MIN_ANSWERS":
+            return ("답 부족", "제출된 답이 없어 이번 판은 점수 없이 끝났어요.")
+        case "VOID_NAMING_AI_FAILURE":
+            return ("판정 실패", "AI 판정을 마치지 못해 이번 판은 점수 없이 끝났어요.")
+        default:
+            return ("이번 판 결과 없음", "판정할 답이 모이지 않아 점수 없이 끝났어요.")
         }
     }
 
@@ -380,437 +698,6 @@ struct ResultsView: View {
         default:
             "사진을 안전하게 판정하지 못해 공개하지 않고 모두 0점으로 끝냈어요."
         }
-    }
-
-    @ViewBuilder
-    private var roundResults: some View {
-        if snapshot.gameId?.isNaming == true {
-            NamingPromptView(store: store, snapshot: snapshot)
-            if snapshot.roundOutcome == "VOID_NAMING_AI_FAILURE" {
-                Text("AI 판정을 마치지 못해 이번 판은 점수 없이 끝났어요.")
-                    .foregroundStyle(.secondary)
-            } else if snapshot.results.isEmpty {
-                Text(snapshot.gameId == .picture ? "공개할 제목이 없어요." : "공개할 이름이 없어요.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(snapshot.results) { result in
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        if let rank = result.competitionRank {
-                            Text("\(rank)위").bold()
-                        }
-                        Text(result.displayName).font(.headline)
-                        Spacer()
-                        Text("별 \(result.stars)개").bold()
-                    }
-                    Text("“\(result.answer ?? "미제출")”").font(.title2.bold())
-                    feedbackRow(result.feedback)
-                }
-                .padding(16)
-                .background(scoreGradient(displayedScore(result)), in: RoundedRectangle(cornerRadius: 18))
-            }
-        } else if snapshot.gameId == .balance {
-            if snapshot.results.isEmpty {
-                ContentUnavailableView(
-                    "공개할 유효 변론이 없어요",
-                    systemImage: "text.bubble"
-                )
-            }
-            ForEach(snapshot.results) { result in
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        if snapshot.roundOutcome == "BAL_UNANIMOUS",
-                           result.choiceSubmitted != false,
-                           result.submitted != false,
-                           let competitionRank = result.competitionRank {
-                            Text("\(competitionRank)위")
-                                .font(.headline.bold())
-                        }
-                        Text(result.choiceSubmitted == false ? "선택 없음" : "\(result.side?.rawValue ?? "—") 진영")
-                            .font(.caption.bold())
-                        if result.isRepresentative == true {
-                            Text(snapshot.roundOutcome == "BAL_UNANIMOUS" ? "최고 의견" : "대표 변론")
-                                .font(.caption2.bold()).foregroundStyle(.pink)
-                        }
-                        Spacer()
-                        Text(
-                            result.choiceSubmitted == false
-                                ? "선택 미제출 · 0"
-                                : result.submitted == false
-                                    ? "변론 미제출 · 0"
-                                : snapshot.balanceIsPractice == true ? "연습판" : "누적 +\(result.stars)점"
-                        )
-                        .bold()
-                    }
-                    Text(result.displayName).font(.headline)
-                    if result.choiceSubmitted == false {
-                        Text("선택 미제출").font(.title3)
-                    } else if result.submitted == false {
-                        Text("변론 미제출").font(.title3)
-                    } else {
-                        Text("“\(result.argument ?? "")”").font(.title3)
-                        scoreChips(result)
-                    }
-                    feedbackRow(result.feedback)
-                }
-                .padding(16)
-                .background(scoreGradient(displayedScore(result)), in: RoundedRectangle(cornerRadius: 18))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18)
-                        .stroke(scoreColor(displayedScore(result)).opacity(0.60))
-                }
-            }
-        } else if snapshot.gameId == .cook {
-            if snapshot.results.isEmpty {
-                ContentUnavailableView(
-                    "공개할 재료 판정이 없어요",
-                    systemImage: "fork.knife"
-                )
-            }
-            ForEach(snapshot.results) { result in
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text(result.displayName).font(.headline)
-                        Spacer()
-                        Text(cookScoreLabel(result)).bold()
-                            .foregroundStyle(cookResultColor(result))
-                    }
-                    Text(result.submitted == true ? "재료 · \(result.ingredient ?? "")" : "재료 미제출")
-                        .font(.title3.bold())
-                    Label(
-                        result.forbiddenIngredientRejected == true
-                            ? "금지 재료 탈락"
-                            : result.passed == true ? "통과" : "탈락",
-                        systemImage: result.passed == true
-                            ? "checkmark.circle.fill"
-                            : "xmark.circle.fill"
-                    )
-                    .font(.caption.bold())
-                    .foregroundStyle(result.passed == true ? .green : .red)
-                    if let reason = result.reason, !reason.isEmpty {
-                        Text(reason)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(16)
-                .background(cookResultColor(result).opacity(0.11), in: RoundedRectangle(cornerRadius: 18))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18)
-                        .stroke(cookResultColor(result).opacity(0.65))
-                }
-            }
-        } else if snapshot.gameId == .objectHunt {
-            if let expiry = snapshot.photoRevealDeadlineMs {
-                PhotoDeletionCountdown(deadlineMs: expiry, serverClockOffsetMs: store.serverClockOffsetMs)
-            }
-            if snapshot.results.isEmpty {
-                Text("공개할 사물 판정이 없어요.").foregroundStyle(.secondary)
-            }
-            ForEach(snapshot.results) { result in
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text(result.displayName).font(.headline)
-                        Spacer()
-                        Text(objectScoreLabel(result)).bold()
-                    }
-                    Text(objectDisplayName(result)).font(.title3.bold())
-                    Text(objectVerdict(result)).font(.headline)
-                        .foregroundStyle(cookResultColor(result))
-                    if snapshot.meRoundEligible == true, result.photoAvailable == true {
-                        PhotoResultImage(store: store, participantId: result.participantId, expiresAtMs: snapshot.photoRevealDeadlineMs)
-                            .id(result.participantId)
-                    }
-                    feedbackRow(result.feedback)
-                }
-                .padding(16)
-                .background(cookResultColor(result).opacity(0.10), in: RoundedRectangle(cornerRadius: 18))
-            }
-        } else if snapshot.gameId == .acting {
-            if let expiry = snapshot.photoRevealDeadlineMs {
-                PhotoDeletionCountdown(
-                    deadlineMs: expiry,
-                    serverClockOffsetMs: store.serverClockOffsetMs
-                )
-            }
-            if snapshot.results.isEmpty {
-                ContentUnavailableView(
-                    "공개할 연기 점수가 없어요",
-                    systemImage: "chart.bar.xaxis"
-                )
-            }
-            ForEach(snapshot.results) { result in
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text(
-                            result.submitted == false || result.excluded == true
-                                ? "—"
-                                : "\(result.competitionRank ?? 0)위"
-                        )
-                        .font(.headline.bold())
-                        Text(result.displayName).font(.headline)
-                        Spacer()
-                        Text(
-                            result.submitted == false
-                                ? "미제출 · 0"
-                                : result.excluded == true
-                                    ? result.resultReason == "JUDGE_FAILED"
-                                        ? "AI 판정 오류"
-                                        : "안전 기준 제외"
-                                    : isScoredActPractice ? "연습판" : "누적 +\(result.stars)점"
-                        )
-                        .bold()
-                    }
-                    if snapshot.meRoundEligible == true, result.photoAvailable == true {
-                        PhotoResultImage(
-                            store: store,
-                            participantId: result.participantId,
-                            expiresAtMs: snapshot.photoRevealDeadlineMs
-                        )
-                        .id(result.participantId)
-                    }
-                    if result.submitted == false {
-                        Text("사진 미제출")
-                            .font(.title3)
-                    } else if result.excluded == true {
-                        if result.resultReason == "JUDGE_FAILED" {
-                            Text("AI 판정을 끝내지 못했어요. 사진은 바로 삭제하고 이번 판만 0점 처리했어요.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text("안전 기준상 제외했어요. 사진은 공개하지 않고 바로 삭제해요.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    } else {
-                        scoreChips(result)
-                        feedbackRow(result.feedback)
-                    }
-                }
-                .padding(16)
-                .background(scoreGradient(displayedScore(result)), in: RoundedRectangle(cornerRadius: 18))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18)
-                        .stroke(scoreColor(displayedScore(result)).opacity(0.60))
-                }
-            }
-        }
-    }
-
-    private var standings: some View {
-        VStack(spacing: 10) {
-            if snapshot.standings.isEmpty {
-                Text("아직 확정된 점수가 없어요.")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(snapshot.standings) { standing in
-                HStack {
-                    Text("\(standing.competitionRank)위")
-                        .font(.title3.bold())
-                        .frame(width: 52, alignment: .leading)
-                    Text(standing.displayName)
-                    Spacer()
-                    Text("\(standing.totalStars)점").bold()
-                }
-                .padding(14)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-            }
-        }
-    }
-
-    private func scoreChips(_ result: GameResult) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .center, spacing: 8) {
-                if snapshot.gameId == .balance {
-                    chip("설득", result.persuasive)
-                    chip("반박", result.hardToRebut)
-                    chip("새 관점", result.novelAngle)
-                    chip("간결", result.concisePoint)
-                    chip("AI 평가", result.total, emphasized: true, tone: scoreColor(result.total))
-                } else {
-                    chip("전달", result.topicClear)
-                    chip("표현", result.expression)
-                    chip("재미", result.creativeFun)
-                    chip("AI 평가", result.total, emphasized: true, tone: scoreColor(result.total))
-                }
-            }
-        }
-    }
-
-    private func chip(
-        _ label: String,
-        _ value: Int?,
-        emphasized: Bool = false,
-        tone: Color? = nil
-    ) -> some View {
-        Text("\(label) \(value ?? 0)")
-            .font(.caption.bold())
-            .foregroundStyle(tone ?? (emphasized ? Color.primary : Color.secondary))
-            .padding(.horizontal, 8)
-            .frame(minHeight: 28)
-            .background(.white.opacity(0.10), in: Capsule())
-    }
-
-    @ViewBuilder
-    private func feedbackRow(_ feedback: String?) -> some View {
-        if let feedback, !feedback.isEmpty {
-            HStack(alignment: .center, spacing: 12) {
-                Text("AI 평가")
-                    .font(.caption.bold())
-                    .frame(height: 28)
-                    .padding(.horizontal, 8)
-                    .overlay(Capsule().stroke(Color.secondary.opacity(0.45)))
-                Text(feedback)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
-    private var balanceOutcomeTitle: String {
-        if isScoredBalancePractice {
-            return "혼자 연습 결과"
-        }
-        switch snapshot.roundOutcome {
-        case "BAL_A_WINS": return "A 진영 승리"
-        case "BAL_B_WINS": return "B 진영 승리"
-        case "BAL_TIE": return "대등한 재판"
-        case "BAL_UNANIMOUS": return "의견 순위"
-        case "VOID_MIN_CHOICES": return "선택 부족"
-        case "VOID_MIN_ARGUMENTS": return "변론 부족"
-        default: return "의견 일치"
-        }
-    }
-
-    private var balanceOutcomeDescription: String {
-        if isScoredBalancePractice {
-            return "내 의견을 100점 기준으로 평가했어요. 연습판은 누적 점수에 반영되지 않아요."
-        }
-        switch snapshot.roundOutcome {
-        case "BAL_UNANIMOUS":
-            return "유효 선택이 같은 쪽으로 모여, 진영 승패 없이 각 의견을 AI 점수순으로 세웠어요."
-        case "VOID_MIN_CHOICES":
-            return "참가 인원에 필요한 선택 수를 채우지 못해 모두 0점이에요."
-        case "VOID_MIN_ARGUMENTS":
-            return "유효 변론 조건을 채우지 못해 모두 0점이에요."
-        case "BAL_TIE":
-            return "유효 선택자 전원의 AI 평균 점수가 같았어요. 변론 미제출은 0점으로 포함합니다."
-        default:
-            return "유효 선택자 전원의 AI 평균 점수를 비교했어요. 변론 미제출은 0점으로 포함합니다."
-        }
-    }
-
-    @ViewBuilder
-    private var balanceOptionsSummary: some View {
-        if let optionA = snapshot.optionA, let optionB = snapshot.optionB {
-            VStack(spacing: 8) {
-                balanceOptionRow(side: .a, text: optionA)
-                balanceOptionRow(side: .b, text: optionB)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var balanceAverageSummary: some View {
-        if let averageA = snapshot.balanceAverageScoreA,
-           let averageB = snapshot.balanceAverageScoreB {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("진영 평균").font(.caption.bold()).foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    Text("A \(formattedBalanceAverage(averageA))/100")
-                        .foregroundStyle(scoreColor(Int(averageA.rounded())))
-                    Text("·").foregroundStyle(.secondary)
-                    Text("B \(formattedBalanceAverage(averageB))/100")
-                        .foregroundStyle(scoreColor(Int(averageB.rounded())))
-                }
-                .font(.title3.bold())
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-        }
-    }
-
-    private func balanceOptionRow(side: BalanceSide, text: String) -> some View {
-        let isWinner = balanceWinningSide == side
-        let badge = balanceOptionBadge(side)
-        let isHighlighted = isWinner || balanceChallengeSide == side
-        return HStack(alignment: .top, spacing: 10) {
-            Text(side.rawValue)
-                .font(.headline.bold())
-                .frame(width: 28, height: 28)
-                .background((side == .a ? Color.pink : Color.purple).opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
-            Text(text).font(.headline)
-            Spacer(minLength: 4)
-            if let badge {
-                Text(badge)
-                    .font(.caption.bold())
-                    .foregroundStyle(isWinner ? Color.green : Color.secondary)
-            }
-        }
-        .padding(14)
-        .background(
-            isWinner
-                ? Color.green.opacity(0.12)
-                : isHighlighted ? Color.pink.opacity(0.09) : Color.white.opacity(0.06),
-            in: RoundedRectangle(cornerRadius: 16)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(isWinner ? Color.green.opacity(0.65) : Color.white.opacity(0.08))
-        }
-    }
-
-    private var balanceWinningSide: BalanceSide? {
-        switch snapshot.roundOutcome {
-        case "BAL_A_WINS": return .a
-        case "BAL_B_WINS": return .b
-        default: return nil
-        }
-    }
-
-    private var balanceChallengeSide: BalanceSide? {
-        snapshot.roundOutcome == "BAL_UNANIMOUS" ? snapshot.results.first?.side : nil
-    }
-
-    private func balanceOptionBadge(_ side: BalanceSide) -> String? {
-        if balanceWinningSide == side { return "승리" }
-        if snapshot.roundOutcome == "BAL_TIE" { return "동률" }
-        guard snapshot.roundOutcome == "BAL_UNANIMOUS",
-              let challengeSide = balanceChallengeSide else { return nil }
-        return challengeSide == side ? "의견 일치" : nil
-    }
-
-    private var isPracticeRound: Bool {
-        guard snapshot.state == .results else { return false }
-        return snapshot.gameId == .balance && snapshot.balanceIsPractice == true ||
-            snapshot.gameId?.isPhoto == true && snapshot.requiredSubmissionCount == 1 ||
-            snapshot.gameId == .cook && snapshot.requiredSubmissionCount == 1
-    }
-
-    private var isScoredBalancePractice: Bool {
-        snapshot.balanceIsPractice == true && snapshot.roundOutcome == "BAL_UNANIMOUS"
-    }
-
-    private var isScoredActPractice: Bool {
-        snapshot.gameId?.isPhoto == true && snapshot.requiredSubmissionCount == 1 &&
-            snapshot.roundOutcome == "SCORED"
-    }
-
-    private var isCookPracticeRound: Bool {
-        snapshot.gameId == .cook && snapshot.requiredSubmissionCount == 1
-    }
-
-    private func cookScoreLabel(_ result: GameResult) -> String {
-        let verdict = result.forbiddenIngredientRejected == true
-            ? "금지 재료 탈락"
-            : result.passed == true ? "통과" : "탈락"
-        if isCookPracticeRound { return "\(verdict) · 연습판 · 누적 0점" }
-        return result.passed == true
-            ? "\(verdict) · 누적 +\(result.stars)점"
-            : "\(verdict) · 0점"
     }
 
     private func scoreColor(_ score: Int?) -> Color {
@@ -855,15 +742,6 @@ struct ResultsView: View {
         return result.total
     }
 
-    private func scoreGradient(_ score: Int?) -> LinearGradient {
-        let tone = scoreColor(score)
-        return LinearGradient(
-            colors: [tone.opacity(0.18), tone.opacity(0.07), tone.opacity(0)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
     private func objectDisplayName(_ result: GameResult) -> String {
         let name = result.objectName ?? "사물 확인 없음"
         let english = result.englishName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -878,50 +756,7 @@ struct ResultsView: View {
         if let duplicateCount = result.duplicateCount, duplicateCount > 1 {
             return "\(result.objectKind ?? result.objectName ?? "같은 종류") — \(duplicateCount)명 중복"
         }
-        return result.passed == true ? "통과" : result.matchesCondition == true ? "점수 없음" : "조건 불일치"
-    }
-
-    private func objectScoreLabel(_ result: GameResult) -> String {
-        snapshot.requiredSubmissionCount == 1 ? "연습판 · 누적 0점" : "누적 +\(result.stars)점"
-    }
-
-    private func cookResultColor(_ result: GameResult) -> Color {
-        result.passed == true ? .green : .red
-    }
-
-    private var actWinner: GameResult? {
-        actWinners.first
-    }
-
-    private var actWinners: [GameResult] {
-        snapshot.results.filter {
-            $0.submitted != false && $0.excluded != true && $0.competitionRank == 1
-        }
-    }
-
-    private var actResultEyebrow: String {
-        guard snapshot.roundOutcome == "SCORED", actWinner != nil else {
-            return "PHOTO ROUND CLOSED"
-        }
-        if isScoredActPractice { return "SOLO PRACTICE" }
-        return actWinners.count > 1 ? "JOINT BEST ACTING" : "BEST ACTING"
-    }
-
-    private func formattedBalanceAverage(_ value: Double) -> String {
-        String(format: "%.2f", value)
-            .replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
-    }
-
-    private func failureLabel(_ reason: String?) -> String {
-        switch reason {
-        case "WRONG_FRUIT": "틀린 과일"
-        case "REST_INPUT": "쉼표 입력"
-        case "EARLY_OR_LATE": "빠름 또는 늦음"
-        case "MISSING": "입력 누락"
-        case "EXTRA_INPUT": "중복 입력"
-        case "DISCONNECTED": "연결 종료"
-        default: "판정 실패"
-        }
+        return result.passed == true ? "통과" : result.matchesCondition == true ? "탈락" : "조건 불일치"
     }
 
 }
@@ -946,8 +781,9 @@ private struct PhotoResultImage: View {
                     .privacySensitive()
             case .expired:
                 Text("사진 공개 시간이 끝났어요.")
+                    .font(.system(size: 14))
                     .frame(maxWidth: .infinity, minHeight: 120)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             case .failed:
                 VStack(spacing: 10) {
                     Text(
@@ -955,19 +791,22 @@ private struct PhotoResultImage: View {
                             ? "사진을 불러오지 못했어요. 공개 시간 안에 한 번 더 시도할 수 있어요."
                             : "사진을 다시 불러오지 못했어요."
                     )
+                    .font(.system(size: 14))
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     if retryCount == 0, !hasExpired {
                         Button("한 번 더 불러오기") {
                             retryCount = 1
                             loadState = .loading
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(GhostButtonStyle(height: 40, radius: 12))
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 120)
             case .loading:
-                ProgressView("안전한 사진 불러오는 중…")
+                ProgressView("사진 불러오는 중…")
+                    .tint(Theme.ink)
+                    .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 120)
             }
         }
@@ -1053,12 +892,9 @@ private struct PhotoDeletionCountdown: View {
                 serverClockOffsetMs
             let remainingMs = max(0, deadlineMs - serverNowMs - 250)
             let remainingSeconds = Int(ceil(Double(remainingMs) / 1_000))
-            Label(
-                "사진 삭제까지 \(remainingSeconds)초",
-                systemImage: remainingMs == 0 ? "photo.badge.checkmark" : "timer"
-            )
-            .font(.headline.monospacedDigit())
-            .foregroundStyle(remainingMs <= 5_000 ? .red : .secondary)
+            Text("사진 공개 \(remainingSeconds)초 남음")
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .foregroundStyle(remainingMs <= 5_000 ? Theme.accentText : Theme.muted)
         }
     }
 }

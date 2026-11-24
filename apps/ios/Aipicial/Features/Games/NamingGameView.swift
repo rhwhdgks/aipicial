@@ -7,55 +7,41 @@ struct NamingGameView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Text("ROUND \(snapshot.roundNumber) · \(snapshot.gameId?.title ?? "이름 짓기")")
-                        .font(.caption.bold())
-                    Spacer()
-                    DeadlineBadge(deadlineMs: snapshot.deadlineMs, serverClockOffsetMs: store.serverClockOffsetMs)
-                }
+            VStack(alignment: .leading, spacing: 16) {
+                RoundTopBar(snapshot: snapshot, serverClockOffsetMs: store.serverClockOffsetMs)
                 NamingPromptView(store: store, snapshot: snapshot)
-                Text(snapshot.gameId == .picture
-                     ? "40초 안에 공통 그림에 엉뚱한 제목을 붙여요. 설명 없이 제목만 40자 이내로 적어요."
-                     : "30초 안에 주어진 성에 엉뚱한 이름을 붙여요. 성까지 포함해 12자 이내로 적어요.")
-                    .foregroundStyle(.secondary)
                 if snapshot.meRoundEligible != true {
-                    ContentUnavailableView("다음 판부터 참가해요", systemImage: "eye")
+                    LockedPanel(title: "다음 판부터 참가해요", text: "이번 판은 구경하고 다음 판부터 같이 해요.")
                 } else if snapshot.me?.submitted == true {
-                    Label("제출을 잠갔어요", systemImage: "checkmark.circle.fill")
-                    Text(snapshot.gameId == .picture
-                         ? "다른 사람의 제목은 결과에서 공개해요."
-                         : "다른 사람의 이름은 결과에서 공개해요.")
-                        .foregroundStyle(.secondary)
+                    SubmittedNote(text: isPicture ? "제목을 냈어요. 결과에서 다 같이 봐요." : "이름을 냈어요. 결과에서 다 같이 봐요.")
                 } else {
-                    TextField(snapshot.gameId == .picture ? "엉뚱한 제목 한 줄" : "성까지 포함한 전체 이름", text: $answer)
-                        .textFieldStyle(.roundedBorder)
-                        .submitLabel(.done)
-                        .onSubmit(submitAnswer)
-                        .onChange(of: answer) { _, value in
-                            answer = String(value.prefix(answerLimit))
-                        }
-                    HStack {
-                        Text("\(answer.count) / \(answerLimit)").font(.caption)
-                        Spacer()
-                        Button("이걸로 잠그기", action: submitAnswer)
-                            .buttonStyle(.borderedProminent)
-                            .disabled(store.isBusy || normalizedAnswer.isEmpty)
-                    }
+                    AnswerBox(
+                        text: $answer,
+                        placeholder: "\(answerLimit)자 이내",
+                        limit: answerLimit,
+                        onSubmit: submitAnswer
+                    )
+                    Button(isPicture ? "제목 제출" : "이름 제출", action: submitAnswer)
+                        .buttonStyle(PrimaryButtonStyle(height: 56))
+                        .disabled(store.isBusy || normalizedAnswer.isEmpty)
                 }
                 SubmissionProgress(
                     participants: snapshot.participants.filter { !$0.left },
                     requiredCount: snapshot.requiredSubmissionCount,
-                    label: snapshot.gameId == .picture ? "제목 제출" : "이름 제출"
+                    label: isPicture ? "제목 제출" : "이름 제출",
+                    accent: snapshot.gameId?.accent ?? Theme.positive
                 )
-                Text("전원 제출하면 바로 판정하고, 미제출이 있으면 제한시간 종료 후 진행해요.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .padding(.top, 4)
             }
-            .padding(20)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: snapshot.roundId) { _, _ in answer = "" }
     }
+
+    private var isPicture: Bool { snapshot.gameId == .picture }
 
     private var normalizedAnswer: String {
         answer.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -80,16 +66,24 @@ struct NamingGameView: View {
 struct NamingPromptView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
+    /// Results reuse the prompt without the "write your answer" line.
+    var showsInstruction = true
     @State private var imageAttempt = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if snapshot.gameId == .picture {
+                if showsInstruction {
+                    Text("이 그림에 엉뚱한 제목을 붙여 주세요.")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                }
                 if let url = store.pictureURL(path: snapshot.pictureUrl) {
                     AsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let image):
                             image.resizable().scaledToFit()
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .accessibilityLabel("그림 제목 짓기의 공통 그림")
                         case .failure:
                             imageUnavailable
@@ -106,20 +100,15 @@ struct NamingPromptView: View {
             }
             if snapshot.gameId == .naming {
                 if let surname = Self.surname(in: snapshot.prompt) {
-                    Text("이번 성은 ‘\(surname)’")
-                        .font(.title2.bold())
-                    Text("붙여 읽으면 웃긴 이름을 지어주세요. 성까지 포함한 전체 이름을 적어요.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    PromptTitle(text: "성은 ‘\(surname)’")
                 } else {
-                    Text("이름 짓기").font(.headline)
-                    Text(snapshot.prompt ?? "성까지 포함한 전체 이름을 적어요.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    PromptTitle(text: snapshot.prompt ?? "이름 짓기")
                 }
-            } else {
-                Text(snapshot.prompt ?? "그림 제목 짓기")
-                    .font(.headline)
+                if showsInstruction {
+                    Text("성까지 붙여 웃긴 이름을 써 주세요.")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.ink2)
+                }
             }
         }
     }
@@ -138,13 +127,9 @@ struct NamingPromptView: View {
 
     private var imageUnavailable: some View {
         VStack(spacing: 12) {
-            ContentUnavailableView(
-                "그림을 불러오지 못했어요",
-                systemImage: "photo",
-                description: Text("연결을 확인한 뒤 다시 불러와주세요.")
-            )
+            LockedPanel(title: "그림을 불러오지 못했어요", text: "연결을 확인한 뒤 다시 불러와 주세요.")
             Button("그림 다시 불러오기") { imageAttempt += 1 }
-                .buttonStyle(.bordered)
+                .buttonStyle(GhostButtonStyle())
         }
     }
 }

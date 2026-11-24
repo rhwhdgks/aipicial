@@ -14,53 +14,40 @@ struct ActingGameView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("ROUND \(snapshot.roundNumber) · AI 연기대결")
-                        .font(.caption.bold())
-                        .foregroundStyle(.pink)
-                    Spacer()
-                    DeadlineBadge(
-                        deadlineMs: snapshot.deadlineMs,
-                        serverClockOffsetMs: store.serverClockOffsetMs
-                    )
-                }
+            VStack(alignment: .leading, spacing: 16) {
+                RoundTopBar(snapshot: snapshot, serverClockOffsetMs: store.serverClockOffsetMs)
 
-                Text(snapshot.prompt ?? "주제를 표현해주세요")
-                    .font(.largeTitle.bold())
+                PromptTitle(text: snapshot.prompt ?? "주제를 표현해 주세요")
 
-                Text("소품 없이 얼굴·손·상반신으로 연기하세요. 다른 사람이 화면에 들어오지 않게 한 컷.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                RuleStrip(
+                    label: snapshot.state == .preparing ? "진행 규칙" : "게임 규칙",
+                    text: snapshot.state == .preparing
+                        ? "5초 동안 표정과 포즈를 정해요. 다음 화면에서 20초 안에 찍어요."
+                        : "소품 없이 얼굴·손·상반신으로 연기해요. 카메라를 켜두면 0초에 자동으로 찍혀요."
+                )
 
                 if snapshot.canSkipCard == true {
                     HStack {
-                        Text("준비 중 · 이번 판 1회")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                         Spacer()
                         Button("다른 카드") {
                             clearPhoto()
                             Task { await store.skipCard() }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(GhostButtonStyle(height: 36, radius: 12))
                         .disabled(store.isBusy)
                     }
                 }
 
                 if snapshot.state == .preparing {
-                    preparationContent
-                } else if snapshot.meRoundEligible != true {
-                    ContentUnavailableView(
-                        "다음 판부터 참가해요",
-                        systemImage: "eye",
-                        description: Text("진행 중 들어와 현재 라운드 사진은 만들거나 볼 수 없어요. 다음 판부터 참여할 수 있어요.")
+                    PrepareCountdown(
+                        deadlineMs: snapshot.deadlineMs,
+                        serverClockOffsetMs: store.serverClockOffsetMs,
+                        accent: GameID.acting.accent
                     )
+                } else if snapshot.meRoundEligible != true {
+                    LockedPanel(title: "다음 판부터 참가해요", text: "이번 판 사진은 찍거나 볼 수 없어요. 다음 판부터 같이 해요.")
                 } else if snapshot.me?.submitted == true {
-                    Label("사진을 보냈어요", systemImage: "checkmark.shield.fill")
-                        .font(.title2.bold())
-                        .foregroundStyle(.green)
-                        .padding(.vertical, 30)
+                    SubmittedNote(text: "사진을 보냈어요. 결과에서 다 같이 봐요.")
                 } else if store.isPhotoUploadUncertain {
                     uploadUncertainContent
                 } else if isCaptureDeadlineExpired {
@@ -72,28 +59,22 @@ struct ActingGameView: View {
                 }
 
                 if let localError {
-                    Text(localError).font(.footnote).foregroundStyle(.red)
+                    Text(localError)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.accentText)
                 }
 
-                if snapshot.state == .capturing {
-                    SubmissionProgress(
-                        participants: snapshot.participants.filter { !$0.left },
-                        requiredCount: snapshot.requiredSubmissionCount,
-                        label: "촬영"
-                    )
-
-                    let submitted = snapshot.participants.filter { !$0.left && $0.submitted }.count
-                    let complete = submitted >= snapshot.requiredSubmissionCount
-                    Text(
-                        complete
-                            ? "모든 사진이 도착해 자동 판정을 시작해요."
-                            : "전원 촬영 시 바로 판정하고, 미제출이 있으면 제한시간 종료 후 진행해요."
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
+                SubmissionProgress(
+                    participants: snapshot.participants.filter { !$0.left },
+                    requiredCount: snapshot.requiredSubmissionCount,
+                    label: "촬영",
+                    accent: GameID.acting.accent
+                )
+                .padding(.top, 4)
             }
-            .padding(20)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
         .task(id: cameraStartTaskKey) {
             guard snapshot.state == .capturing,
@@ -182,78 +163,47 @@ struct ActingGameView: View {
         }
     }
 
-    private var preparationContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("5초 동안 준비하세요", systemImage: "figure.stand")
-                .font(.title2.bold())
-            Text("표정과 포즈를 정한 뒤, 다음 화면에서 전면 카메라로 15초 동안 촬영해요. 누르지 않으면 0초에 자동 촬영돼요.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
-    }
-
     private var consentContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("사진 판정에 동의할까요?").font(.title2.bold())
-            Text("사진은 서버와 Google Gemini로 전송되고, 개인별 점수 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요.")
-                .font(.subheadline)
-            Text("촬영 버튼을 누르면 미리보기 없이 바로 전송돼요. 카메라를 켜두면 0초에 자동 촬영하고, 업로드만 최대 3초 더 마무리해요.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        PhotoPanel(title: "사진 판정에 동의할까요?") {
+            Text("사진은 서버와 Google Gemini로 전송되고, 결과 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요.")
+            Text("촬영 버튼을 누르면 미리보기 없이 바로 전송돼요. 카메라를 켜두면 0초에 자동으로 찍혀요.")
+                .foregroundStyle(Theme.muted)
             DisclosureGroup("사진 처리 자세히") {
-                Text("동의는 이 방에서 나갈 때까지 유지됩니다. 안전검사 실패·사진 확인 종료·판정 실패·나가기·로비 복귀 시 서버 원본 삭제를 시도합니다. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("동의는 이 방에서 나갈 때까지 유지돼요. 안전검사 실패·사진 확인 종료·판정 실패·나가기·로비 복귀 때 서버 원본 삭제를 시도해요. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.muted)
                     .padding(.top, 4)
             }
-            .font(.subheadline.bold())
+            .font(.system(size: 13, weight: .semibold))
+            .tint(Theme.muted)
             Button("동의하고 사진 찍기") {
                 Task { await store.acceptPhotoConsent() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PrimaryButtonStyle(height: 52))
             .disabled(isCaptureDeadlineExpired)
         }
-        .padding(18)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
     }
 
     private var captureDeadlineContent: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("사진 제출 시간이 끝났어요", systemImage: "clock.badge.exclamationmark")
-                .font(.title2.bold())
+        PhotoPanel(title: "사진 제출 시간이 끝났어요") {
             Text(
                 store.isBusy || captureInFlight
-                    ? "0초에 찍은 사진을 전송하고 있어요. 새 촬영은 시작할 수 없어요."
-                    : "새 촬영이나 사진 제출은 시작할 수 없어요."
+                    ? "0초에 찍은 사진을 보내고 있어요."
+                    : "이번 판 촬영은 끝났어요."
             )
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.muted)
             if store.isBusy || captureInFlight {
-                ProgressView("사진 전송 결과 확인 중…")
-                    .tint(.pink)
+                ProgressView().tint(Theme.ink)
             }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
     }
 
     private var uploadUncertainContent: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("사진 접수 결과를 확인 중이에요", systemImage: "arrow.triangle.2.circlepath")
-                .font(.title2.bold())
-            Text("네트워크 응답이 불확실해 같은 사진은 다시 보내지 않습니다. 서버 snapshot에서 접수 여부만 확인해요.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            ProgressView()
-                .tint(.pink)
+        PhotoPanel(title: "사진이 도착했는지 확인하고 있어요") {
+            Text("응답이 끊겨서 같은 사진은 다시 보내지 않아요. 서버에 도착했는지만 확인해요.")
+                .foregroundStyle(Theme.muted)
+            ProgressView().tint(Theme.ink)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
     }
 
     @ViewBuilder
@@ -262,53 +212,52 @@ struct ActingGameView: View {
             Image(uiImage: previewImage)
                 .resizable()
                 .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .privacySensitive()
-            ProgressView("사진을 바로 전송하는 중…")
-                .tint(.pink)
+            ProgressView("사진을 보내는 중…")
+                .tint(Theme.ink)
+                .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity)
         } else {
             CameraPreview(
                 session: camera.session,
                 mirrored: true
             )
                 .frame(height: 420)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .background(Theme.paper2)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .privacySensitive()
 
             Button("찍고 바로 보내기") {
                 Task { await capture() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PrimaryButtonStyle(height: 56))
             .disabled(!camera.isRunning || captureInFlight || store.isBusy || isCaptureDeadlineExpired)
 
-            Text("누르지 않으면 0초에 자동 촬영하고, 업로드만 최대 3초 더 진행해요.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            if camera.isRunning {
-                Button("카메라 닫기") {
-                    camera.stop()
-                }
-                .buttonStyle(.bordered)
-            }
-
-            if !camera.isRunning {
-                Button("카메라 다시 켜기") {
-                    guard !isCaptureDeadlineExpired else { return }
-                    Task {
-                        do { try await camera.start() }
-                        catch { localError = error.localizedDescription }
+            HStack(spacing: 8) {
+                if camera.isRunning {
+                    Button("카메라 닫기") { camera.stop() }
+                        .buttonStyle(GhostButtonStyle(height: 40, radius: 12))
+                } else {
+                    Button("카메라 다시 켜기") {
+                        guard !isCaptureDeadlineExpired else { return }
+                        Task {
+                            do { try await camera.start() }
+                            catch { localError = error.localizedDescription }
+                        }
                     }
+                    .buttonStyle(GhostButtonStyle(height: 40, radius: 12))
+                    .disabled(isCaptureDeadlineExpired)
                 }
-                .buttonStyle(.bordered)
-                .disabled(isCaptureDeadlineExpired)
+                Spacer()
             }
-
         }
 
         if store.isBusy && previewImage == nil {
-            ProgressView("사진을 전송하는 중…")
-                .tint(.pink)
+            ProgressView("사진을 보내는 중…")
+                .tint(Theme.ink)
+                .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity)
         }
     }
 

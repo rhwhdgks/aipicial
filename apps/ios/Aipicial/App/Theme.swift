@@ -177,6 +177,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct GhostButtonStyle: ButtonStyle {
     var height: CGFloat = 44
     var radius: CGFloat = 14
+    var expands = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -184,7 +185,7 @@ struct GhostButtonStyle: ButtonStyle {
             .font(.system(size: 15, weight: .bold))
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 16)
-            .frame(minHeight: height)
+            .frame(maxWidth: expands ? .infinity : nil, minHeight: height)
             .background(
                 configuration.isPressed ? Theme.paper3 : Theme.raised,
                 in: RoundedRectangle(cornerRadius: radius, style: .continuous)
