@@ -9,6 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.10"
+    VERSIONING_SYSTEM: apple-generic
     CURRENT_PROJECT_VERSION: 1
     MARKETING_VERSION: 0.1.0
     DEVELOPMENT_TEAM: ""
@@ -25,6 +26,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.aipicial.app
         INFOPLIST_FILE: Aipicial/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
     scheme:
       testTargets:
@@ -41,3 +43,28 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aipicial.app.tests
         GENERATE_INFOPLIST_FILE: YES
+
+  # Screenshot tour only; needs a local server, so it lives in its own scheme.
+  AipicialUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AipicialUITests
+    dependencies:
+      - target: Aipicial
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aipicial.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Aipicial
+
+schemes:
+  AipicialScreenshots:
+    build:
+      targets:
+        Aipicial: all
+        AipicialUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - AipicialUITests

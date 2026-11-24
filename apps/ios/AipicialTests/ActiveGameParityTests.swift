@@ -94,6 +94,12 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertEqual(generated.absoluteString, "https://llmgame.aipicial.workers.dev/?room=AB12")
     }
 
+    func testNativeShareUsesPublicSiteWhileApiCanUsePlaytestHost() {
+        let configuration = AppConfiguration.playtest()
+        XCTAssertEqual(configuration.apiBaseURL.host, "llmgame.aipicial.workers.dev")
+        XCTAssertEqual(configuration.inviteURL(roomCode: "0123")?.absoluteString, "https://aips.kr/?room=0123")
+    }
+
     func testDecodesActCaptureSnapshot() throws {
         let snapshot = try decode(
             gameId: "ACT",

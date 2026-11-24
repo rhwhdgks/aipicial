@@ -2,6 +2,7 @@ import Foundation
 
 struct AppConfiguration: Sendable {
     let apiBaseURL: URL
+    private static let inviteBaseURL = URL(string: "https://aips.kr")!
 
     static func playtest(processInfo: ProcessInfo = .processInfo) -> AppConfiguration {
         if let override = processInfo.environment["AIPICIAL_API_BASE_URL"],
@@ -26,6 +27,6 @@ struct AppConfiguration: Sendable {
     }
 
     func inviteURL(roomCode: String) -> URL? {
-        RoomInvite.url(baseURL: apiBaseURL, roomCode: roomCode)
+        RoomInvite.url(baseURL: Self.inviteBaseURL, roomCode: roomCode)
     }
 }

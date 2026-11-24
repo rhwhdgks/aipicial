@@ -10,7 +10,7 @@ workflows:
     max_build_duration: 30
     working_directory: apps/ios
     environment:
-      xcode: "16.4"
+      xcode: "26.2"
     scripts:
       - name: Install XcodeGen
         script: |
@@ -71,3 +71,144 @@ workflows:
       - build/TestResults.xcresult
       - build/DerivedData/Build/Products/Debug-iphonesimulator/*.app
       - /tmp/xcodebuild_logs/*.log
+
+  ios-signed-archive:
+    name: iOS signed archive (manual, no publishing)
+    labels:
+      - ios
+      - signed
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    working_directory: apps/ios
+    environment:
+      xcode: "26.2"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.aipicial.app
+    scripts:
+      - name: Generate the Xcode project
+        script: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate --spec project.yml
+          agvtool new-version -all "$PROJECT_BUILD_NUMBER"
+
+      - name: Apply signing profiles and archive
+        script: |
+          set -euo pipefail
+          xcode-project use-profiles
+          xcode-project build-ipa --project Aipicial.xcodeproj --scheme Aipicial
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-screenshots:
+    name: iOS simulator screenshots (local mock server, manual)
+    labels:
+      - ios
+      - screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: "26.2"
+      node: "22"
+    scripts:
+      - name: Start the local game server with mock judging
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          npm ci
+          export WRANGLER_SEND_METRICS=false
+          nohup npm run dev:browser > "$CM_BUILD_DIR/dev-server.log" 2>&1 &
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8787/healthz >/dev/null 2>&1; then
+              echo "Local server is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The local server did not start."
+          tail -n 80 "$CM_BUILD_DIR/dev-server.log"
+          exit 1
+
+      - name: Generate the Xcode project
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/apps/ios"
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate --spec project.yml
+
+      - name: Play every game in the simulator and export screenshots
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/apps/ios"
+          mkdir -p "$CM_BUILD_DIR/build" "$CM_BUILD_DIR/screenshots"
+          SIMULATOR_UDID=$(
+            xcrun simctl list devices available -j |
+              jq -r '
+                [
+                  .devices
+                  | to_entries[]
+                  | select(.key | contains(".iOS-"))
+                  | .value[]
+                  | select(.isAvailable == true and (.name | startswith("iPhone")))
+                ]
+                | (map(select(.name | test("Pro|Plus|Max|Air|SE|mini") | not)) + .)
+                | first
+                | .udid // empty
+              '
+          )
+          if [ -z "$SIMULATOR_UDID" ]; then
+            echo "No available iPhone Simulator was found on this build machine."
+            exit 1
+          fi
+          xcrun simctl list devices | grep "$SIMULATOR_UDID"
+          xcrun simctl boot "$SIMULATOR_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
+          # A failed step still leaves its screenshots, so export them before reporting.
+          set +e
+          TEST_RUNNER_AIPICIAL_API_BASE_URL=http://localhost:8787 xcodebuild test \
+            -project Aipicial.xcodeproj \
+            -scheme AipicialScreenshots \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
+            -resultBundlePath "$CM_BUILD_DIR/build/Screenshots.xcresult" \
+            -parallel-testing-enabled NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+          TEST_STATUS=$?
+          set -e
+
+          xcrun xcresulttool export attachments \
+            --path "$CM_BUILD_DIR/build/Screenshots.xcresult" \
+            --output-path "$CM_BUILD_DIR/screenshots"
+          cd "$CM_BUILD_DIR/screenshots"
+          # Rename exported files to the names the test gave them (01-entry.png, bal-2-answer.png, ...).
+          if [ -f manifest.json ]; then
+            jq -r '.[] | .attachments[]? | [.exportedFileName, (.suggestedHumanReadableName // .exportedFileName)] | @tsv' manifest.json |
+              while IFS=$'\t' read -r exported readable; do
+                [ -f "$exported" ] || continue
+                clean=$(printf '%s' "$readable" | sed -E 's/_[0-9]+_[0-9A-Fa-f-]{36}//')
+                [ "$clean" = "$exported" ] || mv -n "$exported" "$clean"
+              done
+          fi
+          ls -1 "$CM_BUILD_DIR/screenshots"
+          tail -n 40 "$CM_BUILD_DIR/dev-server.log" || true
+
+          if [ "$TEST_STATUS" -ne 0 ]; then
+            echo "Some screens could not be reached (xcodebuild exit $TEST_STATUS). Failure screenshots are in the artifacts."
+          fi
+    artifacts:
+      - screenshots/*.png
+      - screenshots/*.jpeg
+      - screenshots/manifest.json
+      - build/Screenshots.xcresult
+      - dev-server.log

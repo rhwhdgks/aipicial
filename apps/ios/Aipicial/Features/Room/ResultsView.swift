@@ -815,7 +815,7 @@ struct ResultsView: View {
 
     private func scoreColor(_ score: Int?) -> Color {
         guard let score else { return .secondary }
-        // Same OKLCH endpoints as tokens.css, interpolated within five score bands.
+        // Same OKLCH endpoints as the web score colours, interpolated within five score bands.
         let palette: [(lightness: Double, chroma: Double, endLightness: Double, endChroma: Double, hue: Double)] = [
             (0.76, 0.09, 0.78, 0.125, 29),
             (0.76, 0.09, 0.81, 0.12, 55),

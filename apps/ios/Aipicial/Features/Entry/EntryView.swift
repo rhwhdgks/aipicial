@@ -30,7 +30,7 @@ struct EntryView: View {
                 Toggle("나는 만 19세 이상입니다.", isOn: $ageConfirmed)
                 Toggle("게임 입력의 Gemini 전송에 동의합니다.", isOn: $aiConsentAccepted)
 
-                Text("닉네임·답변·AI 연기대결 사진은 Gemini 판정을 위해 Google로 전송될 수 있어요. 실명, 연락처, 타인의 얼굴은 입력하거나 촬영하지 마세요.")
+                Text("닉네임·답변·AI 연기대결과 그거 찍어와 사진은 Gemini 판정을 위해 Google로 전송될 수 있어요. 실명, 연락처, 타인의 얼굴은 입력하거나 촬영하지 마세요.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

@@ -12,6 +12,7 @@ parser.add_argument('--font', default='/usr/share/fonts/opentype/noto/NotoSansCJ
 args = parser.parse_args()
 target = Path(__file__).resolve().parents[1] / 'backend/public/dev/assets/app'
 target.mkdir(parents=True, exist_ok=True)
+ios_icon = Path(__file__).resolve().parents[1] / 'apps/ios/Aipicial/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png'
 canvas = Image.new('RGB', (1024, 1024), '#161325')
 # Same soft violet glow as the page top: oklch(38% .13 300) at 55% fading out.
 glow = Image.new('L', (1024, 1024), 0)
@@ -28,3 +29,6 @@ for label, center_y, color in [('AI', 365, '#f8f8fc'), ('피셜', 665, '#f8f8fc'
 for name, size in [('apple-touch-icon.png', 180), ('icon-192.png', 192), ('icon-512.png', 512)]:
     canvas.resize((size, size), Image.Resampling.LANCZOS).save(target / name, optimize=True)
     print(f'{name}: {size}x{size}')
+ios_icon.parent.mkdir(parents=True, exist_ok=True)
+canvas.save(ios_icon, optimize=True)
+print(f'{ios_icon.relative_to(Path(__file__).resolve().parents[1])}: 1024x1024')
