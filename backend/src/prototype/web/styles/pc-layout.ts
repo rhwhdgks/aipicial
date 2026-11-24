@@ -76,6 +76,10 @@ export const pcLayoutStyles = `    /* PC: the phone design language with a wide-
       /* results: the winner's verdict card across the top, everyone else in rows of three below; actions sit above, not docked */
       .results-screen .next-actions{position:static;transform:none;width:auto;padding:0;background:none}
       body.results-screen #game{padding-bottom:0}
-      .results-screen .result-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--space-lg);align-items:start}
+      .results-screen .result-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--space-lg);align-items:stretch}
       .results-screen .result-list>.result.is-top{grid-column:1 / -1}
+      /* Every cell in a row has the same head: rank or pill with the score on one line, the name on the next, so answers and dividers line up. */
+      .results-screen .result-list>.result:not(.is-top) .balance-result-top{align-items:flex-start}
+      .results-screen .result-list>.result:not(.is-top) .balance-result-person{display:grid;gap:2px}
+      .results-screen .result-list>.result:not(.is-top) .balance-result-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     }`;
