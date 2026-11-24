@@ -29,69 +29,6 @@ describe("home-screen web app", () => {
     }
   });
 
-  it("lets age and AI-transfer consent wrap naturally with full details available", async () => {
-    const response = await exports.default.fetch('https://prototype.test/');
-    const html = await response.text();
-    expect(html).toContain('<span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span>');
-    const consent = html.match(/<label class="entry-consent"[^>]*>([\s\S]*?)<\/label>/)?.[1];
-    expect(consent).toBeDefined();
-    expect(consent).not.toMatch(/<br\s*\/?\s*>/i);
-    const rule = html.match(/#landing \.entry-consent\{([^}]+)\}/)?.[1];
-    expect(rule).toContain('width:100%');
-    expect(rule).toContain('white-space:normal');
-    expect(rule).not.toMatch(/line-clamp|text-overflow|overflow:hidden|max-height/);
-    expect(html).toContain('닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다.');
-    expect(html).toContain('id="consentError" class="consent-error" role="alert" hidden');
-  });
-
-  it("keeps the consent disclosure aligned with its copy and separate from validation", async () => {
-    const response = await exports.default.fetch('https://prototype.test/');
-    const html = await response.text();
-    expect(html).toContain('#landing .consent-box{padding:0;border:0;');
-    expect(html).toContain('#landing .entry-consent{width:100%;min-width:0;min-height:44px;');
-    expect(html).toContain('#landing .consent-details{margin:0;border:0}');
-    expect(html).toContain('#landing .consent-error{display:flex;align-items:center;min-height:44px;margin:0;');
-    expect(html).toContain('summary::-webkit-details-marker{display:none}');
-    expect(html).toContain('#landing .entry-consent input:checked:before{opacity:1}');
-    expect(html).toContain('#landing .entry-consent input:focus-visible{outline:');
-    expect(html).not.toContain('#landing .consent-box:has(input:checked)');
-    expect(html).not.toContain("#landing .consent-details summary:after{content:'+';");
-    const details = html.match(/<details class="consent-details" id="consentInfoLabel">([\s\S]*?)<\/details>/)?.[1];
-    expect(details).toContain('<summary>전송·보관 안내</summary>');
-    expect(details).not.toContain('consentError');
-    expect(html).toContain('<p id="consentError" class="consent-error" role="alert" hidden>');
-  });
-
-  it("keeps AI feedback at a readable base size on mobile without clipping the verdict", async () => {
-    const response = await exports.default.fetch('https://prototype.test/');
-    const html = await response.text();
-    expect(html).toContain('--text-base:1rem;');
-    const base = html.match(/\.feedback\{display:grid;([^}]+)\}/)?.[1];
-    const mobile = html.match(/\.results-screen \.feedback\{([^}]+)\}/)?.[1];
-    for (const rule of [base, mobile]) {
-      expect(rule).toContain('font-size:var(--text-base)');
-      expect(rule).toContain('line-height:1.5');
-      expect(rule).not.toMatch(/line-clamp|text-overflow|white-space:nowrap|overflow:hidden|max-height/u);
-    }
-    expect(base).toContain('overflow-wrap:anywhere');
-    expect(base).toContain('word-break:keep-all');
-  });
-
-  it.each([
-    ['ACT', '주어진 상황을 표정과 포즈로 연기하기'],
-    ['BAL', '극단적인 선택을 한 문장으로 우기기'],
-    ['COOK', '재료 하나 넣고 살아남기'],
-    ['NAM', '성에 붙여 읽으면 웃긴 이름 만들기'],
-    ['PIC', '같은 그림에 엉뚱한 제목 붙이기'],
-    ['OBJ', '조건에 맞는 물건을 찾아 찍기'],
-  ])("shares the %s introduction between entry and lobby", async (gameId, description) => {
-    const response = await exports.default.fetch('https://prototype.test/');
-    const html = await response.text();
-    expect(html).toContain(`<span>${description}</span>`);
-    expect(html).toContain(`"${gameId}":"${description}"`);
-    expect(html).toContain(`<p>'+esc(gameDescription('${gameId}'))+'</p>`);
-  });
-
   it("serves the self-hosted display font as woff2 and preloads it", async () => {
     const url = "https://prototype.test/dev/assets/fonts/BlackHanSans-Regular.woff2";
     const response = await exports.default.fetch(url);

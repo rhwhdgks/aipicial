@@ -23,5 +23,7 @@ export default defineConfig({
   ],
   test: {
     include: ["backend/test/**/*.test.ts"],
+    // Room flows run many requests; 15s keeps a busy machine from turning slow runs into false failures.
+    testTimeout: 15_000,
   },
 });

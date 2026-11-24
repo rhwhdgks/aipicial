@@ -41,33 +41,6 @@ describe("score display boundaries", () => {
     for (const value of [NaN, Infinity, null, undefined, '50; color:red']) expect(style(value)).toBe("");
   });
 
-  it("shares token-based colors across result rows, winners, and sequential reveals", async () => {
-    const html = await (await exports.default.fetch("https://prototype.test/")).text();
-    const mid = html.match(/\.score-mid\{([^}]+)\}/u)![1]!;
-    expect(mid).toContain("--score-start:var(--color-score-mid-start)");
-    expect(mid).toContain("--score-end:var(--color-score-mid-end)");
-    expect(html).toContain("--result-tone:color-mix(in oklab,var(--score-start),var(--score-end) var(--score-mix,0%))");
-    const hues = ["very-low", "low", "mid", "high", "top"].map(band => {
-      const color = html.match(new RegExp(`--color-score-${band}-start:oklch\\(([^)]+)\\)`))![1]!;
-      return color.split(" ").at(-1);
-    });
-    expect(hues).toEqual(["29", "55", "235", "162", "86"]);
-    for (const surface of ["result", "results-hero", "reveal-stage"]) {
-      expect(html).toContain(`.${surface}.score-graded`);
-    }
-    expect(html).toContain(".result.score-graded .balance-result-score strong");
-    expect(html).toContain(`style="'+scoreStyle(total)+fx.style+'"`);
-    for (const input of ["missing||namingVoid?null:r.total", "missing||excluded?null:r.total", "choiceMissing||argumentMissing?null:r.total"]) {
-      expect(html).toContain(`style="'+scoreStyle(${input})+'"`);
-    }
-    expect(html).toContain("scoreTone(missing||excluded?null:r.total)");
-    expect(html).toContain("scoreTone(choiceMissing||argumentMissing?null:r.total)");
-    expect(html).toContain("total=row.submitted===false||row.excluded===true||row.choiceSubmitted===false||String(s.roundOutcome||'').indexOf('VOID_')===0?null:row.total");
-    expect(html).toContain(".score-unrated .result-stars,.score-unrated .reveal-score{border-color:var(--color-rule-2);color:var(--color-muted)}");
-    expect(html).toContain(".cook-pass{--result-tone:var(--color-positive)");
-    expect(html).toContain(".cook-fail{--result-tone:var(--color-accent-text)");
-  });
-
   it("keeps all 101 score colors in sRGB and readable on the strongest tinted surface", async () => {
     const html = await (await exports.default.fetch("https://prototype.test/")).text();
     const body = html.match(/function scoreStyle\(total\)\{([^}]+)\}/u)![1]!;

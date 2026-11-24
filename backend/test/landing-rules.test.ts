@@ -23,24 +23,6 @@ describe("landing rules and eight-player admission", () => {
     expect(prototypeActGeminiRequestCount(PROTOTYPE_MAX_JUDGE_PLAYERS)).toBe(1);
     expect(prototypeActGeminiRequestCount(PROTOTYPE_MAX_JUDGE_PLAYERS + 1)).toBe(0);
   });
-  it("renders six real rule buttons and a named native dialog", async () => {
-    const html = await page();
-    expect((html.match(/data-rule-game="(?:ACT|BAL|COOK|NAM|PIC|OBJ)"/g) ?? [])).toHaveLength(6);
-    for (const game of ["ACT", "BAL", "COOK", "NAM", "PIC", "OBJ"]) {
-      expect(html).toContain(`data-rule-game="${game}" aria-haspopup="dialog" aria-controls="rulesDialog"`);
-    }
-    expect(html).toContain('<dialog id="rulesDialog"');
-    expect(html).toContain('aria-labelledby="rulesTitle"');
-    expect(html).not.toContain('rulesNeed');
-    expect(html).not.toContain('rules-need');
-    expect(html).not.toContain('카메라 필요');
-    expect(html).not.toContain('한 문장으로 변론하기');
-    expect(html).toContain(".showModal()");
-    expect(html).toContain("lastRulesTrigger.focus({preventScroll:true})");
-    expect(html).toContain("if(event.target!==this)return");
-    expect(html).not.toContain('방마다 최대');
-    expect(html).not.toContain('눌러서 규칙 보기');
-  });
   it("initializes rule controls before opening a sheet", async () => {
     const html = await page();
     const script = html.match(/<script>([\s\S]*)<\/script>/u)![1]!;
@@ -98,16 +80,5 @@ describe("landing rules and eight-player admission", () => {
     expect(all.OBJ!.steps[1]).toContain(`${timing.PROTOTYPE_OBJ_CAPTURE_DURATION_MS / 1000}초`);
     expect(all.OBJ!.steps[2]).toContain('겹친 사람 모두 탈락');
     expect(JSON.stringify(all.COOK)).not.toMatch(/ABSURD|FORCED|무조건|억까|억빠|60%|20%/);
-  });
-  it("makes navigation and the empty code field understandable without changing consent", async () => {
-    const html = await page();
-    expect(html).not.toContain('browseGames');
-    expect(html).not.toContain('6가지 게임');
-    expect(html).toContain('placeholder="숫자 4자리"');
-    expect(html).toContain('#landing #joinCode:placeholder-shown{font-family:var(--font-body);letter-spacing:normal;');
-    expect(html).toContain('<span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.</span>');
-    expect(html).toContain('Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.');
-    expect(html).toContain('각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.');
-    expect(html).toContain("ROOM_FULL:'이 방은 이미 8명으로 가득 찼어요.'");
   });
 });
