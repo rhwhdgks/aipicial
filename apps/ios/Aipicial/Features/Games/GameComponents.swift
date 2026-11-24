@@ -56,7 +56,7 @@ struct JudgeModeBadge: View {
 
     private var label: String {
         if noResult { return "이번 판 결과 없음" }
-        switch mode {
+        return switch mode {
         case "GEMINI_PENDING": "Gemini 판정 중"
         case "GEMINI_3_5_FLASH_LITE": "Gemini 실판정"
         case "DETERMINISTIC_MOCK_FALLBACK": "안전한 Mock 대체"
@@ -66,12 +66,12 @@ struct JudgeModeBadge: View {
 
     private var icon: String {
         if noResult { return "exclamationmark.shield" }
-        mode.hasPrefix("GEMINI") ? "sparkles" : "wrench.and.screwdriver"
+        return mode.hasPrefix("GEMINI") ? "sparkles" : "wrench.and.screwdriver"
     }
 
     private var color: Color {
         if noResult { return .gray }
-        mode.hasPrefix("GEMINI") ? .green : .orange
+        return mode.hasPrefix("GEMINI") ? .green : .orange
     }
 
     private var noResult: Bool {
