@@ -40,6 +40,10 @@
     </dict>
     <key>NSCameraUsageDescription</key>
     <string>AI 연기대결과 그거 찍어와에서 게임용 사진을 촬영하기 위해 카메라를 사용합니다.</string>
+    <key>UIAppFonts</key>
+    <array>
+        <string>BlackHanSans-Regular.ttf</string>
+    </array>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UISupportedInterfaceOrientations</key>

@@ -6,7 +6,8 @@ struct RoomRootView: View {
     @State private var confirmsLeave = false
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            roomHeader
             Group {
                 switch snapshot.state {
                 case .lobby:
@@ -35,20 +36,9 @@ struct RoomRootView: View {
                     NativeGamePlaceholderView(snapshot: snapshot)
                 }
             }
-            .navigationTitle("방 \(snapshot.roomCode)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    ConnectionStatusLabel(socket: store.roomSocket)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("나가기", role: .destructive) {
-                        confirmsLeave = true
-                    }
-                }
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .tint(.pink)
+        .tint(Theme.accentText)
         .confirmationDialog(
             "이 방에서 나갈까요?",
             isPresented: $confirmsLeave,
@@ -64,6 +54,33 @@ struct RoomRootView: View {
         }
     }
 
+    /// Web room head: the room code in the lobby, connection dot and leave button.
+    private var roomHeader: some View {
+        HStack(spacing: 12) {
+            if snapshot.state == .lobby {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("방")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.muted)
+                    Text(snapshot.roomCode)
+                        .font(Theme.display(28))
+                        .tracking(2.2)
+                        .foregroundStyle(Theme.ink)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("방 \(snapshot.roomCode)")
+            }
+            Spacer()
+            ConnectionStatusLabel(socket: store.roomSocket)
+            Button("나가기") { confirmsLeave = true }
+                .buttonStyle(GhostButtonStyle(height: 40, radius: 14))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+        .frame(minHeight: 52)
+    }
+
     private var deadlineTaskKey: String {
         "\(snapshot.roundId ?? "none"):\(snapshot.state.rawValue):\(snapshot.deadlineMs ?? 0):\(snapshot.me?.isHost == true)"
     }
@@ -75,11 +92,10 @@ private struct ConnectionStatusLabel: View {
     @State private var hasConnected = false
 
     var body: some View {
-        Label(
-            displayedState.title,
-            systemImage: displayedState.systemImage
-        )
-        .font(.caption)
+        Circle()
+            .fill(displayedState == .connected ? Theme.positive : Theme.warning)
+            .frame(width: 8, height: 8)
+            .accessibilityLabel(displayedState.title)
         .task(id: socket.state) {
             await updateDisplayedState()
         }

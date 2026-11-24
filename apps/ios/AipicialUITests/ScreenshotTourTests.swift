@@ -12,7 +12,7 @@ final class ScreenshotTourTests: XCTestCase {
     func test01EntryAndLobby() throws {
         let app = launch()
         shot("01-entry")
-        createRoom(app)
+        createRoom(app, shootForm: true)
         shot("02-lobby")
         app.swipeUp()
         shot("03-lobby-games")
@@ -23,7 +23,7 @@ final class ScreenshotTourTests: XCTestCase {
     func test02Balance() throws {
         let app = launch()
         createRoom(app)
-        startGame(app, title: "지옥의 밸런스게임")
+        startGame(app, "BAL")
 
         XCTAssertTrue(text(app, "둘 중 더 나은 쪽을 골라라").waitForExistence(timeout: 15))
         shot("bal-1-choose")
@@ -47,7 +47,7 @@ final class ScreenshotTourTests: XCTestCase {
     func test03Cook() throws {
         let app = launch()
         createRoom(app)
-        startGame(app, title: "오늘은 내가 요리사")
+        startGame(app, "COOK")
 
         let ingredient = app.textFields.firstMatch
         XCTAssertTrue(ingredient.waitForExistence(timeout: 15))
@@ -64,7 +64,7 @@ final class ScreenshotTourTests: XCTestCase {
     func test04Naming() throws {
         let app = launch()
         createRoom(app)
-        startGame(app, title: "이름 짓기")
+        startGame(app, "NAM")
         submitTextAnswer(app, prefix: "nam", answer: "Tester")
         waitForResults(app, prefix: "nam")
         leaveRoom(app)
@@ -74,7 +74,7 @@ final class ScreenshotTourTests: XCTestCase {
     func test05Picture() throws {
         let app = launch()
         createRoom(app)
-        startGame(app, title: "그림 제목 짓기")
+        startGame(app, "PIC")
         submitTextAnswer(app, prefix: "pic", answer: "Monday meeting")
         waitForResults(app, prefix: "pic")
         leaveRoom(app)
@@ -86,7 +86,7 @@ final class ScreenshotTourTests: XCTestCase {
     func test06Acting() throws {
         let app = launch()
         createRoom(app)
-        startGame(app, title: "AI 연기대결")
+        startGame(app, "ACT")
         photoGameScreens(app, prefix: "act")
         waitForResults(app, prefix: "act", timeout: 90)
         leaveRoom(app)
@@ -96,7 +96,7 @@ final class ScreenshotTourTests: XCTestCase {
     func test07ObjectHunt() throws {
         let app = launch()
         createRoom(app)
-        startGame(app, title: "그거 찍어와")
+        startGame(app, "OBJ")
         photoGameScreens(app, prefix: "obj")
         waitForResults(app, prefix: "obj", timeout: 120)
         leaveRoom(app)
@@ -111,7 +111,7 @@ final class ScreenshotTourTests: XCTestCase {
             ProcessInfo.processInfo.environment["AIPICIAL_API_BASE_URL"] ?? "http://localhost:8787"
         app.launchEnvironment["AIPICIAL_DISABLE_RESULT_AUDIO"] = "1"
         app.launch()
-        let entry = app.buttons["내 방 만들기"]
+        let entry = app.buttons["chooseCreate"]
         let leave = app.buttons["나가기"]
         let deadline = Date().addingTimeInterval(20)
         while Date() < deadline, !entry.exists, !leave.exists {
@@ -125,17 +125,21 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     @MainActor
-    private func createRoom(_ app: XCUIApplication) {
-        let name = app.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
+    private func createRoom(_ app: XCUIApplication, shootForm: Bool = false) {
+        tapButton(app, "chooseCreate")
+        let name = app.textFields["name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "Nickname field did not appear")
         let current = (name.value as? String) ?? ""
         if current.isEmpty || current == name.placeholderValue {
             name.tap()
-            name.typeText("Tester\n")
+            name.typeText("Tester")
         }
-        switchOn(app.switches["나는 만 19세 이상입니다."])
-        switchOn(app.switches["게임 입력의 Gemini 전송에 동의합니다."])
-        tapButton(app, "내 방 만들기")
+        let consent = app.buttons["baseConsent"]
+        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        if (consent.value as? String) != "1" { consent.tap() }
+        XCTAssertEqual(consent.value as? String, "1")
+        if shootForm { shot("01b-entry-form") }
+        tapButton(app, "create")
         if !text(app, "명이 모였어요").waitForExistence(timeout: 20) {
             let alert = app.alerts.firstMatch
             let message = alert.exists
@@ -147,12 +151,12 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     @MainActor
-    private func startGame(_ app: XCUIApplication, title: String) {
-        let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "No start button for \(title)")
+    private func startGame(_ app: XCUIApplication, _ game: String) {
+        let button = app.buttons["game-\(game)"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "No start tile for \(game)")
         scrollIntoView(app, button)
         button.tap()
-        XCTAssertTrue(text(app, "ROUND").waitForExistence(timeout: 15), "\(title) did not start")
+        XCTAssertTrue(text(app, "ROUND").waitForExistence(timeout: 15), "\(game) did not start")
     }
 
     @MainActor
@@ -202,7 +206,7 @@ final class ScreenshotTourTests: XCTestCase {
         leave.tap()
         let confirm = app.buttons["방에서 나가기"]
         if confirm.waitForExistence(timeout: 5) { confirm.tap() }
-        _ = app.buttons["내 방 만들기"].waitForExistence(timeout: 15)
+        _ = app.buttons["chooseCreate"].waitForExistence(timeout: 15)
     }
 
     // MARK: - Helpers
@@ -235,19 +239,6 @@ final class ScreenshotTourTests: XCTestCase {
             app.swipeUp()
             swipes += 1
         }
-    }
-
-    /// SwiftUI toggles expose an inner switch; tapping the row label does not always flip it.
-    @MainActor
-    private func switchOn(_ toggle: XCUIElement) {
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        if (toggle.value as? String) == "1" { return }
-        let inner = toggle.switches.firstMatch
-        (inner.exists ? inner : toggle).tap()
-        if (toggle.value as? String) != "1" {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        }
-        XCTAssertEqual(toggle.value as? String, "1")
     }
 
     /// Closes the app's error alert and system permission prompts, keeping a shot of each.

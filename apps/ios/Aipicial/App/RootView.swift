@@ -5,12 +5,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.10, green: 0.04, blue: 0.09), .black],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            PageBackground()
 
             if store.session == nil {
                 EntryView(store: store)
@@ -18,8 +13,8 @@ struct RootView: View {
                 RoomRootView(store: store, snapshot: snapshot)
             } else {
                 ProgressView("방 상태를 불러오는 중…")
-                    .tint(.white)
-                    .foregroundStyle(.white)
+                    .tint(Theme.ink)
+                    .foregroundStyle(Theme.muted)
             }
         }
         .alert("확인해주세요", isPresented: store.isShowingError) {
@@ -27,6 +22,6 @@ struct RootView: View {
         } message: {
             Text(store.errorMessage ?? "잠시 후 다시 시도해주세요.")
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.ink)
     }
 }

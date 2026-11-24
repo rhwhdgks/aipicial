@@ -1,113 +1,344 @@
 import SwiftUI
 
+/// First screen, laid out like the web landing: hero, game chips, a sample
+/// result, and a bottom dock. Choosing create or join opens the nickname form.
 struct EntryView: View {
     @ObservedObject var store: SessionStore
 
+    @State private var mode: Mode = .choose
     @State private var displayName = UserDefaults.standard.string(forKey: "display-name") ?? ""
     @State private var roomCode = ""
-    @State private var ageConfirmed = false
-    @State private var aiConsentAccepted = false
+    @State private var consentAccepted = false
+    @State private var showsConsentError = false
+    @State private var rulesGame: GameID?
+    @State private var sampleIndex = 0
 
-    private var consentComplete: Bool { ageConfirmed && aiConsentAccepted }
+    private enum Mode { case choose, create, join }
+
     private var normalizedRoomCode: String? { RoomInvite.normalize(roomCode) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text("AI피셜")
-                    .font(.system(size: 42, weight: .black, design: .rounded))
-                Text("각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(.secondary)
+        ZStack(alignment: .bottom) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("AI피셜")
+                        .font(Theme.display(22))
+                        .padding(.top, 8)
+                    if mode == .choose {
+                        landing
+                    } else {
+                        entryForm
+                            .padding(.top, 20)
+                    }
+                }
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 16)
+                .padding(.bottom, mode == .choose ? 150 : 32)
+            }
+            .scrollDismissesKeyboard(.interactively)
 
-                TextField("게임에서 사용할 이름", text: $displayName)
+            if mode == .choose { entryDock }
+        }
+        .sheet(item: $rulesGame) { GameRulesSheet(game: $0) }
+        .onAppear { applyPendingInvite() }
+        .onChange(of: store.pendingInviteCode) { _, _ in applyPendingInvite() }
+    }
+
+    // MARK: Landing
+
+    private var landing: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("오늘,\n누가 이김?")
+                .font(Theme.display(64))
+                .lineSpacing(-6)
+                .minimumScaleFactor(0.7)
+                .padding(.top, 24)
+            Text("각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.")
+                .font(.system(size: 17))
+                .foregroundStyle(Theme.muted)
+                .lineSpacing(4)
+                .padding(.top, 16)
+            gameChips
+                .padding(.top, 28)
+            sampleCard
+                .padding(.top, 16)
+        }
+    }
+
+    private var gameChips: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            ForEach(GameID.menuOrder) { game in
+                Button {
+                    rulesGame = game
+                } label: {
+                    Text(game.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(game.tileTitle)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .padding(.horizontal, 6)
+                        .background(game.tileFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(game.title) 규칙")
+            }
+        }
+    }
+
+    private var sampleCard: some View {
+        let sample = LandingSample.all[sampleIndex]
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                (Text(sample.game.title).foregroundStyle(sample.game.accent).bold()
+                    + Text(" 예시").foregroundStyle(Theme.muted))
+                    .font(.system(size: 13))
+                Spacer()
+                HStack(spacing: 10) {
+                    ForEach(LandingSample.all.indices, id: \.self) { index in
+                        Circle()
+                            .fill(index == sampleIndex ? sample.game.accent : Theme.rule2)
+                            .frame(width: 6, height: 6)
+                            .onTapGesture { sampleIndex = index }
+                    }
+                }
+            }
+            HStack(alignment: .center, spacing: 12) {
+                (Text(sample.name).bold() + Text("  ") + Text(sample.answer))
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(sample.result)
+                    .font(Theme.display(32))
+                    .foregroundStyle(sample.resultColor)
+            }
+            Text("AI · \(sample.line)")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(16)
+        .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .animation(.easeOut(duration: 0.3), value: sampleIndex)
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(4))
+                sampleIndex = (sampleIndex + 1) % LandingSample.all.count
+            }
+        }
+    }
+
+    private var entryDock: some View {
+        VStack(spacing: 4) {
+            Button("내 방 만들기") { mode = .create }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("chooseCreate")
+            Button("초대 코드로 입장") { mode = .join }
+                .buttonStyle(UnderlineLinkStyle())
+                .accessibilityIdentifier("chooseJoin")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 40)
+        .padding(.bottom, 8)
+        .background(
+            LinearGradient(colors: [Theme.paper.opacity(0), Theme.paper], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        )
+    }
+
+    // MARK: Form
+
+    private var entryForm: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Button("← 처음으로") {
+                mode = .choose
+                showsConsentError = false
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 14))
+            .foregroundStyle(Theme.muted)
+            .frame(minHeight: 36)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("닉네임")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.ink2)
+                TextField("", text: $displayName, prompt: Text("예: 만두대장").foregroundStyle(Theme.rule2))
+                    .font(.system(size: 18))
                     .textInputAutocapitalization(.never)
-                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { if mode == .create { create() } }
                     .onChange(of: displayName) { _, value in
                         displayName = String(value.prefix(12))
                     }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 60)
+                    .background(Theme.paper3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Theme.rule2, lineWidth: 1)
+                    )
+                    .accessibilityIdentifier("name")
+            }
 
-                Toggle("나는 만 19세 이상입니다.", isOn: $ageConfirmed)
-                Toggle("게임 입력의 Gemini 전송에 동의합니다.", isOn: $aiConsentAccepted)
+            consentCheckbox
 
-                Text("닉네임·답변·AI 연기대결과 그거 찍어와 사진은 Gemini 판정을 위해 Google로 전송될 수 있어요. 실명, 연락처, 타인의 얼굴은 입력하거나 촬영하지 마세요.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            DisclosureGroup("전송·보관 안내") {
+                Text("닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.top, 6)
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.muted)
+            .tint(Theme.muted)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("내가 방을 열어요")
-                        .font(.headline)
-                    Text("방을 만든 뒤 친구에게 코드를 공유해요.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Button("내 방 만들기") {
-                    Task {
-                        await store.createRoom(
-                            displayName: displayName,
-                            ageConfirmed: ageConfirmed,
-                            aiConsentAccepted: aiConsentAccepted
-                        )
+            if mode == .create {
+                Button("내 방 만들기") { create() }
+                    .buttonStyle(PrimaryButtonStyle(height: 56))
+                    .disabled(store.isBusy)
+                    .accessibilityIdentifier("create")
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("친구에게 받은 4자리 코드")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.ink2)
+                    HStack(spacing: 8) {
+                        TextField("", text: $roomCode, prompt: Text("숫자 4자리").foregroundStyle(Theme.rule2))
+                            .font(.system(size: 20, weight: .bold).monospacedDigit())
+                            .keyboardType(.numberPad)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 56)
+                            .background(Theme.paper3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Theme.rule2, lineWidth: 1)
+                            )
+                            .onChange(of: roomCode) { _, value in
+                                roomCode = String(value.filter { $0.isASCII && $0.isNumber }.prefix(4))
+                            }
+                            .accessibilityIdentifier("joinCode")
+                        Button("코드로 입장") { join() }
+                            .buttonStyle(GhostButtonStyle(height: 56, radius: 16))
+                            .disabled(store.isBusy || normalizedRoomCode == nil)
+                            .accessibilityIdentifier("join")
                     }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.pink)
-                .disabled(store.isBusy || !consentComplete)
-
-                HStack {
-                    Rectangle().frame(height: 1).foregroundStyle(.white.opacity(0.25))
-                    Text("초대받았다면").font(.caption.bold()).foregroundStyle(.secondary)
-                    Rectangle().frame(height: 1).foregroundStyle(.white.opacity(0.25))
-                }
-
-                TextField("친구에게 받은 숫자 4자리", text: $roomCode)
-                    .keyboardType(.numberPad)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textFieldStyle(.roundedBorder)
-                    .onChange(of: roomCode) { _, value in
-                        roomCode = String(
-                            value
-                                .filter { $0.isASCII && $0.isNumber }
-                                .prefix(4)
-                        )
-                    }
-                    .submitLabel(.join)
-                    .onSubmit { joinIfPossible() }
-
-                Button("코드로 입장") {
-                    joinIfPossible()
-                }
-                .buttonStyle(.bordered)
-                .disabled(store.isBusy || !consentComplete || normalizedRoomCode == nil)
-
-                if store.isBusy {
-                    ProgressView().tint(.white)
                 }
             }
-            .foregroundStyle(.white)
-            .padding(24)
+
+            if store.isBusy {
+                ProgressView().tint(Theme.ink).frame(maxWidth: .infinity)
+            }
         }
-        .onAppear { applyPendingInvite() }
-        .onChange(of: store.pendingInviteCode) { _, _ in applyPendingInvite() }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var consentCheckbox: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                consentAccepted.toggle()
+                if consentAccepted { showsConsentError = false }
+            } label: {
+                HStack(alignment: .top, spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(consentAccepted ? Theme.accent : .clear)
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(
+                                consentAccepted ? Theme.accent : (showsConsentError ? Theme.accentText : Theme.ink.opacity(0.45)),
+                                lineWidth: 1
+                            )
+                        if consentAccepted {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .frame(width: 20, height: 20)
+                    .padding(.top, 1)
+                    Text("만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.ink2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(minHeight: 44, alignment: .topLeading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("baseConsent")
+            .accessibilityValue(consentAccepted ? "1" : "0")
+            .accessibilityAddTraits(consentAccepted ? .isSelected : [])
+
+            if showsConsentError {
+                Text("체크한 뒤 입장해주세요.")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.accentText)
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    private func create() {
+        guard consentAccepted else {
+            showsConsentError = true
+            return
+        }
+        Task {
+            await store.createRoom(
+                displayName: displayName,
+                ageConfirmed: true,
+                aiConsentAccepted: true
+            )
+        }
+    }
+
+    private func join() {
+        guard consentAccepted else {
+            showsConsentError = true
+            return
+        }
+        guard let code = normalizedRoomCode, !store.isBusy else { return }
+        Task {
+            await store.joinRoom(
+                code: code,
+                displayName: displayName,
+                ageConfirmed: true,
+                aiConsentAccepted: true
+            )
+        }
     }
 
     private func applyPendingInvite() {
         guard let code = store.pendingInviteCode else { return }
         roomCode = code
+        mode = .join
         store.consumePendingInviteCode()
     }
+}
 
-    private func joinIfPossible() {
-        guard consentComplete, let code = normalizedRoomCode, !store.isBusy else { return }
-        Task {
-            await store.joinRoom(
-                code: code,
-                displayName: displayName,
-                ageConfirmed: ageConfirmed,
-                aiConsentAccepted: aiConsentAccepted
-            )
+/// Landing examples, the same invented rows the web shows (page-data.ts).
+private struct LandingSample {
+    let game: GameID
+    let name: String
+    let answer: String
+    let result: String
+    let passed: Bool?
+    let line: String
+
+    var resultColor: Color {
+        switch passed {
+        case .some(true): Theme.positive
+        case .some(false): Theme.accentText
+        case .none: Theme.warning
         }
     }
+
+    static let all: [LandingSample] = [
+        LandingSample(game: .balance, name: "만두대장", answer: "A · 받는 건 차단하면 끝, 보낸 건 평생 박제", result: "88", passed: nil, line: "한 문장으로 끝냈습니다. 상대편도 함께 끝났습니다."),
+        LandingSample(game: .naming, name: "만두대장", answer: "박치기", result: "91", passed: nil, line: "부르는 순간 이마가 먼저 반응합니다."),
+        LandingSample(game: .cook, name: "새벽라면", answer: "민트초코", result: "통과", passed: true, line: "치약 같은 상쾌함이 국물을 깔끔하게 정리합니다."),
+    ]
 }

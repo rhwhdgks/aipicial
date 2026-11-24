@@ -266,6 +266,7 @@ final class SessionStore: ObservableObject {
 
     func createNextRoom() async {
         guard let displayName = snapshot?.me?.displayName else { return }
+        let previousSession = session
         await joinFlow(displayName: displayName) {
             try await apiClient.createRoom(
                 identity: identity(
@@ -274,6 +275,10 @@ final class SessionStore: ObservableObject {
                     aiConsentAccepted: true
                 )
             )
+        }
+        // Like the web, close the old room once the new one is open so its photos are cleaned up.
+        if let previousSession, session != nil, session != previousSession {
+            _ = try? await apiClient.endParty(session: previousSession)
         }
     }
 
