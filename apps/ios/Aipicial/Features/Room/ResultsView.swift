@@ -191,9 +191,28 @@ struct ResultsView: View {
                     .font(Theme.display(120))
                     .foregroundStyle(accent)
                     .contentTransition(.numericText())
-                Text(revealFooter)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.muted)
+                VStack(spacing: 10) {
+                    Text(revealFooter)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.muted)
+                    HStack(spacing: 8) {
+                        Text("?")
+                            .font(.system(size: 12, weight: .heavy))
+                            .foregroundStyle(Theme.ink)
+                            .frame(width: 26, height: 26)
+                            .background(Theme.paper3, in: Circle())
+                        Text("???")
+                            .font(.system(size: 14, weight: .bold))
+                            .tracking(2.8)
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .padding(.leading, 4)
+                    .padding(.trailing, 14)
+                    .padding(.vertical, 4)
+                    .background(Theme.paper2, in: Capsule())
+                    .accessibilityHidden(true)
+                }
+                .padding(.top, 40)
             } else if let result = currentRevealRow {
                 revealCard(makeRow(result))
             }
@@ -210,7 +229,7 @@ struct ResultsView: View {
         case .cook:
             VStack(spacing: 8) {
                 Text("오늘의 음식")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(accent)
                 Text(snapshot.prompt ?? "")
                     .font(Theme.display(24))
@@ -232,7 +251,7 @@ struct ResultsView: View {
         case .objectHunt:
             ObjectPromptTitle(text: snapshot.prompt ?? "")
         default:
-            PromptTitle(text: snapshot.prompt ?? "", size: 22)
+            PromptTitle(text: snapshot.prompt ?? "", size: 20)
         }
     }
 
@@ -275,9 +294,9 @@ struct ResultsView: View {
     private var versusBoard: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("A").font(Theme.display(26)).foregroundStyle(Self.sideA)
+                Text("A").font(Theme.display(32)).foregroundStyle(Self.sideA)
                 Text(snapshot.optionA ?? "")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
             }
@@ -287,10 +306,10 @@ struct ResultsView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Spacer(minLength: 0)
                 Text(snapshot.optionB ?? "")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.trailing)
-                Text("B").font(Theme.display(26)).foregroundStyle(Self.sideB)
+                Text("B").font(Theme.display(32)).foregroundStyle(Self.sideB)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 18)
@@ -299,7 +318,7 @@ struct ResultsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay {
             Text("VS")
-                .font(Theme.display(15))
+                .font(Theme.display(19))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 40, height: 40)
                 .background(Theme.paper, in: Circle())
@@ -320,8 +339,8 @@ struct ResultsView: View {
     private var resultHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(snapshot.state == .finalResults ? "게임 끝" : (snapshot.gameId?.title ?? "결과"))
-                .font(.system(size: 13, weight: .heavy))
-                .tracking(0.6)
+                .font(.system(size: 14, weight: .heavy))
+                .tracking(1.1)
                 .foregroundStyle(accent)
             if snapshot.state == .finalResults {
                 PromptTitle(text: "최종 순위")
@@ -333,15 +352,15 @@ struct ResultsView: View {
                         optionLine(.b, snapshot.optionB ?? "")
                     }
                 case .naming, .picture:
-                    NamingPromptView(store: store, snapshot: snapshot, showsInstruction: false)
+                    NamingPromptView(store: store, snapshot: snapshot)
                 case .objectHunt:
-                    ObjectPromptTitle(text: snapshot.prompt ?? "")
+                    ObjectPromptTitle(text: snapshot.prompt ?? "", size: 26)
                 default:
-                    PromptTitle(text: snapshot.prompt ?? "", size: 22)
+                    PromptTitle(text: snapshot.prompt ?? "")
                 }
                 if let summary = passFailSummary {
                     Text(summary)
-                        .font(Theme.display(17))
+                        .font(Theme.display(20))
                         .foregroundStyle(accent)
                 }
             }
@@ -352,10 +371,10 @@ struct ResultsView: View {
     private func optionLine(_ side: BalanceSide, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(side.rawValue)
-                .font(Theme.display(17))
+                .font(Theme.display(20))
                 .foregroundStyle(side == .a ? Self.sideA : Self.sideB)
             Text(text)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -371,7 +390,7 @@ struct ResultsView: View {
         }
         let all = orderedRows
         ForEach(Array(all.enumerated()), id: \.element.id) { index, row in
-            if index == 0, row.rank == 1 || row.passed == true {
+            if index == 0, row.rank == 1 {
                 topCard(row)
             } else {
                 rowCard(row)
@@ -385,11 +404,11 @@ struct ResultsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(row.rank.map { "\($0)위" } ?? "통과")
-                            .font(Theme.display(20))
+                            .font(Theme.display(22))
                             .foregroundStyle(accent)
                         if let tag = row.tag {
                             Text(tag)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Theme.muted)
                         }
                     }
@@ -406,7 +425,7 @@ struct ResultsView: View {
                             .font(Theme.display(52))
                             .foregroundStyle(accent)
                         Text("/100")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 12, weight: .heavy))
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -417,7 +436,7 @@ struct ResultsView: View {
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -427,7 +446,7 @@ struct ResultsView: View {
                 }
                 Spacer(minLength: 0)
                 Text("AI피셜 판정")
-                    .font(Theme.display(14))
+                    .font(Theme.display(15))
                     .foregroundStyle(accent)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -465,7 +484,7 @@ struct ResultsView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.name)
-                        .font(.system(size: 15, weight: .bold))
+                        .font(Theme.display(16))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     if let tag = row.tag {
@@ -514,7 +533,7 @@ struct ResultsView: View {
 
     private func passPill(_ text: String, passed: Bool, large: Bool = false) -> some View {
         Text(text)
-            .font(.system(size: large ? 16 : 12, weight: .bold))
+            .font(.system(size: large ? 16 : 13, weight: .heavy))
             .foregroundStyle(passed ? Theme.paper : Theme.ink)
             .padding(.horizontal, large ? 14 : 8)
             .padding(.vertical, large ? 6 : 4)
@@ -556,12 +575,12 @@ struct ResultsView: View {
                     Button("같은 게임 한 판 더") {
                         Task { await store.start(game) }
                     }
-                    .buttonStyle(PrimaryButtonStyle(height: 52))
+                    .buttonStyle(PrimaryButtonStyle(height: 48, fontSize: 14))
                 }
                 Button("다른 게임 고르기") {
                     Task { await store.returnToLobby() }
                 }
-                .buttonStyle(GhostButtonStyle(height: 52, radius: 18, expands: true))
+                .buttonStyle(GhostButtonStyle(height: 48, radius: 18, expands: true))
             }
             .disabled(store.isBusy)
             .padding(.horizontal, 16)
@@ -652,7 +671,9 @@ struct ResultsView: View {
     }
 
     private var passFailSummary: String? {
-        guard isPassFailGame, snapshot.roundOutcome == "SCORED" else { return nil }
+        guard isPassFailGame else { return nil }
+        if snapshot.roundOutcome?.hasPrefix("VOID_") == true { return "이번 판 판정 없음" }
+        guard snapshot.roundOutcome == "SCORED" else { return nil }
         let passed = snapshot.results.filter { $0.passed == true }.count
         let failed = snapshot.results.count - passed
         let parts = [passed > 0 ? "\(passed)명 통과" : nil, failed > 0 ? "\(failed)명 탈락" : nil].compactMap { $0 }
@@ -660,8 +681,8 @@ struct ResultsView: View {
     }
 
     private var voidInfo: (title: String, text: String)? {
-        guard let outcome = snapshot.roundOutcome, outcome.hasPrefix("VOID_") else { return nil }
-        if snapshot.gameId?.isPhoto == true {
+        guard let outcome = snapshot.roundOutcome, outcome.hasPrefix("VOID_"), !isPassFailGame else { return nil }
+        if snapshot.gameId == .acting {
             return (actVoidTitle, actVoidDescription)
         }
         switch outcome {

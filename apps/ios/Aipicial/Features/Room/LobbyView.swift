@@ -53,7 +53,7 @@ struct LobbyView: View {
             ForEach(snapshot.participants.filter { !$0.left }) { participant in
                 VStack(spacing: 4) {
                     Text(String(participant.displayName.prefix(1)))
-                        .font(Theme.display(18))
+                        .font(.system(size: 18, weight: .heavy))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 56, height: 56)
                         .background(Theme.paper2, in: Circle())
@@ -65,11 +65,11 @@ struct LobbyView: View {
                         .lineLimit(1)
                     if participant.isHost {
                         Text("방장")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 12))
                             .foregroundStyle(Theme.warning)
                     } else if !participant.connected {
                         Text("재접속 대기")
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -81,13 +81,13 @@ struct LobbyView: View {
     private var rulesRow: some View {
         HStack(spacing: 10) {
             Text("규칙")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(Theme.muted)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(GameID.menuOrder) { game in
                         Button(game.chipLabel) { rulesGame = game }
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(Theme.ink)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 36)
@@ -129,7 +129,8 @@ struct LobbyView: View {
     private func gameTile(_ game: GameID) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(game.title)
-                .font(Theme.display(17))
+                .font(Theme.display(16))
+                .tracking(-0.4)
                 .foregroundStyle(game.tileTitle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -141,7 +142,7 @@ struct LobbyView: View {
             Spacer(minLength: 0)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 87, alignment: .topLeading)
         .background(game.tileFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
@@ -154,7 +155,7 @@ struct LobbyView: View {
                     message: Text("AI피셜 방 \(snapshot.roomCode)에 들어와!")
                 ) {
                     Text("초대 링크 보내기")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .background(Theme.paper3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

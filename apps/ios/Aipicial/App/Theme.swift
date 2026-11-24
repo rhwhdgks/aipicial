@@ -158,11 +158,12 @@ struct PageBackground: View {
 /// The red call-to-action button (web .button / #create).
 struct PrimaryButtonStyle: ButtonStyle {
     var height: CGFloat = 58
+    var fontSize: CGFloat = 16
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .bold))
+            .font(.system(size: fontSize, weight: .heavy))
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(
@@ -182,7 +183,7 @@ struct GhostButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .bold))
+            .font(.system(size: 14, weight: .bold))
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 16)
             .frame(maxWidth: expands ? .infinity : nil, minHeight: height)
@@ -201,10 +202,11 @@ struct GhostButtonStyle: ButtonStyle {
 /// Text link with the web's muted underline (entry "초대 코드로 입장", lobby "새 방 만들기").
 struct UnderlineLinkStyle: ButtonStyle {
     var size: CGFloat = 16
+    var weight: Font.Weight = .bold
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: size, weight: .bold))
+            .font(.system(size: size, weight: weight))
             .foregroundStyle(Theme.ink)
             .underline(true, color: Theme.muted)
             .frame(minHeight: 44)

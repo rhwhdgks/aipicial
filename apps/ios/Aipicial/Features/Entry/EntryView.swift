@@ -50,12 +50,12 @@ struct EntryView: View {
     private var landing: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("오늘,\n누가 이김?")
-                .font(Theme.display(64))
+                .font(Theme.display(68))
                 .lineSpacing(-6)
                 .minimumScaleFactor(0.7)
                 .padding(.top, 24)
             Text("각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.")
-                .font(.system(size: 17))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(4)
                 .padding(.top, 16)
@@ -105,7 +105,7 @@ struct EntryView: View {
             }
             HStack(alignment: .center, spacing: 12) {
                 (Text(sample.name).bold() + Text("  ") + Text(sample.answer))
-                    .font(.system(size: 15))
+                    .font(.system(size: 14))
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(sample.result)
@@ -130,10 +130,10 @@ struct EntryView: View {
     private var entryDock: some View {
         VStack(spacing: 4) {
             Button("내 방 만들기") { mode = .create }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle(fontSize: 17))
                 .accessibilityIdentifier("chooseCreate")
             Button("초대 코드로 입장") { mode = .join }
-                .buttonStyle(UnderlineLinkStyle())
+                .buttonStyle(UnderlineLinkStyle(weight: .heavy))
                 .accessibilityIdentifier("chooseJoin")
         }
         .padding(.horizontal, 16)
@@ -160,10 +160,10 @@ struct EntryView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("닉네임")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(Theme.ink2)
                 TextField("", text: $displayName, prompt: Text("예: 만두대장").foregroundStyle(Theme.rule2))
-                    .font(.system(size: 18))
+                    .font(.system(size: 20, weight: .bold))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
@@ -172,7 +172,7 @@ struct EntryView: View {
                         displayName = String(value.prefix(12))
                     }
                     .padding(.horizontal, 16)
-                    .frame(minHeight: 60)
+                    .frame(minHeight: 64)
                     .background(Theme.paper3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -208,20 +208,20 @@ struct EntryView: View {
 
             if mode == .create {
                 Button("내 방 만들기") { create() }
-                    .buttonStyle(PrimaryButtonStyle(height: 56))
+                    .buttonStyle(PrimaryButtonStyle(height: 56, fontSize: 17))
                     .disabled(store.isBusy)
                     .accessibilityIdentifier("create")
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("친구에게 받은 4자리 코드")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Theme.ink2)
                     HStack(spacing: 8) {
                         TextField("", text: $roomCode, prompt: Text("숫자 4자리").foregroundStyle(Theme.rule2))
                             .font(.system(size: 20, weight: .bold).monospacedDigit())
                             .keyboardType(.numberPad)
                             .padding(.horizontal, 16)
-                            .frame(minHeight: 56)
+                            .frame(minHeight: 64)
                             .background(Theme.paper3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -232,7 +232,7 @@ struct EntryView: View {
                             }
                             .accessibilityIdentifier("joinCode")
                         Button("코드로 입장") { join() }
-                            .buttonStyle(GhostButtonStyle(height: 56, radius: 16))
+                            .buttonStyle(GhostButtonStyle(height: 64, radius: 16))
                             .disabled(store.isBusy || normalizedRoomCode == nil)
                             .accessibilityIdentifier("join")
                     }

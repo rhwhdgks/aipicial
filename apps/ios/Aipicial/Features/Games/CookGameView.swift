@@ -14,13 +14,26 @@ struct CookGameView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("오늘의 음식")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 13, weight: .bold))
+                        .tracking(1)
                         .foregroundStyle(Theme.muted)
                     PromptTitle(text: snapshot.prompt ?? "음식")
                 }
 
                 if let forbidden = snapshot.cookForbiddenIngredient {
                     forbiddenBox(forbidden)
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("재료 하나만 제출")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Theme.ink)
+                        Spacer()
+                        Text("통과 또는 탈락")
+                            .font(.system(size: 12, weight: .heavy))
+                            .foregroundStyle(GameID.cook.accent)
+                    }
+                    .padding(14)
+                    .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
 
                 RuleStrip(text: "들어갈 재료를 하나만 써요. 다른 사람과 겹쳐도 되고, 금지 재료를 쓰면 탈락이에요.")

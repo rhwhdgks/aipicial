@@ -15,7 +15,7 @@ struct DeadlineBadge: View {
             let remaining = max(0, (deadlineMs ?? serverNow) - serverNow)
             let progress = totalMs.map { min(1, max(0, Double(remaining) / Double(max(1, $0)))) } ?? 1
             Text("\(Int(ceil(Double(remaining) / 1_000)))초")
-                .font(Theme.display(17).monospacedDigit())
+                .font(Theme.display(20).monospacedDigit())
                 .foregroundStyle(remaining <= 5_000 ? Theme.accentText : Theme.ink)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
@@ -42,8 +42,8 @@ struct RoundTopBar: View {
     var body: some View {
         HStack(alignment: .center) {
             Text("\(snapshot.roundNumber)라운드 · \(snapshot.gameId?.title ?? "")")
-                .font(.system(size: 13, weight: .heavy))
-                .tracking(0.6)
+                .font(.system(size: 14, weight: .heavy))
+                .tracking(1.1)
                 .foregroundStyle(snapshot.gameId?.accent ?? Theme.muted)
             Spacer()
             if showsTimer, snapshot.deadlineMs != nil {
@@ -78,7 +78,7 @@ enum RoundTiming {
 /// The big question line ("더 나은 쪽은?", a dish, a surname, an acting topic).
 struct PromptTitle: View {
     let text: String
-    var size: CGFloat = 24
+    var size: CGFloat = 26
 
     var body: some View {
         Text(text)
@@ -97,11 +97,11 @@ struct RuleStrip: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label)
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(Theme.ink)
                 .fixedSize()
             Text(text)
-                .font(.system(size: 13))
+                .font(.system(size: 14))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -131,7 +131,7 @@ struct AnswerBox: View {
                         .onSubmit(onSubmit)
                 }
             }
-            .font(.system(size: 17))
+            .font(.system(size: 16))
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onChange(of: text) { _, value in
@@ -141,7 +141,7 @@ struct AnswerBox: View {
                 }
             }
             Text("\(text.count) / \(limit)")
-                .font(.system(size: 12).monospacedDigit())
+                .font(.system(size: 13).monospacedDigit())
                 .foregroundStyle(Theme.muted)
         }
         .padding(14)
@@ -166,10 +166,10 @@ struct LockedPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(Theme.display(20))
+                .font(Theme.display(24))
                 .foregroundStyle(Theme.ink)
             Text(text)
-                .font(.system(size: 14))
+                .font(.system(size: 13))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -208,7 +208,7 @@ struct SubmissionProgress: View {
             HStack(spacing: 6) {
                 ForEach(players) { participant in
                     Text(String(participant.displayName.prefix(1)))
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(participant.submitted ? Theme.paper : Theme.muted)
                         .frame(width: 28, height: 28)
                         .background(participant.submitted ? accent : Theme.paper3, in: Circle())
@@ -334,10 +334,10 @@ struct PrepareCountdown: View {
             let remaining = max(0, (deadlineMs ?? serverNow) - serverNow)
             VStack(spacing: 6) {
                 Text("\(Int(ceil(Double(remaining) / 1_000)))")
-                    .font(Theme.display(80).monospacedDigit())
+                    .font(Theme.display(96).monospacedDigit())
                     .foregroundStyle(accent)
                 Text("곧 촬영 시작")
-                    .font(Theme.display(18))
+                    .font(Theme.display(24))
                     .foregroundStyle(Theme.ink)
             }
             .frame(maxWidth: .infinity)
@@ -363,5 +363,48 @@ struct PhotoPanel<Content: View>: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+/// "촬영 마감까지 N 초" with the number in the game colour (web capture deadline).
+struct CaptureDeadlinePill: View {
+    let deadlineMs: Int64?
+    let serverClockOffsetMs: Int64
+    let accent: Color
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { context in
+            let serverNow = Int64(context.date.timeIntervalSince1970 * 1_000) + serverClockOffsetMs
+            let remaining = max(0, (deadlineMs ?? serverNow) - serverNow)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("촬영 마감까지")
+                    .font(.system(size: 14, weight: .heavy))
+                Text("\(Int(ceil(Double(remaining) / 1_000)))")
+                    .font(Theme.display(24).monospacedDigit())
+                    .foregroundStyle(accent)
+                Text("초")
+                    .font(.system(size: 14, weight: .heavy))
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+    }
+}
+
+/// Grey box that stands in for the camera until it opens (web .photo-placeholder).
+struct CameraPlaceholder: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 14))
+            .foregroundStyle(Theme.muted)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 92)
+            .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

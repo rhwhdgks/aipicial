@@ -47,15 +47,6 @@ struct BalanceGameView: View {
             }
         }
 
-        if snapshot.canSkipCard == true {
-            HStack {
-                Spacer()
-                Button("다른 카드") { Task { await store.skipCard() } }
-                    .buttonStyle(GhostButtonStyle(height: 36, radius: 12))
-                    .disabled(store.isBusy)
-            }
-        }
-
         RuleStrip(text: "20초 안에 고르면 60초 동안 이유를 써요. 누가 뭘 골랐는지는 결과에서 공개돼요.")
     }
 
@@ -111,10 +102,10 @@ struct BalanceGameView: View {
         let tint = Self.sideColor(side)
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(side.rawValue)
-                .font(Theme.display(17))
+                .font(Theme.display(16))
                 .foregroundStyle(tint)
             Text(text)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

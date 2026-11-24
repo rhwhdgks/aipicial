@@ -184,11 +184,11 @@ final class ScreenshotTourTests: XCTestCase {
     private func photoGameScreens(_ app: XCUIApplication, prefix: String) {
         Thread.sleep(forTimeInterval: 1)
         shot("\(prefix)-1-prepare")
-        let consent = app.buttons["동의하고 사진 찍기"]
-        if consent.waitForExistence(timeout: 20) {
-            shot("\(prefix)-2-consent")
-            scrollIntoView(app, consent)
-            consent.tap()
+        let open = app.buttons["카메라 열기"]
+        if open.waitForExistence(timeout: 20) {
+            shot("\(prefix)-2-capture")
+            scrollIntoView(app, open)
+            open.tap()
             Thread.sleep(forTimeInterval: 2)
             dismissAlerts(app)
         }

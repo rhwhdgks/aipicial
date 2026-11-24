@@ -99,10 +99,10 @@ final class APIClient {
         try await action("answer", body: AnswerBody(answer: answer), session: session)
     }
 
-    func acceptPhotoConsent(session: RoomSession) async throws -> RoomSnapshot {
+    func acceptPhotoConsent(session: RoomSession, gameId: GameID? = nil) async throws -> RoomSnapshot {
         try await action(
             "photo-consent",
-            body: PhotoConsentBody(accepted: true),
+            body: PhotoConsentBody(accepted: true, gameId: gameId?.rawValue),
             session: session
         )
     }
@@ -233,7 +233,7 @@ struct JoinIdentity: Codable, Sendable {
 private struct StartBody: Encodable { let gameId: GameID }
 private struct ReadyBody: Encodable { let ready: Bool }
 private struct ChoiceBody: Encodable { let side: BalanceSide }
-private struct PhotoConsentBody: Encodable { let accepted: Bool }
+private struct PhotoConsentBody: Encodable { let accepted: Bool; let gameId: String? }
 private struct AnswerBody: Encodable { let answer: String }
 private struct EmptyBody: Encodable {}
 private struct ErrorPayload: Decodable { let error: String }

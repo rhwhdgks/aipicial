@@ -17,7 +17,7 @@ struct ActingGameView: View {
             VStack(alignment: .leading, spacing: 16) {
                 RoundTopBar(snapshot: snapshot, serverClockOffsetMs: store.serverClockOffsetMs)
 
-                PromptTitle(text: snapshot.prompt ?? "주제를 표현해 주세요")
+                PromptTitle(text: snapshot.prompt ?? "주제를 표현해 주세요", size: 20)
 
                 RuleStrip(
                     label: snapshot.state == .preparing ? "진행 규칙" : "게임 규칙",
@@ -33,7 +33,7 @@ struct ActingGameView: View {
                             clearPhoto()
                             Task { await store.skipCard() }
                         }
-                        .buttonStyle(GhostButtonStyle(height: 36, radius: 12))
+                        .buttonStyle(GhostButtonStyle())
                         .disabled(store.isBusy)
                     }
                 }
@@ -52,8 +52,6 @@ struct ActingGameView: View {
                     uploadUncertainContent
                 } else if isCaptureDeadlineExpired {
                     captureDeadlineContent
-                } else if !snapshot.myPhotoConsentAccepted {
-                    consentContent
                 } else {
                     captureContent
                 }
@@ -163,27 +161,6 @@ struct ActingGameView: View {
         }
     }
 
-    private var consentContent: some View {
-        PhotoPanel(title: "사진 판정에 동의할까요?") {
-            Text("사진은 서버와 Google Gemini로 전송되고, 결과 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요.")
-            Text("촬영 버튼을 누르면 미리보기 없이 바로 전송돼요. 카메라를 켜두면 0초에 자동으로 찍혀요.")
-                .foregroundStyle(Theme.muted)
-            DisclosureGroup("사진 처리 자세히") {
-                Text("동의는 이 방에서 나갈 때까지 유지돼요. 안전검사 실패·사진 확인 종료·판정 실패·나가기·로비 복귀 때 서버 원본 삭제를 시도해요. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.top, 4)
-            }
-            .font(.system(size: 13, weight: .semibold))
-            .tint(Theme.muted)
-            Button("동의하고 사진 찍기") {
-                Task { await store.acceptPhotoConsent() }
-            }
-            .buttonStyle(PrimaryButtonStyle(height: 52))
-            .disabled(isCaptureDeadlineExpired)
-        }
-    }
-
     private var captureDeadlineContent: some View {
         PhotoPanel(title: "사진 제출 시간이 끝났어요") {
             Text(
@@ -206,8 +183,14 @@ struct ActingGameView: View {
         }
     }
 
+    /// Web capture screen: deadline, then the camera (or its placeholder and "카메라 열기").
     @ViewBuilder
     private var captureContent: some View {
+        CaptureDeadlinePill(
+            deadlineMs: snapshot.deadlineMs,
+            serverClockOffsetMs: store.serverClockOffsetMs,
+            accent: GameID.acting.accent
+        )
         if let previewImage {
             Image(uiImage: previewImage)
                 .resizable()
@@ -218,7 +201,7 @@ struct ActingGameView: View {
                 .tint(Theme.ink)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
-        } else {
+        } else if camera.isRunning {
             CameraPreview(
                 session: camera.session,
                 mirrored: true
@@ -231,26 +214,16 @@ struct ActingGameView: View {
             Button("찍고 바로 보내기") {
                 Task { await capture() }
             }
-            .buttonStyle(PrimaryButtonStyle(height: 56))
-            .disabled(!camera.isRunning || captureInFlight || store.isBusy || isCaptureDeadlineExpired)
+            .buttonStyle(PrimaryButtonStyle(height: 50))
+            .disabled(captureInFlight || store.isBusy || isCaptureDeadlineExpired)
 
-            HStack(spacing: 8) {
-                if camera.isRunning {
-                    Button("카메라 닫기") { camera.stop() }
-                        .buttonStyle(GhostButtonStyle(height: 40, radius: 12))
-                } else {
-                    Button("카메라 다시 켜기") {
-                        guard !isCaptureDeadlineExpired else { return }
-                        Task {
-                            do { try await camera.start() }
-                            catch { localError = error.localizedDescription }
-                        }
-                    }
-                    .buttonStyle(GhostButtonStyle(height: 40, radius: 12))
-                    .disabled(isCaptureDeadlineExpired)
-                }
-                Spacer()
-            }
+            Button("카메라 닫기") { camera.stop() }
+                .buttonStyle(GhostButtonStyle())
+        } else {
+            CameraPlaceholder(text: "전면 카메라로 얼굴·손·상반신을 연기하세요.\n촬영하면 미리보기 없이 바로 전송돼요.")
+            Button("카메라 열기") { openCamera() }
+                .buttonStyle(PrimaryButtonStyle(height: 50))
+                .disabled(store.isBusy || isCaptureDeadlineExpired)
         }
 
         if store.isBusy && previewImage == nil {
@@ -258,6 +231,18 @@ struct ActingGameView: View {
                 .tint(Theme.ink)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Photo consent normally comes with the room's entry consent; take it here if it is missing.
+    private func openCamera() {
+        guard !isCaptureDeadlineExpired else { return }
+        Task {
+            if !snapshot.myPhotoConsentAccepted {
+                await store.acceptPhotoConsent()
+            }
+            do { try await camera.start() }
+            catch { localError = error.localizedDescription }
         }
     }
 

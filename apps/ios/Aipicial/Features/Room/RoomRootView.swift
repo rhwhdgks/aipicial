@@ -73,7 +73,7 @@ struct RoomRootView: View {
             Spacer()
             ConnectionStatusLabel(socket: store.roomSocket)
             Button("나가기") { confirmsLeave = true }
-                .buttonStyle(GhostButtonStyle(height: 40, radius: 14))
+                .buttonStyle(GhostButtonStyle())
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)

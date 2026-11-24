@@ -33,7 +33,7 @@ struct ObjectHuntGameView: View {
                             clearPhoto()
                             Task { await store.skipCard() }
                         }
-                        .buttonStyle(GhostButtonStyle(height: 36, radius: 12))
+                        .buttonStyle(GhostButtonStyle())
                         .disabled(store.isBusy)
                     }
                 }
@@ -52,8 +52,6 @@ struct ObjectHuntGameView: View {
                     uploadUncertainContent
                 } else if isCaptureDeadlineExpired {
                     captureDeadlineContent
-                } else if !snapshot.myPhotoConsentAccepted {
-                    consentContent
                 } else {
                     captureContent
                 }
@@ -153,27 +151,6 @@ struct ObjectHuntGameView: View {
         }
     }
 
-    private var consentContent: some View {
-        PhotoPanel(title: "사진 판정에 동의할까요?") {
-            Text("사진은 서버와 Google Gemini로 전송되고, 결과 발표가 끝난 뒤 같은 방에서 30초 동안 함께 봐요.")
-            Text("촬영 버튼을 누르면 바로 전송돼요. 물건 하나만 담고, 사람·셀카·반려동물은 찍지 마세요.")
-                .foregroundStyle(Theme.muted)
-            DisclosureGroup("사진 처리 자세히") {
-                Text("그거 찍어와 사진 동의는 연기대결과 따로 받아요. 안전검사 실패·사진 확인 종료·판정 실패·나가기·로비 복귀 때 서버 원본 삭제를 시도해요. Gemini 사업자 보관은 앱 서버 삭제와 별개일 수 있어요.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.top, 4)
-            }
-            .font(.system(size: 13, weight: .semibold))
-            .tint(Theme.muted)
-            Button("동의하고 사진 찍기") {
-                Task { await store.acceptPhotoConsent() }
-            }
-            .buttonStyle(PrimaryButtonStyle(height: 52))
-            .disabled(isCaptureDeadlineExpired)
-        }
-    }
-
     private var captureDeadlineContent: some View {
         PhotoPanel(title: "사진 제출 시간이 끝났어요") {
             Text(
@@ -196,8 +173,14 @@ struct ObjectHuntGameView: View {
         }
     }
 
+    /// Web capture screen: deadline, then the camera (or its placeholder and "카메라 열기").
     @ViewBuilder
     private var captureContent: some View {
+        CaptureDeadlinePill(
+            deadlineMs: snapshot.deadlineMs,
+            serverClockOffsetMs: store.serverClockOffsetMs,
+            accent: GameID.objectHunt.accent
+        )
         if let previewImage {
             Image(uiImage: previewImage)
                 .resizable()
@@ -208,7 +191,7 @@ struct ObjectHuntGameView: View {
                 .tint(Theme.ink)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
-        } else {
+        } else if camera.isRunning {
             CameraPreview(
                 session: camera.session,
                 mirrored: camera.isFront
@@ -221,8 +204,8 @@ struct ObjectHuntGameView: View {
             Button("찍고 바로 보내기") {
                 Task { await capture() }
             }
-            .buttonStyle(PrimaryButtonStyle(height: 56))
-            .disabled(!camera.isRunning || captureInFlight || store.isBusy || isCaptureDeadlineExpired)
+            .buttonStyle(PrimaryButtonStyle(height: 50))
+            .disabled(captureInFlight || store.isBusy || isCaptureDeadlineExpired)
 
             HStack(spacing: 8) {
                 Button("전·후면 전환") {
@@ -233,25 +216,17 @@ struct ObjectHuntGameView: View {
                         } catch { localError = error.localizedDescription }
                     }
                 }
-                .buttonStyle(GhostButtonStyle(height: 40, radius: 12))
-                .disabled(!camera.isRunning || captureInFlight || store.isBusy || isCaptureDeadlineExpired)
-
-                if camera.isRunning {
-                    Button("카메라 닫기") { camera.stop() }
-                        .buttonStyle(GhostButtonStyle(height: 40, radius: 12))
-                } else {
-                    Button("카메라 다시 켜기") {
-                        guard !isCaptureDeadlineExpired else { return }
-                        Task {
-                            do { try await startCamera() }
-                            catch { localError = error.localizedDescription }
-                        }
-                    }
-                    .buttonStyle(GhostButtonStyle(height: 40, radius: 12))
-                    .disabled(isCaptureDeadlineExpired)
-                }
+                .buttonStyle(GhostButtonStyle())
+                .disabled(captureInFlight || store.isBusy || isCaptureDeadlineExpired)
+                Button("카메라 닫기") { camera.stop() }
+                    .buttonStyle(GhostButtonStyle())
                 Spacer()
             }
+        } else {
+            CameraPlaceholder(text: "조건에 맞는 사물 하나를 좁게 담으세요.\n촬영하면 미리보기 없이 바로 전송돼요.")
+            Button("카메라 열기") { openCamera() }
+                .buttonStyle(PrimaryButtonStyle(height: 50))
+                .disabled(store.isBusy || isCaptureDeadlineExpired)
         }
 
         if store.isBusy && previewImage == nil {
@@ -259,6 +234,18 @@ struct ObjectHuntGameView: View {
                 .tint(Theme.ink)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Photo consent normally comes with the room's entry consent; take it here if it is missing.
+    private func openCamera() {
+        guard !isCaptureDeadlineExpired else { return }
+        Task {
+            if !snapshot.myPhotoConsentAccepted {
+                await store.acceptPhotoConsent()
+            }
+            do { try await startCamera() }
+            catch { localError = error.localizedDescription }
         }
     }
 
@@ -342,7 +329,7 @@ struct ObjectHuntGameView: View {
 /// in the body face so ㅌ never reads as E (web .prompt-key).
 struct ObjectPromptTitle: View {
     let text: String
-    var size: CGFloat = 22
+    var size: CGFloat = 20
 
     var body: some View {
         Text(attributed)
@@ -360,7 +347,7 @@ struct ObjectPromptTitle: View {
             result += AttributedString(String(rest[..<open]))
             let keyText: String = " " + String(rest[rest.index(after: open)..<close]) + " "
             var key = AttributedString(keyText)
-            key.swiftUI.font = .system(size: size * 0.9, weight: .heavy)
+            key.swiftUI.font = .system(size: size, weight: .black)
             key.swiftUI.foregroundColor = GameID.objectHunt.accent
             key.swiftUI.backgroundColor = GameID.objectHunt.accent.opacity(0.22)
             result += key

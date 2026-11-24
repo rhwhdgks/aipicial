@@ -75,7 +75,7 @@ struct NamingPromptView: View {
             if snapshot.gameId == .picture {
                 if showsInstruction {
                     Text("이 그림에 엉뚱한 제목을 붙여 주세요.")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(Theme.ink)
                 }
                 if let url = store.pictureURL(path: snapshot.pictureUrl) {
@@ -99,14 +99,13 @@ struct NamingPromptView: View {
                 }
             }
             if snapshot.gameId == .naming {
-                if let surname = Self.surname(in: snapshot.prompt) {
-                    PromptTitle(text: "성은 ‘\(surname)’")
-                } else {
-                    PromptTitle(text: snapshot.prompt ?? "이름 짓기")
-                }
+                // The web sets the surname in the bold body face, not the poster face.
+                Text(Self.surname(in: snapshot.prompt).map { "성은 ‘\($0)’" } ?? (snapshot.prompt ?? "이름 짓기"))
+                    .font(.system(size: 24, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
                 if showsInstruction {
                     Text("성까지 붙여 웃긴 이름을 써 주세요.")
-                        .font(.system(size: 15))
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(Theme.ink2)
                 }
             }

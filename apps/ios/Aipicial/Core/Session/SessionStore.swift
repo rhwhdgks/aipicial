@@ -369,8 +369,19 @@ final class SessionStore: ObservableObject {
                 clockRoundTripMs: responseReceivedAtMs - requestStartedAtMs
             )
             connectSocket()
+            grantPhotoConsents(session: nextSession)
         } catch {
             present(error)
+        }
+    }
+
+    /// The entry consent already covers photos, so, like the web, record it for both
+    /// photo games as soon as the player is in the room.
+    private func grantPhotoConsents(session: RoomSession) {
+        Task {
+            for game in [GameID.acting, .objectHunt] {
+                _ = try? await apiClient.acceptPhotoConsent(session: session, gameId: game)
+            }
         }
     }
 
