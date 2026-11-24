@@ -503,6 +503,9 @@ final class SessionStore: ObservableObject {
     }
 
     private func present(_ error: Error) {
+        // A request cut short because the screen moved on is not an error to show.
+        if error is CancellationError { return }
+        if (error as? URLError)?.code == .cancelled { return }
         errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
 }
