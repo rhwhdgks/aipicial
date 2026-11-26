@@ -106,7 +106,7 @@ npx wrangler secret put GEMINI_API_KEY --config backend/wrangler.playtest.jsonc
 새로 발급한다.
 
 신고 알림과 문의처는 선택이다. 넣지 않으면 신고는 저장만 되고 알림이 가지 않으며,
-첫 화면과 약관에 문의 주소가 나오지 않는다. `PRIVACY_OFFICER_NAME`이 없으면
+약관과 개인정보 처리방침에 문의 주소가 나오지 않는다. `PRIVACY_OFFICER_NAME`이 없으면
 개인정보 보호책임자는 "AI피셜 운영자"로 표시된다.
 
 ```sh

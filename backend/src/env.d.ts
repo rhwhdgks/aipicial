@@ -31,7 +31,7 @@ interface Env {
   TELEGRAM_CHAT_ID?: string;
   /** Sent by Telegram with every webhook call so the worker knows the call is genuine. */
   TELEGRAM_WEBHOOK_SECRET?: string;
-  /** Contact address shown in the app, the terms and the privacy policy. */
+  /** Contact address shown in the terms and the privacy policy. */
   SUPPORT_EMAIL?: string;
   /** Name shown as the privacy officer on /privacy; kept out of the repository. */
   PRIVACY_OFFICER_NAME?: string;

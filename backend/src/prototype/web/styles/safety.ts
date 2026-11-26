@@ -26,8 +26,5 @@ export const safetyStyles = `    .more-button{display:inline-grid;place-items:ce
     .report-note{margin:var(--space-2xs) 0;color:var(--color-muted);font-size:var(--text-sm)}
     html:has(.sheet-backdrop:not([hidden])){overflow-y:hidden}
     .entry-consent a{color:inherit;text-decoration:underline;text-underline-offset:2px}
-    #landing .landing-footer{grid-row:-1 / span 1;grid-column:1 / -1}
-    .landing-footer{display:grid;gap:var(--space-2xs);justify-items:center;margin:var(--space-xl) 0 var(--space-md);color:var(--color-muted);font-size:var(--text-xs);text-align:center}
-    .landing-footer a{color:inherit;text-underline-offset:2px}
     @media (prefers-reduced-motion:reduce){.sheet{animation:none}}
 `;
