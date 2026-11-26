@@ -25,4 +25,12 @@ interface Env {
   PROTOTYPE_PHOTOS: R2Bucket;
   /** Anonymous playtest timings and connection-health counters. */
   PLAYTEST_METRICS?: AnalyticsEngineDataset;
+  /** Report alerts. Set with `wrangler secret put`; reports are still stored without them. */
+  TELEGRAM_BOT_TOKEN?: string;
+  /** The operator's private chat with the bot; only it may press the alert buttons. */
+  TELEGRAM_CHAT_ID?: string;
+  /** Sent by Telegram with every webhook call so the worker knows the call is genuine. */
+  TELEGRAM_WEBHOOK_SECRET?: string;
+  /** Contact address shown in the app, the terms and the privacy policy. */
+  SUPPORT_EMAIL?: string;
 }

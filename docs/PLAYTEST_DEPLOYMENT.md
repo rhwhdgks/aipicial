@@ -105,6 +105,20 @@ npx wrangler secret put GEMINI_API_KEY --config backend/wrangler.playtest.jsonc
 예시 파일에 실제 key를 넣지 않는다. key가 예시·채팅·로그·Git에 들어갔다면 폐기하고
 새로 발급한다.
 
+신고 알림과 문의처는 선택이다. 넣지 않으면 신고는 저장만 되고 알림이 가지 않으며,
+첫 화면과 약관에 문의 주소가 나오지 않는다.
+
+```sh
+npx wrangler secret put TELEGRAM_BOT_TOKEN --config backend/wrangler.playtest.jsonc
+npx wrangler secret put TELEGRAM_CHAT_ID --config backend/wrangler.playtest.jsonc
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET --config backend/wrangler.playtest.jsonc
+npx wrangler secret put SUPPORT_EMAIL --config backend/wrangler.playtest.jsonc
+```
+
+`TELEGRAM_WEBHOOK_SECRET`은 영문·숫자로 된 32자 이상 임의 값이다. 등록 뒤 봇의
+webhook을 `https://<도메인>/telegram/webhook`으로 설정하고 같은 값을
+`secret_token`으로 넘긴다. 알림의 버튼은 `TELEGRAM_CHAT_ID`의 사람만 누를 수 있다.
+
 ## 6. 최종 배포와 실기기 확인
 
 ```sh

@@ -259,6 +259,22 @@ const SCHEMA_STATEMENTS = [
   ) STRICT`,
   `CREATE INDEX IF NOT EXISTS due_events_order
     ON due_events(due_at_ms, canonical_priority, stable_due_event_id)`,
+  // Installs the host removed; they cannot come back to this room.
+  `CREATE TABLE IF NOT EXISTS prototype_hidden_answers (
+    round_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    PRIMARY KEY (round_id, participant_id)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_kicked_installs (
+    install_key TEXT PRIMARY KEY,
+    kicked_at_ms INTEGER NOT NULL
+  ) STRICT`,
+  // Installs each viewer blocked; their answers and photos are hidden from that viewer.
+  `CREATE TABLE IF NOT EXISTS prototype_viewer_blocks (
+    viewer_participant_id TEXT NOT NULL,
+    blocked_install_key TEXT NOT NULL,
+    PRIMARY KEY (viewer_participant_id, blocked_install_key)
+  ) STRICT`,
 ] as const;
 
 export function initializeRoomSchema(sql: SqlStorage): void {

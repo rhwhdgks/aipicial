@@ -359,6 +359,7 @@ describe("absurd naming contest", () => {
       const scoreProperties = sent.generationConfig.responseJsonSchema.properties.scores.items.properties;
       expect(Object.keys(scoreProperties)).toEqual([
         "participantId", ...(gameId === "PIC" ? ["meaning"] : []), "goalFlip", "wit", "surpriseFit", "concise", "feedback",
+        "inappropriate",
       ]);
       if (gameId === "NAM") {
         expect(scoreProperties.feedback.description).toContain("점수의 핵심 근거에 맞게 반응하되");

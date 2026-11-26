@@ -16,6 +16,8 @@ export const entryAndEventsScript = `    el('create').onclick=createRoom;functio
     document.addEventListener('keydown',function(event){if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return;var target=event.target,tag=target&&target.tagName;if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(target&&target.isContentEditable))return;var key=String(event.key||'').toUpperCase();if(key!=='A'&&key!=='B')return;var option=document.querySelector('#game [data-side="'+key+'"]');if(option&&!option.disabled){event.preventDefault();option.click()}});
     document.addEventListener('pointerdown',prepareRevealAudio,{once:true,passive:true});
     document.addEventListener('keydown',prepareRevealAudio,{once:true});
+    el('safetySheet').addEventListener('click',function(event){if(event.target===el('safetySheet'))closeSafetySheet()});
+    document.addEventListener('keydown',function(event){if(event.key==='Escape'&&!el('safetySheet').hidden)closeSafetySheet()});
     window.addEventListener('online',function(){app.lastPongAtMs=Date.now();if(app.token){scheduleReconnectNotice();poll();connect()}});
     window.addEventListener('offline',function(){clearTimeout(app.reconnectTimer);clearConnectionNotice();stopHeartbeat();setConnection('offline')});
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){clearPhotoPreview();expireVisiblePhotos();return}if(app.token){poll();connect()}});

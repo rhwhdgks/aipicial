@@ -54,6 +54,8 @@ export interface PrototypeSalResultView {
   readonly competitionRank: number | null;
   readonly stars: number;
   readonly feedback: string;
+  /** The answer and its AI line are withheld because the answer is inappropriate. */
+  readonly hidden?: boolean;
 }
 
 export interface PrototypeBalanceResultView {
@@ -77,6 +79,7 @@ export interface PrototypeBalanceResultView {
   readonly isRepresentative: boolean;
   readonly stars: number;
   readonly feedback: string;
+  readonly hidden?: boolean;
 }
 
 export interface PrototypeActResultView {
@@ -106,6 +109,7 @@ export interface PrototypeCookResultView {
   readonly forbiddenIngredientRejected: boolean;
   readonly stars: number;
   readonly reason: string;
+  readonly hidden?: boolean;
 }
 
 export interface PrototypeObjResultView extends Omit<PrototypeActResultView, "gameId" | "topicClear" | "expression" | "creativeFun" | "total" | "competitionRank"> {
@@ -167,6 +171,8 @@ export interface PrototypeSnapshot {
   readonly balanceIsPractice: boolean;
   readonly balanceJudgeStage: "VERDICT" | null;
   readonly myPhotoConsentAccepted: boolean;
+  /** Players this viewer blocked; their answers and photos are hidden from this viewer. */
+  readonly hiddenParticipantIds: readonly string[];
   /** Photo games this participant already agreed to, including lobby agreements. */
   readonly myPhotoConsentGames: readonly string[];
   readonly photoRevealDeadlineMs: number | null;

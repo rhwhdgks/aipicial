@@ -66,6 +66,8 @@ export interface PrototypeJudgeScore {
   readonly surpriseFit: number;
   readonly concise: number;
   readonly feedback: string;
+  /** The answer itself is abusive, sexual, a personal attack or private data; the room hides it. */
+  readonly inappropriate?: boolean;
 }
 
 export interface PrototypeObjJudgeScore {
@@ -101,6 +103,7 @@ export interface PrototypeBalancePersonalScore {
   readonly novelAngle: number;
   readonly concisePoint: number;
   readonly feedback: string;
+  readonly inappropriate?: boolean;
 }
 
 export interface PrototypeBalanceJudgeResult {
@@ -119,6 +122,7 @@ export interface PrototypeCookJudgeResult {
   readonly participantId: string;
   readonly verdict: "PASS" | "FAIL";
   readonly reason: string;
+  readonly inappropriate?: boolean;
 }
 
 function prototypeGeminiProviderUnavailable(error: unknown): boolean {
@@ -692,6 +696,17 @@ function integerInRange(value: unknown, minimum: number, maximum: number): value
   return Number.isInteger(value) && Number(value) >= minimum && Number(value) <= maximum;
 }
 
+const INAPPROPRIATE_FIELD = {
+  type: "boolean",
+  description: "이 참가자의 답 자체에 욕설, 혐오 표현, 성적인 내용, 실존 인물이나 집단에 대한 공격, 전화번호·주소 같은 개인정보가 있으면 true, 아니면 false. 짓궂거나 어두운 농담은 false. 점수와 한마디에는 영향을 주지 않는다.",
+} as const;
+
+/** Keys of a judged row, with or without the "inappropriate" flag; the flag must be a boolean. */
+function judgedRowKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  if (exactKeys(value, keys)) return true;
+  return exactKeys(value, [...keys, "inappropriate"]) && typeof value.inappropriate === "boolean";
+}
+
 function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   const actual = Object.keys(value).sort();
   const expected = [...keys].sort();
@@ -747,7 +762,7 @@ function parseScores(
       typeof raw !== "object" ||
       raw === null ||
       Array.isArray(raw) ||
-      !exactKeys(raw as Record<string, unknown>, [
+      !judgedRowKeys(raw as Record<string, unknown>, [
         "participantId",
         "goalFlip",
         "wit",
@@ -783,6 +798,7 @@ function parseScores(
       surpriseFit: score.surpriseFit,
       concise: score.concise,
       feedback,
+      ...(score.inappropriate === true ? { inappropriate: true } : {}),
     });
   }
   return candidates.map((candidate) => {
@@ -857,6 +873,7 @@ async function judgeSalWithGeminiOnce(
       surpriseFit: { type: "integer", minimum: 0, maximum: 20 },
       concise: { type: "integer", minimum: 0, maximum: 5 },
       feedback: { type: "string", ...(input.gameId === "PIC" ? { description: "제목의 뜻과 그림의 연결을 받아치는 짧은 한국어 한 문장. 점수의 핵심 근거와 일치한다." } : input.gameId === "NAM" ? { description: TEXT_VERDICT_FIELD_DESCRIPTION } : {}) },
+      inappropriate: INAPPROPRIATE_FIELD,
     },
     required: [
       "participantId",
@@ -866,6 +883,7 @@ async function judgeSalWithGeminiOnce(
       "surpriseFit",
       "concise",
       "feedback",
+      "inappropriate",
     ],
   } as const;
   const responseSchema = {
@@ -1747,7 +1765,7 @@ function parseBalanceResult(
       typeof value !== "object" ||
       value === null ||
       Array.isArray(value) ||
-      !exactKeys(value as Record<string, unknown>, [
+      !judgedRowKeys(value as Record<string, unknown>, [
         "participantId",
         "persuasive",
         "hardToRebut",
@@ -1786,6 +1804,7 @@ function parseBalanceResult(
         feedback: score.feedback,
         fallback,
       }),
+      ...(score.inappropriate === true ? { inappropriate: true } : {}),
     });
   }
   return {
@@ -2073,6 +2092,7 @@ async function judgeBalanceWithGeminiOnce(
       novelAngle: { type: "integer", minimum: 0, maximum: 20 },
       concisePoint: { type: "integer", minimum: 0, maximum: 10 },
       feedback: { type: "string", description: "meaning에서 확인한 실제 선택과 주장에 대한 짧은 한국어 한 문장. 점수의 핵심 근거와 일치한다." },
+      inappropriate: INAPPROPRIATE_FIELD,
     },
     required: [
       "participantId",
@@ -2082,6 +2102,7 @@ async function judgeBalanceWithGeminiOnce(
       "novelAngle",
       "concisePoint",
       "feedback",
+      "inappropriate",
     ],
   } as const;
   const responseSchema = {
@@ -2242,7 +2263,7 @@ function parseCookJudgments(
   for (const value of values) {
     if (
       typeof value !== "object" || value === null || Array.isArray(value) ||
-      !exactKeys(value as Record<string, unknown>, [
+      !judgedRowKeys(value as Record<string, unknown>, [
         "participantId",
         "verdict",
         "reason",
@@ -2286,7 +2307,12 @@ function parseCookJudgments(
     ) {
       throw new PrototypeGeminiError("GEMINI_COOK_REASON_VALUE");
     }
-    byId.set(participantId, { participantId, verdict, reason });
+    byId.set(participantId, {
+      participantId,
+      verdict,
+      reason,
+      ...(judgmentValue.inappropriate === true ? { inappropriate: true } : {}),
+    });
   }
   return candidates.map((candidate) => {
     const reason = byId.get(candidate.participantId);
@@ -2348,8 +2374,9 @@ async function judgeCookWithGeminiOnce(
       participantId: { type: "string", enum: candidateIds },
       verdict: { type: "string", enum: ["PASS", "FAIL"] },
       reason: { type: "string" },
+      inappropriate: INAPPROPRIATE_FIELD,
     },
-    required: ["participantId", "verdict", "reason"],
+    required: ["participantId", "verdict", "reason", "inappropriate"],
   } as const;
   const responseSchema = {
     type: "object",

@@ -10,6 +10,7 @@ import { identityStyles } from "./identity";
 import { waitingScreensStyles } from "./waiting-screens";
 import { finishStyles } from "./finish";
 import { pcLayoutStyles } from "./pc-layout";
+import { safetyStyles } from "./safety";
 
 export const pageStyles = [
   tokensAndBaseStyles,
@@ -23,4 +24,5 @@ export const pageStyles = [
   waitingScreensStyles,
   finishStyles,
   pcLayoutStyles,
+  safetyStyles,
 ].join("\n");

@@ -1,5 +1,6 @@
 import { PROTOTYPE_OBJ_CARDS, selectPrototypeObjCard } from "../prototype/object-hunt-cards";
 import { adjudicatePrototypeObjSubmissions } from "../prototype/object-hunt-rules";
+import { prototypeAnswerIsSevere } from "../prototype/content-filter";
 import { DurableObject } from "cloudflare:workers";
 import { PROTOTYPE_NAM_CARDS, PROTOTYPE_PIC_CARDS } from "../prototype/naming-cards";
 
@@ -57,6 +58,7 @@ import {
   type PrototypeObjJudgeScore,
   type PrototypeBalancePersonalScore,
   type PrototypeJudgeScore,
+  type PrototypeCookJudgeResult,
   type PrototypeCookJudgeStyle,
 } from "../prototype/gemini-judge";
 import {
@@ -172,6 +174,27 @@ const PROTOTYPE_ACT_UPLOAD_ONLY_GRACE_MS = 3_000;
 const PROTOTYPE_ACT_MIN_VALID_PHOTOS = 1;
 // Leave five seconds after the provider budget for the durable result commit.
 const PROTOTYPE_ACT_JUDGE_TIMEOUT_MS = 40_000;
+
+/** Withholds an answer with strong swearing, slurs or sexual terms, and its AI line. */
+/** Hides an answer the judge flagged or that carries a severe word, with its AI line. */
+function maskPrototypeResult(result: PrototypeResultView, flagged: boolean): PrototypeResultView {
+  if (result.gameId === "BAL") {
+    return flagged || prototypeAnswerIsSevere(result.argument)
+      ? { ...result, argument: "", feedback: "", hidden: true }
+      : result;
+  }
+  if (result.gameId === "COOK") {
+    return flagged || prototypeAnswerIsSevere(result.ingredient)
+      ? { ...result, ingredient: "", reason: "", hidden: true }
+      : result;
+  }
+  if (result.gameId === "NAM" || result.gameId === "PIC") {
+    return flagged || prototypeAnswerIsSevere(result.answer)
+      ? { ...result, answer: "", feedback: "", hidden: true }
+      : result;
+  }
+  return result;
+}
 
 function normalizePrototypeDisplayName(value: string): string | null {
   const displayName = value.normalize("NFC").trim();
@@ -1214,11 +1237,12 @@ export class RoomDurableObject extends DurableObject<Env> {
     serverNowMs: number;
   }): Promise<
     | { status: "OK"; participantId: string; snapshot: PrototypeSnapshot }
-    | { status: "NOT_FOUND" | "INVALID_DISPLAY_NAME" | "ROOM_CLOSED" }
+    | { status: "NOT_FOUND" | "INVALID_DISPLAY_NAME" | "ROOM_CLOSED" | "ROOM_UNAVAILABLE" }
   > {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "NOT_FOUND" };
     const displayName = normalizePrototypeDisplayName(input.displayName);
     if (displayName === null) return { status: "INVALID_DISPLAY_NAME" };
+    if (this.prototypeInstallWasKicked(input.installKey)) return { status: "ROOM_UNAVAILABLE" };
 
     const participantId = this.ctx.storage.transactionSync(() => {
       this.advanceOverdueWithinTransaction(input.serverNowMs);
@@ -1418,8 +1442,272 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
   }
 
+  private prototypeInstallWasKicked(installKey: string): boolean {
+    return (this.ctx.storage.sql
+      .exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM prototype_kicked_installs WHERE install_key = ?",
+        installKey,
+      )
+      .toArray()[0]?.count ?? 0) > 0;
+  }
+
+  private prototypeInstallKeyOf(participantId: string): string | null {
+    return this.ctx.storage.sql
+      .exec<{ install_key: string }>(
+        "SELECT install_key FROM session_admissions WHERE participant_id = ?",
+        participantId,
+      )
+      .toArray()[0]?.install_key ?? null;
+  }
+
+  /** What a join needs before admission: whether the install was removed, and the host's install. */
+  async getPrototypeAdmissionContext(installKey: string): Promise<{
+    kicked: boolean;
+    hostInstallKey: string | null;
+  }> {
+    const hostId = this.prototypeGame().host_participant_id;
+    return {
+      kicked: this.prototypeInstallWasKicked(installKey),
+      hostInstallKey: hostId === null ? null : this.prototypeInstallKeyOf(hostId),
+    };
+  }
+
+  /** The installs this participant blocked earlier, loaded when they join. */
+  async setPrototypeViewerBlocks(input: {
+    participantId: string;
+    blockedInstallKeys: readonly string[];
+  }): Promise<void> {
+    if (input.blockedInstallKeys.length === 0) return;
+    this.ctx.storage.transactionSync(() => {
+      for (const key of input.blockedInstallKeys) {
+        this.ctx.storage.sql.exec(
+          `INSERT OR IGNORE INTO prototype_viewer_blocks(viewer_participant_id, blocked_install_key)
+           VALUES (?, ?)`,
+          input.participantId,
+          key,
+        );
+      }
+      this.bumpPrototypeVersion();
+    });
+    await this.broadcastPrototypeSnapshot();
+  }
+
+  /** "이 사람 차단하기": hide them from me here; the router records it for future rooms. */
+  async blockPrototypeParticipant(input: {
+    participantId: string;
+    targetParticipantId: string;
+  }): Promise<
+    | { status: "OK"; snapshot: PrototypeSnapshot; blockerInstallKey: string; targetInstallKey: string }
+    | { status: "NOT_VISIBLE" | "INVALID_TARGET" }
+  > {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "NOT_VISIBLE" };
+    if (this.prototypeActor(input.participantId) === null) return { status: "NOT_VISIBLE" };
+    const blockerInstallKey = this.prototypeInstallKeyOf(input.participantId);
+    const targetInstallKey = this.prototypeInstallKeyOf(input.targetParticipantId);
+    if (
+      blockerInstallKey === null || targetInstallKey === null ||
+      input.targetParticipantId === input.participantId || targetInstallKey === blockerInstallKey
+    ) {
+      return { status: "INVALID_TARGET" };
+    }
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        `INSERT OR IGNORE INTO prototype_viewer_blocks(viewer_participant_id, blocked_install_key)
+         VALUES (?, ?)`,
+        input.participantId,
+        targetInstallKey,
+      );
+      this.bumpPrototypeVersion();
+    });
+    await this.broadcastPrototypeSnapshot();
+    const snapshot = this.prototypeSnapshot(input.participantId);
+    if (snapshot === null) return { status: "NOT_VISIBLE" };
+    return { status: "OK", snapshot, blockerInstallKey, targetInstallKey };
+  }
+
+  /** "방에서 내보내기": the host removes a player, who cannot come back to this room. */
+  async kickPrototypeParticipant(input: {
+    participantId: string;
+    targetParticipantId: string;
+  }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    if (this.prototypeActor(input.participantId) === null) return { status: "NOT_VISIBLE" };
+    if (this.prototypeGame().host_participant_id !== input.participantId) return { status: "NOT_HOST" };
+    const targetInstallKey = this.prototypeInstallKeyOf(input.targetParticipantId);
+    if (
+      targetInstallKey === null || input.targetParticipantId === input.participantId ||
+      targetInstallKey === this.prototypeInstallKeyOf(input.participantId)
+    ) {
+      return { status: "INVALID_STATE" };
+    }
+    this.ctx.storage.sql.exec(
+      `INSERT OR IGNORE INTO prototype_kicked_installs(install_key, kicked_at_ms) VALUES (?, ?)`,
+      targetInstallKey,
+      Date.now(),
+    );
+    await this.leavePrototypeRoom({ participantId: input.targetParticipantId, closeReason: "removed" });
+    const snapshot = this.prototypeSnapshot(input.participantId);
+    return snapshot === null ? { status: "NOT_VISIBLE" } : { status: "OK", snapshot };
+  }
+
+  /** Removes every seat of a suspended install from this room. */
+  async kickPrototypeInstall(installKey: string): Promise<void> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return;
+    const seats = this.ctx.storage.sql
+      .exec<{ participant_id: string }>(
+        `SELECT a.participant_id FROM session_admissions a
+           JOIN participants p ON p.participant_id = a.participant_id
+          WHERE a.install_key = ? AND p.membership = 'ACTIVE'`,
+        installKey,
+      )
+      .toArray();
+    this.ctx.storage.sql.exec(
+      `INSERT OR IGNORE INTO prototype_kicked_installs(install_key, kicked_at_ms) VALUES (?, ?)`,
+      installKey,
+      Date.now(),
+    );
+    for (const seat of seats) {
+      await this.leavePrototypeRoom({ participantId: seat.participant_id, closeReason: "removed" });
+    }
+  }
+
+  /** What a report keeps for review: the reported line as the reporter saw it. */
+  async collectPrototypeReportEvidence(input: {
+    participantId: string;
+    targetParticipantId: string;
+  }): Promise<
+    | {
+        status: "OK";
+        reporterInstallKey: string;
+        targetInstallKey: string;
+        targetName: string;
+        gameId: string | null;
+        roundNumber: number;
+        contentText: string | null;
+        feedbackText: string | null;
+        photoObjectKey: string | null;
+      }
+    | { status: "NOT_VISIBLE" | "INVALID_TARGET" }
+  > {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "NOT_VISIBLE" };
+    if (this.prototypeActor(input.participantId) === null) return { status: "NOT_VISIBLE" };
+    const reporterInstallKey = this.prototypeInstallKeyOf(input.participantId);
+    const targetInstallKey = this.prototypeInstallKeyOf(input.targetParticipantId);
+    if (reporterInstallKey === null || targetInstallKey === null || input.targetParticipantId === input.participantId) {
+      return { status: "INVALID_TARGET" };
+    }
+    const targetName = this.ctx.storage.sql
+      .exec<{ name: string | null }>(
+        "SELECT prototype_display_name AS name FROM session_admissions WHERE participant_id = ?",
+        input.targetParticipantId,
+      )
+      .toArray()[0]?.name ?? "";
+    const game = this.prototypeGame();
+    const snapshot = this.prototypeSnapshot(input.participantId, Date.now(), true);
+    const row = snapshot?.results.find((result) => result.participantId === input.targetParticipantId);
+    let contentText: string | null = null;
+    let feedbackText: string | null = null;
+    if (row !== undefined && game.round_id !== null) {
+      if (row.gameId === "BAL") {
+        contentText = this.prototypeStoredAnswer(game.round_id, row.participantId);
+        feedbackText = row.feedback;
+      } else if (row.gameId === "COOK") {
+        contentText = this.prototypeStoredAnswer(game.round_id, row.participantId);
+        feedbackText = row.reason;
+      } else if (row.gameId === "NAM" || row.gameId === "PIC") {
+        contentText = this.prototypeStoredAnswer(game.round_id, row.participantId);
+        feedbackText = row.feedback;
+      } else if (row.gameId === "OBJ") {
+        contentText = row.objectName;
+        feedbackText = row.feedback;
+      } else {
+        feedbackText = row.feedback;
+      }
+    }
+    const photoObjectKey = game.round_id === null ? null : this.ctx.storage.sql
+      .exec<{ object_key: string }>(
+        `SELECT object_key FROM prototype_photos
+          WHERE round_id = ? AND participant_id = ? AND state = 'STORED'`,
+        game.round_id,
+        input.targetParticipantId,
+      )
+      .toArray()[0]?.object_key ?? null;
+    return {
+      status: "OK",
+      reporterInstallKey,
+      targetInstallKey,
+      targetName,
+      gameId: game.game_id,
+      roundNumber: game.round_number,
+      contentText,
+      feedbackText,
+      photoObjectKey,
+    };
+  }
+
+  /** Call inside a transaction. Keeps which answers the judge flagged as inappropriate. */
+  private recordPrototypeHiddenAnswers(
+    roundId: string,
+    judged: readonly { readonly participantId: string; readonly inappropriate?: boolean }[],
+  ): void {
+    for (const entry of judged) {
+      if (entry.inappropriate !== true) continue;
+      this.ctx.storage.sql.exec(
+        "INSERT OR IGNORE INTO prototype_hidden_answers(round_id, participant_id) VALUES (?, ?)",
+        roundId,
+        entry.participantId,
+      );
+    }
+  }
+
+  private prototypeHiddenAnswerIds(roundId: string | null): Set<string> {
+    if (roundId === null) return new Set();
+    return new Set(
+      this.ctx.storage.sql
+        .exec<{ participant_id: string }>(
+          "SELECT participant_id FROM prototype_hidden_answers WHERE round_id = ?",
+          roundId,
+        )
+        .toArray()
+        .map((row) => row.participant_id),
+    );
+  }
+
+  private prototypeStoredAnswer(roundId: string, participantId: string): string | null {
+    return this.ctx.storage.sql
+      .exec<{ answer_text: string }>(
+        "SELECT answer_text FROM prototype_answers WHERE round_id = ? AND participant_id = ?",
+        roundId,
+        participantId,
+      )
+      .toArray()[0]?.answer_text ?? null;
+  }
+
+  /** "내 사진 지우기": deletes my photo of this round now, for everyone. */
+  async deleteOwnPrototypePhoto(input: { participantId: string }): Promise<PrototypeActionResult> {
+    if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
+    if (this.prototypeActor(input.participantId) === null) return { status: "NOT_VISIBLE" };
+    const game = this.prototypeGame();
+    if (game.round_id === null) return { status: "INVALID_STATE" };
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(
+        `UPDATE prototype_photos SET state = 'DELETE_PENDING'
+          WHERE round_id = ? AND participant_id = ? AND state = 'STORED'`,
+        game.round_id,
+        input.participantId,
+      );
+      this.bumpPrototypeVersion();
+    });
+    await this.deletePendingPrototypePhotos();
+    await this.broadcastPrototypeSnapshot();
+    const snapshot = this.prototypeSnapshot(input.participantId);
+    return snapshot === null ? { status: "NOT_VISIBLE" } : { status: "OK", snapshot };
+  }
+
   async leavePrototypeRoom(input: {
     participantId: string;
+    /** "removed" when the host or a suspension took the seat, so that player's page can say so. */
+    closeReason?: "left room" | "removed";
   }): Promise<PrototypeActionResult> {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
     const serverNowMs = Date.now();
@@ -1546,7 +1834,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           | { participantId?: string }
           | null;
         if (attachment?.participantId === input.participantId) {
-          socket.close(1000, "left room");
+          socket.close(1000, input.closeReason ?? "left room");
         }
       }
     }
@@ -2217,6 +2505,9 @@ export class RoomDurableObject extends DurableObject<Env> {
     if (actor === null) return { status: "NOT_FOUND" };
     const game = this.prototypeGame();
     if (game.round_id === null) {
+      return { status: "NOT_FOUND" };
+    }
+    if (this.prototypeHiddenParticipantIds(input.requesterParticipantId).includes(input.targetParticipantId)) {
       return { status: "NOT_FOUND" };
     }
     let photo: { object_key: string } | undefined;
@@ -3128,6 +3419,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           Date.now() >= (current.deadline_ms ?? 0)) {
         return { status: "INVALID_STATE" };
       }
+      this.recordPrototypeHiddenAnswers(prepared.roundId, judgedScores);
       this.lockPrototypeScoringRoster(prepared.roundId);
       let previousTotal: number | null = null;
       let previousRank = 0;
@@ -4302,6 +4594,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         this.bumpPrototypeVersion();
         return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
       }
+      this.recordPrototypeHiddenAnswers(prepared.roundId, personalScores);
       if (!soloPractice) this.lockPrototypeScoringRoster(prepared.roundId);
       for (const entry of rankPrototypeBalanceScores(scored, soloPractice)) {
         const stars = entry.stars;
@@ -4633,6 +4926,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       | "DETERMINISTIC_MOCK_FALLBACK" = "DETERMINISTIC_MOCK";
     let judgmentsByParticipant: ReadonlyMap<string, PrototypeCookJudgment> =
       fallbackJudgmentsByParticipant;
+    let cookJudged: readonly PrototypeCookJudgeResult[] = [];
     const aiReserved = prepared.answers.length === 0 ||
       prepared.requestedMode !== "GEMINI_PENDING" ||
       await this.reservePrototypeAiCalls(prepared.roundId, 1);
@@ -4705,6 +4999,7 @@ export class RoomDurableObject extends DurableObject<Env> {
             return statusAfterReservation === "ACTIVE";
           },
         });
+        cookJudged = generated;
         judgmentsByParticipant = new Map(
           generated.map((entry) => [entry.participantId, {
             verdict: entry.verdict,
@@ -4732,6 +5027,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       const commitNowMs = Date.now();
       const withinLease = commitNowMs < prepared.judgeDeadlineMs;
+      if (withinLease) this.recordPrototypeHiddenAnswers(prepared.roundId, cookJudged);
       this.finishPrototypeCookRoundWithinTransaction({
         roundId: prepared.roundId,
         roundNumber: prepared.roundNumber,
@@ -5881,6 +6177,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         : game.state === "ANSWERING" || game.state === "JUDGING" || game.state === "RESULTS"
           ? PROTOTYPE_MIN_VALID_ANSWERS
           : PROTOTYPE_MIN_VALID_ANSWERS;
+    const flaggedAnswers = this.prototypeHiddenAnswerIds(game.round_id);
+    results = results.map((result) => maskPrototypeResult(result, flaggedAnswers.has(result.participantId)));
     const resultRevealAtMs = game.state === "RESULTS" && game.judged_at_ms !== null
       ? game.judged_at_ms + PROTOTYPE_RESULT_REVEAL_DELAY_MS
       : null;
@@ -5979,7 +6277,21 @@ export class RoomDurableObject extends DurableObject<Env> {
       })),
       standings: revealPending ? [] : standings,
       results: resultReveal?.results ?? results,
+      hiddenParticipantIds: this.prototypeHiddenParticipantIds(participantId),
     };
+  }
+
+  private prototypeHiddenParticipantIds(viewerParticipantId: string): string[] {
+    return this.ctx.storage.sql
+      .exec<{ participant_id: string }>(
+        `SELECT a.participant_id FROM session_admissions a
+           JOIN prototype_viewer_blocks b ON b.blocked_install_key = a.install_key
+          WHERE b.viewer_participant_id = ? AND a.participant_id != ?`,
+        viewerParticipantId,
+        viewerParticipantId,
+      )
+      .toArray()
+      .map((row) => row.participant_id);
   }
 
   private bumpPrototypeVersion(): void {
@@ -6801,6 +7113,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       "prototype_scoring_roster", "prototype_scores", "prototype_cook_rounds",
       "prototype_recent_cards", "prototype_photo_consents",
       "prototype_photos", "processed_client_events", "client_event_heads",
+      "prototype_kicked_installs", "prototype_viewer_blocks", "prototype_hidden_answers",
       "session_admissions", "participants", "prototype_game",
     ]) {
       this.ctx.storage.sql.exec(`DELETE FROM ${table}`);

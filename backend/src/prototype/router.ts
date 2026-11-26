@@ -10,7 +10,15 @@ import {
   joinPrototypeRoom,
   normalizePrototypeCode,
   prototypeRoomHandle,
+  prototypeSafetyHandle,
 } from "./orchestrator";
+import { prototypePrivacyPage, prototypeTermsPage } from "./legal-pages";
+import {
+  handlePrototypeReportPage,
+  handlePrototypeTelegramWebhook,
+  sendPrototypeReportAlert,
+} from "./safety";
+import { PROTOTYPE_REPORT_REASONS, type PrototypeReportReason } from "../evidence/evidence-coordinator-do";
 import { signSessionReceipt } from "../shared/receipt-signing";
 
 function json(payload: unknown, status = 200): Response {
@@ -224,6 +232,9 @@ function publicError(error: unknown): Response {
     "ROOM_FULL",
     "ROOM_CLOSED",
     "INVALID_DISPLAY_NAME",
+    "NAME_NOT_ALLOWED",
+    "ROOM_UNAVAILABLE",
+    "ACCESS_SUSPENDED",
     "MIN_PLAYERS",
     "INVALID_GAME",
     "INVALID_CHOICE",
@@ -242,6 +253,59 @@ function publicError(error: unknown): Response {
     "INVALID_STATE",
   ]);
   return json({ error: known.has(code) ? code : "PROTOTYPE_ERROR" }, code === "ROOM_NOT_FOUND" ? 404 : 400);
+}
+
+/** Keeps the reported line (and photo, copied out of the room) for the operator, then alerts them. */
+async function recordPrototypeReport(
+  env: Env,
+  origin: string,
+  room: ReturnType<typeof prototypeRoomHandle>,
+  auth: { readonly participantId: string; readonly roomCode: string },
+  targetParticipantId: string,
+  reason: PrototypeReportReason,
+): Promise<Response> {
+  const evidence = await room.collectPrototypeReportEvidence({
+    participantId: auth.participantId,
+    targetParticipantId,
+  });
+  if (evidence.status !== "OK") return json({ error: evidence.status }, 400);
+  const reportId = crypto.randomUUID();
+  let photoKey: string | null = null;
+  if (evidence.photoObjectKey !== null) {
+    const object = await env.PROTOTYPE_PHOTOS.get(evidence.photoObjectKey);
+    if (object !== null) {
+      photoKey = `reports/${reportId}.jpg`;
+      await env.PROTOTYPE_PHOTOS.put(photoKey, await object.arrayBuffer(), {
+        httpMetadata: { contentType: "image/jpeg", cacheControl: "no-store" },
+      });
+    }
+  }
+  const recorded = await prototypeSafetyHandle(env).recordPrototypeReport({
+    reportId,
+    reason,
+    roomCode: auth.roomCode,
+    gameId: evidence.gameId,
+    roundNumber: evidence.roundNumber,
+    reporterInstallKey: evidence.reporterInstallKey,
+    targetInstallKey: evidence.targetInstallKey,
+    targetName: evidence.targetName,
+    contentText: evidence.contentText,
+    feedbackText: evidence.feedbackText,
+    photoKey,
+    serverNowMs: Date.now(),
+  });
+  if (recorded.status === "RATE_LIMITED") {
+    if (photoKey !== null) await env.PROTOTYPE_PHOTOS.delete(photoKey);
+    return json({ error: "REPORT_LIMIT" }, 429);
+  }
+  await sendPrototypeReportAlert(env, origin, {
+    reportId,
+    reason,
+    gameId: evidence.gameId,
+    roundNumber: evidence.roundNumber,
+    roomCode: auth.roomCode,
+  });
+  return json({ reported: true });
 }
 
 function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
@@ -277,7 +341,7 @@ export async function handlePrototypeRequest(
     return env.STATIC_ASSETS.fetch(request);
   }
   if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/dev")) {
-    return new Response(prototypePage(), {
+    return new Response(prototypePage(env.SUPPORT_EMAIL), {
       headers: {
         "Cache-Control": "no-store",
         "Content-Type": "text/html; charset=utf-8",
@@ -287,6 +351,24 @@ export async function handlePrototypeRequest(
       },
     });
   }
+  if (request.method === "GET" && (url.pathname === "/terms" || url.pathname === "/privacy")) {
+    return new Response(
+      url.pathname === "/terms" ? prototypeTermsPage(env.SUPPORT_EMAIL) : prototypePrivacyPage(env.SUPPORT_EMAIL),
+      {
+        headers: {
+          "Cache-Control": "public, max-age=300",
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+          "X-Content-Type-Options": "nosniff",
+        },
+      },
+    );
+  }
+  if (request.method === "POST" && url.pathname === "/telegram/webhook") {
+    return handlePrototypeTelegramWebhook(request, env);
+  }
+  const reportPage = await handlePrototypeReportPage(request, env, url);
+  if (reportPage !== null) return reportPage;
   if (!url.pathname.startsWith("/dev/api/")) return null;
   if (!prototypeAdmissionIsOpen(env, Date.now())) {
     return json({ error: "PLAYTEST_CLOSED" }, 403);
@@ -350,7 +432,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|photo-consent|photo|judge|lobby|end|leave|ws)$/u.exec(url.pathname);
+  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|photo-consent|photo-delete|photo|judge|lobby|end|leave|report|block|kick|ws)$/u.exec(url.pathname);
   const photoMatch = /^\/dev\/api\/rooms\/([^/]+)\/photos\/([^/]+)$/u.exec(url.pathname);
   if (actionMatch === null && photoMatch === null) return json({ error: "NOT_FOUND" }, 404);
   const roomCode = normalizePrototypeCode((actionMatch ?? photoMatch)![1]!);
@@ -606,6 +688,32 @@ export async function handlePrototypeRequest(
       result = await room.leavePrototypeRoom({
         participantId: auth.participantId,
       });
+    } else if (action === "photo-delete") {
+      result = await room.deleteOwnPrototypePhoto({ participantId: auth.participantId });
+    } else if (action === "kick" || action === "block" || action === "report") {
+      const body = await bodyObject(request);
+      const targetParticipantId = body?.targetParticipantId;
+      if (typeof targetParticipantId !== "string" || targetParticipantId.length > 64) {
+        return json({ error: "INVALID_REQUEST" }, 400);
+      }
+      if (action === "kick") {
+        result = await room.kickPrototypeParticipant({ participantId: auth.participantId, targetParticipantId });
+      } else if (action === "block") {
+        const blocked = await room.blockPrototypeParticipant({ participantId: auth.participantId, targetParticipantId });
+        if (blocked.status !== "OK") return json({ error: blocked.status }, 400);
+        await prototypeSafetyHandle(env).addPrototypeBlock({
+          blockerInstallKey: blocked.blockerInstallKey,
+          blockedInstallKey: blocked.targetInstallKey,
+          serverNowMs: Date.now(),
+        });
+        return json(blocked.snapshot);
+      } else {
+        const reason = body?.reason;
+        if (typeof reason !== "string" || !(PROTOTYPE_REPORT_REASONS as readonly string[]).includes(reason)) {
+          return json({ error: "INVALID_REQUEST" }, 400);
+        }
+        return await recordPrototypeReport(env, url.origin, room, auth, targetParticipantId, reason as PrototypeReportReason);
+      }
     } else {
       return json({ error: "NOT_FOUND" }, 404);
     }

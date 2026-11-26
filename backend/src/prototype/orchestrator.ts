@@ -1,5 +1,6 @@
 import type { PrototypeSnapshot } from "./contracts";
 import { issuePrototypeToken, prototypeOpaqueKey } from "./auth";
+import { prototypeNicknameIsBlocked } from "./content-filter";
 import {
   isPrototypeRoomCode,
   PROTOTYPE_ROOM_CODE_ALPHABET,
@@ -61,6 +62,7 @@ export async function createPrototypeRoom(
   if (!prototypeDisplayNameIsValid(displayName)) {
     throw new Error("INVALID_DISPLAY_NAME");
   }
+  if (prototypeNicknameIsBlocked(displayName)) throw new Error("NAME_NOT_ALLOWED");
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const roomCode = randomCode();
     const roomId = `prototype-room:${roomCode}`;
@@ -93,6 +95,7 @@ export async function joinPrototypeRoom(
   if (!prototypeDisplayNameIsValid(displayName)) {
     throw new Error("INVALID_DISPLAY_NAME");
   }
+  if (prototypeNicknameIsBlocked(displayName)) throw new Error("NAME_NOT_ALLOWED");
   const roomCode = normalizePrototypeCode(rawCode);
   if (roomCode === null) throw new Error("ROOM_NOT_FOUND");
   const roomId = `prototype-room:${roomCode}`;
@@ -128,6 +131,29 @@ async function completePrototypeJoin(input: {
     prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "SUBJECT", installId),
     prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "INSTALL", installId),
   ]);
+  // Suspended installs stay out of every room; removed or host-blocked ones out of this one.
+  const safety = prototypeSafetyHandle(env);
+  const context = await room.getPrototypeAdmissionContext(installKey);
+  if (context.kicked) throw new Error("ROOM_UNAVAILABLE");
+  const [admission, blockedInstallKeys] = await Promise.all([
+    safety.checkPrototypeAdmission({
+      installKey,
+      hostInstallKey: context.hostInstallKey,
+      serverNowMs: now,
+    }),
+    safety.prototypeBlockedInstallKeys(installKey),
+  ]);
+  if (admission.sanctioned) throw new Error("ACCESS_SUSPENDED");
+  if (admission.blockedByHost) throw new Error("ROOM_UNAVAILABLE");
+  const withViewerBlocks = async (
+    participantId: string,
+    snapshot: PrototypeSnapshot,
+  ): Promise<PrototypeSnapshot> => {
+    if (blockedInstallKeys.length === 0) return snapshot;
+    await room.setPrototypeViewerBlocks({ participantId, blockedInstallKeys });
+    return (await room.getPrototypeSnapshot(participantId)) ?? snapshot;
+  };
+
   const resumed = await room.resumePrototypeParticipantByInstall({
     installKey,
     displayName,
@@ -145,7 +171,7 @@ async function completePrototypeJoin(input: {
       roomCode,
       participantId: resumed.participantId,
       token,
-      snapshot: resumed.snapshot,
+      snapshot: await withViewerBlocks(resumed.participantId, resumed.snapshot),
     };
   }
   if (resumed.status !== "NOT_FOUND") throw new Error(resumed.status);
@@ -237,9 +263,22 @@ async function completePrototypeJoin(input: {
     participantId,
     expiresAtMs: Math.min(now + ROOM_MAX_AGE_MS, roomCreatedAtMs + ROOM_MAX_AGE_MS),
   });
-  return { roomCode, participantId, token, snapshot: visible.snapshot };
+  return {
+    roomCode,
+    participantId,
+    token,
+    snapshot: await withViewerBlocks(participantId, visible.snapshot),
+  };
 }
 
 export function prototypeRoomHandle(env: Env, roomCode: string) {
   return roomHandle(env, roomCode);
+}
+
+/** The single store for reports, blocks and suspensions, kept in the rooms' jurisdiction. */
+export function prototypeSafetyHandle(env: Env) {
+  const namespace = env.PROTOTYPE_ROOM_JURISDICTION === "us"
+    ? env.EVIDENCE_COORDINATOR_DO.jurisdiction("us")
+    : env.EVIDENCE_COORDINATOR_DO;
+  return namespace.get(namespace.idFromName("prototype-safety"));
 }

@@ -9,6 +9,7 @@ import { resultsAndRevealScript } from "./results-and-reveal";
 import { answerViewportScript } from "./answer-viewport";
 import { renderScript } from "./render";
 import { entryAndEventsScript } from "./entry-and-events";
+import { safetyScript } from "./safety";
 
 export const clientScript = (data: PageData): string => [
   rulesSheetScript(data),
@@ -19,5 +20,6 @@ export const clientScript = (data: PageData): string => [
   resultsAndRevealScript(data),
   answerViewportScript,
   renderScript,
+  safetyScript,
   entryAndEventsScript,
 ].join("\n");

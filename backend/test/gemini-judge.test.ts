@@ -1263,7 +1263,7 @@ describe("prototype Gemini judge adapter", () => {
     ]);
     const balanceProperties = balanceRequest.generationConfig.responseJsonSchema.properties.personalScores.items.properties;
     expect(Object.keys(balanceProperties)).toEqual([
-      "participantId", "meaning", "persuasive", "hardToRebut", "novelAngle", "concisePoint", "feedback",
+      "participantId", "meaning", "persuasive", "hardToRebut", "novelAngle", "concisePoint", "feedback", "inappropriate",
     ]);
     expect(balanceProperties.feedback.description).toContain("meaning에서 확인한 실제 선택과 주장");
     expect(balanceProperties.feedback.description).toContain("점수의 핵심 근거와 일치한다");
@@ -2059,6 +2059,7 @@ describe("prototype Gemini judge adapter", () => {
       participantId: { type: "string", enum: ["cook-1", "cook-2"] },
       verdict: { type: "string", enum: ["PASS", "FAIL"] },
       reason: { type: "string" },
+      inappropriate: expect.objectContaining({ type: "boolean" }),
     });
     const userText = (JSON.parse(requestBody) as {
       contents: Array<{ parts: Array<{ text: string }> }>;
