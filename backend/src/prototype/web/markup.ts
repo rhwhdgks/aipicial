@@ -29,7 +29,7 @@ export const pageBody = ({ gameDescriptions, landingSampleDots, landingSampleSli
               <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname" enterkeyhint="go">
               <div class="consent-box" id="consentBox">
                 <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정과 <a href="/terms" target="_blank" rel="noopener">이용약관</a>에 동의해요.</span></label>
-                <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>닉네임·답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
+                <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">자세히 보기</a></p></details>
                 <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
               </div>
               <div class="entry-create-only"><button id="create" class="button">내 방 만들기</button></div>

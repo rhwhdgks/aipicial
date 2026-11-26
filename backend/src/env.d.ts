@@ -33,4 +33,6 @@ interface Env {
   TELEGRAM_WEBHOOK_SECRET?: string;
   /** Contact address shown in the app, the terms and the privacy policy. */
   SUPPORT_EMAIL?: string;
+  /** Name shown as the privacy officer on /privacy; kept out of the repository. */
+  PRIVACY_OFFICER_NAME?: string;
 }

@@ -353,7 +353,7 @@ export async function handlePrototypeRequest(
   }
   if (request.method === "GET" && (url.pathname === "/terms" || url.pathname === "/privacy")) {
     return new Response(
-      url.pathname === "/terms" ? prototypeTermsPage(env.SUPPORT_EMAIL) : prototypePrivacyPage(env.SUPPORT_EMAIL),
+      url.pathname === "/terms" ? prototypeTermsPage(env.SUPPORT_EMAIL) : prototypePrivacyPage(env.SUPPORT_EMAIL, env.PRIVACY_OFFICER_NAME),
       {
         headers: {
           "Cache-Control": "public, max-age=300",

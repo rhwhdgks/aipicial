@@ -106,13 +106,15 @@ npx wrangler secret put GEMINI_API_KEY --config backend/wrangler.playtest.jsonc
 새로 발급한다.
 
 신고 알림과 문의처는 선택이다. 넣지 않으면 신고는 저장만 되고 알림이 가지 않으며,
-첫 화면과 약관에 문의 주소가 나오지 않는다.
+첫 화면과 약관에 문의 주소가 나오지 않는다. `PRIVACY_OFFICER_NAME`이 없으면
+개인정보 보호책임자는 "AI피셜 운영자"로 표시된다.
 
 ```sh
 npx wrangler secret put TELEGRAM_BOT_TOKEN --config backend/wrangler.playtest.jsonc
 npx wrangler secret put TELEGRAM_CHAT_ID --config backend/wrangler.playtest.jsonc
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET --config backend/wrangler.playtest.jsonc
 npx wrangler secret put SUPPORT_EMAIL --config backend/wrangler.playtest.jsonc
+npx wrangler secret put PRIVACY_OFFICER_NAME --config backend/wrangler.playtest.jsonc
 ```
 
 `TELEGRAM_WEBHOOK_SECRET`은 영문·숫자로 된 32자 이상 임의 값이다. 등록 뒤 봇의
