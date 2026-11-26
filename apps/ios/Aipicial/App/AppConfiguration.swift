@@ -1,5 +1,10 @@
 import Foundation
 
+enum LegalPage: String {
+    case terms
+    case privacy
+}
+
 struct AppConfiguration: Sendable {
     let apiBaseURL: URL
     private static let inviteBaseURL = URL(string: "https://aips.kr")!
@@ -24,6 +29,11 @@ struct AppConfiguration: Sendable {
         components?.scheme = apiBaseURL.scheme == "https" ? "wss" : "ws"
         components?.queryItems = [URLQueryItem(name: "token", value: token)]
         return components?.url
+    }
+
+    /// The public terms and privacy pages, always on the production site.
+    func legalURL(_ page: LegalPage) -> URL {
+        Self.inviteBaseURL.appending(path: page.rawValue)
     }
 
     func inviteURL(roomCode: String) -> URL? {

@@ -199,9 +199,10 @@ struct EntryView: View {
                 }
                 .buttonStyle(.plain)
                 if showsConsentDetail {
-                    Text("답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요.")
+                    Text(consentDetail)
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.muted)
+                        .tint(Theme.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -250,11 +251,12 @@ struct EntryView: View {
 
     private var consentCheckbox: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button {
-                consentAccepted.toggle()
-                if consentAccepted { showsConsentError = false }
-            } label: {
-                HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: 4) {
+                // The box toggles; the sentence stays plain text so its terms link can be tapped.
+                Button {
+                    consentAccepted.toggle()
+                    if consentAccepted { showsConsentError = false }
+                } label: {
                     ZStack {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .fill(consentAccepted ? Theme.accent : .clear)
@@ -271,19 +273,22 @@ struct EntryView: View {
                     }
                     .frame(width: 20, height: 20)
                     .padding(.top, 1)
-                    Text("만 19세 이상이며, 답변·사진의 Gemini 전송·판정에 동의해요.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.ink2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 26, height: 44, alignment: .topLeading)
+                    .contentShape(Rectangle())
                 }
-                .frame(minHeight: 44, alignment: .topLeading)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityLabel("만 19세 이상이며, 답변·사진의 Gemini 전송·판정과 이용약관에 동의해요.")
+                .accessibilityIdentifier("baseConsent")
+                .accessibilityValue(consentAccepted ? "1" : "0")
+                .accessibilityAddTraits(consentAccepted ? .isSelected : [])
+                Text(consentSentence)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.ink2)
+                    .tint(Theme.ink2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 1)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("baseConsent")
-            .accessibilityValue(consentAccepted ? "1" : "0")
-            .accessibilityAddTraits(consentAccepted ? .isSelected : [])
 
             if showsConsentError {
                 Text("체크한 뒤 입장해주세요.")
@@ -291,6 +296,28 @@ struct EntryView: View {
                     .foregroundStyle(Theme.accentText)
             }
         }
+    }
+
+    private var consentSentence: AttributedString {
+        var text = AttributedString("만 19세 이상이며, 답변·사진의 Gemini 전송·판정과 ")
+        text += link("이용약관", store.legalURL(.terms))
+        text += AttributedString("에 동의해요.")
+        return text
+    }
+
+    private var consentDetail: AttributedString {
+        var text = AttributedString("답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. ")
+        text += link("Gemini 약관", URL(string: "https://ai.google.dev/gemini-api/terms")!)
+        text += AttributedString(" · ")
+        text += link("개인정보 처리방침", store.legalURL(.privacy))
+        return text
+    }
+
+    private func link(_ title: String, _ url: URL) -> AttributedString {
+        var link = AttributedString(title)
+        link.link = url
+        link.swiftUI.underlineStyle = .single
+        return link
     }
 
     // MARK: Actions

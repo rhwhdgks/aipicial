@@ -51,5 +51,45 @@ final class RoomSnapshotDecodingTests: XCTestCase {
         XCTAssertNil(snapshot.balanceIsPractice)
         XCTAssertNil(snapshot.balanceJudgeStage)
         XCTAssertNil(snapshot.pictureUrl)
+        XCTAssertNil(snapshot.hiddenParticipantIds)
+    }
+
+    func testDecodesHiddenAnswersAndBlockedPlayers() throws {
+        let json = #"""
+        {
+          "prototype": true,
+          "judgeMode": "DETERMINISTIC_MOCK",
+          "roomCode": "1234",
+          "serverSeq": 9,
+          "serverNowMs": 1786286000000,
+          "meParticipantId": "p1",
+          "state": "RESULTS",
+          "gameId": "COOK",
+          "roundNumber": 1,
+          "roundId": "r1",
+          "myPhotoConsentAccepted": true,
+          "requiredSubmissionCount": 2,
+          "minimumPlayers": 1,
+          "minimumValidAnswers": 1,
+          "participants": [],
+          "standings": [],
+          "hiddenParticipantIds": ["p3"],
+          "results": [{
+            "gameId": "COOK",
+            "participantId": "p2",
+            "displayName": "손님",
+            "ingredient": "",
+            "submitted": true,
+            "passed": false,
+            "stars": 0,
+            "reason": "",
+            "hidden": true
+          }]
+        }
+        """#.data(using: .utf8)!
+
+        let snapshot = try JSONDecoder().decode(RoomSnapshot.self, from: json)
+        XCTAssertEqual(snapshot.hiddenParticipantIds, ["p3"])
+        XCTAssertEqual(snapshot.results.first?.hidden, true)
     }
 }

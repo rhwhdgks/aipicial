@@ -100,6 +100,70 @@ final class ScreenshotTourTests: XCTestCase {
         leaveRoom(app)
     }
 
+    /// A second player joins through the API: the menu on their seat and result card,
+    /// a hidden answer, a report, and removing them from the room.
+    @MainActor
+    func test08ReportBlockRemove() throws {
+        let app = launch()
+        createRoom(app)
+        let code = roomCode(app)
+        let botInstall = UUID().uuidString
+        let joined = post("/dev/api/rooms/\(code)/join", body: botIdentity(botInstall))
+        XCTAssertEqual(joined.status, 200, "Bot could not join: \(joined.json)")
+        let botToken = joined.json["token"] as? String ?? ""
+
+        let seat = app.buttons["Bot 메뉴"]
+        XCTAssertTrue(seat.waitForExistence(timeout: 15), "Bot seat did not appear")
+        seat.tap()
+        XCTAssertTrue(app.buttons["닉네임 신고하기"].waitForExistence(timeout: 5))
+        shot("safety-1-seat-menu")
+        tapButton(app, "취소")
+
+        // The bot's ingredient has a severe word, so everyone sees it hidden.
+        startGame(app, "COOK")
+        let answered = post("/dev/api/rooms/\(code)/answer", body: ["answer": "씨발"], token: botToken)
+        XCTAssertEqual(answered.status, 200, "Bot could not answer: \(answered.json)")
+        let ingredient = app.textFields.firstMatch
+        XCTAssertTrue(ingredient.waitForExistence(timeout: 15))
+        ingredient.tap()
+        typeAndSubmit(app, field: ingredient, text: "salt", button: "재료 제출")
+        let next = app.buttons["다른 게임 고르기"]
+        XCTAssertTrue(next.waitForExistence(timeout: 60), "Results did not finish")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(text(app, "가려진 답이에요").waitForExistence(timeout: 5))
+        shot("safety-2-hidden-answer")
+
+        let more = app.buttons["Bot의 답 더보기"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        scrollIntoView(app, more)
+        more.tap()
+        XCTAssertTrue(app.buttons["신고하기"].waitForExistence(timeout: 5))
+        shot("safety-3-result-menu")
+        tapButton(app, "신고하기")
+        XCTAssertTrue(text(app, "어떤 문제인가요?").waitForExistence(timeout: 5))
+        shot("safety-4-report-sheet")
+        tapButton(app, "신고 보내기")
+        XCTAssertTrue(text(app, "신고했어요").waitForExistence(timeout: 10))
+        shot("safety-5-reported")
+        XCTAssertTrue(text(app, "신고해서 가린 답이에요").waitForExistence(timeout: 5))
+
+        // The host removes the bot, which then cannot come back.
+        next.tap()
+        XCTAssertTrue(seat.waitForExistence(timeout: 15))
+        seat.tap()
+        tapButton(app, "방에서 내보내기")
+        let confirm = app.alerts.buttons["내보내기"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        shot("safety-6-remove-confirm")
+        confirm.tap()
+        XCTAssertTrue(seat.waitForNonExistence(timeout: 10), "Bot is still in the room")
+        shot("safety-7-removed")
+        let rejoined = post("/dev/api/rooms/\(code)/join", body: botIdentity(botInstall))
+        XCTAssertEqual(rejoined.status, 400)
+        XCTAssertEqual(rejoined.json["error"] as? String, "ROOM_UNAVAILABLE")
+        leaveRoom(app)
+    }
+
     // MARK: - Steps
 
     @MainActor
@@ -221,6 +285,44 @@ final class ScreenshotTourTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    @MainActor
+    private func roomCode(_ app: XCUIApplication) -> String {
+        let element = app.descendants(matching: .any)["roomCode"]
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "Room code not shown")
+        return String(element.label.filter { $0.isNumber })
+    }
+
+    private func botIdentity(_ installId: String) -> [String: Any] {
+        ["displayName": "Bot", "installId": installId, "ageConfirmed": true, "aiConsentAccepted": true]
+    }
+
+    private final class Reply: @unchecked Sendable {
+        var status = 0
+        var json: [String: Any] = [:]
+    }
+
+    /// A plain JSON POST to the local server, for the second player the test plays.
+    @MainActor
+    private func post(_ path: String, body: [String: Any], token: String? = nil) -> (status: Int, json: [String: Any]) {
+        let base = ProcessInfo.processInfo.environment["AIPICIAL_API_BASE_URL"] ?? "http://localhost:8787"
+        var request = URLRequest(url: URL(string: base + path)!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        let reply = Reply()
+        let done = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            reply.status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                reply.json = json
+            }
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+        return (reply.status, reply.json)
+    }
 
     @MainActor
     private func shot(_ name: String) {

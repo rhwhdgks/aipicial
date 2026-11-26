@@ -6,6 +6,7 @@ struct LobbyView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
     @State private var rulesGame: GameID?
+    @State private var safetyTarget: SafetyTarget?
 
     private var activeParticipants: [Participant] {
         snapshot.participants.filter { !$0.left && $0.connected }
@@ -51,31 +52,52 @@ struct LobbyView: View {
     private var seats: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 16) {
             ForEach(snapshot.participants.filter { !$0.left }) { participant in
-                VStack(spacing: 4) {
-                    Text(String(participant.displayName.prefix(1)))
-                        .font(.system(size: 18, weight: .heavy))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: 56, height: 56)
-                        .background(Theme.paper2, in: Circle())
-                        .overlay(Circle().strokeBorder(Theme.rule2, lineWidth: 1))
-                        .opacity(participant.connected ? 1 : 0.45)
-                    Text(participant.displayName)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                    if participant.isHost {
-                        Text("방장")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.warning)
-                    } else if !participant.connected {
-                        Text("재접속 대기")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.muted)
+                if participant.participantId == snapshot.meParticipantId {
+                    seat(participant)
+                } else {
+                    // Other players' seats open the report / block / remove menu.
+                    Button {
+                        safetyTarget = SafetyTarget(
+                            participantId: participant.participantId,
+                            name: participant.displayName,
+                            context: .lobby
+                        )
+                    } label: {
+                        seat(participant)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(participant.displayName) 메뉴")
                 }
-                .frame(maxWidth: .infinity)
             }
         }
+        .sheet(item: $safetyTarget) { SafetySheet(store: store, target: $0) }
+    }
+
+    private func seat(_ participant: Participant) -> some View {
+        VStack(spacing: 4) {
+            Text(String(participant.displayName.prefix(1)))
+                .font(.system(size: 18, weight: .heavy))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 56, height: 56)
+                .background(Theme.paper2, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.rule2, lineWidth: 1))
+                .opacity(participant.connected ? 1 : 0.45)
+            Text(participant.displayName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+            if participant.isHost {
+                Text("방장")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.warning)
+            } else if !participant.connected {
+                Text("재접속 대기")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var rulesRow: some View {

@@ -14,6 +14,8 @@ final class RoomSocket: ObservableObject {
     var onSnapshot: ((RoomSnapshot) -> Void)?
     var onDisconnect: (() -> Void)?
     var onReplaced: (() -> Void)?
+    /// The room closed this seat: "removed" (the host or a suspension) or "left room".
+    var onClosedByRoom: ((String) -> Void)?
 
     private var socket: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
@@ -53,14 +55,16 @@ final class RoomSocket: ObservableObject {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                let wasReplaced = socket.closeReason
-                    .flatMap { String(data: $0, encoding: .utf8) } == "replaced"
+                let closeReason = socket.closeReason.flatMap { String(data: $0, encoding: .utf8) }
+                let wasReplaced = closeReason == "replaced"
                 self.socket = nil
                 self.state = .disconnected
                 self.heartbeatTask?.cancel()
                 self.heartbeatTask = nil
                 if wasReplaced {
                     self.onReplaced?()
+                } else if let closeReason, closeReason == "removed" || closeReason == "left room" {
+                    self.onClosedByRoom?(closeReason)
                 } else if !self.intentionalDisconnect {
                     self.onDisconnect?()
                 }

@@ -17,6 +17,23 @@ struct RootView: View {
                     .foregroundStyle(Theme.muted)
             }
         }
+        .overlay(alignment: .bottom) {
+            if let message = store.toastMessage {
+                Text(message)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 76)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("toast")
+            }
+        }
+        .animation(.easeOut(duration: 0.16), value: store.toastMessage)
         .alert("확인해주세요", isPresented: store.isShowingError) {
             Button("확인", role: .cancel) { store.clearError() }
         } message: {

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 @MainActor
 final class SessionStore: ObservableObject {
@@ -10,6 +11,10 @@ final class SessionStore: ObservableObject {
     @Published private(set) var isPhotoUploadUncertain = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var pendingInviteCode: String?
+    /// A short confirmation at the bottom of the screen ("신고했어요").
+    @Published private(set) var toastMessage: String?
+    /// Players this viewer reported in the current room; their answers stay hidden here.
+    @Published private(set) var reportedParticipantIds: Set<String> = []
 
     let roomSocket = RoomSocket()
 
@@ -23,6 +28,7 @@ final class SessionStore: ObservableObject {
     private var bestClockRoundTripMs: Int64?
     private var photoUploadUncertainRoundId: String?
     private var resultRevealPollRoundId: String?
+    private var toastTask: Task<Void, Never>?
 
     var isShowingError: Binding<Bool> {
         Binding(
@@ -50,6 +56,10 @@ final class SessionStore: ObservableObject {
         roomSocket.onReplaced = { [weak self] in
             self?.errorMessage = "다른 기기에서 같은 세션으로 연결해 이 기기의 연결을 종료했어요."
             self?.clearSession()
+        }
+        roomSocket.onClosedByRoom = { [weak self] reason in
+            self?.clearSession()
+            self?.showToast(reason == "removed" ? "방에서 내보내졌어요." : "방에서 나왔어요.")
         }
 
         if session != nil {
@@ -102,6 +112,62 @@ final class SessionStore: ObservableObject {
 
     func inviteURL(roomCode: String) -> URL? {
         configuration.inviteURL(roomCode: roomCode)
+    }
+
+    func legalURL(_ page: LegalPage) -> URL {
+        configuration.legalURL(page)
+    }
+
+    // MARK: Report, block, remove, delete my photo
+
+    /// Why a player's answer is hidden for this viewer, or nil when it is shown.
+    func hiddenLabel(for participantId: String) -> String? {
+        guard let snapshot, participantId != snapshot.meParticipantId else { return nil }
+        if snapshot.hiddenParticipantIds?.contains(participantId) == true { return "차단한 사람의 답이에요" }
+        if reportedParticipantIds.contains(participantId) { return "신고해서 가린 답이에요" }
+        return nil
+    }
+
+    func report(participantId: String, reason: ReportReason) async -> Bool {
+        guard let session, !isBusy else { return false }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await apiClient.report(targetParticipantId: participantId, reason: reason, session: session)
+            reportedParticipantIds.insert(participantId)
+            showToast("신고했어요")
+            return true
+        } catch let APIClientError.server(code) where code == "UNAUTHORIZED" {
+            clearSession()
+        } catch {
+            present(error)
+        }
+        return false
+    }
+
+    func block(participantId: String) async {
+        await mutate { try await apiClient.block(targetParticipantId: participantId, session: $0) }
+    }
+
+    func kick(participantId: String) async {
+        await mutate { try await apiClient.kick(targetParticipantId: participantId, session: $0) }
+    }
+
+    func deleteMyPhoto() async {
+        if await mutate(operation: { try await apiClient.deleteMyPhoto(session: $0) }) {
+            showToast("사진을 지웠어요")
+        }
+    }
+
+    func showToast(_ message: String) {
+        toastTask?.cancel()
+        toastMessage = message
+        UIAccessibility.post(notification: .announcement, argument: message)
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(2_400))
+            guard !Task.isCancelled else { return }
+            self?.toastMessage = nil
+        }
     }
 
 
@@ -394,11 +460,12 @@ final class SessionStore: ObservableObject {
         )
     }
 
+    @discardableResult
     private func mutate(
         recoverInvalidState: Bool = false,
         operation: (RoomSession) async throws -> RoomSnapshot
-    ) async {
-        guard let session, !isBusy else { return }
+    ) async -> Bool {
+        guard let session, !isBusy else { return false }
         isBusy = true
         defer { isBusy = false }
         do {
@@ -410,6 +477,7 @@ final class SessionStore: ObservableObject {
                 clockReferenceMs: (requestStartedAtMs + responseReceivedAtMs) / 2,
                 clockRoundTripMs: responseReceivedAtMs - requestStartedAtMs
             )
+            return true
         } catch let APIClientError.server(code) where code == "UNAUTHORIZED" {
             clearSession()
         } catch let APIClientError.server(code) where recoverInvalidState && code == "INVALID_STATE" {
@@ -417,6 +485,7 @@ final class SessionStore: ObservableObject {
         } catch {
             present(error)
         }
+        return false
     }
 
     private func refreshAndConnect() async {
@@ -434,6 +503,9 @@ final class SessionStore: ObservableObject {
             connectSocket()
         } catch let APIClientError.server(code) where code == "UNAUTHORIZED" {
             clearSession()
+        } catch let APIClientError.server(code) where code == "NOT_FOUND" {
+            clearSession()
+            showToast("방에서 나왔어요.")
         } catch {
             present(error)
             scheduleReconnect()
@@ -456,6 +528,7 @@ final class SessionStore: ObservableObject {
             bestClockRoundTripMs = clockRoundTripMs
         }
         if snapshot?.gameId != incoming.gameId { objectCameraUsesFront = false }
+        if snapshot?.roomCode != incoming.roomCode { reportedParticipantIds = [] }
         snapshot = incoming
         if incoming.state != .capturing || incoming.me?.submitted == true ||
             incoming.roundId != photoUploadUncertainRoundId {
@@ -507,6 +580,7 @@ final class SessionStore: ObservableObject {
         photoUploadUncertainRoundId = nil
         bestClockRoundTripMs = nil
         resultRevealPollRoundId = nil
+        reportedParticipantIds = []
     }
 
     private func present(_ error: Error) {

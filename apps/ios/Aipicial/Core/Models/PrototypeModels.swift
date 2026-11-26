@@ -115,6 +115,8 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
     let passed: Bool?
     let forbiddenIngredientRejected: Bool?
     let reason: String?
+    /// The server hid this answer and its AI line (a severe word or the judge's flag).
+    let hidden: Bool?
 
     var id: String { "\(gameId.rawValue):\(participantId)" }
 }
@@ -160,6 +162,8 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     let participants: [Participant]
     let standings: [Standing]
     let results: [GameResult]
+    /// Players this viewer blocked; their answers and photos stay hidden here.
+    let hiddenParticipantIds: [String]?
 
     var me: Participant? {
         participants.first { $0.participantId == meParticipantId }

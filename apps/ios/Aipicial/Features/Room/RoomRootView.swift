@@ -69,6 +69,7 @@ struct RoomRootView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("방 \(snapshot.roomCode)")
+                .accessibilityIdentifier("roomCode")
             }
             Spacer()
             ConnectionStatusLabel(socket: store.roomSocket)

@@ -45,6 +45,11 @@ enum APIClientError: LocalizedError, Equatable {
         case "NOT_HOST": "이 동작은 방장만 할 수 있어요."
         case "INVALID_STATE": "지금 단계에서는 할 수 없는 동작이에요."
         case "REQUEST_FAILED": "서버 요청에 실패했어요."
+        case "NAME_NOT_ALLOWED": "닉네임에 쓸 수 없는 말이 있어요."
+        case "ROOM_UNAVAILABLE": "이 방에는 들어갈 수 없어요."
+        case "ACCESS_SUSPENDED": "지금은 이용할 수 없어요."
+        case "REPORT_LIMIT": "신고가 너무 많아요. 잠시 뒤 다시 해주세요."
+        case "INVALID_TARGET": "이미 나간 사람이에요."
         default: "요청을 처리하지 못했어요. (\(code))"
         }
     }
@@ -138,6 +143,31 @@ final class APIClient {
         return data
     }
 
+
+    func report(
+        targetParticipantId: String,
+        reason: ReportReason,
+        session roomSession: RoomSession
+    ) async throws {
+        let _: ReportResponse = try await send(
+            path: "dev/api/rooms/\(roomSession.roomCode)/report",
+            method: "POST",
+            token: roomSession.token,
+            body: ReportBody(targetParticipantId: targetParticipantId, reason: reason.rawValue)
+        )
+    }
+
+    func block(targetParticipantId: String, session: RoomSession) async throws -> RoomSnapshot {
+        try await action("block", body: TargetBody(targetParticipantId: targetParticipantId), session: session)
+    }
+
+    func kick(targetParticipantId: String, session: RoomSession) async throws -> RoomSnapshot {
+        try await action("kick", body: TargetBody(targetParticipantId: targetParticipantId), session: session)
+    }
+
+    func deleteMyPhoto(session: RoomSession) async throws -> RoomSnapshot {
+        try await action("photo-delete", body: EmptyBody(), session: session)
+    }
 
     func judge(session: RoomSession) async throws -> RoomSnapshot {
         try await action("judge", body: EmptyBody(), session: session)
@@ -233,3 +263,29 @@ private struct AnswerBody: Encodable { let answer: String }
 private struct EmptyBody: Encodable {}
 private struct ErrorPayload: Decodable { let error: String }
 private struct LeftResponse: Decodable { let left: Bool }
+private struct TargetBody: Encodable { let targetParticipantId: String }
+private struct ReportBody: Encodable { let targetParticipantId: String; let reason: String }
+private struct ReportResponse: Decodable { let reported: Bool }
+
+/// Report reasons, in the order the report sheet lists them.
+enum ReportReason: String, CaseIterable, Identifiable, Sendable {
+    case abuse = "ABUSE"
+    case sexual = "SEXUAL"
+    case privacy = "PRIVACY"
+    case harassment = "HARASSMENT"
+    case aiFeedback = "AI_FEEDBACK"
+    case other = "OTHER"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .abuse: "욕설·혐오 표현"
+        case .sexual: "성적인 내용"
+        case .privacy: "개인정보가 보여요"
+        case .harassment: "괴롭힘·따돌림"
+        case .aiFeedback: "AI 한마디가 부적절해요"
+        case .other: "기타"
+        }
+    }
+}

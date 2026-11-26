@@ -10,6 +10,8 @@ struct ResultsView: View {
     @State private var resultCueAudio: ResultCueAudioEngine?
     @State private var revealNowMs: Int64 = 0
     @State private var lastRevealCue = ""
+    @State private var safetyTarget: SafetyTarget?
+    @State private var confirmsPhotoDelete = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -95,6 +97,15 @@ struct ResultsView: View {
         .onDisappear {
             resultCueAudio?.stop()
             resultCueAudio = nil
+        }
+        .sheet(item: $safetyTarget) { SafetySheet(store: store, target: $0) }
+        .alert("사진을 지울까요?", isPresented: $confirmsPhotoDelete) {
+            Button("취소", role: .cancel) {}
+            Button("지우기", role: .destructive) {
+                Task { await store.deleteMyPhoto() }
+            }
+        } message: {
+            Text("모두의 화면에서 바로 사라져요.")
         }
     }
 
@@ -266,6 +277,9 @@ struct ResultsView: View {
                 .font(Theme.display(28))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
+            if let notice = row.notice {
+                hiddenNotice(notice)
+            }
             if let quote = row.quote {
                 Text("“\(quote)”")
                     .font(.system(size: 18, weight: .bold))
@@ -429,10 +443,11 @@ struct ResultsView: View {
                             .foregroundStyle(Theme.muted)
                     }
                 }
+                moreButton(row)
             }
-            if let photoId = row.photoId {
-                PhotoResultImage(store: store, participantId: photoId, expiresAtMs: snapshot.photoRevealDeadlineMs)
-                    .id(photoId)
+            photo(row)
+            if let notice = row.notice {
+                hiddenNotice(notice)
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
@@ -513,10 +528,11 @@ struct ResultsView: View {
                         .font(Theme.display(26))
                         .foregroundStyle(scoreColor(score))
                 }
+                moreButton(row)
             }
-            if let photoId = row.photoId {
-                PhotoResultImage(store: store, participantId: photoId, expiresAtMs: snapshot.photoRevealDeadlineMs)
-                    .id(photoId)
+            photo(row)
+            if let notice = row.notice {
+                hiddenNotice(notice)
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
@@ -531,6 +547,38 @@ struct ResultsView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    /// Someone else's card gets the ⋯ menu (report, block, remove).
+    @ViewBuilder
+    private func moreButton(_ row: Row) -> some View {
+        if !row.isMine {
+            MoreButton(name: row.name) {
+                safetyTarget = SafetyTarget(participantId: row.participantId, name: row.name, context: .result)
+            }
+            .padding(.trailing, -8)
+        }
+    }
+
+    /// The photo, and "내 사진 지우기" under my own.
+    @ViewBuilder
+    private func photo(_ row: Row) -> some View {
+        if let photoId = row.photoId {
+            PhotoResultImage(store: store, participantId: photoId, expiresAtMs: snapshot.photoRevealDeadlineMs)
+                .id(photoId)
+            if row.isMine {
+                Button("내 사진 지우기") { confirmsPhotoDelete = true }
+                    .buttonStyle(UnderlineLinkStyle(size: 14, weight: .semibold))
+                    .disabled(store.isBusy)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func hiddenNotice(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Theme.muted)
     }
 
     private func aiLine(_ text: String) -> some View {
@@ -608,6 +656,8 @@ struct ResultsView: View {
     /// One result line, whatever the game.
     private struct Row: Identifiable {
         let id: String
+        let participantId: String
+        let isMine: Bool
         let rank: Int?
         let name: String
         let tag: String?
@@ -617,6 +667,8 @@ struct ResultsView: View {
         let quote: String?
         let line: String?
         let photoId: String?
+        /// Shown instead of the answer, AI line and photo when they are hidden for this viewer.
+        var notice: String? = nil
     }
 
     private var isHost: Bool { snapshot.me?.isHost == true }
@@ -636,7 +688,21 @@ struct ResultsView: View {
         return all.filter { $0.score != nil } + all.filter { $0.score == nil }
     }
 
+    /// A reported or blocked player's answer, or one the server hid, shows only a notice.
     private func makeRow(_ result: GameResult) -> Row {
+        let row = baseRow(result)
+        guard let notice = store.hiddenLabel(for: result.participantId)
+            ?? (result.hidden == true ? "가려진 답이에요" : nil) else { return row }
+        return Row(
+            id: row.id, participantId: row.participantId, isMine: row.isMine,
+            rank: row.rank, name: row.name, tag: row.tag, score: row.score,
+            passed: row.passed, pill: row.pill, quote: nil, line: nil, photoId: nil,
+            notice: notice
+        )
+    }
+
+    private func baseRow(_ result: GameResult) -> Row {
+        let isMine = result.participantId == snapshot.meParticipantId
         let name = result.participantId == snapshot.meParticipantId
             ? "\(result.displayName) (나)"
             : result.displayName
@@ -647,14 +713,14 @@ struct ResultsView: View {
                 : result.forbiddenIngredientRejected == true ? "금지 재료"
                 : result.passed == true ? "통과" : "탈락"
             return Row(
-                id: result.id, rank: nil, name: name, tag: nil, score: nil,
+                id: result.id, participantId: result.participantId, isMine: isMine, rank: nil, name: name, tag: nil, score: nil,
                 passed: result.passed == true, pill: pill,
                 quote: result.submitted == true ? result.ingredient : nil,
                 line: result.reason, photoId: nil
             )
         case .objectHunt:
             return Row(
-                id: result.id, rank: nil, name: name, tag: nil, score: nil,
+                id: result.id, participantId: result.participantId, isMine: isMine, rank: nil, name: name, tag: nil, score: nil,
                 passed: result.passed == true,
                 pill: result.passed == true ? "통과" : objectVerdict(result),
                 quote: result.submitted == false ? nil : objectDisplayName(result),
@@ -675,6 +741,8 @@ struct ResultsView: View {
                 : nil
             return Row(
                 id: result.id,
+                participantId: result.participantId,
+                isMine: isMine,
                 rank: score == nil ? nil : result.competitionRank,
                 name: name, tag: tag, score: score,
                 passed: missing == nil ? nil : false,
