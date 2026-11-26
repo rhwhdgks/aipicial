@@ -66,6 +66,8 @@ struct SafetySheet: View {
                 Task { await store.kick(participantId: participantId) }
             }
         }
+        // The room's red tint would also colour the alert's 취소.
+        .tint(Theme.ink)
     }
 
     private var menu: some View {

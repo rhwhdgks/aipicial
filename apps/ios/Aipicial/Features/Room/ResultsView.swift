@@ -107,6 +107,8 @@ struct ResultsView: View {
         } message: {
             Text("모두의 화면에서 바로 사라져요.")
         }
+        // The room's red tint would also colour the alert's 취소.
+        .tint(Theme.ink)
     }
 
     private var isRevealableRound: Bool {
