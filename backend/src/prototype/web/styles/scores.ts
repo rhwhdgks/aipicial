@@ -27,8 +27,8 @@ export const scoresStyles = `    /* Score colours: five bands from very low to t
     .reveal-stage.score-graded .reveal-score,.reveal-stage.cook-pass .reveal-score,.reveal-stage.cook-fail .reveal-score{border-color:var(--result-tone);color:var(--result-tone)}
     .result-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm)}
     .result-who{display:flex;align-items:center;min-width:0;gap:var(--space-sm)}
-    .result-who b{min-width:0;font-family:var(--font-display);font-size:var(--text-md);overflow-wrap:anywhere}
-    .rank{display:grid;place-items:center;flex:none;width:44px;height:44px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink-2);font-family:var(--font-outlier);font-size:var(--text-sm);font-weight:900;font-variant-numeric:tabular-nums}
+    .result-who b{min-width:0;font-size:var(--text-md);overflow-wrap:anywhere}
+    .rank{display:grid;place-items:center;flex:none;width:44px;height:44px;border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink-2);font-size:var(--text-sm);font-weight:700;font-variant-numeric:tabular-nums}
     .result.winner .rank{border:var(--rule-fine) solid var(--color-warning);color:var(--color-ink)}
     .result.score-graded.winner .rank,.result.cook-pass.winner .rank{border-color:var(--result-tone);color:var(--result-tone)}
     .result-stars{flex:none;padding:var(--space-xs);border:var(--rule-hair) solid var(--color-warning);border-radius:var(--radius-input);color:var(--color-warning);font-size:var(--text-xs);font-weight:900;font-variant-numeric:tabular-nums}
@@ -38,14 +38,14 @@ export const scoresStyles = `    /* Score colours: five bands from very low to t
     .chip:last-child{border-right:0}
     .chip.total{background:var(--color-paper-3);color:var(--color-ink);font-weight:900}
     .reveal-answer+.feedback{margin-top:0;border-top:0}
-    .feedback{display:grid;grid-template-columns:1fr;align-items:start;gap:var(--space-xs);min-width:0;margin-top:var(--space-md);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule-2);color:var(--color-ink-2);font-size:var(--text-base);font-weight:650;line-height:1.5;overflow-wrap:anywhere;word-break:keep-all}
+    .feedback{display:grid;grid-template-columns:1fr;align-items:start;gap:var(--space-xs);min-width:0;margin-top:var(--space-md);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule-2);color:var(--color-ink-2);font-size:var(--text-base);font-weight:400;line-height:1.5;overflow-wrap:anywhere;word-break:keep-all}
     .balance-result-top{align-items:flex-start}
     .balance-result-person{min-width:0}
-    .balance-result-name{display:block;min-width:0;margin-top:var(--space-xs);font-family:var(--font-display);font-size:var(--text-md);overflow-wrap:anywhere}
+    .balance-result-name{display:block;min-width:0;margin-top:var(--space-xs);font-weight:700;font-size:var(--text-md);overflow-wrap:anywhere}
     .balance-result-score{display:grid;grid-template-columns:auto auto;align-items:baseline;justify-items:end;column-gap:var(--space-2xs);flex:none;min-width:96px;padding-left:var(--space-sm);border-left:var(--rule-hair) solid var(--color-rule)}
     .balance-result-score>span{grid-column:1/-1;color:var(--color-muted);font-size:.625rem;font-weight:900}
     .balance-result-score strong{font-family:var(--font-display);font-size:var(--text-xl);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
-    .balance-result-score small{color:var(--color-muted);font-size:.625rem;font-weight:800}
+    .balance-result-score small{color:var(--color-muted);font-size:.625rem;font-weight:500}
     .balance-result-score em{grid-column:1/-1;margin-top:var(--space-xs);color:var(--color-warning);font-size:.6875rem;font-style:normal;font-weight:900;white-space:nowrap}
     .scoreboard{display:grid}
     .score-row{display:grid;grid-template-columns:2.5rem 1fr auto;align-items:center;gap:var(--space-xs);padding:var(--space-sm) 0;border-bottom:var(--rule-hair) solid var(--color-rule)}

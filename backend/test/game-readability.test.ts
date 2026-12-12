@@ -4,6 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 const page = async () => (await exports.default.fetch("https://prototype.test/")).text();
 
 describe("game instructions and waiting states", () => {
+  it("keeps the poster font for headings, questions and scores while controls inherit system text", async () => {
+    const html = await page();
+    expect(html).toMatch(/--font-body:[^;]*"Apple SD Gothic Neo"[^;]*sans-serif;/u);
+    expect(html).toContain('--font-display:"AI Display",var(--font-body)');
+    expect(html).toMatch(/\bbody\{[^}]*font-family:var\(--font-body\)/u);
+    expect(html).toContain("button,input,textarea{font:inherit}");
+    expect(html).toMatch(/\.hero\{[^}]*font-family:var\(--font-display\)/u);
+    expect(html).toMatch(/\.prompt\{[^}]*font-family:var\(--font-display\)/u);
+    expect(html).toMatch(/\.balance-result-score strong\{[^}]*font-family:var\(--font-display\)/u);
+    expect(html).not.toMatch(/\.(?:feedback|answer|sample-line|button|round-label)\{[^}]*font-family:var\(--font-display\)/u);
+  });
+
   it("keeps the invite with the room code and persistent controls in normal scroll flow", async () => {
     const html = await page();
     expect(html).toMatch(/class="room-code-wrap">[^]*?id="roomCode"[^]*?id="share"[^>]*>초대<\/button>\s*<\/div>/u);

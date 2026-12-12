@@ -42,7 +42,7 @@ struct LobbyView: View {
                     Button("새 방 만들기") {
                         Task { await store.createNextRoom() }
                     }
-                    .buttonStyle(UnderlineLinkStyle(size: 15))
+                    .buttonStyle(UnderlineLinkStyle(font: .subheadline))
                     .disabled(store.isBusy)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 16)
@@ -82,23 +82,23 @@ struct LobbyView: View {
     private func seat(_ participant: Participant) -> some View {
         VStack(spacing: 4) {
             Text(String(participant.displayName.prefix(1)))
-                .font(Theme.gameText(18))
+                .font(.headline)
                 .foregroundStyle(Theme.ink)
                 .frame(width: 56, height: 56)
                 .background(Theme.paper2, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.rule2, lineWidth: 1))
                 .opacity(participant.connected ? 1 : 0.45)
             Text(participant.displayName)
-                .font(Theme.gameText(13))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
             if participant.isHost {
                 Text("방장")
-                    .font(Theme.gameText(12))
+                    .font(.caption)
                     .foregroundStyle(Theme.warning)
             } else if !participant.connected {
                 Text("재접속 대기")
-                    .font(Theme.gameText(12))
+                    .font(.caption)
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -108,13 +108,13 @@ struct LobbyView: View {
     private var rulesRow: some View {
         HStack(spacing: 10) {
             Text("규칙")
-                .font(Theme.gameText(14))
+                .font(.subheadline)
                 .foregroundStyle(Theme.muted)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(GameID.menuOrder) { game in
                         Button(game.chipLabel) { rulesGame = game }
-                            .font(Theme.gameText(14))
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(Theme.ink)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 36)
@@ -157,25 +157,25 @@ struct LobbyView: View {
     private func gameTile(_ game: GameID, disabledReason: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(game.title)
-                .font(Theme.display(16))
-                .tracking(-0.4)
+                .font(Theme.display(17))
                 .foregroundStyle(game.tileTitle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(game.summary)
-                .font(Theme.gameText(13))
+                .font(.subheadline)
+                .lineSpacing(2)
                 .foregroundStyle(Theme.ink2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if let disabledReason {
                 Text(disabledReason)
-                    .font(Theme.gameText(13))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(game.accent)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             } else if isHost {
                 Label("시작", systemImage: "play.fill")
-                    .font(Theme.gameText(13))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(game.accent)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .opacity(store.isBusy ? 0 : 1)

@@ -28,7 +28,7 @@ struct GuessGameView: View {
                     }
                     if !revealing {
                         Text(voteHint)
-                            .font(Theme.gameText(15))
+                            .font(.subheadline)
                             .foregroundStyle(accent)
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: isWho ? 2 : 1), spacing: 8) {
@@ -54,7 +54,7 @@ struct GuessGameView: View {
     private var authorPrompt: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(guess.turn) / \(guess.turnCount) · \(snapshot.prompt ?? "")")
-                .font(Theme.gameText(15))
+                .font(.subheadline)
                 .foregroundStyle(Theme.ink2)
             if let author {
                 Text("작성자 · \(author.text)\(guess.myVote == author.id ? "  정답! +1점" : "")")
@@ -65,11 +65,14 @@ struct GuessGameView: View {
                 Text(notice).foregroundStyle(Theme.muted)
             } else {
                 if let answer = guess.answer {
-                    PromptTitle(text: "“\(answer)”", size: 22)
+                    Text("“\(answer)”")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if revealing, let feedback = guess.feedback, !feedback.isEmpty {
                     Text(feedback)
-                        .font(Theme.gameText(16))
+                        .font(.callout)
                         .foregroundStyle(Theme.ink2)
                 }
             }
@@ -86,7 +89,7 @@ struct GuessGameView: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(option.text)
-                    .font(Theme.gameText(16))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(emphasized ? accent : Theme.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -96,7 +99,7 @@ struct GuessGameView: View {
                         if selected { Text("내 선택") }
                         if revealing, let votes = option.votes { Text("\(votes)표") }
                     }
-                    .font(Theme.gameText(13))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(selected || correct ? accent : Theme.muted)
                 }
             }
@@ -134,12 +137,12 @@ struct GuessResults: View {
             HStack(spacing: 8) {
                 if let rank = snapshot.guess?.rank(of: result) {
                     Text("\(rank)위")
-                        .font(Theme.display(16))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(accent)
                         .fixedSize()
                 }
                 Text(result.participantId == nil ? "AI가 쓴 제목" : result.displayName + (mine ? " (나)" : ""))
-                    .font(Theme.display(18))
+                    .font(.callout.bold())
                     .foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
                 if let participantId = result.participantId {
@@ -155,17 +158,17 @@ struct GuessResults: View {
                 }
             }
             Text(voteSummary(result))
-                .font(Theme.gameText(14))
+                .font(.subheadline)
                 .foregroundStyle(accent)
             if let participantId = result.participantId, let notice = store.hiddenLabel(for: participantId) {
                 Text(notice).foregroundStyle(Theme.muted)
             } else {
                 Text("“\(result.answer)”")
-                    .font(Theme.gameText(17))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                 if !result.feedback.isEmpty {
                     Text(result.feedback)
-                        .font(Theme.gameText(16))
+                        .font(.callout)
                         .foregroundStyle(Theme.ink2)
                 }
             }

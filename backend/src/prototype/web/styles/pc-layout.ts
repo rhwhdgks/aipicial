@@ -24,7 +24,7 @@ export const pcLayoutStyles = `    /* PC: the phone design language with a wide-
       .room-panel{grid-area:panel;display:grid;gap:var(--space-md);padding:var(--space-lg);border-radius:22px;background:var(--color-paper-2)}
       .room-panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-sm)}
       .room-panel-head span,.room-panel-status span{color:var(--color-muted);font-size:var(--text-sm);font-weight:700}
-      .room-panel-code{font-family:var(--font-display);font-size:2.25rem;font-weight:800;letter-spacing:.06em;line-height:1}
+      .room-panel-code{font-variant-numeric:tabular-nums;font-size:2rem;font-weight:700;letter-spacing:.06em;line-height:1}
       .room-panel-invite{width:100%;margin:0}
       .room-panel-status{display:flex;align-items:baseline;justify-content:space-between;padding-top:var(--space-sm);border-top:var(--rule-hair) solid var(--color-rule)}
       .room-panel-status b{font-variant-numeric:tabular-nums}
@@ -37,7 +37,7 @@ export const pcLayoutStyles = `    /* PC: the phone design language with a wide-
       .room-panel-people em{flex:none;font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}
       .room-panel-people em.is-done{color:var(--color-positive)}
       .room-panel-people em.is-wait{color:var(--color-muted);font-size:var(--text-sm);font-weight:600}
-      .room-panel-people em.is-score{font-family:var(--font-display);font-size:1.25rem}
+      .room-panel-people em.is-score{font-weight:700;font-size:1rem}
       /* people now live in the room panel */
       .lobby-panel>.seats,body.room-lobby #share,#game .round-status,#game .roster-details,.wait-stage>.wait-foot{display:none}
       /* lobby stage: pick a game */

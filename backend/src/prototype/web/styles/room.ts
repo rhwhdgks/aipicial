@@ -25,7 +25,7 @@ export const roomStyles = `    /* Room polish: visible roster, single invite, co
     .results-screen .balance-result-score strong{font-size:var(--text-lg)}
     .results-screen .balance-result-score em{margin-top:var(--space-3xs)}
     .results-screen .result .answer{margin:var(--space-xs) 0 0}
-    .results-screen .result .feedback{display:block;margin-top:var(--space-xs);padding-top:var(--space-xs);font-size:var(--text-sm);line-height:1.5}
+    .results-screen .result .feedback{display:block;margin-top:var(--space-xs);padding-top:var(--space-xs);font-size:var(--text-base);line-height:1.55}
     .results-screen .result-top:not(.balance-result-top){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-xs)}
     .results-screen .result-top:not(.balance-result-top) .result-stars{justify-self:auto}
     @media(min-width:40.0625rem){
@@ -57,9 +57,9 @@ export const roomStyles = `    /* Room polish: visible roster, single invite, co
     .lobby-panel .game-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs)}
     .lobby-panel .section-head{padding-bottom:var(--space-sm);border-bottom:0}
     .lobby-panel .lobby-names{margin-top:0}
-    .lobby-panel .game-card[data-game-tone]{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:start;gap:var(--space-2xs) var(--space-xs);min-height:0;padding:var(--space-sm)}
-    .lobby-panel .game-card[data-game-tone] strong{grid-column:1;grid-row:1;margin:0;font-size:var(--text-base);line-height:1.3;word-break:keep-all}
-    .lobby-panel .game-card[data-game-tone] p{grid-column:1 / -1;grid-row:2;margin:0;color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.4;word-break:keep-all}
+    .lobby-panel .game-card[data-game-tone]{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:start;gap:.375rem var(--space-xs);min-height:0;padding:var(--space-sm)}
+    .lobby-panel .game-card[data-game-tone] strong{grid-column:1;grid-row:1;margin:0;font-size:1.0625rem;line-height:1.3;word-break:keep-all}
+    .lobby-panel .game-card[data-game-tone] p{grid-column:1 / -1;grid-row:2;margin:0;color:var(--color-ink-2);font-size:var(--text-xs);line-height:1.5;word-break:keep-all;text-wrap:pretty}
     .lobby-panel .game-card[data-game-tone] .game-arrow{position:static;grid-column:2;grid-row:1;align-self:center;font-size:var(--text-sm)}
     body.round-active .room-head{padding-bottom:var(--space-xs);border-bottom:0}
     .prompt-card{padding-bottom:var(--space-md);border-bottom:0}
@@ -99,7 +99,7 @@ export const roomStyles = `    /* Room polish: visible roster, single invite, co
     .wait-chip{display:flex;align-items:center;gap:var(--space-xs);min-width:0;min-height:40px;padding:var(--space-2xs) var(--space-sm) var(--space-2xs) var(--space-2xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-pill);background:var(--color-paper-2);font-size:var(--text-sm)}
     .wait-chip .avatar{flex:none;width:28px;height:28px;border-radius:50%;font-size:.6875rem}
     .wait-chip b{flex:1;min-width:0;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
-    .wait-chip em{flex:none;font-family:var(--font-outlier);font-style:normal;font-weight:800}
+    .wait-chip em{flex:none;font-style:normal;font-weight:600}
     .wait-chip.is-done em{color:var(--color-positive)}
     .wait-chip.is-waiting{opacity:.6}
     .wait-chip.is-hidden b{color:var(--color-muted);letter-spacing:.2em}
@@ -117,6 +117,6 @@ export const roomStyles = `    /* Room polish: visible roster, single invite, co
     .results-screen .result .feedback{margin-top:var(--space-xs);padding-top:0;border-top:0;color:var(--color-ink-2);font-weight:400}
     .results-screen .result .feedback:not(:empty):before{margin-right:var(--space-xs);padding:0;border:0;color:var(--color-muted);font-weight:700}
     .results-screen .side-chip{padding:0;border:0;color:var(--color-muted);font-weight:600}
-    .results-screen .result-list .result .rank{min-width:0;height:auto;padding:0;border:0;font-size:var(--text-sm);font-weight:800}
+    .results-screen .result-list .result .rank{min-width:0;height:auto;padding:0;border:0;font-size:var(--text-sm);font-weight:600}
     .results-screen .balance-result-score{border-left:0}
     .results-screen .result.score-graded,.results-screen .result.cook-pass,.results-screen .result.cook-fail{border-bottom-color:var(--color-rule);background-image:linear-gradient(110deg,color-mix(in oklab,var(--result-tone) 10%,var(--color-paper-2)),var(--color-paper-2) 65%)}`;

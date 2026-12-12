@@ -2,7 +2,7 @@
 
 export const finishStyles = `    /* Finish pass: the parts still in the old style (fields, secondary buttons, option cards, done states, boxed panels) move to the new language. */
     :root{--vs-a:oklch(70% .16 22);--vs-b:oklch(72% .12 238);--color-raised:oklch(34% .055 292);--color-edge:oklch(57% .07 292)}
-    .button.ghost,.button.dark,.button.violet{border:1.5px solid var(--color-edge);border-radius:14px;background:var(--color-raised);color:var(--color-ink);font-size:var(--text-sm);font-weight:700}
+    .button.ghost,.button.dark,.button.violet{border:1.5px solid var(--color-edge);border-radius:14px;background:var(--color-raised);color:var(--color-ink);font-size:var(--text-sm);font-weight:600}
     .button.ghost:hover:not(:disabled),.button.dark:hover:not(:disabled),.button.violet:hover:not(:disabled){background:color-mix(in oklab,var(--color-ink) 12%,var(--color-raised))}
     input:not([type="checkbox"]),textarea{border:1.5px solid var(--color-edge);border-radius:16px;background:var(--color-paper-3)}
     input:not([type="checkbox"]):hover:not(:disabled),textarea:hover:not(:disabled){border-color:oklch(62% .07 292);background:color-mix(in oklab,var(--color-ink) 5%,var(--color-paper-3))}
@@ -59,7 +59,11 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
     }
     /* Readability floor: what players read mid-game stays at 13px or more; buttons and the round name at 14px. */
     .round-label{font-size:var(--text-sm)}
-    .micro-label,.lobby-panel .seat b,.play-panel .counter,.counter,.composer-time,#landing .sample-label,#landing .sample-line,.consent-details summary,.consent-details p,.lobby-panel .game-card[data-game-tone] p,.round-faces li,.cook-forbidden span,.cook-forbidden small{font-size:.8125rem}
+    .micro-label,.lobby-panel .seat b,.play-panel .counter,.counter,.composer-time,#landing .sample-label,.consent-details summary,.consent-details p,.round-faces li,.cook-forbidden span,.cook-forbidden small{font-size:.8125rem}
+    #landing .sample-line,.lobby-panel .game-card[data-game-tone] p{font-size:var(--text-sm)}
+    @media(max-width:22.5rem){
+      #landing .sample-line,.lobby-panel .game-card[data-game-tone] p{font-size:.8125rem}
+    }
     .host-tag,.me-tag,.lobby-name small.host-tag,.results-screen .result small,.wait-chip .avatar,.room-panel-people small{font-size:var(--text-xs)}
     .results-screen .side-chip,.results-screen .result em,.balance-verdict-option b{font-size:.8125rem}
     body.room-lobby #share{border:1.5px solid var(--color-edge);background:var(--color-raised)}
@@ -91,10 +95,13 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
     .prompt-card.capture-prompt{margin-bottom:var(--space-xs);padding:var(--space-xs) 0}
     .prompt-card.capture-prompt .section-head{margin-bottom:var(--space-xs)}
     .prompt-card.capture-prompt .prompt{font-size:var(--text-md);line-height:1.35}
-    /* Phones: a smaller winner name, so long names do not stack two heavy poster lines. */
+    /* Give the verdict a full line on phones, including when a long nickname wraps. */
     @media(max-width:40rem){
-      .results-screen .result.is-top .balance-result-name{font-size:1.625rem;line-height:1.1;text-wrap:balance}
+      .results-screen .result.is-top .balance-result-name,.results-screen .result.is-top .result-who b{font-size:1.125rem}
+      .results-screen .result.is-top .balance-result-score{padding-left:0}
+      .results-screen .result.is-top .balance-result-score strong{font-size:clamp(2.25rem,11vw,3rem)}
+      .results-screen .result.is-top .verdict-stamp{position:static;width:fit-content;margin:var(--space-sm) 0 var(--space-2xs) auto;transform:rotate(-6deg);font-size:.8125rem}
     }
     /* The quoted jamo or letter in an object-hunt condition, in the reading face so ㅌ never reads as E. */
-    .prompt-key{display:inline-block;margin:0 .1em;padding:.06em .3em .02em;border-radius:.28em;background:color-mix(in oklab,var(--game-accent) 24%,transparent);color:var(--game-accent);font-family:var(--font-reading);font-weight:900;line-height:1.1}
+    .prompt-key{display:inline-block;margin:0 .1em;padding:.06em .3em .02em;border-radius:.28em;background:color-mix(in oklab,var(--game-accent) 24%,transparent);color:var(--game-accent);font-family:var(--font-body);font-weight:900;line-height:1.1}
 `;

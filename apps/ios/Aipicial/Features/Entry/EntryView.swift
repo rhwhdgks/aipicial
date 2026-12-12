@@ -51,7 +51,7 @@ struct EntryView: View {
                 .minimumScaleFactor(0.7)
                 .padding(.top, 12)
             Text("각자 폰으로 답하고 AI 한 줄 평을 받아요.")
-                .font(Theme.gameText(17))
+                .font(.body)
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(4)
                 .padding(.top, 8)
@@ -71,7 +71,7 @@ struct EntryView: View {
                     rulesGame = game
                 } label: {
                     Text(game.title)
-                        .font(Theme.gameText(14))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(game.tileTitle)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -92,7 +92,7 @@ struct EntryView: View {
             HStack {
                 (Text(sample.game.title).foregroundStyle(sample.game.accent).bold()
                     + Text(" 예시").foregroundStyle(Theme.muted))
-                    .font(Theme.gameText(13))
+                    .font(.footnote)
                 Spacer()
                 HStack(spacing: 0) {
                     ForEach(LandingSample.all.indices, id: \.self) { index in
@@ -112,7 +112,7 @@ struct EntryView: View {
                 }
             }
             Text(sample.prompt)
-                .font(Theme.gameText(14))
+                .font(.subheadline.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(sample.rows, id: \.name) { row in
                 if !row.positive {
@@ -121,7 +121,7 @@ struct EntryView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .center, spacing: 8) {
                         (Text(row.name).bold() + Text("  ") + Text(row.answer))
-                            .font(Theme.gameText(14))
+                            .font(.subheadline)
                             .foregroundStyle(Theme.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(row.result)
@@ -130,7 +130,7 @@ struct EntryView: View {
                             .fixedSize()
                     }
                     Text("AI · \(row.line)")
-                        .font(Theme.gameText(13))
+                        .font(.subheadline)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -151,7 +151,7 @@ struct EntryView: View {
     private var entryChoices: some View {
         VStack(spacing: 4) {
             Button("내 방 만들기") { mode = .create }
-                .buttonStyle(PrimaryButtonStyle(fontSize: 17))
+                .buttonStyle(PrimaryButtonStyle(font: .body))
                 .accessibilityIdentifier("chooseCreate")
             Button("초대 코드로 입장") { mode = .join }
                 .buttonStyle(UnderlineLinkStyle())
@@ -168,16 +168,16 @@ struct EntryView: View {
                 showsConsentError = false
             }
             .buttonStyle(.plain)
-            .font(Theme.gameText(14))
+            .font(.subheadline)
             .foregroundStyle(Theme.muted)
             .frame(minHeight: 36)
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("닉네임")
-                    .font(Theme.gameText(14))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.ink2)
                 TextField("", text: $displayName, prompt: Text("예: 만두대장").foregroundStyle(Theme.rule2))
-                    .font(Theme.gameText(20))
+                    .font(.title3.weight(.medium))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
@@ -207,7 +207,7 @@ struct EntryView: View {
                             .font(.system(size: 10, weight: .semibold))
                             .rotationEffect(.degrees(showsConsentDetail ? 180 : 0))
                     }
-                    .font(Theme.gameText(13))
+                    .font(.footnote)
                     .foregroundStyle(Theme.muted)
                     .frame(minHeight: 32)
                 }
@@ -223,17 +223,17 @@ struct EntryView: View {
 
             if mode == .create {
                 Button("내 방 만들기") { create() }
-                    .buttonStyle(PrimaryButtonStyle(height: 56, fontSize: 17))
+                    .buttonStyle(PrimaryButtonStyle(height: 56, font: .body))
                     .disabled(store.isBusy)
                     .accessibilityIdentifier("create")
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("친구에게 받은 4자리 코드")
-                        .font(Theme.gameText(14))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.ink2)
                     HStack(spacing: 8) {
                         TextField("", text: $roomCode, prompt: Text("숫자 4자리").foregroundStyle(Theme.rule2))
-                            .font(Theme.gameText(20).monospacedDigit())
+                            .font(.title3.weight(.semibold).monospacedDigit())
                             .keyboardType(.numberPad)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 64)
@@ -306,7 +306,7 @@ struct EntryView: View {
 
             if showsConsentError {
                 Text("체크한 뒤 입장해주세요.")
-                    .font(Theme.gameText(13))
+                    .font(.footnote)
                     .foregroundStyle(Theme.accentText)
             }
         }

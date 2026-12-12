@@ -54,7 +54,7 @@ struct ActingGameView: View {
 
                 if let localError {
                     Text(localError)
-                        .font(Theme.gameText(13))
+                        .font(.footnote)
                         .foregroundStyle(Theme.accentText)
                 }
 

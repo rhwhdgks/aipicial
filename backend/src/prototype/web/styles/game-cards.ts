@@ -35,7 +35,7 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     }
     .balance-option{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:164px;padding:var(--space-md);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-card);background:var(--color-paper-2);color:var(--color-ink);text-align:left;transition:border-color var(--dur-micro) var(--ease-out),background var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
     .balance-option.side-b{background:var(--color-paper-2)}
-    .balance-option b{display:inline-grid;place-items:center;width:40px;height:40px;margin-bottom:var(--space-md);border:var(--rule-fine) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink);font-family:var(--font-outlier);font-size:var(--text-sm)}
+    .balance-option b{display:inline-grid;place-items:center;width:40px;height:40px;margin-bottom:var(--space-md);border:var(--rule-fine) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--color-ink);font-family:var(--font-display);font-size:var(--text-sm)}
     .balance-option.side-b b{border-color:var(--color-rule-2);color:var(--color-ink-2)}
     .balance-option span{display:block;font-size:1.0625rem;font-weight:800;line-height:1.42;word-break:keep-all}
     .balance-option.selected{border:var(--rule-fine) solid var(--color-ink);background:var(--color-paper-3)}
@@ -67,9 +67,9 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     .prompt-card{position:relative;margin-bottom:var(--space-lg);padding:var(--space-md) 0 var(--space-xl);border:0;border-top:var(--rule-fine) solid var(--game-accent);border-bottom:var(--rule-hair) solid var(--color-rule-2);border-radius:0;background:transparent;overflow:visible}
     .prompt-card:before{content:none}
     .prompt-card .section-head{min-height:72px;margin-bottom:var(--space-lg);padding-top:var(--space-xs);padding-bottom:var(--space-sm);border-bottom:var(--rule-hair) solid var(--color-rule)}
-    .round-label{color:var(--game-accent);font-size:.6875rem;font-weight:850;letter-spacing:.08em}
+    .round-label{color:var(--game-accent);font-size:.6875rem;font-weight:600;letter-spacing:0}
     .prompt{position:relative;min-width:0;max-width:24ch;margin:var(--space-md) 0 0;font-family:var(--font-display);font-size:clamp(1.85rem,7vw,3rem);font-weight:900;line-height:1.15;letter-spacing:-.055em;overflow-wrap:anywhere;word-break:keep-all}
-    .timer{--progress:1;position:relative;display:grid;grid-template-rows:auto auto;place-content:center;flex:none;width:88px;height:64px;padding-top:var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-ink);font-family:var(--font-outlier);font-size:var(--text-lg);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;overflow:hidden}
+    .timer{--progress:1;position:relative;display:grid;grid-template-rows:auto auto;place-content:center;flex:none;width:88px;height:64px;padding-top:var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-ink);font-size:var(--text-lg);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;overflow:hidden}
     .timer:before{content:"남은 시간";color:var(--color-muted);font-family:var(--font-body);font-size:.625rem;font-weight:800;letter-spacing:.04em;text-align:center}
     .timer:after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--game-accent);transform:scaleX(var(--progress));transform-origin:left center}
     .timer.danger{border-color:var(--color-accent);color:var(--color-accent-text)}

@@ -72,7 +72,7 @@ struct SafetySheet: View {
     private var menu: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(target.name)
-                .font(Theme.display(20))
+                .font(.headline)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .padding(.bottom, 4)
@@ -85,7 +85,7 @@ struct SafetySheet: View {
                     .buttonStyle(SheetActionStyle(danger: true))
             }
             Button("취소") { dismiss() }
-                .font(Theme.gameText(16))
+                .font(.callout.weight(.medium))
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .buttonStyle(.plain)
@@ -95,7 +95,7 @@ struct SafetySheet: View {
     private var reportForm: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("어떤 문제인가요?")
-                .font(Theme.display(20))
+                .font(.headline)
                 .foregroundStyle(Theme.ink)
                 .padding(.bottom, 4)
             ForEach(ReportReason.allCases) { option in
@@ -107,7 +107,7 @@ struct SafetySheet: View {
                             .font(.system(size: 20))
                             .foregroundStyle(reason == option ? Theme.accentText : Theme.muted)
                         Text(option.title)
-                            .font(Theme.gameText(16))
+                            .font(.callout)
                             .foregroundStyle(Theme.ink)
                         Spacer(minLength: 0)
                     }
@@ -124,7 +124,7 @@ struct SafetySheet: View {
                 .accessibilityAddTraits(reason == option ? .isSelected : [])
             }
             Text("신고한 사람은 알려지지 않아요.")
-                .font(Theme.gameText(14))
+                .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .padding(.vertical, 4)
             Button(store.isBusy ? "보내는 중…" : "신고 보내기") {
@@ -148,7 +148,7 @@ private struct SheetActionStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.gameText(16))
+            .font(.callout.weight(.semibold))
             .foregroundStyle(danger ? Theme.accentText : Theme.ink)
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)

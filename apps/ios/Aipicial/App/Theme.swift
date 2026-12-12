@@ -20,16 +20,10 @@ enum Theme {
     /// The violet glow at the top of every web page.
     static let glow = Color(hex: 0x4e2c7c)
 
-    // The same single-weight face as the web. Use body scaling for controls
-    // and small labels. System symbols and longer consent copy stay native.
-    private static let gameFace = "BlackHanSans-Regular"
-
+    /// Reserve Black Han Sans for game titles, prompts and score reveals.
+    /// Controls and longer copy use SwiftUI's native Dynamic Type styles.
     static func display(_ size: CGFloat) -> Font {
-        .custom(gameFace, size: size, relativeTo: .title)
-    }
-
-    static func gameText(_ size: CGFloat) -> Font {
-        .custom(gameFace, size: size, relativeTo: size < 14 ? .caption : .body)
+        .custom("BlackHanSans-Regular", size: size, relativeTo: .title)
     }
 }
 
@@ -185,12 +179,12 @@ struct PageBackground: View {
 /// The red call-to-action button (web .button / #create).
 struct PrimaryButtonStyle: ButtonStyle {
     var height: CGFloat = 58
-    var fontSize: CGFloat = 16
+    var font: Font = .callout
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.gameText(fontSize))
+            .font(font.bold())
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(
@@ -210,7 +204,7 @@ struct GhostButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.gameText(14))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 16)
             .frame(maxWidth: expands ? .infinity : nil, minHeight: height)
@@ -228,11 +222,11 @@ struct GhostButtonStyle: ButtonStyle {
 
 /// Text link with the web's muted underline (entry "초대 코드로 입장", lobby "새 방 만들기").
 struct UnderlineLinkStyle: ButtonStyle {
-    var size: CGFloat = 16
+    var font: Font = .callout
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.gameText(size))
+            .font(font.weight(.medium))
             .foregroundStyle(Theme.ink)
             .underline(true, color: Theme.muted)
             .frame(minHeight: 44)
@@ -258,11 +252,11 @@ struct GameRulesSheet: View {
             ForEach(Array(game.ruleSteps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("\(index + 1)")
-                        .font(Theme.display(18))
+                        .font(.body.bold())
                         .foregroundStyle(game.accent)
                         .frame(width: 18, alignment: .leading)
                     Text(step)
-                        .font(Theme.gameText(16))
+                        .font(.callout)
                         .foregroundStyle(Theme.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }

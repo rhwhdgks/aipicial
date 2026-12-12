@@ -5,8 +5,6 @@ export const identityStyles = `    /* Redesign identity (2026-11-20): poster dis
     @font-face{font-family:"AI Display";src:url("/dev/assets/fonts/BlackHanSans-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
     .round-faces,.verdict-stamp{display:none}
     html{font-synthesis-weight:none}
-    /* Keep longer disclosures in the platform reading face. */
-    .entry-consent,.consent-details p,.photo-consent .consent-lead,.photo-details p{font-family:var(--font-reading)}
     button,a,summary{touch-action:manipulation}
     .brand{margin-bottom:var(--space-2xs);padding-bottom:0;border-bottom:0}
     .brand-lockup{font-family:var(--font-display);font-size:1.375rem;font-weight:400;letter-spacing:0}
@@ -35,8 +33,8 @@ export const identityStyles = `    /* Redesign identity (2026-11-20): poster dis
     #landing #create,#submit,.results-screen .next-actions .button{border-radius:18px}
     /* lobby */
     body.room-lobby .room-code-wrap .micro-label{display:none}
-    body.room-lobby .room-code{font-family:var(--font-display);font-size:1.75rem;font-weight:400;letter-spacing:.08em}
-    body.room-lobby .room-code:before{content:"방";margin-right:var(--space-xs);color:var(--color-muted);font-family:var(--font-body);font-size:var(--text-sm);font-weight:500;letter-spacing:0}
+    body.room-lobby .room-code{font-size:1.625rem;font-weight:700;letter-spacing:.06em}
+    body.room-lobby .room-code:before{content:"방";margin-right:var(--space-xs);color:var(--color-muted);font-size:var(--text-sm);font-weight:500;letter-spacing:0}
     body.room-lobby #share{width:auto;min-width:64px;min-height:44px;margin:0;padding:0 var(--space-sm);font-size:var(--text-sm)}
     body.room-lobby .room-code-wrap{gap:var(--space-sm)}
     @media(max-width:40rem){body.room-lobby .room-head{margin-bottom:var(--space-sm)}}
@@ -57,13 +55,13 @@ export const identityStyles = `    /* Redesign identity (2026-11-20): poster dis
     .lobby-panel .game-card[data-game-tone]{border:0;border-radius:18px;background-image:none;background:oklch(30% .06 var(--game-hue))}
     .lobby-panel .game-card[data-game-tone]{grid-template-columns:minmax(0,1fr)}
     .lobby-panel button.game-card[data-game-tone]{grid-template-rows:auto 1fr auto}
-    .lobby-panel .game-start{grid-column:1 / -1;justify-self:end;align-self:end;color:var(--game-tone);font-size:.8125rem;font-weight:700;line-height:1.25}
+    .lobby-panel .game-start{grid-column:1 / -1;justify-self:end;align-self:end;color:var(--game-tone);font-size:.8125rem;font-weight:600;line-height:1.25}
     .lobby-panel .game-start span{font-size:.75em}
     .game-grid:has([data-state="loading"]) .game-start{visibility:hidden}
     .lobby-panel .game-card[data-game-tone] strong{color:oklch(92% .08 var(--game-hue))}
     /* rounds */
     body.round-active .room-head .room-code{display:none}
-    .prompt-card .timer{width:auto;min-width:64px;height:40px;padding:0 var(--space-sm);border:0;border-radius:var(--radius-pill);background:var(--color-paper-2);font-family:var(--font-display);font-size:1.25rem;font-weight:400}
+    .prompt-card .timer{width:auto;min-width:64px;height:40px;padding:0 var(--space-sm);border:0;border-radius:var(--radius-pill);background:var(--color-paper-2);font-size:1.125rem}
     .prompt-card .timer:before{display:none}
     .prompt-card .section-head{min-height:48px}
     .prompt-card .prompt,.prompt-card>h2,.prompt-card .section-head+h2{font-family:var(--font-display);font-weight:400;letter-spacing:-.01em}
@@ -80,13 +78,13 @@ export const identityStyles = `    /* Redesign identity (2026-11-20): poster dis
     /* results */
     .results-screen .panel>.section-head{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
     .results-screen .result{border-radius:0;background:none!important;border-bottom:var(--rule-hair) solid var(--color-rule)!important;padding-left:var(--space-2xs);padding-right:var(--space-2xs)}
-    .results-screen .result-list .result .rank{color:var(--color-muted);font-family:var(--font-display);font-size:1.375rem;font-weight:400}
+    .results-screen .result-list .result .rank{color:var(--color-muted)}
     .results-screen .balance-result-score strong{font-family:var(--font-display);font-weight:400}
     .results-screen .result.is-top{position:relative;margin-bottom:var(--space-sm);padding:var(--space-lg) var(--space-md) var(--space-md);border:0!important;border-radius:24px;background:linear-gradient(160deg,color-mix(in oklab,var(--game-accent) 24%,var(--color-paper-2)),var(--color-paper-2) 62%)!important}
-    .results-screen .result-list .result.is-top .rank{color:var(--game-accent)}
-    .results-screen .result.is-top .balance-result-name,.results-screen .result.is-top .result-who b{font-family:var(--font-display);font-size:2rem;font-weight:400;line-height:1.05}
+    .results-screen .result-list .result.is-top .rank{color:var(--game-accent);font-family:var(--font-display);font-size:1.375rem;font-weight:400}
+    .results-screen .result.is-top .balance-result-name,.results-screen .result.is-top .result-who b{font-size:var(--text-lg);font-weight:700;line-height:1.3;word-break:keep-all}
     .results-screen .result.is-top .balance-result-score strong{color:var(--game-accent);font-size:3.25rem}
     .results-screen .result.is-top .answer{font-size:1.125rem}
-    .results-screen .result.is-top .feedback{padding-right:6.5rem}
+    @media(min-width:40.0625rem){.results-screen .result.is-top .feedback{padding-right:6.5rem}}
     .verdict-stamp{position:absolute;right:var(--space-md);bottom:var(--space-md);z-index:3;transform:rotate(-10deg);padding:var(--space-3xs) var(--space-xs);border:var(--rule-fine) solid var(--game-accent);border-radius:var(--radius-input);color:var(--game-accent);font-family:var(--font-display);font-size:.9375rem;pointer-events:none}
     .results-screen .result.is-top .verdict-stamp{display:block}`;

@@ -20,7 +20,7 @@ struct RootView: View {
         .overlay(alignment: .top) {
             if let message = store.toastMessage {
                 Text(message)
-                    .font(Theme.gameText(14))
+                    .font(.subheadline)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)

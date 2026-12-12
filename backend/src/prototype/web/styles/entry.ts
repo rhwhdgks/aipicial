@@ -36,7 +36,7 @@ export const entryStyles = `    /* Entry consent: the age and Gemini consent box
     .lobby-roster summary:after{content:'+';color:var(--color-ink);font-size:var(--text-base)}
     .lobby-roster[open] summary:after{content:'−'}
     .lobby-panel .game-card[data-game-tone]{--game-fill:oklch(35% .065 var(--game-hue));background-color:var(--game-fill);background-image:linear-gradient(100deg,oklch(40% .085 var(--game-hue)),oklch(30% .045 var(--game-hue)));border-color:oklch(70% .12 var(--game-hue));padding:var(--space-lg);min-height:144px}
-    .lobby-panel .game-card[data-game-tone] strong{color:var(--color-ink);font-family:var(--font-display);font-weight:800;line-height:1.4;letter-spacing:-.025em}
+    .lobby-panel .game-card[data-game-tone] strong{color:var(--color-ink);font-family:var(--font-display);font-weight:400;line-height:1.4;letter-spacing:0}
     .lobby-panel .game-card[data-game-tone] p{font-weight:400;line-height:1.55}
     .lobby-panel .game-card[data-game-tone] p+p{margin-top:var(--space-xs);font-size:var(--text-xs)}
     .lobby-panel .game-card[data-game-tone] .game-icon{display:block;width:auto;height:auto;border:0;border-radius:0;background:transparent;color:var(--game-tone);font-size:var(--text-xs);font-weight:500;letter-spacing:.04em}
@@ -91,18 +91,18 @@ export const entryStyles = `    /* Entry consent: the age and Gemini consent box
     .final-champion .winner-label{margin-top:var(--space-xs);font-size:var(--text-xs)}
     .final-champion .score-row{grid-template-columns:minmax(0,1fr);justify-items:center;gap:var(--space-2xs);padding:var(--space-sm) 0 0;border:0}
     .final-champion b{font-family:var(--font-display);font-size:clamp(2rem,9vw,2.75rem);font-weight:900;line-height:1.1;letter-spacing:-.05em;word-break:keep-all}
-    .final-champion .star-total{font-family:var(--font-outlier);font-size:var(--text-lg)}
+    .final-champion .star-total{font-family:var(--font-display);font-size:var(--text-lg)}
     .final-gap{margin:var(--space-xs) 0 0;color:var(--color-muted);font-size:var(--text-sm)}
     .final-empty .winner-name{font-family:var(--font-display);font-size:var(--text-lg);font-weight:800}
     .final-empty .winner-summary{margin:var(--space-xs) 0 0;color:var(--color-muted)}
     .final-podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--space-sm)}
     .final-podium .score-row{grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--space-2xs);padding:var(--space-md);border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper-2)}
-    .final-podium b{font-family:var(--font-display);font-size:var(--text-md);letter-spacing:-.03em}
+    .final-podium b{font-size:var(--text-md);letter-spacing:-.01em}
     .final-rest{border-top:var(--rule-hair) solid var(--color-rule)}
     .final-standings .score-row .score-rank{color:var(--color-muted)}
-    .final-podium .star-total,.final-rest .star-total{font-family:var(--font-outlier);color:var(--color-ink-2)}
+    .final-podium .star-total,.final-rest .star-total{font-variant-numeric:tabular-nums;color:var(--color-ink-2)}
     /* First-screen refinements and the rules sheet. */
-    #landing #joinCode:placeholder-shown{font-family:var(--font-body);letter-spacing:normal;font-weight:400;text-transform:none}
+    #landing #joinCode:placeholder-shown{letter-spacing:normal;font-weight:400;text-transform:none}
     .game-preview-head{grid-column:1 / -1;padding-bottom:var(--space-xs)}
     .game-preview-head h2{margin:0;font-size:var(--text-md);font-weight:800;line-height:1.4}
     .game-preview-head p{margin:var(--space-2xs) 0 0;color:var(--color-muted);font-size:var(--text-sm);line-height:1.5;word-break:keep-all}

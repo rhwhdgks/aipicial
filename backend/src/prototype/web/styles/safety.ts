@@ -15,7 +15,7 @@ export const safetyStyles = `    .more-button{display:inline-grid;place-items:ce
     .sheet:focus{outline:none}
     .sheet-grabber{justify-self:center;width:36px;height:4px;margin-bottom:var(--space-xs);border-radius:2px;background:var(--color-rule-2)}
     #safetySheetBody{display:grid;gap:var(--space-xs)}
-    .sheet-title{margin:0 0 var(--space-2xs);font-family:var(--font-display);font-size:var(--text-md);font-weight:800;overflow-wrap:anywhere}
+    .sheet-title{margin:0 0 var(--space-2xs);font-size:var(--text-md);font-weight:700;overflow-wrap:anywhere}
     .sheet-action{min-height:52px;padding:0 var(--space-md);border:0;border-radius:14px;background:var(--color-raised);color:var(--color-ink);font:inherit;font-size:var(--text-base);font-weight:700;text-align:left;cursor:pointer}
     .sheet-action.is-danger{color:var(--color-accent-text)}
     .button.ghost.sheet-cancel{width:100%;min-height:48px;margin-top:var(--space-2xs);border:0;background:none;color:var(--color-muted);font-size:var(--text-base)}

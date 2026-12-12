@@ -37,7 +37,6 @@ struct AipicialApp: App {
                         }
                 }
             }
-            .font(Theme.gameText(16))
             .preferredColorScheme(.dark)
             .onChange(of: scenePhase) { _, nextPhase in
                 store.handleScenePhase(nextPhase)

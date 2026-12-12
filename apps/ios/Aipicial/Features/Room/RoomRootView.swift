@@ -67,11 +67,11 @@ struct RoomRootView: View {
             if snapshot.state == .lobby {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("방")
-                        .font(Theme.gameText(14))
+                        .font(.subheadline)
                         .foregroundStyle(Theme.muted)
                     Text(snapshot.roomCode)
-                        .font(Theme.display(28))
-                        .tracking(2.2)
+                        .font(.title.bold().monospacedDigit())
+                        .tracking(1.5)
                         .foregroundStyle(Theme.ink)
                 }
                 .accessibilityElement(children: .combine)

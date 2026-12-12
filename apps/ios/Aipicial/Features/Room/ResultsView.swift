@@ -30,12 +30,12 @@ struct ResultsView: View {
                             Button("새 방 만들기") {
                                 Task { await store.createNextRoom() }
                             }
-                            .buttonStyle(UnderlineLinkStyle(size: 15))
+                            .buttonStyle(UnderlineLinkStyle(font: .subheadline))
                             .disabled(store.isBusy)
                             .frame(maxWidth: .infinity)
                         } else {
                             Text("방장이 다음 게임을 준비하고 있어요.")
-                                .font(Theme.gameText(14))
+                                .font(.subheadline)
                                 .foregroundStyle(Theme.muted)
                                 .frame(maxWidth: .infinity)
                         }
@@ -203,16 +203,16 @@ struct ResultsView: View {
                     .contentTransition(.numericText())
                 VStack(spacing: 10) {
                     Text(revealFooter)
-                        .font(Theme.gameText(14))
+                        .font(.subheadline)
                         .foregroundStyle(Theme.muted)
                     HStack(spacing: 8) {
                         Text("?")
-                            .font(Theme.gameText(12))
+                            .font(.caption)
                             .foregroundStyle(Theme.ink)
                             .frame(width: 26, height: 26)
                             .background(Theme.paper3, in: Circle())
                         Text("???")
-                            .font(Theme.gameText(14))
+                            .font(.subheadline)
                             .tracking(2.8)
                             .foregroundStyle(Theme.muted)
                     }
@@ -242,14 +242,14 @@ struct ResultsView: View {
         case .cook:
             VStack(spacing: 8) {
                 Text("오늘의 음식")
-                    .font(Theme.gameText(14))
+                    .font(.subheadline)
                     .foregroundStyle(accent)
                 Text(snapshot.prompt ?? "")
                     .font(Theme.display(24))
                     .foregroundStyle(Theme.ink)
                 if let forbidden = snapshot.cookForbiddenIngredient {
                     Text("금지 재료 \(forbidden)")
-                        .font(Theme.gameText(12))
+                        .font(.caption)
                         .foregroundStyle(Theme.accentText)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
@@ -277,7 +277,7 @@ struct ResultsView: View {
         VStack(spacing: compact ? 6 : 12) {
             HStack {
                 Text(row.name)
-                    .font(Theme.display(compact ? 21 : 28))
+                    .font(compact ? .headline : Theme.display(28))
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(compact ? .leading : .center)
                 if compact, let score = row.score {
@@ -292,13 +292,13 @@ struct ResultsView: View {
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
-                    .font(Theme.gameText(18))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
             }
             if let line = row.line, !line.isEmpty {
                 Text(line)
-                    .font(Theme.gameText(16))
+                    .font(.callout)
                     .foregroundStyle(Theme.ink2)
                     .multilineTextAlignment(.center)
             }
@@ -320,7 +320,7 @@ struct ResultsView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("A").font(Theme.display(32)).foregroundStyle(Self.sideA)
                 Text(snapshot.optionA ?? "")
-                    .font(Theme.gameText(15))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
             }
@@ -330,7 +330,7 @@ struct ResultsView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Spacer(minLength: 0)
                 Text(snapshot.optionB ?? "")
-                    .font(Theme.gameText(15))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.trailing)
                 Text("B").font(Theme.display(32)).foregroundStyle(Self.sideB)
@@ -363,8 +363,7 @@ struct ResultsView: View {
     private var resultHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(snapshot.state == .finalResults ? "게임 끝" : (snapshot.gameId?.title ?? "결과"))
-                .font(Theme.gameText(14))
-                .tracking(1.1)
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(accent)
             if snapshot.state == .finalResults {
                 PromptTitle(text: "최종 순위")
@@ -400,7 +399,7 @@ struct ResultsView: View {
                 .font(Theme.display(20))
                 .foregroundStyle(side == .a ? Self.sideA : Self.sideB)
             Text(text)
-                .font(Theme.gameText(16))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -442,7 +441,7 @@ struct ResultsView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             rankLabel(row)
                             Text(tag)
-                                .font(Theme.gameText(13))
+                                .font(.footnote.weight(.medium))
                                 .foregroundStyle(Theme.muted)
                         }
                         winnerName(row)
@@ -457,10 +456,10 @@ struct ResultsView: View {
                 if let score = row.score {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text("\(score)")
-                            .font(Theme.display(52))
+                            .font(Theme.display(42))
                             .foregroundStyle(accent)
                         Text("/100")
-                            .font(Theme.gameText(12))
+                            .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -472,24 +471,22 @@ struct ResultsView: View {
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
-                    .font(Theme.gameText(18))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(alignment: .bottom, spacing: 10) {
-                if let line = row.line, !line.isEmpty {
-                    aiLine(line)
-                }
-                Spacer(minLength: 0)
-                Text("AI피셜 판정")
-                    .font(Theme.display(15))
-                    .foregroundStyle(accent)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(accent, lineWidth: 2))
-                    .rotationEffect(.degrees(-10))
-                    .accessibilityHidden(true)
+            if let line = row.line, !line.isEmpty {
+                aiLine(line)
             }
+            Text("AI피셜 판정")
+                .font(Theme.display(13))
+                .foregroundStyle(accent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(accent, lineWidth: 2))
+                .rotationEffect(.degrees(-6))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)
         .padding(.top, 20)
@@ -516,7 +513,7 @@ struct ResultsView: View {
 
     private func winnerName(_ row: Row) -> some View {
         Text(row.name)
-            .font(Theme.display(26))
+            .font(.title3.bold())
             .foregroundStyle(Theme.ink)
             .lineLimit(2)
             .minimumScaleFactor(0.8)
@@ -529,17 +526,17 @@ struct ResultsView: View {
                     passPill(pill, passed: row.passed == true)
                 } else if let rank = row.rank {
                     Text("\(rank)위")
-                        .font(Theme.display(16))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.muted)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.name)
-                        .font(Theme.display(16))
+                        .font(.callout.bold())
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     if let tag = row.tag {
                         Text(tag)
-                            .font(Theme.gameText(12))
+                            .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -557,7 +554,7 @@ struct ResultsView: View {
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
-                    .font(Theme.gameText(16))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -589,7 +586,7 @@ struct ResultsView: View {
                 .id(photoId)
             if row.isMine {
                 Button("내 사진 지우기") { confirmsPhotoDelete = true }
-                    .buttonStyle(UnderlineLinkStyle(size: 14))
+                    .buttonStyle(UnderlineLinkStyle(font: .subheadline))
                     .disabled(store.isBusy)
                     .frame(maxWidth: .infinity)
             }
@@ -598,17 +595,17 @@ struct ResultsView: View {
 
     private func hiddenNotice(_ text: String) -> some View {
         Text(text)
-            .font(Theme.gameText(15))
+            .font(.subheadline)
             .foregroundStyle(Theme.muted)
     }
 
     private func aiLine(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text("AI")
-                .font(Theme.gameText(11))
+                .font(.caption.bold())
                 .foregroundStyle(Theme.muted)
             Text(text)
-                .font(Theme.gameText(14))
+                .font(.callout)
                 .foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -616,7 +613,7 @@ struct ResultsView: View {
 
     private func passPill(_ text: String, passed: Bool, large: Bool = false) -> some View {
         Text(text)
-            .font(Theme.gameText(large ? 16 : 13))
+            .font(large ? .callout.bold() : .footnote.bold())
             .foregroundStyle(passed ? Theme.paper : Theme.ink)
             .padding(.horizontal, large ? 14 : 8)
             .padding(.vertical, large ? 6 : 4)
@@ -628,10 +625,10 @@ struct ResultsView: View {
             ForEach(snapshot.standings) { standing in
                 HStack(spacing: 10) {
                     Text("\(standing.competitionRank)위")
-                        .font(Theme.display(16))
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(standing.competitionRank == 1 ? Theme.warning : Theme.muted)
                     Text(standing.displayName)
-                        .font(Theme.gameText(15))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.ink)
                     Spacer()
                 }
@@ -657,7 +654,7 @@ struct ResultsView: View {
                     Button("같은 게임 한 판 더") {
                         Task { await store.start(game) }
                     }
-                    .buttonStyle(PrimaryButtonStyle(height: 48, fontSize: 14))
+                    .buttonStyle(PrimaryButtonStyle(height: 48, font: .subheadline))
                 }
                 Button("다른 게임 고르기") {
                     Task { await store.returnToLobby() }
@@ -913,7 +910,7 @@ private struct PhotoResultImage: View {
                     .privacySensitive()
             case .expired:
                 Text("사진 공개 시간이 끝났어요.")
-                    .font(Theme.gameText(14))
+                    .font(.subheadline)
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .foregroundStyle(Theme.muted)
             case .failed:
@@ -923,7 +920,7 @@ private struct PhotoResultImage: View {
                             ? "사진을 불러오지 못했어요. 공개 시간 안에 한 번 더 시도할 수 있어요."
                             : "사진을 다시 불러오지 못했어요."
                     )
-                    .font(Theme.gameText(14))
+                    .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.muted)
                     if retryCount == 0, !hasExpired {
@@ -1025,7 +1022,7 @@ private struct PhotoDeletionCountdown: View {
             let remainingMs = max(0, deadlineMs - serverNowMs - 250)
             let remainingSeconds = Int(ceil(Double(remainingMs) / 1_000))
             Text("사진 공개 \(remainingSeconds)초 남음")
-                .font(Theme.gameText(13).monospacedDigit())
+                .font(.footnote.monospacedDigit())
                 .foregroundStyle(remainingMs <= 5_000 ? Theme.accentText : Theme.muted)
         }
     }
