@@ -73,6 +73,11 @@ export const gameGuidanceStyles = `    /* Game guidance: what to do now, rules s
     body.keyboard-open .composer-time{display:block;font-size:var(--text-xs);white-space:nowrap;font-variant-numeric:tabular-nums}
     body.keyboard-open .answer-composer textarea{height:88px;min-height:88px;padding:var(--space-xs) var(--space-sm) var(--space-lg)}
     body.keyboard-open .answer-actions .button{min-height:44px;margin-top:var(--space-xs)}
+    body.keyboard-compact .answer-composer textarea{height:64px;min-height:64px;padding-bottom:var(--space-md)}
+    body.keyboard-compact .composer-head{min-height:22px}
+    body.keyboard-compact .answer-actions .button{min-height:44px;margin-top:var(--space-2xs)}
+    body.keyboard-compact #game>.prompt-card{padding:var(--space-2xs) var(--space-xs)}
+    body.keyboard-compact .guess-prompt .naming-instruction{display:none}
     .capture-screen .capture-prompt{margin-bottom:var(--space-xs);padding:var(--space-xs) 0}
     .capture-screen .capture-prompt .section-head{margin-bottom:var(--space-xs)}
     .capture-screen .capture-prompt .prompt{font-size:var(--text-md);line-height:1.35}
@@ -112,8 +117,7 @@ export const gameGuidanceStyles = `    /* Game guidance: what to do now, rules s
     .results-screen .reveal-stage .naming-picture{max-height:28svh}
     .results-screen .reveal-answer{font-size:var(--text-base);padding:var(--space-sm)}
     .results-screen .reveal-score{margin-top:var(--space-sm)}
-    body.results-screen #game{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
-    .results-screen .next-actions{position:fixed;left:0;right:0;bottom:0;z-index:var(--z-sticky);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--space-xs);margin:0;padding:var(--space-sm) max(var(--space-md),env(safe-area-inset-right,0px)) calc(var(--space-sm) + env(safe-area-inset-bottom,0px)) max(var(--space-md),env(safe-area-inset-left,0px));border-top:var(--rule-hair) solid var(--color-rule);background:var(--color-paper)}
-    .results-screen .next-actions .button{min-height:48px;padding-inline:var(--space-xs);font-size:var(--text-sm);white-space:nowrap}
+    .results-screen .next-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:var(--space-xs);margin:var(--space-md) 0}
+    .results-screen .next-actions .button{min-height:48px;padding-inline:var(--space-xs);font-size:var(--text-sm);white-space:normal;word-break:keep-all}
     .results-screen .scoreline>.chip:only-child{grid-column:1 / -1}
     .capture-screen .photo-placeholder{font-size:var(--text-sm);line-height:1.5;padding:var(--space-xs)}`;

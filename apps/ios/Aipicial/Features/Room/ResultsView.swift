@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import UIKit
 
-/// Round results, laid out like the web: the countdown and one-by-one reveal, then
+/// Round results, laid out like the web: the countdown and staged reveal, then
 /// the game header, the winner card, everyone else, and the host's next actions.
 struct ResultsView: View {
     @ObservedObject var store: SessionStore
@@ -25,6 +25,7 @@ struct ResultsView: View {
                     resultHeader
                     if snapshot.state == .results {
                         resultList
+                        resultActions
                         if isHost {
                             Button("새 방 만들기") {
                                 Task { await store.createNextRoom() }
@@ -34,22 +35,18 @@ struct ResultsView: View {
                             .frame(maxWidth: .infinity)
                         } else {
                             Text("방장이 다음 게임을 준비하고 있어요.")
-                                .font(.system(size: 14))
+                                .font(Theme.gameText(14))
                                 .foregroundStyle(Theme.muted)
                                 .frame(maxWidth: .infinity)
                         }
                     } else {
                         finalStandings
+                        resultActions
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if !isResultRevealPending {
-                actionDock
             }
         }
         .task(id: resultRevealCueTaskKey) {
@@ -206,16 +203,16 @@ struct ResultsView: View {
                     .contentTransition(.numericText())
                 VStack(spacing: 10) {
                     Text(revealFooter)
-                        .font(.system(size: 14))
+                        .font(Theme.gameText(14))
                         .foregroundStyle(Theme.muted)
                     HStack(spacing: 8) {
                         Text("?")
-                            .font(.system(size: 12, weight: .heavy))
+                            .font(Theme.gameText(12))
                             .foregroundStyle(Theme.ink)
                             .frame(width: 26, height: 26)
                             .background(Theme.paper3, in: Circle())
                         Text("???")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(Theme.gameText(14))
                             .tracking(2.8)
                             .foregroundStyle(Theme.muted)
                     }
@@ -226,8 +223,11 @@ struct ResultsView: View {
                     .accessibilityHidden(true)
                 }
                 .padding(.top, 40)
-            } else if let result = currentRevealRow {
-                revealCard(makeRow(result))
+            } else {
+                let batch = currentRevealRows
+                ForEach(batch) { result in
+                    revealCard(makeRow(result), compact: batch.count > 1 || snapshot.gameId == .balance)
+                }
             }
             Spacer(minLength: 24)
         }
@@ -242,14 +242,14 @@ struct ResultsView: View {
         case .cook:
             VStack(spacing: 8) {
                 Text("오늘의 음식")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(Theme.gameText(14))
                     .foregroundStyle(accent)
                 Text(snapshot.prompt ?? "")
                     .font(Theme.display(24))
                     .foregroundStyle(Theme.ink)
                 if let forbidden = snapshot.cookForbiddenIngredient {
                     Text("금지 재료 \(forbidden)")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(Theme.gameText(12))
                         .foregroundStyle(Theme.accentText)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
@@ -273,28 +273,36 @@ struct ResultsView: View {
         return isPassFailGame ? "\(count)명 판정을 하나씩 공개해요" : "\(count)명 중 누가 1위일까요"
     }
 
-    private func revealCard(_ row: Row) -> some View {
-        VStack(spacing: 12) {
-            Text(row.name)
-                .font(Theme.display(28))
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
+    private func revealCard(_ row: Row, compact: Bool) -> some View {
+        VStack(spacing: compact ? 6 : 12) {
+            HStack {
+                Text(row.name)
+                    .font(Theme.display(compact ? 21 : 28))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(compact ? .leading : .center)
+                if compact, let score = row.score {
+                    Spacer(minLength: 8)
+                    Text("\(score)")
+                        .font(Theme.display(32))
+                        .foregroundStyle(scoreColor(score))
+                }
+            }
             if let notice = row.notice {
                 hiddenNotice(notice)
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(Theme.gameText(18))
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
             }
             if let line = row.line, !line.isEmpty {
                 Text(line)
-                    .font(.system(size: 14))
+                    .font(Theme.gameText(16))
                     .foregroundStyle(Theme.ink2)
                     .multilineTextAlignment(.center)
             }
-            if let score = row.score {
+            if !compact, let score = row.score {
                 Text("\(score)")
                     .font(Theme.display(72))
                     .foregroundStyle(scoreColor(score))
@@ -302,7 +310,7 @@ struct ResultsView: View {
                 passPill(pill, passed: row.passed == true, large: true)
             }
         }
-        .padding(22)
+        .padding(compact ? 14 : 22)
         .frame(maxWidth: .infinity)
         .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
@@ -312,7 +320,7 @@ struct ResultsView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("A").font(Theme.display(32)).foregroundStyle(Self.sideA)
                 Text(snapshot.optionA ?? "")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Theme.gameText(15))
                     .foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
             }
@@ -322,7 +330,7 @@ struct ResultsView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Spacer(minLength: 0)
                 Text(snapshot.optionB ?? "")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Theme.gameText(15))
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.trailing)
                 Text("B").font(Theme.display(32)).foregroundStyle(Self.sideB)
@@ -341,12 +349,12 @@ struct ResultsView: View {
         }
     }
 
-    private var currentRevealRow: GameResult? {
+    private var currentRevealRows: [GameResult] {
         if snapshot.resultRevealStepMs != nil {
-            return revealRows.last
+            return Array(revealRows.suffix(max(0, snapshot.resultRevealBatchSize ?? 1)))
         }
-        guard resultRevealIndex < revealRows.count else { return nil }
-        return revealRows[resultRevealIndex]
+        guard resultRevealIndex < revealRows.count else { return [] }
+        return [revealRows[resultRevealIndex]]
     }
 
     // MARK: Results
@@ -355,7 +363,7 @@ struct ResultsView: View {
     private var resultHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(snapshot.state == .finalResults ? "게임 끝" : (snapshot.gameId?.title ?? "결과"))
-                .font(.system(size: 14, weight: .heavy))
+                .font(Theme.gameText(14))
                 .tracking(1.1)
                 .foregroundStyle(accent)
             if snapshot.state == .finalResults {
@@ -369,6 +377,8 @@ struct ResultsView: View {
                     }
                 case .naming, .picture:
                     NamingPromptView(store: store, snapshot: snapshot)
+                case .who, .find:
+                    NamingPromptView(store: store, snapshot: snapshot, showsInstruction: false)
                 case .objectHunt:
                     ObjectPromptTitle(text: snapshot.prompt ?? "", size: 26)
                 default:
@@ -390,7 +400,7 @@ struct ResultsView: View {
                 .font(Theme.display(20))
                 .foregroundStyle(side == .a ? Self.sideA : Self.sideB)
             Text(text)
-                .font(.system(size: 16, weight: .bold))
+                .font(Theme.gameText(16))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -401,7 +411,16 @@ struct ResultsView: View {
         if let voidInfo {
             LockedPanel(title: voidInfo.title, text: voidInfo.text)
         }
-        if snapshot.gameId?.isPhoto == true, let expiry = snapshot.photoRevealDeadlineMs {
+        if snapshot.gameId?.isGuess == true {
+            GuessResults(store: store, snapshot: snapshot, safetyTarget: $safetyTarget)
+        } else {
+            regularResults
+        }
+    }
+
+    @ViewBuilder
+    private var regularResults: some View {
+        if snapshot.gameId?.isPhoto == true, snapshot.meRoundEligible == true, let expiry = snapshot.photoRevealDeadlineMs {
             PhotoDeletionCountdown(deadlineMs: expiry, serverClockOffsetMs: store.serverClockOffsetMs)
         }
         let all = orderedRows
@@ -423,7 +442,7 @@ struct ResultsView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             rankLabel(row)
                             Text(tag)
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(Theme.gameText(13))
                                 .foregroundStyle(Theme.muted)
                         }
                         winnerName(row)
@@ -441,7 +460,7 @@ struct ResultsView: View {
                             .font(Theme.display(52))
                             .foregroundStyle(accent)
                         Text("/100")
-                            .font(.system(size: 12, weight: .heavy))
+                            .font(Theme.gameText(12))
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -453,7 +472,7 @@ struct ResultsView: View {
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(Theme.gameText(18))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -520,7 +539,7 @@ struct ResultsView: View {
                         .lineLimit(1)
                     if let tag = row.tag {
                         Text(tag)
-                            .font(.system(size: 12))
+                            .font(Theme.gameText(12))
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -538,7 +557,7 @@ struct ResultsView: View {
             }
             if let quote = row.quote {
                 Text("“\(quote)”")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(Theme.gameText(16))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -551,7 +570,7 @@ struct ResultsView: View {
         .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    /// Someone else's card gets the ⋯ menu (report, block, remove).
+    /// Someone else's card gets the ⋯ menu (report, remove).
     @ViewBuilder
     private func moreButton(_ row: Row) -> some View {
         if !row.isMine {
@@ -570,7 +589,7 @@ struct ResultsView: View {
                 .id(photoId)
             if row.isMine {
                 Button("내 사진 지우기") { confirmsPhotoDelete = true }
-                    .buttonStyle(UnderlineLinkStyle(size: 14, weight: .semibold))
+                    .buttonStyle(UnderlineLinkStyle(size: 14))
                     .disabled(store.isBusy)
                     .frame(maxWidth: .infinity)
             }
@@ -579,17 +598,17 @@ struct ResultsView: View {
 
     private func hiddenNotice(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 15, weight: .semibold))
+            .font(Theme.gameText(15))
             .foregroundStyle(Theme.muted)
     }
 
     private func aiLine(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text("AI")
-                .font(.system(size: 11, weight: .heavy))
+                .font(Theme.gameText(11))
                 .foregroundStyle(Theme.muted)
             Text(text)
-                .font(.system(size: 14))
+                .font(Theme.gameText(14))
                 .foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -597,7 +616,7 @@ struct ResultsView: View {
 
     private func passPill(_ text: String, passed: Bool, large: Bool = false) -> some View {
         Text(text)
-            .font(.system(size: large ? 16 : 13, weight: .heavy))
+            .font(Theme.gameText(large ? 16 : 13))
             .foregroundStyle(passed ? Theme.paper : Theme.ink)
             .padding(.horizontal, large ? 14 : 8)
             .padding(.vertical, large ? 6 : 4)
@@ -612,7 +631,7 @@ struct ResultsView: View {
                         .font(Theme.display(16))
                         .foregroundStyle(standing.competitionRank == 1 ? Theme.warning : Theme.muted)
                     Text(standing.displayName)
-                        .font(.system(size: 15, weight: .bold))
+                        .font(Theme.gameText(15))
                         .foregroundStyle(Theme.ink)
                     Spacer()
                 }
@@ -623,19 +642,18 @@ struct ResultsView: View {
     }
 
     @ViewBuilder
-    private var actionDock: some View {
+    private var resultActions: some View {
         if snapshot.state == .finalResults {
             Button("새 게임 시작하기") {
                 Task { await store.createNextRoom() }
             }
             .buttonStyle(PrimaryButtonStyle(height: 54))
             .disabled(store.isBusy)
-            .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Theme.paper.opacity(0.92))
         } else if isHost {
             HStack(spacing: 8) {
-                if let game = snapshot.gameId {
+                if let game = snapshot.gameId, !game.isPhoto || snapshot.photoGamesPaused != true,
+                   snapshot.participants.filter({ $0.connected && !$0.left }).count >= game.minimumPlayers {
                     Button("같은 게임 한 판 더") {
                         Task { await store.start(game) }
                     }
@@ -647,9 +665,7 @@ struct ResultsView: View {
                 .buttonStyle(GhostButtonStyle(height: 48, radius: 18, expands: true))
             }
             .disabled(store.isBusy)
-            .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Theme.paper.opacity(0.92))
         }
     }
 
@@ -690,7 +706,7 @@ struct ResultsView: View {
         return all.filter { $0.score != nil } + all.filter { $0.score == nil }
     }
 
-    /// A reported or blocked player's answer, or one the server hid, shows only a notice.
+    /// Reported answers and answers hidden by the server show only a notice.
     private func makeRow(_ result: GameResult) -> Row {
         let row = baseRow(result)
         guard let notice = store.hiddenLabel(for: result.participantId)
@@ -755,7 +771,7 @@ struct ResultsView: View {
     }
 
     private var passFailSummary: String? {
-        guard isPassFailGame else { return nil }
+        guard isPassFailGame, snapshot.roundOutcome != "VOID_TEXT_AI_FAILURE" else { return nil }
         if snapshot.roundOutcome?.hasPrefix("VOID_") == true { return "이번 판 판정 없음" }
         guard snapshot.roundOutcome == "SCORED" else { return nil }
         let passed = snapshot.results.filter { $0.passed == true }.count
@@ -765,6 +781,17 @@ struct ResultsView: View {
     }
 
     private var voidInfo: (title: String, text: String)? {
+        if snapshot.gameId?.isGuess == true {
+            if snapshot.roundOutcome == "VOID_TEXT_AI_FAILURE" {
+                return ("AI가 답을 준비하지 못했어요", "이번 판은 점수에 반영되지 않아요.")
+            }
+            if snapshot.guess?.results.isEmpty != false || snapshot.roundOutcome == "VOID_MIN_VOTES" {
+                return ("이번 판은 번외예요", "답이나 투표가 부족해 점수 없이 끝났어요.")
+            }
+        }
+        if snapshot.roundOutcome == "VOID_TEXT_AI_FAILURE" {
+            return ("번외 판", "심판이 지각했습니다. 이번 판은 번외로 갑니다.")
+        }
         guard let outcome = snapshot.roundOutcome, outcome.hasPrefix("VOID_"), !isPassFailGame else { return nil }
         if snapshot.gameId == .acting {
             return (actVoidTitle, actVoidDescription)
@@ -886,7 +913,7 @@ private struct PhotoResultImage: View {
                     .privacySensitive()
             case .expired:
                 Text("사진 공개 시간이 끝났어요.")
-                    .font(.system(size: 14))
+                    .font(Theme.gameText(14))
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .foregroundStyle(Theme.muted)
             case .failed:
@@ -896,7 +923,7 @@ private struct PhotoResultImage: View {
                             ? "사진을 불러오지 못했어요. 공개 시간 안에 한 번 더 시도할 수 있어요."
                             : "사진을 다시 불러오지 못했어요."
                     )
-                    .font(.system(size: 14))
+                    .font(Theme.gameText(14))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.muted)
                     if retryCount == 0, !hasExpired {
@@ -998,7 +1025,7 @@ private struct PhotoDeletionCountdown: View {
             let remainingMs = max(0, deadlineMs - serverNowMs - 250)
             let remainingSeconds = Int(ceil(Double(remainingMs) / 1_000))
             Text("사진 공개 \(remainingSeconds)초 남음")
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .font(Theme.gameText(13).monospacedDigit())
                 .foregroundStyle(remainingMs <= 5_000 ? Theme.accentText : Theme.muted)
         }
     }

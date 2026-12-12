@@ -13,6 +13,8 @@ interface Env {
   PROTOTYPE_ADMISSION_UNTIL_MS?: string;
   /** Remote provider kill switch. Mock mode remains available for local tests. */
   PROTOTYPE_AI_ENABLED?: "true" | "false";
+  /** Operator verified the project behind the deployed API key has active billing. */
+  PROTOTYPE_GEMINI_BILLING_VERIFIED?: "true" | "false";
   /** Exact daily Gemini request ceiling for the playtest. */
   PROTOTYPE_MAX_AI_CALLS_PER_DAY?: string;
   /** Test-only generous request quotas; deployed configs must use strict. */

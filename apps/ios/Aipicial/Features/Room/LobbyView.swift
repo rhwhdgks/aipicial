@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Waiting room, laid out like the web lobby: headcount, seats, rules chips,
-/// game tiles (the host starts a game by tapping one) and a pinned invite button.
+/// game tiles (the host starts a game by tapping one).
 struct LobbyView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
@@ -13,7 +13,13 @@ struct LobbyView: View {
     }
 
     private var isHost: Bool { snapshot.me?.isHost == true }
-    private var canStart: Bool { activeParticipants.count >= snapshot.minimumPlayers && !store.isBusy }
+
+    private func disabledReason(for game: GameID) -> String? {
+        if game.isPhoto && snapshot.photoGamesPaused == true { return "점검 중" }
+        let minimum = max(snapshot.minimumPlayers, game.minimumPlayers)
+        if isHost && activeParticipants.count < minimum { return "\(minimum)명부터" }
+        return nil
+    }
 
     var body: some View {
         ScrollView {
@@ -45,7 +51,6 @@ struct LobbyView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .safeAreaInset(edge: .bottom) { inviteDock }
         .sheet(item: $rulesGame) { GameRulesSheet(game: $0) }
     }
 
@@ -55,7 +60,7 @@ struct LobbyView: View {
                 if participant.participantId == snapshot.meParticipantId {
                     seat(participant)
                 } else {
-                    // Other players' seats open the report / block / remove menu.
+                    // Other players' seats open the report / remove menu.
                     Button {
                         safetyTarget = SafetyTarget(
                             participantId: participant.participantId,
@@ -77,23 +82,23 @@ struct LobbyView: View {
     private func seat(_ participant: Participant) -> some View {
         VStack(spacing: 4) {
             Text(String(participant.displayName.prefix(1)))
-                .font(.system(size: 18, weight: .heavy))
+                .font(Theme.gameText(18))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 56, height: 56)
                 .background(Theme.paper2, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.rule2, lineWidth: 1))
                 .opacity(participant.connected ? 1 : 0.45)
             Text(participant.displayName)
-                .font(.system(size: 13, weight: .semibold))
+                .font(Theme.gameText(13))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
             if participant.isHost {
                 Text("방장")
-                    .font(.system(size: 12))
+                    .font(Theme.gameText(12))
                     .foregroundStyle(Theme.warning)
             } else if !participant.connected {
                 Text("재접속 대기")
-                    .font(.system(size: 12))
+                    .font(Theme.gameText(12))
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -103,13 +108,13 @@ struct LobbyView: View {
     private var rulesRow: some View {
         HStack(spacing: 10) {
             Text("규칙")
-                .font(.system(size: 14, weight: .bold))
+                .font(Theme.gameText(14))
                 .foregroundStyle(Theme.muted)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(GameID.menuOrder) { game in
                         Button(game.chipLabel) { rulesGame = game }
-                            .font(.system(size: 14, weight: .bold))
+                            .font(Theme.gameText(14))
                             .foregroundStyle(Theme.ink)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 36)
@@ -130,25 +135,26 @@ struct LobbyView: View {
     private var gameGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
             ForEach(GameID.menuOrder) { game in
+                let reason = disabledReason(for: game)
                 if isHost {
                     Button {
                         Task { await store.start(game) }
                     } label: {
-                        gameTile(game)
+                        gameTile(game, disabledReason: reason)
                     }
                     .buttonStyle(.plain)
-                    .disabled(!canStart)
-                    .opacity(canStart || store.isBusy ? 1 : 0.55)
+                    .disabled(reason != nil || store.isBusy)
+                    .opacity(reason == nil ? 1 : 0.8)
                     .accessibilityIdentifier("game-\(game.rawValue)")
                 } else {
-                    gameTile(game)
+                    gameTile(game, disabledReason: reason)
                         .accessibilityElement(children: .combine)
                 }
             }
         }
     }
 
-    private func gameTile(_ game: GameID) -> some View {
+    private func gameTile(_ game: GameID, disabledReason: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(game.title)
                 .font(Theme.display(16))
@@ -157,40 +163,26 @@ struct LobbyView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(game.summary)
-                .font(.system(size: 13))
+                .font(Theme.gameText(13))
                 .foregroundStyle(Theme.ink2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 87, alignment: .topLeading)
-        .background(game.tileFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    private var inviteDock: some View {
-        Group {
-            if let inviteURL = store.inviteURL(roomCode: snapshot.roomCode) {
-                ShareLink(
-                    item: inviteURL,
-                    subject: Text("AI피셜 초대"),
-                    message: Text("AI피셜 방 \(snapshot.roomCode)에 들어와!")
-                ) {
-                    Text("초대 링크 보내기")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(Theme.paper3, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(Theme.rule2.opacity(0.6), lineWidth: 1)
-                        )
-                }
+            if let disabledReason {
+                Text(disabledReason)
+                    .font(Theme.gameText(13))
+                    .foregroundStyle(game.accent)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else if isHost {
+                Label("시작", systemImage: "play.fill")
+                    .font(Theme.gameText(13))
+                    .foregroundStyle(game.accent)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .opacity(store.isBusy ? 0 : 1)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
-        .background(Theme.paper.opacity(0.92))
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 87, alignment: .topLeading)
+        .background(game.tileFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

@@ -117,7 +117,7 @@ function fallbackReason(input: {
   );
 }
 
-/** Deterministic provider-outage fallback using cooking-shaped comic logic. */
+/** Deterministic mock judging, missing answers, and mandatory forbidden-ingredient rejections. */
 export function prototypeCookFallbackJudgment(input: {
   readonly foodName: string;
   readonly criterion: PrototypeCookCriterion;

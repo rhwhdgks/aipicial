@@ -52,9 +52,28 @@ describe("landing rules and eight-player admission", () => {
     expect(documentStub.body.classList.remove).toHaveBeenCalledWith('rules-open');
     expect(button.focus).toHaveBeenCalledWith({ preventScroll: true });
   });
-  it("uses authoritative timings and answer limits in all six three-step rules", async () => {
+  it("leads with the naming question and shows both a hit and a miss on each slide", async () => {
+    const html = await page();
+    const samples = html.match(/<article class="sample-round[^>]*>[\s\S]*?<\/article>/gu)!;
+    expect(samples).toHaveLength(3);
+    expect(samples[0]).toContain('is-active" data-game-tone="NAM"');
+    expect(samples[0]).toContain('성은 ‘박’. 붙여 읽으면 웃긴 이름은?');
+    expect(samples[0]).toMatch(/만두대장.*박치기.*91점.*새벽라면.*박민수.*9점/u);
+    expect(samples[1]).toContain('A 전 애인에게');
+    expect(samples[1]).toContain('B 내가 보낸');
+    for (const sample of samples) {
+      expect(sample).toContain('class="sample-prompt"');
+      expect(sample.match(/class="sample-row"/gu)).toHaveLength(2);
+      expect(sample.match(/class="sample-line"/gu)).toHaveLength(2);
+    }
+    expect(html).not.toMatch(/#landing \.sample-(?:prompt|row:not\(:first-child\))[^{]*\{display:none/u);
+  });
+
+  it("uses authoritative timings and answer limits in all eight three-step rules", async () => {
     const all = await rules();
-    expect(Object.keys(all).sort()).toEqual(["ACT", "BAL", "COOK", "NAM", "OBJ", "PIC"]);
+    expect(Object.keys(all).sort()).toEqual(["ACT", "BAL", "COOK", "FIND", "NAM", "OBJ", "PIC", "WHO"]);
+    const markup = (await page()).split('<script>')[0]!;
+    expect([...markup.matchAll(/data-rule-game="([A-Z]+)"/gu)].map((match) => match[1])).toEqual(Object.keys(all));
     for (const rule of Object.values(all)) {
       expect(Object.keys(rule).sort()).toEqual(['steps', 'title']);
       expect(rule.steps).toHaveLength(3);
@@ -77,6 +96,11 @@ describe("landing rules and eight-player admission", () => {
     expect(all.PIC!.steps[1]).toContain(`${timing.PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES}자`);
     expect(all.OBJ!.steps[1]).toContain(`${timing.PROTOTYPE_OBJ_CAPTURE_DURATION_MS / 1000}초`);
     expect(all.OBJ!.steps[2]).toContain('겹친 사람 모두 탈락');
+    expect(all.OBJ!.steps.join(' ').match(/머그컵과 텀블러도 둘 다 컵이라 겹쳐요\./gu)).toHaveLength(1);
+    expect(all.WHO!.steps[0]).toContain(`${timing.GUESS_ANSWER_MS / 1000}초`);
+    expect(all.WHO!.steps[1]).toContain(`${timing.WHO_VOTE_MS / 1000}초`);
+    expect(all.FIND!.steps[0]).toContain(`${timing.GUESS_ANSWER_MS / 1000}초`);
+    expect(all.FIND!.steps[1]).toContain(`${timing.FIND_VOTE_MS / 1000}초`);
     expect(JSON.stringify(all.COOK)).not.toMatch(/ABSURD|FORCED|무조건|억까|억빠|60%|20%/);
   });
 });

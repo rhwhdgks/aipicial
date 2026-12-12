@@ -14,8 +14,7 @@ struct SafetyTarget: Identifiable, Equatable {
     var id: String { participantId }
 }
 
-/// The web's report sheet: the person menu (report, block, remove for the host),
-/// then the report reasons.
+/// Show report reasons or let the host remove this participant.
 struct SafetySheet: View {
     @ObservedObject var store: SessionStore
     let target: SafetyTarget
@@ -36,7 +35,7 @@ struct SafetySheet: View {
 
     private var detent: PresentationDetent {
         switch step {
-        case .menu: .height(canKick ? 330 : 270)
+        case .menu: .height(canKick ? 270 : 210)
         case .report: .height(600)
         }
     }
@@ -81,18 +80,12 @@ struct SafetySheet: View {
                 withAnimation(.easeOut(duration: 0.16)) { step = .report }
             }
             .buttonStyle(SheetActionStyle())
-            Button("이 사람 차단하기") {
-                let participantId = target.participantId
-                dismiss()
-                Task { await store.block(participantId: participantId) }
-            }
-            .buttonStyle(SheetActionStyle())
             if canKick {
                 Button("방에서 내보내기") { confirmsKick = true }
                     .buttonStyle(SheetActionStyle(danger: true))
             }
             Button("취소") { dismiss() }
-                .font(.system(size: 16))
+                .font(Theme.gameText(16))
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .buttonStyle(.plain)
@@ -114,7 +107,7 @@ struct SafetySheet: View {
                             .font(.system(size: 20))
                             .foregroundStyle(reason == option ? Theme.accentText : Theme.muted)
                         Text(option.title)
-                            .font(.system(size: 16))
+                            .font(Theme.gameText(16))
                             .foregroundStyle(Theme.ink)
                         Spacer(minLength: 0)
                     }
@@ -131,7 +124,7 @@ struct SafetySheet: View {
                 .accessibilityAddTraits(reason == option ? .isSelected : [])
             }
             Text("신고한 사람은 알려지지 않아요.")
-                .font(.system(size: 14))
+                .font(Theme.gameText(14))
                 .foregroundStyle(Theme.muted)
                 .padding(.vertical, 4)
             Button(store.isBusy ? "보내는 중…" : "신고 보내기") {
@@ -155,7 +148,7 @@ private struct SheetActionStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .bold))
+            .font(Theme.gameText(16))
             .foregroundStyle(danger ? Theme.accentText : Theme.ink)
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)

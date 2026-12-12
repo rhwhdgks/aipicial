@@ -15,6 +15,10 @@ async function api(path: string, body?: unknown, token?: string) {
 }
 const action = (p: any, name: string, body = {}) => api(`/${p.roomCode}/${name}`, body, p.token);
 const snapshot = (p: any) => api(`/${p.roomCode}/snapshot`, undefined, p.token);
+async function consent(p: any) {
+  const { gameId, roundId } = await snapshot(p);
+  return action(p, "photo-consent", { accepted: true, gameId, roundId });
+}
 async function capture(p: any) {
   const room = prototypeRoomHandle(env as Env, p.roomCode);
   await runInDurableObject(room, async (_instance, state) => {
@@ -84,7 +88,7 @@ async function submitObjects(host: any, players: any[]) {
   });
   await capture(host);
   for (const p of players) {
-    await action(p, "photo-consent", { accepted: true });
+    await consent(p);
     expect((await upload(p)).status).toBe(200);
   }
 }
@@ -112,7 +116,7 @@ describe("OBJ photo game integration", () => {
     expect(s.photoUploadDeadlineMs).toBe(s.deadlineMs);
     expect(await (await upload(host)).json()).toMatchObject({ error: "PHOTO_CONSENT_REQUIRED" });
     for (const p of players) {
-      await action(p, "photo-consent", { accepted: true });
+      await consent(p);
       expect((await upload(p)).status).toBe(200);
     }
     const result = await reveal(host);
@@ -130,7 +134,7 @@ describe("OBJ photo game integration", () => {
     const actCapture = await capture(host);
     expect(actCapture.deadlineMs - actCapture.serverNowMs).toBeLessThanOrEqual(20_000);
     expect(actCapture.photoUploadDeadlineMs - actCapture.deadlineMs).toBe(3_000);
-    await action(host, "photo-consent", { accepted: true });
+    await consent(host);
     expect((await upload(host)).status).toBe(200);
     if (count > 1) await expire(host);
     await reveal(host);
@@ -143,28 +147,30 @@ describe("OBJ photo game integration", () => {
     expect((await upload(host)).status).toBe(200);
   });
 
-  it("takes photo consent in the lobby so a round starts without it", async () => {
+  it("requires a deliberate camera choice for this game and round", async () => {
     const host = await api("", identity("사전동의"));
-    const lobbyConsent = await action(host, "photo-consent", { accepted: true, gameId: "OBJ" });
-    expect(lobbyConsent.state).toBe("LOBBY");
-    expect(lobbyConsent.myPhotoConsentGames).toEqual(["OBJ"]);
+    const request = async (body: Record<string, unknown>) => exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photo-consent`,
+      { method: "POST", headers: { Authorization: `Bearer ${host.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body) },
+    );
+    expect((await request({ accepted: true, gameId: "OBJ", roundId: "prototype-round-1" })).status).toBe(400);
     const started = await action(host, "start", { gameId: "OBJ" });
-    expect(started).toMatchObject({ state: "PREPARING", myPhotoConsentAccepted: true });
-    expect(started.deadlineMs - started.serverNowMs).toBeLessThanOrEqual(5_000);
-    await capture(host);
+    expect(started).toMatchObject({ state: "PREPARING", myPhotoConsentAccepted: false, myPhotoConsentGames: [] });
+    const { roundId } = await capture(host);
+    expect((await request({ accepted: true, gameId: "OBJ" })).status).toBe(400);
+    expect((await request({ accepted: true, gameId: "ACT", roundId })).status).toBe(400);
+    expect((await request({ accepted: true, roundId })).status).toBe(400);
+    expect(await (await upload(host)).json()).toEqual({ error: "PHOTO_CONSENT_REQUIRED" });
+    expect((await consent(host)).myPhotoConsentGames).toEqual(["OBJ"]);
     expect((await upload(host)).status).toBe(200);
-    await reveal(host);
-    await action(host, "lobby");
-    // The agreement names one game, so the other photo game still asks.
-    const acting = await action(host, "start", { gameId: "ACT" });
-    expect(acting.myPhotoConsentAccepted).toBe(false);
   });
 
   it("denies photos before announcement and to outsiders, then deletes at expiry", async () => {
     const host = await api("", identity("비공개사물"));
     const outsider = await api("", identity("다른방사람"));
     await action(host, "start", { gameId: "OBJ" }); await capture(host);
-    await action(host, "photo-consent", { accepted: true });
+    await consent(host);
     expect((await upload(host)).status).toBe(200);
     expect((await photo(host, host)).status).toBe(404);
     const result = await reveal(host);
@@ -186,7 +192,7 @@ describe("OBJ photo game integration", () => {
     const host = await api("", identity("한장사물"));
     const missing = await api(`/${host.roomCode}/join`, identity("미제출사물"));
     await action(host, "start", { gameId: "OBJ" }); await capture(host);
-    await action(host, "photo-consent", { accepted: true });
+    await consent(host);
     expect((await upload(host)).status).toBe(200);
     await expire(host);
     const result = await reveal(host);
@@ -278,7 +284,7 @@ describe("OBJ photo game integration", () => {
     vi.stubGlobal("fetch", async () => kind === "invalid" ? Response.json({ candidates: [] }) : kind === "safety" ? Response.json({ promptFeedback: { blockReason: "SAFETY" } }) : Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ scores: [judgedObject(host, { safetyFlag: "BLOCK", matchesCondition: false })] }) }] } }] }));
     try {
       await action(host, "start", { gameId: "OBJ" }); await capture(host);
-      await action(host, "photo-consent", { accepted: true });
+      await consent(host);
       expect((await upload(host)).status).toBe(200);
       const keys = await photoKeys(host);
       const result = await reveal(host);

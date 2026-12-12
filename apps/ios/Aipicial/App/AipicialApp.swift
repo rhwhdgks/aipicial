@@ -32,11 +32,12 @@ struct AipicialApp: App {
                         .ignoresSafeArea()
                         .overlay {
                             Text("AI피셜")
-                                .font(.title.bold())
+                                .font(Theme.display(28))
                                 .foregroundStyle(.white)
                         }
                 }
             }
+            .font(Theme.gameText(16))
             .preferredColorScheme(.dark)
             .onChange(of: scenePhase) { _, nextPhase in
                 store.handleScenePhase(nextPhase)

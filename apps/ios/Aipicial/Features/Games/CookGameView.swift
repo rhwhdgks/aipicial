@@ -14,7 +14,7 @@ struct CookGameView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("오늘의 음식")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(Theme.gameText(13))
                         .tracking(1)
                         .foregroundStyle(Theme.muted)
                     PromptTitle(text: snapshot.prompt ?? "음식")
@@ -25,11 +25,11 @@ struct CookGameView: View {
                 } else {
                     HStack(alignment: .firstTextBaseline) {
                         Text("재료 하나만 제출")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(Theme.gameText(16))
                             .foregroundStyle(Theme.ink)
                         Spacer()
                         Text("통과 또는 탈락")
-                            .font(.system(size: 12, weight: .heavy))
+                            .font(Theme.gameText(12))
                             .foregroundStyle(GameID.cook.accent)
                     }
                     .padding(14)
@@ -69,14 +69,14 @@ struct CookGameView: View {
     private func forbiddenBox(_ forbidden: String) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Text("금지 재료")
-                .font(.system(size: 12, weight: .bold))
+                .font(Theme.gameText(12))
                 .foregroundStyle(Theme.accentText)
             VStack(alignment: .leading, spacing: 4) {
                 Text(forbidden)
                     .font(Theme.display(22))
                     .foregroundStyle(Theme.accentText)
                 Text("다른 이름·부위도 포함 · 제출은 되지만 무조건 탈락")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(Theme.gameText(12))
                     .foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -23,7 +23,6 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
     .locked{padding:var(--space-xl) 0;border:0}
     .locked-icon{width:56px;height:56px;border:0;border-radius:50%;background:color-mix(in oklab,var(--color-positive) 22%,transparent);font-size:1.5rem}
     .locked h3{font-family:var(--font-display);font-size:1.5rem;font-weight:800}
-    body.room-lobby #game{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
     .action-cue{padding:var(--space-sm) var(--space-md);border:0;border-radius:14px;background:var(--color-paper-2)}
     .capture-countdown{border:0;border-radius:14px;background:var(--color-paper-2)}
     .capture-countdown.danger{background:color-mix(in oklab,var(--color-accent) 18%,var(--color-paper-2))}
@@ -37,13 +36,28 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
       #landing .landing-shell{gap:var(--space-sm)}
     }
     @media(max-width:40rem){
-      body:has(.entry-panel[data-entry="choose"]:not(.hidden)) .toast{bottom:calc(132px + env(safe-area-inset-bottom,0px))}
-      body.room-lobby .toast,body.results-screen .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       #landing:has(.entry-panel:not([data-entry="choose"])) .landing-intro,#landing:has(.entry-panel:not([data-entry="choose"])) .landing-shell>.game-preview,#landing:has(.entry-panel:not([data-entry="choose"])) .sample-rounds{display:none}
     }
-    #landing .game-preview,#landing .landing-shell>.game-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;gap:var(--space-xs)}
-    #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{justify-content:center;width:100%;min-height:52px;padding:var(--space-xs) var(--space-sm);border-radius:16px;text-align:center}
-    #landing .game-preview-row strong{line-height:1.3;word-break:keep-all;text-wrap:balance}    /* Readability floor: what players read mid-game stays at 13px or more; buttons and the round name at 14px. */
+    #landing .game-preview,#landing .landing-shell>.game-preview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;gap:var(--space-xs)}
+    @media(max-width:40rem){
+      #landing .landing-shell:has(.entry-panel[data-entry="choose"]){grid-template-areas:"intro" "preview" "sample" "entry"}
+      #landing .landing-shell{gap:var(--space-sm)}
+      #landing .landing-intro .hero{font-size:clamp(2.75rem,7.25svh,4.25rem);margin-top:var(--space-xs)}
+      #landing .landing-intro .lead{margin-top:var(--space-xs);font-size:var(--text-base)}
+      #landing .sample-rounds{padding:var(--space-sm) var(--space-md)}
+      #landing .sample-round{gap:var(--space-2xs)}
+      #landing .game-preview,#landing .landing-shell>.game-preview{gap:6px}
+    }
+    #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{min-width:0;justify-content:center;width:100%;min-height:52px;padding:var(--space-xs) var(--space-2xs);border-radius:16px;text-align:center}
+    #landing .game-preview-row strong{line-height:1.3;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+    @media(max-width:40rem) and (max-height:42rem){
+      #landing .landing-shell:has(.entry-panel[data-entry="choose"]){grid-template-areas:"intro" "entry" "preview" "sample"}
+    }
+    @media(max-width:22.5rem){
+      #landing .game-preview-row strong{font-size:.8125rem}
+      #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{padding-inline:1px}
+    }
+    /* Readability floor: what players read mid-game stays at 13px or more; buttons and the round name at 14px. */
     .round-label{font-size:var(--text-sm)}
     .micro-label,.lobby-panel .seat b,.play-panel .counter,.counter,.composer-time,#landing .sample-label,#landing .sample-line,.consent-details summary,.consent-details p,.lobby-panel .game-card[data-game-tone] p,.round-faces li,.cook-forbidden span,.cook-forbidden small{font-size:.8125rem}
     .host-tag,.me-tag,.lobby-name small.host-tag,.results-screen .result small,.wait-chip .avatar,.room-panel-people small{font-size:var(--text-xs)}
@@ -81,6 +95,6 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
     @media(max-width:40rem){
       .results-screen .result.is-top .balance-result-name{font-size:1.625rem;line-height:1.1;text-wrap:balance}
     }
-    /* The quoted jamo or letter in an object-hunt condition, in the body face so ㅌ never reads as E. */
-    .prompt-key{display:inline-block;margin:0 .1em;padding:.06em .3em .02em;border-radius:.28em;background:color-mix(in oklab,var(--game-accent) 24%,transparent);color:var(--game-accent);font-family:var(--font-body);font-weight:900;line-height:1.1}
+    /* The quoted jamo or letter in an object-hunt condition, in the reading face so ㅌ never reads as E. */
+    .prompt-key{display:inline-block;margin:0 .1em;padding:.06em .3em .02em;border-radius:.28em;background:color-mix(in oklab,var(--game-accent) 24%,transparent);color:var(--game-accent);font-family:var(--font-reading);font-weight:900;line-height:1.1}
 `;

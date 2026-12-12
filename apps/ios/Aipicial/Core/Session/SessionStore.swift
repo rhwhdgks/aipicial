@@ -118,12 +118,11 @@ final class SessionStore: ObservableObject {
         configuration.legalURL(page)
     }
 
-    // MARK: Report, block, remove, delete my photo
+    // MARK: Report, remove, delete my photo
 
     /// Why a player's answer is hidden for this viewer, or nil when it is shown.
     func hiddenLabel(for participantId: String) -> String? {
         guard let snapshot, participantId != snapshot.meParticipantId else { return nil }
-        if snapshot.hiddenParticipantIds?.contains(participantId) == true { return "차단한 사람의 답이에요" }
         if reportedParticipantIds.contains(participantId) { return "신고해서 가린 답이에요" }
         return nil
     }
@@ -143,10 +142,6 @@ final class SessionStore: ObservableObject {
             present(error)
         }
         return false
-    }
-
-    func block(participantId: String) async {
-        await mutate { try await apiClient.block(targetParticipantId: participantId, session: $0) }
     }
 
     func kick(participantId: String) async {
@@ -183,6 +178,15 @@ final class SessionStore: ObservableObject {
         await mutate { try await apiClient.answer(answer, session: $0) }
     }
 
+    func vote(for optionId: String, in round: RoomSnapshot) async {
+        guard let current = snapshot, let roundId = round.roundId, let turn = round.guess?.turn,
+              current.roomCode == round.roomCode, current.roundId == roundId,
+              let deadline = current.deadlineMs, serverNowMs() < deadline,
+              current.guess?.turn == turn, current.canVote(for: optionId) else { return }
+        let vote = GuessVote(roundId: roundId, turn: turn, optionId: optionId)
+        await mutate(recoverInvalidState: true) { try await apiClient.vote(vote, session: $0) }
+    }
+
     func pictureURL(path: String?) -> URL? {
         guard let path, !path.isEmpty,
               let url = URL(string: path, relativeTo: configuration.apiBaseURL)?.absoluteURL,
@@ -199,8 +203,24 @@ final class SessionStore: ObservableObject {
         )
     }
 
-    func acceptPhotoConsent() async {
-        await mutate { try await apiClient.acceptPhotoConsent(session: $0) }
+    func canUsePhotoCamera(for round: RoomSnapshot) -> Bool {
+        guard let snapshot else { return false }
+        return snapshot.matchesPhotoRound(round) && snapshot.canUsePhotoCamera && !isPhotoUploadUncertain
+    }
+
+    @discardableResult
+    func choosePhotoParticipation(_ accepted: Bool, for round: RoomSnapshot) async -> Bool {
+        guard let snapshot, snapshot.matchesPhotoRound(round), snapshot.canChoosePhotoParticipation,
+              !isPhotoUploadUncertain, let deadline = snapshot.deadlineMs, deadline > serverNowMs(),
+              !accepted || snapshot.photoGamesPaused != true,
+              let game = round.gameId, let roundId = round.roundId else {
+            return false
+        }
+        return await mutate(recoverInvalidState: true) { session in
+            try await apiClient.choosePhotoParticipation(
+                accepted: accepted, gameId: game, roundId: roundId, session: session
+            )
+        }
     }
 
     func uploadPhoto(_ jpeg: Data) async -> Bool {
@@ -282,7 +302,7 @@ final class SessionStore: ObservableObject {
                 return
             }
             let visibleCount = min(current.results.count, totalCount)
-            let nextBoundaryMs = revealAtMs + Int64(visibleCount) * stepMs
+            let nextBoundaryMs = current.resultRevealNextAtMs ?? (revealAtMs + Int64(visibleCount) * stepMs)
             let waitMs = max(0, nextBoundaryMs - serverNowMs()) + 75
             if waitMs > 0 {
                 do {
@@ -361,6 +381,10 @@ final class SessionStore: ObservableObject {
     }
 
     func advanceWhenDeadlineExpires(snapshot expected: RoomSnapshot) async {
+        if expected.gameId?.isGuess == true, [.answering, .judging, .voting, .playing].contains(expected.state) {
+            await refreshGuessAfterDeadline(expected)
+            return
+        }
         guard expected.me?.isHost == true,
               let visibleDeadlineMs = expected.deadlineMs,
               let roundId = expected.roundId,
@@ -387,6 +411,28 @@ final class SessionStore: ObservableObject {
             recoverInvalidState: true,
             operation: { try await apiClient.judge(session: $0) }
         )
+    }
+
+    /// The server advances the ballot. Refresh if we missed its WebSocket update.
+    private func refreshGuessAfterDeadline(_ expected: RoomSnapshot) async {
+        guard let deadline = expected.deadlineMs, let session else { return }
+        var waitMs = max(0, deadline - serverNowMs()) + 150
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .milliseconds(waitMs))
+                guard snapshot?.roomCode == expected.roomCode, snapshot?.roundId == expected.roundId,
+                      snapshot?.state == expected.state, snapshot?.deadlineMs == deadline else { return }
+                let incoming = try await apiClient.snapshot(session: session)
+                guard !Task.isCancelled, self.session == session else { return }
+                accept(incoming)
+            } catch let APIClientError.server(code) where code == "UNAUTHORIZED" || code == "NOT_FOUND" {
+                if !Task.isCancelled, self.session == session { clearSession() }
+                return
+            } catch {
+                if Task.isCancelled { return }
+            }
+            waitMs = 1_000
+        }
     }
 
     func handleScenePhase(_ phase: ScenePhase) {
@@ -431,19 +477,8 @@ final class SessionStore: ObservableObject {
                 clockRoundTripMs: responseReceivedAtMs - requestStartedAtMs
             )
             connectSocket()
-            grantPhotoConsents(session: nextSession)
         } catch {
             present(error)
-        }
-    }
-
-    /// The entry consent already covers photos, so, like the web, record it for both
-    /// photo games as soon as the player is in the room.
-    private func grantPhotoConsents(session: RoomSession) {
-        Task {
-            for game in [GameID.acting, .objectHunt] {
-                _ = try? await apiClient.acceptPhotoConsent(session: session, gameId: game)
-            }
         }
     }
 

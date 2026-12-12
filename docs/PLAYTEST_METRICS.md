@@ -18,7 +18,7 @@
 | --- | --- |
 | `blob1` | 계약 버전, 항상 `v1` |
 | `blob2` | 이벤트 이름 |
-| `blob3` | 게임 ID: `ACT`, `BAL`, `COOK`, `NAM`, `PIC`, `OBJ` |
+| `blob3` | 게임 ID: `ACT`, `BAL`, `COOK`, `NAM`, `PIC`, `OBJ`, `WHO`, `FIND` |
 | `blob4` | 카드 ID; 사용 전이면 `NONE` |
 | `blob5` | 판정 모드 |
 | `blob6` | 라운드 결과; 판정 전이면 `NONE` |
@@ -38,7 +38,8 @@
 ### 라운드 점수 집계
 
 `double6`·`double8`·`double9`·`double10`은 미제출·안전 제외·선택 미제출 row를 빼고 `total`이 있는
-row만 센다. `total`이 없는 COOK·OBJ와 무효 라운드는 `double10`이 `0`이다.
+row만 센다. `total`이 없는 COOK·OBJ·WHO·FIND와 무효 라운드는 `double10`이 `0`이다.
+WHO·FIND의 `JUDGE_FINISHED`는 투표 전 AI 준비까지의 시간이다. 투표자와 투표 내역은 운영 지표에 보내지 않는다.
 **평균이 `0`인지 점수가 없는 라운드인지는 `double10`으로만 구분한다.**
 
 평균만으로는 점수가 고르게 갈렸는지 알 수 없다. 한 라운드에 90·50·10점이 나와도, 셋 다 50점이어도

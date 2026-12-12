@@ -24,7 +24,7 @@ export const rulesSheetScript = ({ gameRules }: PageData): string => `    var el
     el('rulesDialog').onclick=function(event){if(event.target!==this)return;var rect=this.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeGameRules()};
     (function(){var box=el('sampleRounds');if(!box)return;var slides=box.querySelectorAll('.sample-round'),dots=box.querySelectorAll('[data-sample-dot]'),index=0,timer=null,paused=false,reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       function show(next){index=(next+slides.length)%slides.length;slides.forEach(function(slide,i){var on=i===index;slide.classList.toggle('is-active',on);slide.setAttribute('aria-hidden',on?'false':'true');if(on)box.dataset.gameTone=slide.dataset.gameTone});dots.forEach(function(dot,i){dot.setAttribute('aria-pressed',i===index?'true':'false')})}
-      function restart(){if(timer)clearInterval(timer);timer=reduce?null:setInterval(function(){if(!paused&&!document.hidden&&!el('landing').classList.contains('hidden'))show(index+1)},5000)}
+      function restart(){if(timer)clearInterval(timer);timer=reduce?null:setInterval(function(){if(!paused&&!document.hidden&&!el('landing').classList.contains('hidden'))show(index+1)},10000)}
       dots.forEach(function(dot,i){dot.onclick=function(){show(i);restart()}});
       box.addEventListener('mouseenter',function(){paused=true});box.addEventListener('mouseleave',function(){paused=false});box.addEventListener('focusin',function(){paused=true});box.addEventListener('focusout',function(){paused=false});
       restart()})();`;

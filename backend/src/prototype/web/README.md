@@ -29,6 +29,7 @@ web/
 | waiting-screens | 판정·공개: VS 판, 주제 카드, AI 동그라미, 상자 없는 공개 |
 | finish | 평평한 입력칸·버튼, A 빨강/B 파랑, 제출 완료, 폰 전용 보정 |
 | pc-layout | 641px 이상: 왼쪽 무대, 오른쪽 방 패널 |
+| guess | 이거 누가 씀?·AI를 찾아라 투표, 정답 공개, 점수 |
 
 폰이 기본이고 PC는 `@media(min-width:40.0625rem)` 하나로 덧붙여요. 폰만 바꿀 때는 `@media(max-width:40rem)`을 써요.
 
@@ -45,6 +46,7 @@ web/
 | camera | 카메라, 촬영, 업로드, 사진 공개 |
 | results-and-reveal | 판정 문구, VS 판, 방 패널, 한 명씩 공개 |
 | answer-viewport | 폰 키보드 위로 질문과 입력칸 맞추기 |
+| guess | 익명 투표와 작성자 공개, AI 제목 공개, 다시 하기 조건 |
 | render | 방 상태별 화면 그리기, 버튼 동작, 타이머 |
 | entry-and-events | 입장 폼, 초대, 단축키, 페이지 생명주기, 부팅 |
 

@@ -1,17 +1,11 @@
 // Entering, creating, joining and leaving rooms; connection and heartbeat.
 import { PROTOTYPE_ROOM_CODE_LENGTH } from "../../room-code";
 
-export const roomSessionScript = `    var PHOTO_GAMES=['ACT','OBJ'];
-    async function grantPhotoConsent(){
-      for(var i=0;i<PHOTO_GAMES.length;i++){
-        try{await api('/dev/api/rooms/'+app.code+'/photo-consent',{method:'POST',body:JSON.stringify({accepted:true,gameId:PHOTO_GAMES[i]})})}catch(_){}
-      }
-    }
-    async function enter(data){
+export const roomSessionScript = `    async function enter(data){
       app.token=data.token;app.code=data.roomCode;app.hasConnectedOnce=false;clearConnectionNotice();setConnection('connecting');applySnapshot(data.snapshot);
       persistSession();history.replaceState(null,'',inviteUrl());
       el('landing').classList.add('hidden');el('room').classList.remove('hidden');
-      el('roomCode').textContent=app.code;render();connect();window.scrollTo(0,0);grantPhotoConsent();
+      el('roomCode').textContent=app.code;render();connect();window.scrollTo(0,0);
     }
     async function createRoom(){
       var body=identity();if(!body||app.busy)return;
@@ -21,7 +15,7 @@ export const roomSessionScript = `    var PHOTO_GAMES=['ACT','OBJ'];
     async function createNextRoom(button){
       var player=me();if(!player||app.busy)return;
       if(sessionStorage.getItem('aipicial-base-consent')!=='accepted'){
-        var accepted=window.confirm('만 19세 이상이며, 게임 입력과 사진 게임에서 찍은 사진이 판정을 위해 Google Gemini로 전송되는 데 동의할까요?');
+        var accepted=window.confirm('만 19세 이상이며, 답변이 판정을 위해 Google Gemini로 전송되는 데 동의할까요?');
         if(!accepted)return;sessionStorage.setItem('aipicial-base-consent','accepted');
       }
       app.busy=true;if(button){button.disabled=true;button.textContent='새 방 만드는 중…'}

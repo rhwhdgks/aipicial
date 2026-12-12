@@ -1,3 +1,4 @@
+import { photoGamesPaused } from "./photo-policy";
 import { prototypePage } from "./web-page";
 import { PROTOTYPE_PIC_CARDS } from "./naming-cards";
 import {
@@ -311,7 +312,7 @@ async function recordPrototypeReport(
 function prototypeGameIsEnabled(env: Env, gameId: unknown): boolean {
   if (
     (gameId !== "ACT" && gameId !== "OBJ") &&
-    gameId !== "BAL" && gameId !== "COOK" && gameId !== "NAM" && gameId !== "PIC"
+    gameId !== "BAL" && gameId !== "COOK" && gameId !== "NAM" && gameId !== "PIC" && gameId !== "WHO" && gameId !== "FIND"
   ) {
     return false;
   }
@@ -353,7 +354,7 @@ export async function handlePrototypeRequest(
   }
   if (request.method === "GET" && (url.pathname === "/terms" || url.pathname === "/privacy")) {
     return new Response(
-      url.pathname === "/terms" ? prototypeTermsPage(env.SUPPORT_EMAIL) : prototypePrivacyPage(env.SUPPORT_EMAIL, env.PRIVACY_OFFICER_NAME),
+      url.pathname === "/terms" ? prototypeTermsPage(env.SUPPORT_EMAIL) : prototypePrivacyPage(env.SUPPORT_EMAIL, env.PRIVACY_OFFICER_NAME, env.PROTOTYPE_GEMINI_BILLING_VERIFIED === "true"),
       {
         headers: {
           "Cache-Control": "public, max-age=300",
@@ -432,7 +433,7 @@ export async function handlePrototypeRequest(
     }
   }
 
-  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|photo-consent|photo-delete|photo|judge|lobby|end|leave|report|block|kick|ws)$/u.exec(url.pathname);
+  const actionMatch = /^\/dev\/api\/rooms\/([^/]+)\/(snapshot|start|choice|answer|vote|photo-consent|photo-delete|photo|judge|lobby|end|leave|report|kick|ws)$/u.exec(url.pathname);
   const photoMatch = /^\/dev\/api\/rooms\/([^/]+)\/photos\/([^/]+)$/u.exec(url.pathname);
   if (actionMatch === null && photoMatch === null) return json({ error: "NOT_FOUND" }, 404);
   const roomCode = normalizePrototypeCode((actionMatch ?? photoMatch)![1]!);
@@ -497,7 +498,7 @@ export async function handlePrototypeRequest(
         (gameId !== "ACT" && gameId !== "OBJ") &&
         gameId !== "BAL" &&
         gameId !== "COOK" &&
-        gameId !== "NAM" && gameId !== "PIC"
+        gameId !== "NAM" && gameId !== "PIC" && gameId !== "WHO" && gameId !== "FIND"
       ) {
         return json({ error: "INVALID_REQUEST" }, 400);
       }
@@ -510,15 +511,28 @@ export async function handlePrototypeRequest(
       }
       if (
         env.PROTOTYPE_JUDGE_MODE === "gemini" &&
-        ((gameId === "ACT" || gameId === "OBJ") || gameId === "BAL" || gameId === "COOK" || gameId === "NAM" || gameId === "PIC") &&
+        ((gameId === "ACT" || gameId === "OBJ") || gameId === "BAL" || gameId === "COOK" || gameId === "NAM" || gameId === "PIC" || gameId === "WHO" || gameId === "FIND") &&
         env.PROTOTYPE_AI_ENABLED !== "true"
       ) {
         return json({ error: "AI_DISABLED" }, 503);
+      }
+      if ((gameId === "ACT" || gameId === "OBJ") && photoGamesPaused(env)) {
+        return json({ error: "PHOTO_GAMES_PAUSED" }, 503);
       }
       result = await room.startPrototypeRound({
         participantId: auth.participantId,
         serverNowMs: Date.now(),
         gameId,
+      });
+    } else if (action === "vote") {
+      const body = await bodyObject(request);
+      if (typeof body?.roundId !== "string" || typeof body.optionId !== "string" ||
+          typeof body.turn !== "number" || !Number.isSafeInteger(body.turn)) {
+        return json({ error: "INVALID_REQUEST" }, 400);
+      }
+      result = await room.votePrototypeGuess({
+        participantId: auth.participantId, roundId: body.roundId, turn: body.turn,
+        optionId: body.optionId, serverNowMs: Date.now(),
       });
     } else if (action === "choice") {
       const body = await bodyObject(request);
@@ -540,17 +554,19 @@ export async function handlePrototypeRequest(
       });
     } else if (action === "photo-consent") {
       const body = await bodyObject(request);
-      if (body?.accepted !== true) return json({ error: "INVALID_REQUEST" }, 400);
-      const consentGameId = body?.gameId;
-      if (consentGameId !== undefined && consentGameId !== "ACT" && consentGameId !== "OBJ") {
+      if (typeof body?.accepted !== "boolean" || typeof body.roundId !== "string" ||
+          (body.gameId !== "ACT" && body.gameId !== "OBJ")) {
         return json({ error: "INVALID_REQUEST" }, 400);
       }
-      result = await room.acceptPrototypePhotoConsent({
+      result = await room.respondToPrototypePhotoConsent({
         participantId: auth.participantId,
-        ...(typeof consentGameId === "string" ? { gameId: consentGameId } : {}),
+        accepted: body.accepted,
+        gameId: body.gameId,
+        roundId: body.roundId,
         serverNowMs: Date.now(),
       });
     } else if (action === "photo") {
+      if (photoGamesPaused(env)) return json({ error: "PHOTO_GAMES_PAUSED" }, 503);
       const photoLimited = await reservePrototypeRequest(env, "PHOTO", ipKey, {
         roomId: auth.roomId,
       });
@@ -690,7 +706,7 @@ export async function handlePrototypeRequest(
       });
     } else if (action === "photo-delete") {
       result = await room.deleteOwnPrototypePhoto({ participantId: auth.participantId });
-    } else if (action === "kick" || action === "block" || action === "report") {
+    } else if (action === "kick" || action === "report") {
       const body = await bodyObject(request);
       const targetParticipantId = body?.targetParticipantId;
       if (typeof targetParticipantId !== "string" || targetParticipantId.length > 64) {
@@ -698,15 +714,6 @@ export async function handlePrototypeRequest(
       }
       if (action === "kick") {
         result = await room.kickPrototypeParticipant({ participantId: auth.participantId, targetParticipantId });
-      } else if (action === "block") {
-        const blocked = await room.blockPrototypeParticipant({ participantId: auth.participantId, targetParticipantId });
-        if (blocked.status !== "OK") return json({ error: blocked.status }, 400);
-        await prototypeSafetyHandle(env).addPrototypeBlock({
-          blockerInstallKey: blocked.blockerInstallKey,
-          blockedInstallKey: blocked.targetInstallKey,
-          serverNowMs: Date.now(),
-        });
-        return json(blocked.snapshot);
       } else {
         const reason = body?.reason;
         if (typeof reason !== "string" || !(PROTOTYPE_REPORT_REASONS as readonly string[]).includes(reason)) {

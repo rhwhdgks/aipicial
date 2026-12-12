@@ -13,7 +13,7 @@ struct NamingGameView: View {
                 if snapshot.meRoundEligible != true {
                     LockedPanel(title: "다음 판부터 참가해요", text: "이번 판은 구경하고 다음 판부터 같이 해요.")
                 } else if snapshot.me?.submitted == true {
-                    SubmittedNote(text: isPicture ? "제목을 냈어요. 결과에서 다 같이 봐요." : "이름을 냈어요. 결과에서 다 같이 봐요.")
+                    SubmittedNote(text: submittedNote)
                 } else {
                     AnswerBox(
                         text: $answer,
@@ -21,14 +21,14 @@ struct NamingGameView: View {
                         limit: answerLimit,
                         onSubmit: submitAnswer
                     )
-                    Button(isPicture ? "제목 제출" : "이름 제출", action: submitAnswer)
+                    Button(submitLabel, action: submitAnswer)
                         .buttonStyle(PrimaryButtonStyle(height: 56))
                         .disabled(store.isBusy || normalizedAnswer.isEmpty)
                 }
                 SubmissionProgress(
                     participants: snapshot.participants.filter { !$0.left },
                     requiredCount: snapshot.requiredSubmissionCount,
-                    label: isPicture ? "제목 제출" : "이름 제출",
+                    label: submitLabel,
                     accent: snapshot.gameId?.accent ?? Theme.positive
                 )
                 .padding(.top, 4)
@@ -41,14 +41,26 @@ struct NamingGameView: View {
         .onChange(of: snapshot.roundId) { _, _ in answer = "" }
     }
 
-    private var isPicture: Bool { snapshot.gameId == .picture }
+    private var submitLabel: String {
+        if snapshot.gameId == .who { return "답변 제출" }
+        return snapshot.gameId?.usesPicturePrompt == true ? "제목 제출" : "이름 제출"
+    }
+
+    private var submittedNote: String {
+        switch snapshot.gameId {
+        case .who: "답을 냈어요. 곧 누가 썼는지 맞혀요."
+        case .find: "제목을 냈어요. 곧 AI의 제목을 찾아요."
+        case .picture: "제목을 냈어요. 결과에서 다 같이 봐요."
+        default: "이름을 냈어요. 결과에서 다 같이 봐요."
+        }
+    }
 
     private var normalizedAnswer: String {
         answer.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func answerLimit(for gameId: GameID?) -> Int {
-        gameId == .picture ? 40 : 12
+        gameId?.isGuess == true || gameId == .picture ? 40 : 12
     }
 
     private var answerLimit: Int {
@@ -72,10 +84,18 @@ struct NamingPromptView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if snapshot.gameId == .picture {
+            if snapshot.gameId == .who {
+                PromptTitle(text: snapshot.prompt ?? "")
                 if showsInstruction {
-                    Text("이 그림에 엉뚱한 제목을 붙여 주세요.")
-                        .font(.system(size: 16, weight: .medium))
+                    Text("내 말투로 한마디! 친구들이 누가 썼는지 맞혀요.")
+                        .font(Theme.gameText(16))
+                        .foregroundStyle(Theme.ink2)
+                }
+            }
+            if snapshot.gameId?.usesPicturePrompt == true {
+                if showsInstruction {
+                    Text(snapshot.gameId == .find ? "이 그림에 제목을 붙여요. 친구들이 내 제목을 AI로 착각하면 1점!" : "이 그림에 엉뚱한 제목을 붙여 주세요.")
+                        .font(Theme.gameText(16))
                         .foregroundStyle(Theme.ink)
                 }
                 if let url = store.pictureURL(path: snapshot.pictureUrl) {
@@ -84,7 +104,7 @@ struct NamingPromptView: View {
                         case .success(let image):
                             image.resizable().scaledToFit()
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .accessibilityLabel("그림 제목 짓기의 공통 그림")
+                                .accessibilityLabel("이번 판의 공통 그림")
                         case .failure:
                             imageUnavailable
                         default:
@@ -93,7 +113,7 @@ struct NamingPromptView: View {
                         }
                     }
                     .id("\(url.absoluteString):\(imageAttempt)")
-                    .frame(maxHeight: 340)
+                    .frame(maxHeight: snapshot.gameId == .find && !showsInstruction ? 170 : 340)
                 } else {
                     imageUnavailable
                 }
@@ -101,11 +121,11 @@ struct NamingPromptView: View {
             if snapshot.gameId == .naming {
                 // The web sets the surname in the bold body face, not the poster face.
                 Text(Self.surname(in: snapshot.prompt).map { "성은 ‘\($0)’" } ?? (snapshot.prompt ?? "이름 짓기"))
-                    .font(.system(size: 24, weight: .heavy))
+                    .font(Theme.gameText(24))
                     .foregroundStyle(Theme.ink)
                 if showsInstruction {
                     Text("성까지 붙여 웃긴 이름을 써 주세요.")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(Theme.gameText(16))
                         .foregroundStyle(Theme.ink2)
                 }
             }

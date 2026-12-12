@@ -39,9 +39,6 @@ export const roomStyles = `    /* Room polish: visible roster, single invite, co
     .prompt-card .balance-answer-option .balance-answer-option-head b{grid-column:1;grid-row:1}
     .prompt-card .balance-answer-option>span{grid-column:2;grid-row:1}
     .prompt-card .balance-answer-option .balance-answer-option-head em{grid-column:3;grid-row:1}
-    .results-screen .next-actions{border-top:0}
-    .results-screen .next-actions:before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--space-xl);background:linear-gradient(to bottom,transparent,var(--color-paper));pointer-events:none}
-    body.results-screen #game{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
     /* One-shot winner sparkle: gold sweep + twinkles, ~1.4s, never loops. */
     .sparkle{position:relative;overflow:hidden;isolation:isolate}
     .sparkle:after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(105deg,transparent 30%,oklch(95% .08 86 / .5) 47%,oklch(100% 0 0 / .65) 50%,oklch(95% .08 86 / .5) 53%,transparent 70%);transform:translateX(-120%);animation:sparkle-sweep 1000ms cubic-bezier(.45,0,.25,1) both;animation-delay:calc(120ms + var(--sparkle-offset,0ms))}

@@ -56,17 +56,14 @@ describe("text judge provider lease", () => {
     {
       gameId: "BAL" as const,
       displayName: "밸런스리스",
-      expectedOutcome: "SCORED",
     },
     {
       gameId: "COOK" as const,
       displayName: "요리리스",
-      expectedOutcome: "SCORED",
     },
   ])("does not dispatch the first $gameId provider request after quota outlives the lease", async ({
     gameId,
     displayName,
-    expectedOutcome,
   }) => {
     const host = await createRoom(displayName);
     expect((await action(host, "start", { gameId })).status).toBe(200);
@@ -204,9 +201,9 @@ describe("text judge provider lease", () => {
       expect(observation.atFallback).toMatchObject({
         state: "RESULTS",
         judge_mode: "DETERMINISTIC_MOCK_FALLBACK",
-        round_outcome: expectedOutcome,
+        round_outcome: "VOID_TEXT_AI_FAILURE",
       });
-      expect(observation.resultsAtFallback).toBe(1);
+      expect(observation.resultsAtFallback).toBe(0);
       expect(observation.judgeEventsAtFallback).toBe(0);
       expect(observation.quotaReservationCount).toBe(1);
       expect(observation.afterLateQuota).toEqual(observation.atFallback);

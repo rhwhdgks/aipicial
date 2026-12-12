@@ -7,6 +7,7 @@ import { peopleScript } from "./people";
 import { cameraScript } from "./camera";
 import { resultsAndRevealScript } from "./results-and-reveal";
 import { answerViewportScript } from "./answer-viewport";
+import { guessScript } from "./guess";
 import { renderScript } from "./render";
 import { entryAndEventsScript } from "./entry-and-events";
 import { safetyScript } from "./safety";
@@ -19,6 +20,7 @@ export const clientScript = (data: PageData): string => [
   cameraScript,
   resultsAndRevealScript(data),
   answerViewportScript,
+  guessScript,
   renderScript,
   safetyScript,
   entryAndEventsScript,

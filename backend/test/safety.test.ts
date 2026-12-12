@@ -1,9 +1,11 @@
 import { env, exports } from "cloudflare:workers";
 import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { prototypeOpaqueKey } from "../src/prototype/auth";
 import { prototypeAnswerIsSevere, prototypeNicknameIsBlocked } from "../src/prototype/content-filter";
 import { prototypeRoomHandle, prototypeSafetyHandle } from "../src/prototype/orchestrator";
+import { prototypePage } from "../src/prototype/web-page";
 
 const identity = (displayName: string, installId: string = crypto.randomUUID()) => ({
   displayName,
@@ -54,7 +56,12 @@ describe("nickname and answer filter", () => {
   });
 });
 
-describe("report, block, remove and photo delete", () => {
+describe("report, remove and photo delete", () => {
+  beforeEach(() => {
+    // Keep test reports local even when the developer has enabled operator alerts.
+    vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
+  });
+
   afterEach(async () => {
     vi.unstubAllGlobals();
     await reset();
@@ -93,34 +100,88 @@ describe("report, block, remove and photo delete", () => {
     await join(host, "넷째");
   });
 
-  it("hides a blocked player for the blocker and keeps them out of the blocker's rooms", async () => {
+  it("offers reports and host removal but no personal blocking in the client or API", async () => {
+    const page = prototypePage();
+    expect(page).toContain('data-sheet="report"');
+    expect(page).toContain('data-sheet="kick"');
+    expect(page).not.toContain('data-sheet="block"');
+    const host = await create("방장");
+    const guest = await join(host, "손님");
+    expect(await action(host, "block", { targetParticipantId: guest.participantId })).toMatchObject({
+      status: 404,
+      body: { error: "NOT_FOUND" },
+    });
+    expect(host.snapshot).not.toHaveProperty("hiddenParticipantIds");
+    expect(await snapshot(guest)).not.toHaveProperty("hiddenParticipantIds");
+  });
+
+  it("ignores old personal blocks on join and still expires their records on schedule", async () => {
     const hostInstall = crypto.randomUUID();
     const guestInstall = crypto.randomUUID();
+    const hostKey = await prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "INSTALL", hostInstall);
+    const guestKey = await prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "INSTALL", guestInstall);
+    const safety = prototypeSafetyHandle(env as Env);
+    const now = Date.now();
+    const year = 365 * 86_400_000;
+    await runInDurableObject(safety, async (_instance, state) => {
+      const sql = state.storage.sql;
+      sql.exec(`CREATE TABLE prototype_blocks (
+        blocker_install_key TEXT NOT NULL, blocked_install_key TEXT NOT NULL, created_at_ms INTEGER NOT NULL,
+        PRIMARY KEY (blocker_install_key, blocked_install_key)
+      ) STRICT`);
+      sql.exec("INSERT INTO prototype_blocks VALUES (?, ?, ?), (?, ?, ?)",
+        hostKey, guestKey, now, guestKey, hostKey, now - year);
+      await state.storage.setAlarm(now + 60_000);
+    });
+
     const host = await create("방장", hostInstall);
     const guest = await join(host, "손님", guestInstall);
+    expect(guest.snapshot.participants).toHaveLength(2);
+    expect((await join(host, "손님", guestInstall)).participantId).toBe(guest.participantId);
+    await runDurableObjectAlarm(safety);
+    await runInDurableObject(safety, async (_instance, state) => {
+      expect(state.storage.sql.exec("SELECT created_at_ms FROM prototype_blocks").toArray())
+        .toEqual([{ created_at_ms: now }]);
+      expect(await state.storage.getAlarm()).toBe(now + year);
+    });
+  });
 
-    const blocked = await action(host, "block", { targetParticipantId: guest.participantId });
-    expect(blocked.status).toBe(200);
-    expect(blocked.body.hiddenParticipantIds).toEqual([guest.participantId]);
-    expect((await snapshot(guest)).hiddenParticipantIds).toEqual([]);
-    expect(await action(host, "block", { targetParticipantId: host.participantId })).toMatchObject({
-      status: 400,
-      body: { error: "INVALID_TARGET" },
+  it("discards an old room's viewer cache at room closure", async () => {
+    const host = await create("방장");
+    const handle = room(host);
+    await runInDurableObject(handle, async (_instance, state) => {
+      state.storage.sql.exec(`CREATE TABLE prototype_viewer_blocks (
+        viewer_participant_id TEXT NOT NULL, blocked_install_key TEXT NOT NULL,
+        PRIMARY KEY (viewer_participant_id, blocked_install_key)
+      ) STRICT`);
+      state.storage.sql.exec("INSERT INTO prototype_viewer_blocks VALUES (?, ?)", host.participantId, "old");
     });
 
-    await action(host, "end");
-    const nextRoom = await create("방장", hostInstall);
-    expect(await request(`/${nextRoom.roomCode}/join`, identity("손님", guestInstall))).toMatchObject({
-      status: 400,
-      body: { error: "ROOM_UNAVAILABLE" },
+    expect((await action(host, "leave")).status).toBe(200);
+    await runInDurableObject(handle, async (_instance, state) => {
+      expect(state.storage.sql.exec(
+        "SELECT name FROM sqlite_master WHERE name = 'prototype_viewer_blocks'",
+      ).toArray()).toEqual([]);
     });
-    await join(nextRoom, "다른손님");
+  });
 
-    // The block is kept when the blocker joins someone else's room.
-    const otherHost = await create("다른방장");
-    const guestThere = await join(otherHost, "손님", guestInstall);
-    const hostThere = await join(otherHost, "방장", hostInstall);
-    expect((await snapshot(hostThere)).hiddenParticipantIds).toEqual([guestThere.participantId]);
+  it("keeps operator suspensions effective across rooms after a report", async () => {
+    const host = await create("방장");
+    const guestInstall = crypto.randomUUID();
+    const guest = await join(host, "손님", guestInstall);
+    expect((await action(host, "report", { targetParticipantId: guest.participantId, reason: "ABUSE" })).status)
+      .toBe(200);
+    const safety = prototypeSafetyHandle(env as Env);
+    const reportId = await runInDurableObject(safety, async (_instance, state) =>
+      state.storage.sql.exec<{ report_id: string }>("SELECT report_id FROM prototype_reports").one().report_id);
+    expect(await safety.resolvePrototypeReport({ reportId, action: "SANCTION", serverNowMs: Date.now() }))
+      .toMatchObject({ status: "OK" });
+    const next = await create("다른방장");
+    expect(await request(`/${next.roomCode}/join`, identity("손님", guestInstall))).toMatchObject({
+      status: 400,
+      body: { error: "ACCESS_SUSPENDED" },
+    });
+    await join(next, "다른손님");
   });
 
   it("keeps the reported answer for review and limits reports per hour", async () => {
@@ -200,7 +261,8 @@ describe("report, block, remove and photo delete", () => {
       await state.storage.setAlarm(Date.now() + 1000);
     });
     await runDurableObjectAlarm(room(host));
-    await action(host, "photo-consent", { accepted: true });
+    const { gameId, roundId } = await snapshot(host);
+    await action(host, "photo-consent", { accepted: true, gameId, roundId });
     const upload = await exports.default.fetch(`https://prototype.test/dev/api/rooms/${host.roomCode}/photo`, {
       method: "POST",
       headers: { Authorization: `Bearer ${host.token}`, "Content-Type": "image/jpeg", "X-Photo-Bytes": "4" },

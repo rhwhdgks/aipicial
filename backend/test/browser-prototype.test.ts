@@ -9,8 +9,8 @@ import {
 import { prototypeStrictLimit } from "../src/prototype/router";
 import { PROTOTYPE_MAX_PLAYERS } from "../src/prototype/contracts";
 import { PROTOTYPE_BAL_CARDS } from "../src/prototype/cards";
-import { prototypeResultRevealStepMs } from "../src/prototype/result-reveal";
-import { initializeRoomSchema } from "../src/room/schema";
+import { prototypeResultRevealStepMs, prototypeRevealBatchSizes } from "../src/prototype/result-reveal";
+import { initializeRoomSchema, ROOM_SCHEMA_VERSION } from "../src/room/schema";
 import { prototypeAiRoundQuotaKey } from "../src/room/room-do";
 
 interface JoinPayload {
@@ -121,6 +121,11 @@ async function roomSnapshot(participant: JoinPayload) {
   });
 }
 
+async function photoConsent(participant: JoinPayload, accepted = true) {
+  const { body: { gameId, roundId } } = await roomSnapshot(participant);
+  return action(participant, "photo-consent", { accepted, gameId, roundId });
+}
+
 const tinyJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
 async function uploadPhoto(participant: JoinPayload) {
@@ -189,7 +194,7 @@ async function advanceResultReveal(
               END
         WHERE singleton_id = 1 AND state = 'RESULTS'`,
       judgedAtMs,
-      judgedAtMs + 3_000 + actRevealStepMs * actRevealCount + 30_000,
+      judgedAtMs + 3_000 + actRevealStepMs * prototypeRevealBatchSizes("ACT", actRevealCount).length + 30_000,
     );
   });
   return roomSnapshot(participant);
@@ -206,7 +211,7 @@ async function completeResultReveal(participant: JoinPayload) {
   expect(pending.body.resultRevealTotalCount).toEqual(expect.any(Number));
   return advanceResultReveal(
     participant,
-    pending.body.resultRevealStepMs * pending.body.resultRevealTotalCount,
+    pending.body.resultRevealStepMs * prototypeRevealBatchSizes(pending.body.gameId, pending.body.resultRevealTotalCount).length,
   );
 }
 
@@ -356,6 +361,52 @@ describe("browser multiplayer prototype", () => {
     expect(html).toContain("pagehide',function(){clearPhotoPreview();expireVisiblePhotos()}");
   });
 
+  it.each(["ACT", "OBJ"])("opens the %s camera only after the current player's explicit choice", async (gameId) => {
+    const html = await (await exports.default.fetch("https://prototype.test/")).text();
+    const code = html.slice(html.indexOf("function photoSpectatorNotice("), html.indexOf("function releaseStaleCamera("));
+    const app = {
+      token: "player",
+      snapshot: {
+        state: "CAPTURING", gameId, roundId: "round1", roomCode: "1234", participants: [],
+        meParticipantId: "player", meRoundEligible: true, myPhotoConsentAccepted: false,
+      },
+    };
+    const action = vi.fn();
+    const getUserMedia = vi.fn(async () => ({ getVideoTracks: () => [] }));
+    const { choosePhotoParticipation, photoConsentMarkup } = new Function(
+      "app", "action", "document", "el", "window", "navigator", "render",
+      code + "\nreturn {choosePhotoParticipation,photoConsentMarkup}",
+    )(app, action, { visibilityState: "visible" }, () => null, { isSecureContext: true }, {
+      mediaDevices: { getUserMedia },
+    }, () => {});
+    const prompt = photoConsentMarkup(app.snapshot);
+    for (const label of ["동의하고 카메라 열기", "이번 판 쉬기", "Google Gemini", "30초", "7일"]) {
+      expect(prompt).toContain(label);
+    }
+    expect(action).not.toHaveBeenCalled();
+    await choosePhotoParticipation(false);
+    expect(action.mock.calls[0]?.slice(0, 2)).toEqual([
+      "photo-consent", { gameId, roundId: "round1", accepted: false },
+    ]);
+    await choosePhotoParticipation(true); // No response confirming consent.
+    action.mockImplementationOnce(() => {
+      app.snapshot = { ...app.snapshot, roundId: "round2", myPhotoConsentAccepted: true };
+      return { myPhotoConsentAccepted: true };
+    });
+    await choosePhotoParticipation(true); // Response for an old round.
+    expect(getUserMedia).not.toHaveBeenCalled();
+    app.snapshot.myPhotoConsentAccepted = false;
+    action.mockImplementationOnce(() => {
+      app.snapshot.myPhotoConsentAccepted = true;
+      return app.snapshot;
+    });
+    await choosePhotoParticipation(true);
+    expect(action.mock.lastCall?.slice(0, 2)).toEqual([
+      "photo-consent", { gameId, roundId: "round2", accepted: true },
+    ]);
+    expect(getUserMedia).toHaveBeenCalledOnce();
+  });
+
   it("rejects removed games when the playtest game set is restricted", async () => {
     const host = await create("게임정리방장");
     const { handlePrototypeRequest } = await import("../src/prototype/router");
@@ -384,6 +435,58 @@ describe("browser multiplayer prototype", () => {
     }
     const act = await start("ACT");
     expect(act?.status).toBe(200);
+  });
+
+  it.each(["false", "unset"] as const)("pauses Gemini photo routes with billing verification %s and keeps text games open", async (flag) => {
+    const { handlePrototypeRequest } = await import("../src/prototype/router");
+    const host = await create("사진점검");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const paused: Env = { ...(env as Env), PROTOTYPE_JUDGE_MODE: "gemini", PROTOTYPE_GEMINI_BILLING_VERIFIED: "false" };
+    if (flag === "unset") delete paused.PROTOTYPE_GEMINI_BILLING_VERIFIED;
+    const privacy = new Request("https://prototype.test/privacy");
+    const notice = await (await handlePrototypeRequest(privacy, paused))?.text();
+    expect(notice).toContain("유료 등급 확인 전에는 게임 사진을 Gemini에 전송하지 않습니다.");
+    expect(notice).not.toContain("별도 동의한 참가자의 게임 사진");
+    const verified = await handlePrototypeRequest(privacy, { ...paused, PROTOTYPE_GEMINI_BILLING_VERIFIED: "true" });
+    expect(await verified?.text()).toContain("별도 동의한 참가자의 게임 사진");
+    const request = (path: "snapshot" | "start" | "photo", gameId?: string) => handlePrototypeRequest(
+      new Request(`https://prototype.test/dev/api/rooms/${host.roomCode}/${path}`, {
+        method: path === "snapshot" ? "GET" : "POST",
+        headers: {
+          Authorization: `Bearer ${host.token}`,
+          "Content-Type": path === "photo" ? "image/jpeg" : "application/json",
+        },
+        body: path === "snapshot" ? null : path === "photo" ? tinyJpeg : JSON.stringify({ gameId }),
+      }),
+      paused,
+    );
+    // Check the router independently before making the same change inside the room.
+    for (const response of [await request("start", "ACT"), await request("start", "OBJ"), await request("photo")]) {
+      expect(response?.status).toBe(503);
+      expect(await response?.json()).toEqual({ error: "PHOTO_GAMES_PAUSED" });
+    }
+    let original: Env;
+    await runInDurableObject(room, async (instance) => {
+      const target = instance as unknown as { env: Env };
+      original = target.env;
+      target.env = paused;
+    });
+    try {
+      expect(await (await request("snapshot"))?.json()).toMatchObject({
+        state: "LOBBY", photoGamesPaused: true,
+      });
+      // Calling a mock-configured router still cannot bypass the room's own policy.
+      for (const gameId of ["ACT", "OBJ"]) {
+        expect((await action(host, "start", { gameId })).body).toEqual({ error: "PHOTO_GAMES_PAUSED" });
+      }
+      const text = await request("start", "NAM");
+      expect(text?.status).toBe(200);
+      expect(await text?.json()).toMatchObject({ gameId: "NAM", state: "ANSWERING", photoGamesPaused: true });
+    } finally {
+      await runInDurableObject(room, async (instance) => {
+        (instance as unknown as { env: Env }).env = original;
+      });
+    }
   });
 
   it("requires consent but no admission password to create a room", async () => {
@@ -1699,7 +1802,126 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
-  it("recovers a crashed BAL VERDICT stage with deterministic scored results", async () => {
+  it.each([
+    { gameId: "BAL", cause: "invalid response" },
+    { gameId: "COOK", cause: "invalid response" },
+    { gameId: "BAL", cause: "quota" },
+    { gameId: "COOK", cause: "quota" },
+  ])("leaves previous scores intact and allows another $gameId game after $cause", async ({ gameId, cause }) => {
+    const host = await create("번외방장");
+    const guest = await join(host.roomCode, "번외손님");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await action(host, "start", { gameId: "BAL" });
+    await action(host, "choice", { side: "A" });
+    await action(guest, "choice", { side: "B" });
+    await action(host, "answer", { answer: "오늘의 고생은 내일이면 끝이에요" });
+    await action(guest, "answer", { answer: "내일도 똑같으면 어떡할 건데요" });
+    const before = await completeResultReveal(host);
+    expect(before.body.standings).toHaveLength(2);
+
+    let originalEnv: Env;
+    const request = vi.fn(async () => Response.json({ candidates: [] }));
+    vi.stubGlobal("fetch", request);
+    try {
+      await runInDurableObject(room, async (instance) => {
+        const target = instance as unknown as { env: Env };
+        originalEnv = target.env;
+        target.env = {
+          ...target.env, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-provider-key",
+          PROTOTYPE_MAX_AI_CALLS_PER_DAY: cause === "quota" ? "0" : "10000",
+        };
+      });
+      await action(host, "start", { gameId });
+      if (gameId === "BAL") {
+        await action(host, "choice", { side: "A" });
+        await action(guest, "choice", { side: "B" });
+      }
+      await action(host, "answer", { answer: "치즈" });
+      await action(guest, "answer", { answer: "소금" });
+      await vi.waitFor(async () => {
+        const { body } = await roomSnapshot(host);
+        expect(body).toMatchObject({
+          state: "RESULTS",
+          roundOutcome: "VOID_TEXT_AI_FAILURE",
+          results: [],
+          resultRevealStepMs: null,
+          standings: before.body.standings,
+        });
+        expect(body.participants.map((row: any) => row.totalStars))
+          .toEqual(before.body.participants.map((row: any) => row.totalStars));
+      }, { timeout: 2_000, interval: 20 });
+      if (cause === "quota") expect(request).not.toHaveBeenCalled();
+      else expect(request).toHaveBeenCalled();
+      expect((await action(host, "start", { gameId: "COOK" })).body.state).toBe("ANSWERING");
+    } finally {
+      vi.unstubAllGlobals();
+      await runInDurableObject(room, async (instance) => {
+        (instance as unknown as { env: Env }).env = originalEnv;
+      });
+    }
+  });
+
+  it.each(["BAL", "COOK"] as const)("keeps valid Gemini %s feedback and awards", async (gameId) => {
+    const host = await create("정상판정호스트");
+    const guest = await join(host.roomCode, "정상판정손님");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    let originalEnv: Env;
+    const verdicts = new Map<string, boolean>();
+    vi.stubGlobal("fetch", async (_request: Request, init?: RequestInit) => {
+      const prompt = JSON.parse(String(init?.body)).contents[0].parts[0].text as string;
+      const data = JSON.parse(prompt.split("\n").at(-1)!);
+      const response = gameId === "BAL" ? {
+        personalScores: [host, guest].map(({ participantId }, i) => ({
+          participantId, persuasive: 32 - i, hardToRebut: 23, novelAngle: 13, concisePoint: 9,
+          feedback: "첫마디에 반론까지 챙겼네요.",
+        })),
+      } : {
+        judgments: data.candidates.map((candidate: { participantId: string; judgmentStyle: string }) => {
+          const passed = candidate.judgmentStyle !== "ABSURD_FORCED_FAIL";
+          verdicts.set(candidate.participantId, passed);
+          return {
+            participantId: candidate.participantId, verdict: passed ? "PASS" : "FAIL",
+            reason: passed ? "셰프가 한 그릇 더 달라니 통과예요." : "셰프가 앞치마를 벗어서 탈락이에요.",
+          };
+        }),
+      };
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(response) }] } }] });
+    });
+    try {
+      await runInDurableObject(room, async (instance) => {
+        const target = instance as unknown as { env: Env };
+        originalEnv = target.env;
+        target.env = { ...target.env, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-provider-key" };
+      });
+      await action(host, "start", { gameId });
+      if (gameId === "BAL") {
+        await action(host, "choice", { side: "A" });
+        await action(guest, "choice", { side: "B" });
+      }
+      await action(host, "answer", { answer: gameId === "BAL" ? "시작이 반이라 절반은 끝났어요" : "치즈" });
+      await action(guest, "answer", { answer: gameId === "BAL" ? "나머지 반은 누가 하나요" : "소금" });
+      const { body } = await completeResultReveal(host);
+      expect(body).toMatchObject({ roundOutcome: "SCORED", judgeMode: "GEMINI_3_5_FLASH_LITE" });
+      expect(body.results).toHaveLength(2);
+      for (const row of body.results) {
+        if (gameId === "BAL") {
+          const first = row.participantId === host.participantId;
+          expect(row).toMatchObject({ total: first ? 77 : 76, stars: first ? 5 : 3, feedback: "첫마디에 반론까지 챙겼네요." });
+        } else {
+          const passed = verdicts.get(row.participantId);
+          expect(row).toMatchObject({ passed, stars: passed ? 1 : 0 });
+          expect(row.reason).toContain("셰프가");
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      await runInDurableObject(room, async (instance) => {
+        (instance as unknown as { env: Env }).env = originalEnv;
+      });
+    }
+  });
+
+  it("recovers a crashed BAL VERDICT stage without a substitute score", async () => {
     const host = await create("최종판정복구");
     await action(host, "start", { gameId: "BAL" });
     await action(host, "choice", { side: "A" });
@@ -1729,20 +1951,11 @@ describe("browser multiplayer prototype", () => {
     });
     expect(recoveredPending.body).toMatchObject({
       state: "RESULTS",
-      roundOutcome: null,
+      roundOutcome: "VOID_TEXT_AI_FAILURE",
       judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
+      resultRevealStepMs: null,
+      standings: [],
       results: [],
-    });
-    const recovered = await completeResultReveal(host);
-    expect(recovered.body).toMatchObject({
-      state: "RESULTS",
-      roundOutcome: "SCORED",
-      judgeMode: "DETERMINISTIC_MOCK_FALLBACK",
-      results: [expect.objectContaining({
-        participantId: host.participantId,
-        stars: 0,
-        submitted: true,
-      })],
     });
     expect((await action(host, "judge")).body).toEqual({ error: "INVALID_STATE" });
   });
@@ -1819,7 +2032,7 @@ describe("browser multiplayer prototype", () => {
     });
     expect(started.body.deadlineMs).toBeGreaterThanOrEqual(beforeStartMs + 5_000);
     expect(started.body.deadlineMs).toBeLessThanOrEqual(afterStartMs + 5_000);
-    expect((await action(host, "photo-consent", { accepted: true })).body)
+    expect((await photoConsent(host)).body)
       .toEqual({ error: "INVALID_STATE" });
     expect((await uploadPhoto(host)).body).toEqual({ error: "INVALID_STATE" });
 
@@ -1837,7 +2050,7 @@ describe("browser multiplayer prototype", () => {
 
     let finalUpload: any;
     for (const participant of [host, second, third]) {
-      const consented = await action(participant, "photo-consent", { accepted: true });
+      const consented = await photoConsent(participant);
       expect(consented.response.status).toBe(200);
       expect(consented.body.myPhotoConsentAccepted).toBe(true);
       const uploaded = await uploadPhoto(participant);
@@ -1955,7 +2168,7 @@ describe("browser multiplayer prototype", () => {
     const host = await create("재시도방장");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
-    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await photoConsent(host)).response.status).toBe(200);
     const room = prototypeRoomHandle(env as Env, host.roomCode);
 
     const first = await room.claimPrototypePhotoUpload({
@@ -1999,10 +2212,38 @@ describe("browser multiplayer prototype", () => {
         .exec<{ name: string }>("PRAGMA table_info(prototype_photo_tombstones)")
         .toArray()
         .map((column) => column.name);
-      expect(schemaVersion).toBe(19);
+      expect(schemaVersion).toBe(ROOM_SCHEMA_VERSION);
       expect(actResultColumns).toEqual(expect.arrayContaining(["submitted", "result_reason"]));
       expect(photoColumns).toContain("body_started_at_ms");
       expect(photoTombstoneColumns).toContain("writer_finished_at_ms");
+    });
+  });
+
+  it("invalidates legacy lobby photo grants once and keeps deliberate camera consent", async () => {
+    const host = await create("기존동의");
+    await join(host.roomCode, "다른참가자");
+    await action(host, "start", { gameId: "ACT" });
+    await advanceActPreparation(host);
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (_instance, state) => {
+      const { sql } = state.storage;
+      sql.exec("UPDATE schema_meta SET schema_version = 19");
+      sql.exec("UPDATE participants SET photo_consent_valid = 1");
+      sql.exec(
+        "INSERT INTO prototype_photo_consents VALUES (?, 'ACT', 1), (?, 'OBJ', 1)",
+        host.participantId, host.participantId,
+      );
+      initializeRoomSchema(sql);
+      expect(sql.exec("SELECT * FROM participants WHERE photo_consent_valid = 1").toArray()).toHaveLength(0);
+    });
+    expect((await roomSnapshot(host)).body).toMatchObject({
+      myPhotoConsentAccepted: false, myPhotoConsentGames: [],
+    });
+    expect((await uploadPhoto(host)).body).toEqual({ error: "PHOTO_CONSENT_REQUIRED" });
+    expect((await photoConsent(host)).response.status).toBe(200);
+    await runInDurableObject(room, async (_instance, state) => initializeRoomSchema(state.storage.sql));
+    expect((await roomSnapshot(host)).body).toMatchObject({
+      myPhotoConsentAccepted: true, myPhotoConsentGames: ["ACT"],
     });
   });
 
@@ -2038,7 +2279,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(19);
+        .toArray()[0]?.schema_version).toBe(ROOM_SCHEMA_VERSION);
       expect(state.storage.sql
         .exec<{ submitted: number; result_reason: string }>(
           `SELECT submitted, result_reason FROM prototype_act_results
@@ -2094,7 +2335,7 @@ describe("browser multiplayer prototype", () => {
 
       expect(state.storage.sql
         .exec<{ schema_version: number }>("SELECT schema_version FROM schema_meta")
-        .toArray()[0]?.schema_version).toBe(19);
+        .toArray()[0]?.schema_version).toBe(ROOM_SCHEMA_VERSION);
       expect(state.storage.sql
         .exec<{ name: string }>(
           `SELECT name FROM sqlite_master
@@ -2116,7 +2357,7 @@ describe("browser multiplayer prototype", () => {
     const host = await create("업로드중퇴장");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
-    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await photoConsent(host)).response.status).toBe(200);
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     const claim = await room.claimPrototypePhotoUpload({
       participantId: host.participantId,
@@ -2234,7 +2475,7 @@ describe("browser multiplayer prototype", () => {
     const host = await create("업로드콜백중단");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
-    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await photoConsent(host)).response.status).toBe(200);
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     const claim = await room.claimPrototypePhotoUpload({
       participantId: host.participantId,
@@ -2292,7 +2533,7 @@ describe("browser multiplayer prototype", () => {
     const host = await create("업로드경계");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
-    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await photoConsent(host)).response.status).toBe(200);
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     const claimedAtMs = Date.now();
     const claim = await room.claimPrototypePhotoUpload({
@@ -2333,12 +2574,12 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
     for (const participant of players) {
-      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+      expect((await photoConsent(participant)).response.status)
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
     expect((await action(leaver, "leave")).body).toEqual({ left: true });
-    expect((await action(third, "photo-consent", { accepted: true })).response.status)
+    expect((await photoConsent(third)).response.status)
       .toBe(200);
     expect((await uploadPhoto(third)).response.status).toBe(200);
 
@@ -2376,11 +2617,57 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
+  it.each(["ACT", "OBJ"] as const)("deletes uploaded %s photos without calling Gemini if billing verification is withdrawn", async (gameId) => {
+    const host = await create("전송보류");
+    const guest = await join(host.roomCode, "촬영대기");
+    expect((await action(host, "start", { gameId })).response.status).toBe(200);
+    const { body: { roundId } } = await advanceActPreparation(host);
+    expect((await photoConsent(host)).response.status).toBe(200);
+    expect((await uploadPhoto(host)).response.status).toBe(200);
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    await runInDurableObject(room, async (instance, state) => {
+      const target = instance as unknown as { env: Env; prototypePhotoCleanupContinuation: Promise<void> | null };
+      const original = target.env;
+      const { sql } = state.storage;
+      const key = sql.exec<{ object_key: string }>("SELECT object_key FROM prototype_photos").one().object_key;
+      expect(await env.PROTOTYPE_PHOTOS.head(key)).not.toBeNull();
+      const provider = vi.fn(async () => { throw new Error("unexpected external call"); });
+      vi.stubGlobal("fetch", provider);
+      try {
+        target.env = {
+          ...original, PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-key",
+          PROTOTYPE_GEMINI_BILLING_VERIFIED: "false",
+        };
+        const now = Date.now();
+        const choice = { gameId, roundId, participantId: guest.participantId, serverNowMs: now };
+        expect(await instance.respondToPrototypePhotoConsent({ ...choice, accepted: true }))
+          .toMatchObject({ status: "PHOTO_GAMES_PAUSED" });
+        expect(await instance.claimPrototypePhotoUpload({
+          participantId: guest.participantId, byteSize: tinyJpeg.length, serverNowMs: now,
+        })).toMatchObject({ status: "PHOTO_GAMES_PAUSED" });
+        expect(await instance.respondToPrototypePhotoConsent({ ...choice, accepted: false }))
+          .toMatchObject({ status: "OK", snapshot: { meRoundEligible: false, photoGamesPaused: true } });
+        sql.exec("UPDATE prototype_game SET started_at_ms = ?, deadline_ms = ?", now - 100_000, now - 1);
+        sql.exec("UPDATE due_events SET due_at_ms = ? WHERE event_kind = 'PROTOTYPE_ROUND_DEADLINE'", now - 1);
+        await instance.alarm();
+        await target.prototypePhotoCleanupContinuation;
+        expect(provider).not.toHaveBeenCalled();
+        expect(await instance.getPrototypeSnapshot(host.participantId)).toMatchObject({
+          state: "RESULTS", roundOutcome: "VOID_PHOTO_AI_FAILURE", photoRevealDeadlineMs: null,
+        });
+        expect(await env.PROTOTYPE_PHOTOS.head(key)).toBeNull();
+      } finally {
+        target.env = original;
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   it("voids and deletes ACT photos when the capture deadline has no host", async () => {
     const host = await create("호스트없는연기");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
-    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await photoConsent(host)).response.status).toBe(200);
     expect((await uploadPhoto(host)).response.status).toBe(200);
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     let objectKey = "";
@@ -2419,7 +2706,7 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
     for (const participant of [host, second, third]) {
-      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+      expect((await photoConsent(participant)).response.status)
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
@@ -2477,7 +2764,7 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
     for (const participant of [host, leaver, third]) {
-      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+      expect((await photoConsent(participant)).response.status)
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
@@ -2543,47 +2830,91 @@ describe("browser multiplayer prototype", () => {
     });
   });
 
-  it("admits mid-round ACT joiners to capture and private result photos", async () => {
-    const host = await create("중간입장연기방장");
-    const second = await join(host.roomCode, "중간입장연기둘");
-    const third = await join(host.roomCode, "중간입장연기셋");
-    expect((await action(host, "start", { gameId: "ACT" })).body.meRoundEligible).toBe(true);
+  it.each(["ACT", "OBJ"])("freezes the %s audience at round start and keeps it across reconnects", async (gameId) => {
+    const host = await create("사진방장");
+    const installId = crypto.randomUUID();
+    const original = await join(host.roomCode, "재접속", installId);
+    expect((await action(host, "start", { gameId })).body.meRoundEligible).toBe(true);
+    const preparing = await join(host.roomCode, "준비중입장");
+    expect(preparing.snapshot).toMatchObject({ state: "PREPARING", meRoundEligible: false, requiredSubmissionCount: 2 });
     await advanceActPreparation(host);
-    const late = await join(host.roomCode, "중간입장연기참가자");
+    const late = await join(host.roomCode, "촬영중입장");
     expect(late.snapshot).toMatchObject({
-      state: "CAPTURING",
-      gameId: "ACT",
-      meRoundEligible: true,
-      requiredSubmissionCount: 4,
+      state: "CAPTURING", gameId, meRoundEligible: false, requiredSubmissionCount: 2,
     });
+    for (const outsider of [preparing, late]) {
+      expect((await photoConsent(outsider)).body).toEqual({ error: "INVALID_STATE" });
+      expect((await uploadPhoto(outsider)).body).toEqual({ error: "INVALID_STATE" });
+    }
 
-    const room = prototypeRoomHandle(env as Env, host.roomCode);
-    for (const participant of [host, second, third, late]) {
-      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
-        .toBe(200);
+    const second = await join(host.roomCode, "재접속", installId);
+    expect(second.participantId).toBe(original.participantId);
+    expect(second.snapshot).toMatchObject({ meRoundEligible: true, requiredSubmissionCount: 2 });
+    for (const participant of [host, second]) {
+      expect((await photoConsent(participant)).response.status).toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
-    expect((await completeResultReveal(host)).body).toMatchObject({
-      state: "RESULTS",
-      roundOutcome: "SCORED",
+    const { body: result } = await completeResultReveal(host);
+    expect(result).toMatchObject({ state: "RESULTS", roundOutcome: "SCORED" });
+    const reconnected = await join(host.roomCode, "재접속", installId);
+    expect(reconnected.snapshot).toMatchObject({
+      meRoundEligible: true, photoRevealDeadlineMs: result.photoRevealDeadlineMs,
     });
+    const readPhoto = (reader: JoinPayload) => exports.default.fetch(
+      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${host.participantId}`,
+      { headers: { Authorization: `Bearer ${reader.token}` } },
+    );
+    expect((await readPhoto(reconnected)).status).toBe(200);
+    for (const outsider of [preparing, late]) {
+      const { body } = await roomSnapshot(outsider);
+      expect(body.meRoundEligible).toBe(false);
+      expect(body.results).toHaveLength(2);
+      expect(body.results.every((row: any) => row.photoAvailable === false)).toBe(true);
+      expect((await readPhoto(outsider)).status).toBe(404);
+      expect(await prototypeRoomHandle(env as Env, host.roomCode).collectPrototypeReportEvidence({
+        participantId: outsider.participantId, targetParticipantId: host.participantId,
+      })).toMatchObject({ status: "OK", photoObjectKey: null });
+    }
+    expect(await prototypeRoomHandle(env as Env, host.roomCode).collectPrototypeReportEvidence({
+      participantId: second.participantId, targetParticipantId: host.participantId,
+    })).toMatchObject({ status: "OK", photoObjectKey: expect.any(String) });
+    await action(host, "start", { gameId: "NAM" });
+    expect((await roomSnapshot(late)).body).toMatchObject({ meRoundEligible: true, requiredSubmissionCount: 4 });
+  });
 
-    const lateSnapshot = await api(`/dev/api/rooms/${host.roomCode}/snapshot`, {
-      headers: { Authorization: `Bearer ${late.token}` },
+  it.each(["ACT", "OBJ"])("lets a %s player skip without waiting, granting consent, or leaving the room", async (gameId) => {
+    const host = await create("쉬는방장");
+    const guest = await join(host.roomCode, "참여자");
+    const started = await action(host, "start", { gameId });
+    await advanceActPreparation(host);
+    expect((await photoConsent(guest)).response.status).toBe(200);
+    expect((await uploadPhoto(guest)).response.status).toBe(200);
+    expect((await photoConsent(guest, false)).body).toEqual({ error: "INVALID_STATE" });
+    const { body: skip } = await photoConsent(host, false);
+    expect(skip).toMatchObject({
+      state: "CAPTURING", meRoundEligible: false, requiredSubmissionCount: 1,
+      myPhotoConsentAccepted: false, myPhotoConsentGames: [],
     });
-    expect(lateSnapshot.body.meRoundEligible).toBe(true);
-    expect(lateSnapshot.body.results).toHaveLength(4);
-    expect(lateSnapshot.body.results.every((row: any) => row.photoAvailable === true)).toBe(true);
-    const latePhoto = await exports.default.fetch(
-      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
-      { headers: { Authorization: `Bearer ${late.token}` } },
-    );
-    expect(latePhoto.status).toBe(200);
-    const rosterPhoto = await exports.default.fetch(
-      `https://prototype.test/dev/api/rooms/${host.roomCode}/photos/${second.participantId}`,
-      { headers: { Authorization: `Bearer ${host.token}` } },
-    );
-    expect(rosterPhoto.status).toBe(200);
+    expect(skip.participants.find((p: any) => p.isHost)).toMatchObject({ roundEligible: false, left: false });
+    expect(skip.deadlineMs).toBeLessThanOrEqual(Date.now());
+    const { body: result } = await completeResultReveal(host);
+    expect(result.results).toHaveLength(1);
+    expect(result.results[0]).toMatchObject({ participantId: guest.participantId, photoAvailable: false });
+    expect((await action(host, "start", { gameId })).response.status).toBe(200);
+    const { body: again } = await advanceActPreparation(host);
+    expect(again).toMatchObject({ meRoundEligible: true, requiredSubmissionCount: 2, myPhotoConsentAccepted: false });
+    expect((await action(host, "photo-consent", {
+      accepted: true, gameId, roundId: started.body.roundId,
+    })).body).toEqual({ error: "INVALID_STATE" });
+    expect((await photoConsent(host, false)).response.status).toBe(200);
+    expect((await photoConsent(host)).body).toEqual({ error: "INVALID_STATE" });
+    expect((await uploadPhoto(host)).body).toEqual({ error: "INVALID_STATE" });
+    expect((await photoConsent(guest, false)).response.status).toBe(200);
+    await vi.waitFor(async () => {
+      expect((await roomSnapshot(host)).body).toMatchObject({ state: "RESULTS", roundOutcome: "VOID_MIN_PHOTOS" });
+    });
+    const { body: text } = await action(host, "start", { gameId: "NAM" });
+    expect(text).toMatchObject({ meRoundEligible: true, requiredSubmissionCount: 2, state: "ANSWERING" });
   });
 
   it("voids an ACT round only when no photo can be judged", async () => {
@@ -2628,7 +2959,7 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
     for (const participant of [host, failed]) {
-      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+      expect((await photoConsent(participant)).response.status)
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
@@ -2752,11 +3083,22 @@ describe("browser multiplayer prototype", () => {
       expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
       await advanceActPreparation(host);
       for (const participant of players) {
-        expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+        expect((await photoConsent(participant)).response.status)
           .toBe(200);
         expect((await uploadPhoto(participant)).response.status).toBe(200);
       }
+      await vi.waitFor(async () => {
+        const { body } = await roomSnapshot(host);
+        expect(body.state).toBe("RESULTS");
+        expect(body.photoRevealDeadlineMs - body.resultRevealAtMs).toBe(15_000 + 30_000);
+      }, { timeout: 2_000, interval: 20 });
+      const { body: middle } = await advanceResultReveal(host, 3_000);
+      expect(middle.resultRevealBatchSize).toBe(2);
+      expect(middle.results).toHaveLength(3);
+      expect(middle.results.every((row: any) => !row.photoAvailable)).toBe(true);
+      expect(middle.resultRevealNextAtMs - middle.resultRevealAtMs).toBe(6_000);
       const judged = await completeResultReveal(host);
+      expect(judged.body.results.every((row: any) => row.photoAvailable)).toBe(true);
       expect(judged.body).toMatchObject({
         state: "RESULTS",
         gameId: "ACT",
@@ -2804,7 +3146,7 @@ describe("browser multiplayer prototype", () => {
     const host = await create("느린연기업로드");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
-    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await photoConsent(host)).response.status).toBe(200);
 
     const room = prototypeRoomHandle(env as Env, host.roomCode);
     const claim = await room.claimPrototypePhotoUpload({
@@ -2868,8 +3210,8 @@ describe("browser multiplayer prototype", () => {
     const second = await join(host.roomCode, "0초촬영둘째");
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     const capturing = await advanceActPreparation(host);
-    expect((await action(host, "photo-consent", { accepted: true })).response.status).toBe(200);
-    expect((await action(second, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await photoConsent(host)).response.status).toBe(200);
+    expect((await photoConsent(second)).response.status).toBe(200);
 
     const visibleDeadlineMs = capturing.body.deadlineMs as number;
     const uploadDeadlineMs = capturing.body.photoUploadDeadlineMs as number;
@@ -2906,7 +3248,7 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "start", { gameId: "ACT" })).response.status).toBe(200);
     await advanceActPreparation(host);
     for (const participant of [host, second, third]) {
-      expect((await action(participant, "photo-consent", { accepted: true })).response.status)
+      expect((await photoConsent(participant)).response.status)
         .toBe(200);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
@@ -3110,7 +3452,7 @@ describe("browser multiplayer prototype", () => {
       requiredSubmissionCount: 1,
     });
     expect((await advanceActPreparation(actHost)).body.state).toBe("CAPTURING");
-    expect((await action(actHost, "photo-consent", { accepted: true })).response.status).toBe(200);
+    expect((await photoConsent(actHost)).response.status).toBe(200);
     expect((await uploadPhoto(actHost)).response.status).toBe(200);
     const actResult = await completeResultReveal(actHost);
     expect(actResult.body).toMatchObject({
@@ -3654,7 +3996,7 @@ describe("browser multiplayer prototype", () => {
     expect((await action(host, "start", { gameId })).response.status).toBe(200);
     await advanceActPreparation(host);
     for (const participant of [host, second]) {
-      await action(participant, "photo-consent", { accepted: true });
+      await photoConsent(participant);
       expect((await uploadPhoto(participant)).response.status).toBe(200);
     }
     const room = prototypeRoomHandle(env as Env, host.roomCode);

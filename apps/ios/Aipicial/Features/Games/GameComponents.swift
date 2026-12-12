@@ -42,7 +42,7 @@ struct RoundTopBar: View {
     var body: some View {
         HStack(alignment: .center) {
             Text("\(snapshot.roundNumber)라운드 · \(snapshot.gameId?.title ?? "")")
-                .font(.system(size: 14, weight: .heavy))
+                .font(Theme.gameText(14))
                 .tracking(1.1)
                 .foregroundStyle(snapshot.gameId?.accent ?? Theme.muted)
             Spacer()
@@ -66,7 +66,10 @@ enum RoundTiming {
         case (.balance, .answering): 60_000
         case (.cook, .answering): 20_000
         case (.naming, .answering): 30_000
-        case (.picture, .answering): 40_000
+        case (.picture, .answering), (.who, .answering), (.find, .answering): 40_000
+        case (.who, .voting): 12_000
+        case (.who, .playing): 5_000
+        case (.find, .voting): 20_000
         case (.acting, .preparing), (.objectHunt, .preparing): 5_000
         case (.acting, .capturing): 20_000
         case (.objectHunt, .capturing): 45_000
@@ -97,11 +100,11 @@ struct RuleStrip: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label)
-                .font(.system(size: 14, weight: .bold))
+                .font(Theme.gameText(14))
                 .foregroundStyle(Theme.ink)
                 .fixedSize()
             Text(text)
-                .font(.system(size: 14))
+                .font(Theme.gameText(14))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -131,7 +134,7 @@ struct AnswerBox: View {
                         .onSubmit(onSubmit)
                 }
             }
-            .font(.system(size: 16))
+            .font(Theme.gameText(16))
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onChange(of: text) { _, value in
@@ -141,7 +144,7 @@ struct AnswerBox: View {
                 }
             }
             Text("\(text.count) / \(limit)")
-                .font(.system(size: 13).monospacedDigit())
+                .font(Theme.gameText(13).monospacedDigit())
                 .foregroundStyle(Theme.muted)
         }
         .padding(14)
@@ -169,7 +172,7 @@ struct LockedPanel: View {
                 .font(Theme.display(24))
                 .foregroundStyle(Theme.ink)
             Text(text)
-                .font(.system(size: 13))
+                .font(Theme.gameText(13))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -185,7 +188,7 @@ struct SubmittedNote: View {
 
     var body: some View {
         Label(text, systemImage: "checkmark.circle.fill")
-            .font(.system(size: 15, weight: .semibold))
+            .font(Theme.gameText(15))
             .foregroundStyle(Theme.positive)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,22 +206,25 @@ struct SubmissionProgress: View {
 
     var body: some View {
         let players = participants.filter { $0.roundEligible != false }
-        let observerCount = participants.filter { $0.roundEligible == false }.count
-        VStack(spacing: 8) {
-            HStack(spacing: 6) {
+        let done = min(requiredCount, players.filter(\.submitted).count)
+        let activity = label == "선택" || label == "촬영" || label == "투표" ? label : "제출"
+        HStack(spacing: 10) {
+            HStack(spacing: players.count > 6 ? -3 : 3) {
                 ForEach(players) { participant in
                     Text(String(participant.displayName.prefix(1)))
-                        .font(.system(size: 13, weight: .bold))
+                        .font(Theme.gameText(13))
                         .foregroundStyle(participant.submitted ? Theme.paper : Theme.muted)
                         .frame(width: 28, height: 28)
                         .background(participant.submitted ? accent : Theme.paper3, in: Circle())
+                        .overlay(Circle().stroke(Theme.paper, lineWidth: 1))
                         .accessibilityLabel("\(participant.displayName) \(participant.submitted ? "\(label) 완료" : "기다리는 중")")
                 }
             }
-            if observerCount > 0 {
-                Text("진행 중 들어온 \(observerCount)명은 다음 판부터 같이 해요.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.muted)
+            if requiredCount > 0 {
+                Text("\(done)/\(requiredCount) \(activity)")
+                    .font(Theme.gameText(14).monospacedDigit())
+                    .foregroundStyle(Theme.ink2)
+                    .fixedSize()
             }
         }
         .frame(maxWidth: .infinity)
@@ -233,7 +239,7 @@ struct JudgeModeBadge: View {
     var body: some View {
         if noResult {
             Text("이번 판 결과 없음")
-                .font(.system(size: 13, weight: .bold))
+                .font(Theme.gameText(13))
                 .foregroundStyle(Theme.accentText)
         }
     }
@@ -262,25 +268,25 @@ struct JudgingView: View {
                 }
                 VStack(spacing: 12) {
                     Text("\(snapshot.roundNumber)라운드 · \(snapshot.gameId?.title ?? "")")
-                        .font(.system(size: 13, weight: .heavy))
+                        .font(Theme.gameText(13))
                         .tracking(0.6)
                         .foregroundStyle(snapshot.gameId?.accent ?? Theme.muted)
-                    Text("판정 중…")
+                    Text(snapshot.gameId?.isGuess == true ? "투표 준비 중…" : "판정 중…")
                         .font(Theme.display(30))
                         .foregroundStyle(Theme.ink)
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let elapsed = max(0, Int(context.date.timeIntervalSince(since)))
                         VStack(spacing: 6) {
                             Text(line(elapsed: elapsed))
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(Theme.gameText(16))
                                 .foregroundStyle(Theme.ink2)
-                            Text(elapsed < 12 ? "\(elapsed)초째 채점 중" : "조금 오래 걸리고 있어요 · \(elapsed)초째")
-                                .font(.system(size: 13).monospacedDigit())
+                            Text(elapsed < 12 ? "\(elapsed)초째 \(snapshot.gameId?.isGuess == true ? "준비" : "채점") 중" : "조금 오래 걸리고 있어요 · \(elapsed)초째")
+                                .font(Theme.gameText(13).monospacedDigit())
                                 .foregroundStyle(Theme.muted)
                         }
                     }
-                    Text("판정이 끝나면 결과가 자동으로 공개돼요.")
-                        .font(.system(size: 13))
+                    Text(snapshot.gameId?.isGuess == true ? "곧 투표가 시작돼요." : "판정이 끝나면 결과가 자동으로 공개돼요.")
+                        .font(Theme.gameText(13))
                         .foregroundStyle(Theme.muted)
                 }
                 .padding(24)
@@ -304,7 +310,7 @@ struct JudgingView: View {
         if snapshot.gameId == .naming, let surname = NamingPromptView.surname(in: snapshot.prompt) {
             return "성은 ‘\(surname)’"
         }
-        return snapshot.gameId == .picture ? nil : snapshot.prompt
+        return snapshot.gameId?.usesPicturePrompt == true ? nil : snapshot.prompt
     }
 
     private func line(elapsed: Int) -> String {
@@ -312,10 +318,12 @@ struct JudgingView: View {
         switch snapshot.gameId {
         case .acting: lines = ["표정을 한 장씩 뜯어보는 중", "눈썹 각도까지 재는 중", "누가 제일 뻔뻔한지 고르는 중"]
         case .objectHunt: lines = ["물건 이름을 확인하는 중", "조건과 하나씩 대조하는 중", "같은 종류가 겹쳤는지 세는 중"]
-        case .cook: lines = ["재료를 냄비에 넣어보는 중", "맛을 상상해 보는 중", "탈락 사유를 고르는 중"]
+        case .cook: lines = ["오늘도 셰프 기분에 달렸습니다.", "맛을 상상해 보는 중", "탈락 사유를 고르는 중"]
         case .balance: lines = ["두 지옥을 저울에 올리는 중", "변론을 읽는 중", "누가 더 설득했는지 재는 중"]
         case .naming: lines = ["이름을 소리 내 읽어보는 중", "성에 붙여보는 중", "웃긴지 따져보는 중"]
         case .picture: lines = ["그림을 다시 들여다보는 중", "제목과 맞춰보는 중", "웃긴지 따져보는 중"]
+        case .who: lines = ["답변에서 이름을 가리는 중", "한마디씩 읽어보는 중"]
+        case .find: lines = ["AI도 제목을 짓는 중", "친구들 제목 사이에 숨는 중"]
         case nil: lines = ["채점하는 중"]
         }
         return lines[(elapsed / 3) % lines.count]
@@ -343,6 +351,39 @@ struct PrepareCountdown: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 28)
         }
+    }
+}
+
+/// Opening a camera is always a deliberate tap. Only the first tap per game
+/// in this room also records a photo consent.
+struct PhotoCameraChoice: View {
+    let accepted: Bool
+    let disabled: Bool
+    let open: () -> Void
+    let skip: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if !accepted {
+                PhotoPanel(title: "사진 판정 동의") {
+                    Text("사진을 Google Gemini에 보내 판정해요. 이번 판을 함께 시작한 사람만 발표 후 30초 동안 볼 수 있어요. 신고된 사진은 7일간 보관해요.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    DisclosureGroup("전송·삭제 자세히") {
+                        Text("동의는 이 방에서 이 게임에만 유지돼요. 공개가 끝나거나 판정에 실패하면 서버 원본을 삭제해요. Google의 보관 기간은 다를 수 있어요.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else {
+                Text("촬영하면 미리보기 없이 바로 전송돼요.")
+                    .foregroundStyle(Theme.muted)
+                    .font(.system(size: 14))
+            }
+            Button(accepted ? "카메라 열기" : "동의하고 카메라 열기", action: open)
+                .buttonStyle(PrimaryButtonStyle(height: 50))
+            Button("이번 판 쉬기", action: skip)
+                .buttonStyle(GhostButtonStyle())
+        }
+        .disabled(disabled)
     }
 }
 
@@ -378,33 +419,17 @@ struct CaptureDeadlinePill: View {
             let remaining = max(0, (deadlineMs ?? serverNow) - serverNow)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("촬영 마감까지")
-                    .font(.system(size: 14, weight: .heavy))
+                    .font(Theme.gameText(14))
                 Text("\(Int(ceil(Double(remaining) / 1_000)))")
                     .font(Theme.display(24).monospacedDigit())
                     .foregroundStyle(accent)
                 Text("초")
-                    .font(.system(size: 14, weight: .heavy))
+                    .font(Theme.gameText(14))
             }
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-    }
-}
-
-/// Grey box that stands in for the camera until it opens (web .photo-placeholder).
-struct CameraPlaceholder: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 14))
-            .foregroundStyle(Theme.muted)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, minHeight: 92)
-            .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

@@ -1,5 +1,4 @@
-// Report, block, remove and "내 사진 지우기": the ⋯ menu on results and lobby seats,
-// the report sheet, and hiding what this player reported or blocked.
+// Result and lobby menus, reporting, host removal and "내 사진 지우기".
 
 export const safetyScript = `    var REPORT_REASONS=[['ABUSE','욕설·혐오 표현'],['SEXUAL','성적인 내용'],['PRIVACY','개인정보가 보여요'],['HARASSMENT','괴롭힘·따돌림'],['AI_FEEDBACK','AI 한마디가 부적절해요'],['OTHER','기타']];
     var MORE_ICON='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"></circle><circle cx="12" cy="12" r="2" fill="currentColor"></circle><circle cx="19" cy="12" r="2" fill="currentColor"></circle></svg>';
@@ -8,18 +7,17 @@ export const safetyScript = `    var REPORT_REASONS=[['ABUSE','욕설·혐오 �
     function rememberReported(id){var ids=reportedIds();if(ids.indexOf(id)<0)ids.push(id);try{sessionStorage.setItem(reportedKey(),JSON.stringify(ids))}catch(_){}}
     function hiddenLabel(id){
       if(!app.snapshot||id===app.snapshot.meParticipantId)return null;
-      if((app.snapshot.hiddenParticipantIds||[]).indexOf(id)>=0)return '차단한 사람의 답이에요';
       if(reportedIds().indexOf(id)>=0)return '신고해서 가린 답이에요';
       return null;
     }
     function hideCardContent(card,text){
-      card.querySelectorAll('.answer,.feedback,.reveal-answer,[data-room-photo],img.act-photo,.naming-picture').forEach(function(node){node.remove()});
+      card.querySelectorAll('.answer,.feedback,.reveal-answer,.guess-detail,[data-room-photo],img.act-photo,.naming-picture').forEach(function(node){node.remove()});
       var note=document.createElement('div');note.className='answer hidden-answer';note.textContent=text;
       var anchor=card.querySelector('.result-top')||card.querySelector('h2');
       if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(note,anchor.nextSibling);else card.appendChild(note);
       card.classList.add('is-hidden');
     }
-    // Runs after each render: hides reported, blocked and AI-hidden answers and adds the menus.
+    // Hide reported and AI-hidden answers and add the menus.
     function decorateSafety(){
       var s=app.snapshot;if(!s)return;
       var rows=s.results||[];
@@ -48,14 +46,12 @@ export const safetyScript = `    var REPORT_REASONS=[['ABUSE','욕설·혐오 �
       var s=app.snapshot,mine=me(),host=!!(mine&&mine.isHost),name=participantName(id);
       var html='<h2 id="safetySheetTitle" class="sheet-title">'+esc(name)+'</h2>'
         +'<button type="button" class="sheet-action" data-sheet="report">'+(context==='lobby'?'닉네임 신고하기':'신고하기')+'</button>'
-        +'<button type="button" class="sheet-action" data-sheet="block">이 사람 차단하기</button>'
         +(host&&s&&s.participants.some(function(p){return p.participantId===id&&!p.left})?'<button type="button" class="sheet-action is-danger" data-sheet="kick">방에서 내보내기</button>':'')
         +'<button type="button" class="button ghost sheet-cancel" data-sheet="cancel">취소</button>';
       openSafetySheet(html);
       document.querySelectorAll('#safetySheet [data-sheet]').forEach(function(button){button.onclick=function(){
         var kind=button.getAttribute('data-sheet');
         if(kind==='report')openReportSheet(id);
-        else if(kind==='block'){closeSafetySheet();action('block',{targetParticipantId:id},null,'')}
         else if(kind==='kick'){if(window.confirm(name+'님을 방에서 내보낼까요?')){closeSafetySheet();action('kick',{targetParticipantId:id},null,'')}}
         else closeSafetySheet();
       }});

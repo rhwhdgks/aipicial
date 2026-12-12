@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// First screen, laid out like the web landing: hero, game chips, a sample
-/// result, and a bottom dock. Choosing create or join opens the nickname form.
+/// The entry buttons, game chips and sample results scroll together.
 struct EntryView: View {
     @ObservedObject var store: SessionStore
 
@@ -12,6 +11,7 @@ struct EntryView: View {
     @State private var showsConsentError = false
     @State private var rulesGame: GameID?
     @State private var sampleIndex = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsConsentDetail = false
 
     private enum Mode { case choose, create, join }
@@ -19,27 +19,23 @@ struct EntryView: View {
     private var normalizedRoomCode: String? { RoomInvite.normalize(roomCode) }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("AI피셜")
-                        .font(Theme.display(22))
-                        .padding(.top, 12)
-                    if mode == .choose {
-                        landing
-                    } else {
-                        entryForm
-                            .padding(.top, 20)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("AI피셜")
+                    .font(Theme.display(22))
+                    .padding(.top, 12)
+                if mode == .choose {
+                    landing
+                } else {
+                    entryForm
+                        .padding(.top, 20)
                 }
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 16)
-                .padding(.bottom, mode == .choose ? 150 : 32)
             }
-            .scrollDismissesKeyboard(.interactively)
-
-            if mode == .choose { entryDock }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 16)
+            .padding(.bottom, mode == .choose ? 8 : 32)
         }
+        .scrollDismissesKeyboard(.interactively)
         .sheet(item: $rulesGame) { GameRulesSheet(game: $0) }
         .onAppear { applyPendingInvite() }
         .onChange(of: store.pendingInviteCode) { _, _ in applyPendingInvite() }
@@ -50,34 +46,38 @@ struct EntryView: View {
     private var landing: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("오늘,\n누가 이김?")
-                .font(Theme.display(68))
+                .font(Theme.display(56))
                 .lineSpacing(-6)
                 .minimumScaleFactor(0.7)
-                .padding(.top, 24)
-            Text("각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.")
-                .font(.system(size: 17, weight: .medium))
+                .padding(.top, 12)
+            Text("각자 폰으로 답하고 AI 한 줄 평을 받아요.")
+                .font(Theme.gameText(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(4)
+                .padding(.top, 8)
+            entryChoices
                 .padding(.top, 16)
             gameChips
-                .padding(.top, 28)
+                .padding(.top, 16)
             sampleCard
                 .padding(.top, 16)
         }
     }
 
     private var gameChips: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
             ForEach(GameID.menuOrder) { game in
                 Button {
                     rulesGame = game
                 } label: {
                     Text(game.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(Theme.gameText(14))
                         .foregroundStyle(game.tileTitle)
                         .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.9)
+                        .padding(.horizontal, 2)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .padding(.horizontal, 6)
                         .background(game.tileFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -88,61 +88,75 @@ struct EntryView: View {
 
     private var sampleCard: some View {
         let sample = LandingSample.all[sampleIndex]
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 (Text(sample.game.title).foregroundStyle(sample.game.accent).bold()
                     + Text(" 예시").foregroundStyle(Theme.muted))
-                    .font(.system(size: 13))
+                    .font(Theme.gameText(13))
                 Spacer()
-                HStack(spacing: 10) {
+                HStack(spacing: 0) {
                     ForEach(LandingSample.all.indices, id: \.self) { index in
-                        Circle()
-                            .fill(index == sampleIndex ? sample.game.accent : Theme.rule2)
-                            .frame(width: 6, height: 6)
-                            .onTapGesture { sampleIndex = index }
+                        Button {
+                            sampleIndex = index
+                        } label: {
+                            Circle()
+                                .fill(index == sampleIndex ? sample.game.accent : Theme.rule2)
+                                .frame(width: 6, height: 6)
+                                .frame(width: 32, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(LandingSample.all[index].game.title) 예시 보기")
+                        .accessibilityAddTraits(index == sampleIndex ? .isSelected : [])
                     }
                 }
             }
-            HStack(alignment: .center, spacing: 12) {
-                (Text(sample.name).bold() + Text("  ") + Text(sample.answer))
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(sample.result)
-                    .font(Theme.display(32))
-                    .foregroundStyle(sample.resultColor)
+            Text(sample.prompt)
+                .font(Theme.gameText(14))
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(sample.rows, id: \.name) { row in
+                if !row.positive {
+                    Rectangle().fill(Theme.rule).frame(height: 1)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .center, spacing: 8) {
+                        (Text(row.name).bold() + Text("  ") + Text(row.answer))
+                            .font(Theme.gameText(14))
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(row.result)
+                            .font(Theme.display(22))
+                            .foregroundStyle(row.positive ? sample.game.accent : Theme.accentText)
+                            .fixedSize()
+                    }
+                    Text("AI · \(row.line)")
+                        .font(Theme.gameText(13))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            Text("AI · \(sample.line)")
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.muted)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .animation(.easeOut(duration: 0.3), value: sampleIndex)
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(4))
-                sampleIndex = (sampleIndex + 1) % LandingSample.all.count
-            }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: sampleIndex)
+        .task(id: sampleIndex) {
+            guard !reduceMotion else { return }
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            sampleIndex = (sampleIndex + 1) % LandingSample.all.count
         }
     }
 
-    private var entryDock: some View {
+    private var entryChoices: some View {
         VStack(spacing: 4) {
             Button("내 방 만들기") { mode = .create }
                 .buttonStyle(PrimaryButtonStyle(fontSize: 17))
                 .accessibilityIdentifier("chooseCreate")
             Button("초대 코드로 입장") { mode = .join }
-                .buttonStyle(UnderlineLinkStyle(weight: .heavy))
+                .buttonStyle(UnderlineLinkStyle())
                 .accessibilityIdentifier("chooseJoin")
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 40)
-        .padding(.bottom, 8)
-        .background(
-            LinearGradient(colors: [Theme.paper.opacity(0), Theme.paper], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea()
-        )
     }
 
     // MARK: Form
@@ -154,16 +168,16 @@ struct EntryView: View {
                 showsConsentError = false
             }
             .buttonStyle(.plain)
-            .font(.system(size: 14))
+            .font(Theme.gameText(14))
             .foregroundStyle(Theme.muted)
             .frame(minHeight: 36)
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("닉네임")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(Theme.gameText(14))
                     .foregroundStyle(Theme.ink2)
                 TextField("", text: $displayName, prompt: Text("예: 만두대장").foregroundStyle(Theme.rule2))
-                    .font(.system(size: 20, weight: .bold))
+                    .font(Theme.gameText(20))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
@@ -193,7 +207,7 @@ struct EntryView: View {
                             .font(.system(size: 10, weight: .semibold))
                             .rotationEffect(.degrees(showsConsentDetail ? 180 : 0))
                     }
-                    .font(.system(size: 13))
+                    .font(Theme.gameText(13))
                     .foregroundStyle(Theme.muted)
                     .frame(minHeight: 32)
                 }
@@ -215,11 +229,11 @@ struct EntryView: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("친구에게 받은 4자리 코드")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(Theme.gameText(14))
                         .foregroundStyle(Theme.ink2)
                     HStack(spacing: 8) {
                         TextField("", text: $roomCode, prompt: Text("숫자 4자리").foregroundStyle(Theme.rule2))
-                            .font(.system(size: 20, weight: .bold).monospacedDigit())
+                            .font(Theme.gameText(20).monospacedDigit())
                             .keyboardType(.numberPad)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 64)
@@ -277,7 +291,7 @@ struct EntryView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("만 19세 이상이며, 답변·사진의 Gemini 전송·판정과 이용약관에 동의해요.")
+                .accessibilityLabel("만 19세 이상이며, 답변의 Gemini 전송·판정과 이용약관에 동의해요.")
                 .accessibilityIdentifier("baseConsent")
                 .accessibilityValue(consentAccepted ? "1" : "0")
                 .accessibilityAddTraits(consentAccepted ? .isSelected : [])
@@ -292,21 +306,21 @@ struct EntryView: View {
 
             if showsConsentError {
                 Text("체크한 뒤 입장해주세요.")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(Theme.gameText(13))
                     .foregroundStyle(Theme.accentText)
             }
         }
     }
 
     private var consentSentence: AttributedString {
-        var text = AttributedString("만 19세 이상이며, 답변·사진의 Gemini 전송·판정과 ")
+        var text = AttributedString("만 19세 이상이며, 답변의 Gemini 전송·판정과 ")
         text += link("이용약관", store.legalURL(.terms))
         text += AttributedString("에 동의해요.")
         return text
     }
 
     private var consentDetail: AttributedString {
-        var text = AttributedString("답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. ")
+        var text = AttributedString("답변은 판정을 위해 Google Gemini로 보내요. 무료 등급에서는 전송한 내용이 제품 개선에 쓰일 수 있어요. 사진은 각 사진 게임에서 따로 동의를 받아요. ")
         text += link("Gemini 약관", URL(string: "https://ai.google.dev/gemini-api/terms")!)
         text += AttributedString(" · ")
         text += link("개인정보 처리방침", store.legalURL(.privacy))
@@ -362,24 +376,30 @@ struct EntryView: View {
 
 /// Landing examples, the same invented rows the web shows (page-data.ts).
 private struct LandingSample {
-    let game: GameID
-    let name: String
-    let answer: String
-    let result: String
-    let passed: Bool?
-    let line: String
-
-    var resultColor: Color {
-        switch passed {
-        case .some(true): Theme.positive
-        case .some(false): Theme.accentText
-        case .none: game.accent
-        }
+    struct Row {
+        let name: String
+        let answer: String
+        let result: String
+        let positive: Bool
+        let line: String
     }
 
+    let game: GameID
+    let prompt: String
+    let rows: [Row]
+
     static let all: [LandingSample] = [
-        LandingSample(game: .balance, name: "만두대장", answer: "A · 받는 건 차단하면 끝, 보낸 건 평생 박제", result: "88", passed: nil, line: "한 문장으로 끝냈습니다. 상대편도 함께 끝났습니다."),
-        LandingSample(game: .naming, name: "만두대장", answer: "박치기", result: "91", passed: nil, line: "부르는 순간 이마가 먼저 반응합니다."),
-        LandingSample(game: .cook, name: "새벽라면", answer: "민트초코", result: "통과", passed: true, line: "치약 같은 상쾌함이 국물을 깔끔하게 정리합니다."),
+        LandingSample(game: .naming, prompt: "성은 ‘박’. 붙여 읽으면 웃긴 이름은?", rows: [
+            Row(name: "만두대장", answer: "박치기", result: "91점", positive: true, line: "부르는 순간 이마가 먼저 반응합니다."),
+            Row(name: "새벽라면", answer: "박민수", result: "9점", positive: false, line: "실존할 것 같습니다. 웃음은 실종됐습니다."),
+        ]),
+        LandingSample(game: .balance, prompt: "A 전 애인에게 ‘자니?’ 받기\nB 내가 보낸 ‘자니?’ 읽씹당하기", rows: [
+            Row(name: "만두대장", answer: "A · 받는 건 차단하면 끝, 보낸 건 평생 박제", result: "88점", positive: true, line: "한 문장으로 끝냈습니다. 상대편도 함께 끝났습니다."),
+            Row(name: "새벽라면", answer: "A · 그냥 A가 나음", result: "12점", positive: false, line: "자신감은 제출됐고 근거는 미제출입니다."),
+        ]),
+        LandingSample(game: .cook, prompt: "부대찌개에 재료 한 가지 · 금지 재료 햄·소시지", rows: [
+            Row(name: "새벽라면", answer: "민트초코", result: "통과", positive: true, line: "치약 같은 상쾌함이 국물을 깔끔하게 정리합니다."),
+            Row(name: "김치전", answer: "소시지", result: "탈락", positive: false, line: "금지 재료입니다. 오늘은 상징도 출입 금지입니다."),
+        ]),
     ]
 }

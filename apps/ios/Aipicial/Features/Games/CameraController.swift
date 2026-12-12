@@ -34,6 +34,7 @@ final class CameraController: NSObject, ObservableObject {
         defer { isStarting = false }
         let requestedGeneration = sessionGeneration
         guard await cameraPermission() else { throw CameraControllerError.permissionDenied }
+        guard requestedGeneration == sessionGeneration else { return }
         let session = self.session
         let output = self.output
         let configured = await withCheckedContinuation { continuation in

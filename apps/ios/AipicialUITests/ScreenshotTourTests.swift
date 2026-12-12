@@ -248,7 +248,7 @@ final class ScreenshotTourTests: XCTestCase {
     private func photoGameScreens(_ app: XCUIApplication, prefix: String) {
         Thread.sleep(forTimeInterval: 1)
         shot("\(prefix)-1-prepare")
-        let open = app.buttons["카메라 열기"]
+        let open = app.buttons.matching(NSPredicate(format: "label IN %@", ["동의하고 카메라 열기", "카메라 열기"])).firstMatch
         if open.waitForExistence(timeout: 20) {
             shot("\(prefix)-2-capture")
             scrollIntoView(app, open)

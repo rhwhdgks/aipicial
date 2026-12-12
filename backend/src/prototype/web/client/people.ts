@@ -3,8 +3,8 @@
 export const peopleScript = `    function me(){return app.snapshot.participants.find(function(p){return p.participantId===app.snapshot.meParticipantId})}
     function participantName(id){var p=app.snapshot.participants.find(function(row){return row.participantId===id});return p?p.displayName:'참가자'}
     function initial(name){return Array.from(name.trim())[0]||'?'}
-    function submittedCount(){return app.snapshot.participants.filter(function(p){return p.submitted}).length}
-    function submissionObject(s){return s.gameId==='COOK'?'재료를':s.gameId==='NAM'?'이름을':s.gameId==='PIC'?'제목을':isPhotoGame(s)?'사진을':'답변을'}
+    function submittedCount(){return app.snapshot.participants.filter(function(p){return p.roundEligible!==false&&p.submitted}).length}
+    function submissionObject(s){return s.gameId==='COOK'?'재료를':s.gameId==='NAM'?'이름을':(s.gameId==='PIC'||s.gameId==='FIND')?'제목을':isPhotoGame(s)?'사진을':'답변을'}
     function submissionWait(s){return '다른 사람의 '+submissionObject(s)+' 기다리고 있어요.'}
     function lobbyNames(){var people=app.snapshot.participants.filter(function(p){return !p.left}),seats=people.map(function(p){var mine=p.participantId===app.snapshot.meParticipantId,inner='<span class="avatar a'+(((p.seatOrdinal-1)%4)+1)+'">'+esc(initial(p.displayName))+'</span><b>'+esc(p.displayName)+'</b>'+(mine?'<small class="me-tag">나</small>':'')+(p.isHost?'<small class="host-tag">방장</small>':'')+(p.connected?'':'<small>재접속 대기</small>');return '<li class="lobby-name seat'+(p.connected?'':' is-away')+(p.isHost?' is-host':'')+'">'+(mine?inner:'<button type="button" class="seat-menu" data-seat-pid="'+esc(p.participantId)+'" aria-label="'+esc(p.displayName)+' 메뉴">'+inner+'</button>')+'</li>'}).join('');return '<ul class="lobby-names seats" aria-label="참가자">'+seats+'</ul>'}
     function people(showScore){
@@ -23,8 +23,9 @@ export const peopleScript = `    function me(){return app.snapshot.participants.
       }).join('')+'</div>';
     }
     function roundStatus(label,done,total,completeLabel,pendingLabel){
-      var complete=total>0&&done>=total,closed=pendingLabel==='접수 마감',next=closed?'접수된 사진으로 판정을 준비해요.':app.snapshot.state==='CHOOSING'?'모두 고르거나 시간이 끝나면 이유를 적어요.':'모두 제출하거나 시간이 끝나면 자동으로 판정해요.';
-      var faces=(app.snapshot.participants||[]).filter(function(p){return !p.left&&p.roundEligible!==false}).map(function(p){return '<li class="'+(p.submitted?'done':'')+'">'+esc(initial(p.displayName))+'</li>'}).join('');return '<div class="round-status"><ol class="round-faces" aria-hidden="true">'+faces+'</ol><div class="round-status-top"><strong><span class="status-count">'+done+'/'+total+'</span><span class="status-label">'+label+' 완료</span></strong><span>'+(closed?pendingLabel:complete?completeLabel:'남은 '+Math.max(0,total-done)+'명')+'</span></div><div class="progress"><span style="width:'+(Math.max(0,Math.min(1,done/Math.max(1,total)))*100)+'%"></span></div><p class="round-next">'+next+'</p><details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>';
+      var complete=total>0&&done>=total,closed=pendingLabel==='접수 마감',next=closed?'접수된 사진으로 판정을 준비해요.':app.snapshot.state==='CHOOSING'?'모두 고르거나 시간이 끝나면 이유를 적어요.':app.snapshot.gameId==='WHO'||app.snapshot.gameId==='FIND'?'답변이 모이면 익명 투표를 시작해요.':'모두 제출하거나 시간이 끝나면 자동으로 판정해요.';
+      var count=label==='준비'||total<1?'':'<span class="round-count" role="status">'+Math.min(done,total)+'/'+total+' '+label+'</span>';
+      var faces=(app.snapshot.participants||[]).filter(function(p){return !p.left&&p.roundEligible!==false}).map(function(p){return '<li class="'+(p.submitted?'done':'')+'">'+esc(initial(p.displayName))+'</li>'}).join('');return '<div class="round-status"><ol class="round-faces" aria-hidden="true">'+faces+'</ol>'+count+'<div class="round-status-top"><strong><span class="status-count">'+done+'/'+total+'</span><span class="status-label">'+label+' 완료</span></strong><span>'+(closed?pendingLabel:complete?completeLabel:'남은 '+Math.max(0,total-done)+'명')+'</span></div><div class="progress"><span style="width:'+(Math.max(0,Math.min(1,done/Math.max(1,total)))*100)+'%"></span></div><p class="round-next">'+next+'</p><details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>';
     }
     function finalStandings(s){
       var rows=s.standings||[],name=function(p){return esc(p.displayName)+(p.participantId===s.meParticipantId?' (나)':'')+(p.left?' · 나감':'')};

@@ -131,28 +131,13 @@ async function completePrototypeJoin(input: {
     prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "SUBJECT", installId),
     prototypeOpaqueKey(env.SESSION_RECEIPT_HMAC_KEY, "INSTALL", installId),
   ]);
-  // Suspended installs stay out of every room; removed or host-blocked ones out of this one.
-  const safety = prototypeSafetyHandle(env);
-  const context = await room.getPrototypeAdmissionContext(installKey);
-  if (context.kicked) throw new Error("ROOM_UNAVAILABLE");
-  const [admission, blockedInstallKeys] = await Promise.all([
-    safety.checkPrototypeAdmission({
-      installKey,
-      hostInstallKey: context.hostInstallKey,
-      serverNowMs: now,
-    }),
-    safety.prototypeBlockedInstallKeys(installKey),
-  ]);
+  // Room-specific removals are checked by resumePrototypeParticipantByInstall
+  // before either resuming the participant or admitting a new one.
+  const admission = await prototypeSafetyHandle(env).checkPrototypeAdmission({
+    installKey,
+    serverNowMs: now,
+  });
   if (admission.sanctioned) throw new Error("ACCESS_SUSPENDED");
-  if (admission.blockedByHost) throw new Error("ROOM_UNAVAILABLE");
-  const withViewerBlocks = async (
-    participantId: string,
-    snapshot: PrototypeSnapshot,
-  ): Promise<PrototypeSnapshot> => {
-    if (blockedInstallKeys.length === 0) return snapshot;
-    await room.setPrototypeViewerBlocks({ participantId, blockedInstallKeys });
-    return (await room.getPrototypeSnapshot(participantId)) ?? snapshot;
-  };
 
   const resumed = await room.resumePrototypeParticipantByInstall({
     installKey,
@@ -171,7 +156,7 @@ async function completePrototypeJoin(input: {
       roomCode,
       participantId: resumed.participantId,
       token,
-      snapshot: await withViewerBlocks(resumed.participantId, resumed.snapshot),
+      snapshot: resumed.snapshot,
     };
   }
   if (resumed.status !== "NOT_FOUND") throw new Error(resumed.status);
@@ -267,7 +252,7 @@ async function completePrototypeJoin(input: {
     roomCode,
     participantId,
     token,
-    snapshot: await withViewerBlocks(participantId, visible.snapshot),
+    snapshot: visible.snapshot,
   };
 }
 
@@ -275,7 +260,7 @@ export function prototypeRoomHandle(env: Env, roomCode: string) {
   return roomHandle(env, roomCode);
 }
 
-/** The single store for reports, blocks and suspensions, kept in the rooms' jurisdiction. */
+/** The single store for reports and suspensions, kept in the rooms' jurisdiction. */
 export function prototypeSafetyHandle(env: Env) {
   const namespace = env.PROTOTYPE_ROOM_JURISDICTION === "us"
     ? env.EVIDENCE_COORDINATOR_DO.jurisdiction("us")

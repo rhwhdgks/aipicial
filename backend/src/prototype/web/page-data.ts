@@ -1,6 +1,6 @@
 // Game copy, rules and the first-screen sample verdicts shared by the markup and the client script.
 import { PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES } from "../contracts";
-import { PROTOTYPE_ACT_CAPTURE_DURATION_MS, PROTOTYPE_ACT_PREPARE_DURATION_MS, PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS, PROTOTYPE_BAL_ANSWER_DURATION_MS, PROTOTYPE_BAL_CHOICE_DURATION_MS, PROTOTYPE_COOK_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES, PROTOTYPE_OBJ_CAPTURE_DURATION_MS, PROTOTYPE_PIC_ANSWER_DURATION_MS, PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES } from "../game-config";
+import { PROTOTYPE_ACT_CAPTURE_DURATION_MS, PROTOTYPE_ACT_PREPARE_DURATION_MS, PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS, PROTOTYPE_BAL_ANSWER_DURATION_MS, PROTOTYPE_BAL_CHOICE_DURATION_MS, PROTOTYPE_COOK_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES, PROTOTYPE_OBJ_CAPTURE_DURATION_MS, PROTOTYPE_PIC_ANSWER_DURATION_MS, PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES, GUESS_ANSWER_MS, WHO_VOTE_MS, FIND_VOTE_MS } from "../game-config";
 
 export function pageData() {
   const gameDescriptions = {
@@ -10,6 +10,8 @@ export function pageData() {
     NAM: '성에 붙여 읽으면 웃긴 이름 만들기',
     PIC: '같은 그림에 엉뚱한 제목 붙이기',
     OBJ: '조건에 맞는 물건을 찾아 찍기',
+    WHO: '익명 답변을 보고 쓴 친구 맞히기',
+    FIND: '친구들 제목 속에서 AI 찾기',
   };
   const seconds = (milliseconds: number) => milliseconds / 1000;
   const gameRules = {
@@ -41,43 +43,48 @@ export function pageData() {
     OBJ: { title: '그거 찍어와', steps: [
       '찾을 물건의 조건을 확인해요.',
       `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 조건에 맞는 물건을 찾아 찍어요.`,
-      '조건에 맞으면 통과예요. 다른 사람과 같은 종류를 찍으면 겹친 사람 모두 탈락이에요.',
+      '같은 종류를 찍으면 겹친 사람 모두 탈락이에요. 머그컵과 텀블러도 둘 다 컵이라 겹쳐요.',
+    ] },
+    WHO: { title: '이거 누가 씀?', steps: [
+      `3명부터 시작해요. 같은 상황에 어울리는 한마디를 ${seconds(GUESS_ANSWER_MS)}초 안에 써요.`,
+      `답이 하나씩 나오면 ${seconds(WHO_VOTE_MS)}초 안에 쓴 사람을 맞혀요. 내 답은 구경만 해요.`,
+      '맞힐 때마다 1점! 투표가 끝나면 득표수와 작성자, AI 한마디가 공개돼요.',
+    ] },
+    FIND: { title: 'AI를 찾아라', steps: [
+      `2명부터 시작해요. 같은 그림을 보고 ${seconds(GUESS_ANSWER_MS)}초 안에 제목을 써요.`,
+      `AI 제목 하나가 섞여요. 내 제목을 제외하고 ${seconds(FIND_VOTE_MS)}초 안에 AI를 찾아요.`,
+      'AI를 맞히면 1점, 내 제목에 한 명이라도 속으면 1점 더 받아요.',
     ] },
   };
-  // Landing examples: real cards and real judge lines where the game has a fixed
-  // pool; names, answers and scores are invented and the card says "예시".
+  // One strong and one weak entry per sample. Lead with a short, self-contained round.
   type LandingSampleRow = { name: string; answer: string; score?: number; pass?: boolean; line: string };
-  const landingSamples: { game: 'BAL' | 'NAM' | 'COOK'; prompt: string[]; rows: LandingSampleRow[] }[] = [
-    { game: 'BAL', prompt: ['A 새벽 3시에 전애인에게 ‘자니?’ 받기', 'B 내가 보낸 ‘자니?’를 전애인이 읽고 답 안 하기'], rows: [
-      { name: '만두대장', answer: 'A · 받는 건 차단하면 끝, 보낸 건 평생 박제', score: 88, line: '한 문장으로 끝냈습니다. 상대편도 함께 끝났습니다.' },
-      { name: '김치전', answer: 'B · 읽씹은 나만 아는 흑역사라서', score: 58, line: '말은 됩니다. 판을 뒤집기엔 허리가 약합니다.' },
-      { name: '새벽라면', answer: 'A · 그냥 A가 나음', score: 12, line: '자신감은 제출됐고 근거는 미제출입니다.' },
-    ] },
-    { game: 'NAM', prompt: ['성은 ‘박’. 붙여 읽으면 빵 터질 이름'], rows: [
+  const landingSamples: { game: 'BAL' | 'NAM' | 'COOK'; prompt: string[]; rows: [LandingSampleRow, LandingSampleRow] }[] = [
+    { game: 'NAM', prompt: ['성은 ‘박’. 붙여 읽으면 웃긴 이름은?'], rows: [
       { name: '만두대장', answer: '박치기', score: 91, line: '부르는 순간 이마가 먼저 반응합니다.' },
-      { name: '김치전', answer: '박력분', score: 63, line: '빵집에서는 바로 알아듣겠습니다. 교실은 아직입니다.' },
       { name: '새벽라면', answer: '박민수', score: 9, line: '실존할 것 같습니다. 웃음은 실종됐습니다.' },
+    ] },
+    { game: 'BAL', prompt: ['A 전 애인에게 ‘자니?’ 받기', 'B 내가 보낸 ‘자니?’ 읽씹당하기'], rows: [
+      { name: '만두대장', answer: 'A · 받는 건 차단하면 끝, 보낸 건 평생 박제', score: 88, line: '한 문장으로 끝냈습니다. 상대편도 함께 끝났습니다.' },
+      { name: '새벽라면', answer: 'A · 그냥 A가 나음', score: 12, line: '자신감은 제출됐고 근거는 미제출입니다.' },
     ] },
     { game: 'COOK', prompt: ['부대찌개에 재료 한 가지 · 금지 재료 햄·소시지'], rows: [
       { name: '새벽라면', answer: '민트초코', pass: true, line: '치약 같은 상쾌함이 국물을 깔끔하게 정리합니다.' },
-      { name: '만두대장', answer: '라면사리', pass: true, line: '국물을 끝까지 책임질 각오가 된 재료입니다.' },
       { name: '김치전', answer: '소시지', pass: false, line: '금지 재료입니다. 오늘은 상징도 출입 금지입니다.' },
     ] },
   ];
   const sampleTitles = { BAL: '지옥의 밸런스게임', NAM: '이름 짓기', COOK: '오늘은 내가 요리사' };
   const landingSampleSlides = landingSamples.map((sample, index) => {
-    const ranked = sample.rows.every((row) => row.score !== undefined);
-    const rows = sample.rows.map((row, rowIndex) => {
+    const rows = sample.rows.map((row) => {
       const result = row.score !== undefined
-        ? `<span class="sample-result">${row.score}</span>`
+        ? `<span class="sample-result">${row.score}점</span>`
         : `<span class="sample-result ${row.pass ? 'is-pass' : 'is-fail'}">${row.pass ? '통과' : '탈락'}</span>`;
-      return `<li class="sample-row">${ranked ? `<span class="sample-rank">${rowIndex + 1}</span>` : ''}<p class="sample-answer"><strong>${row.name}</strong>${row.answer}</p>${result}<p class="sample-line">AI · ${row.line}</p></li>`;
+      return `<li class="sample-row"><p class="sample-answer"><strong>${row.name}</strong>${row.answer}</p>${result}<p class="sample-line">AI · ${row.line}</p></li>`;
     }).join('');
     const active = index === 0;
     return `<article class="sample-round${active ? ' is-active' : ''}" data-game-tone="${sample.game}" aria-hidden="${active ? 'false' : 'true'}">
               <p class="sample-label"><span>${sampleTitles[sample.game]}</span> 예시</p>
               <p class="sample-prompt">${sample.prompt.map((line) => `<span>${line}</span>`).join('')}</p>
-              <ol class="sample-rows${ranked ? '' : ' is-unranked'}">${rows}</ol>
+              <ol class="sample-rows">${rows}</ol>
             </article>`;
   }).join('\n            ');
   const landingSampleDots = landingSamples.map((sample, index) => `<button type="button" data-sample-dot="${index}" aria-label="${sampleTitles[sample.game]} 예시 보기" aria-pressed="${index === 0 ? 'true' : 'false'}"></button>`).join('');

@@ -7,6 +7,8 @@ import {
   prototypeResultRevealStepMs,
   prototypeRoundUsesSequentialReveal,
 } from "../src/prototype/result-reveal";
+import { resultsAndRevealScript } from "../src/prototype/web/client/results-and-reveal";
+import { pageData } from "../src/prototype/web/page-data";
 
 it("reveals individual BAL scores sequentially but not void rounds", () => {
   expect(prototypeRoundUsesSequentialReveal("BAL", "SCORED")).toBe(true);
@@ -78,6 +80,40 @@ function cook(
 }
 
 describe("server-authoritative prototype result reveal", () => {
+  it.each([
+    { count: 4, sizes: [1, 1, 1, 1] },
+    { count: 5, sizes: [1, 2, 1, 1] },
+    { count: 6, sizes: [1, 2, 2, 1] },
+    { count: 7, sizes: [1, 2, 2, 1, 1] },
+    { count: 8, sizes: [1, 2, 2, 2, 1] },
+  ])("keeps first and last solo and protects photos for $count valid ACT scores", ({ count, sizes }) => {
+    const results = Array.from({ length: count }, (_, i) => act(String(count - i), count - i));
+    const photoStart = 3_000 + sizes.length * 3_000;
+    const base = { gameId: "ACT" as const, results, revealAtMs: 3_000, photoRevealDeadlineMs: photoStart + 30_000 };
+    const at = (serverNowMs: number) => projectPrototypeResultsForReveal({ ...base, serverNowMs });
+    expect(at(2_999)).toMatchObject({ batchSize: 0, nextAtMs: 3_000, results: [] });
+    let shown = 0;
+    sizes.forEach((batchSize, step) => {
+      const start = 3_000 + 3_000 * step;
+      const projection = at(start);
+      shown += batchSize;
+      expect(projection).toMatchObject({ batchSize, complete: false, nextAtMs: start + 3_000 });
+      expect(projection.results).toEqual(Array.from({ length: shown }, (_, i) =>
+        expect.objectContaining({ participantId: String(i + 1), photoAvailable: false, stars: 0, competitionRank: null })));
+      expect(at(start + 2_999)).toEqual(projection);
+    });
+    expect(at(photoStart)).toMatchObject({ batchSize: 0, complete: true, nextAtMs: null, results });
+  });
+
+  it("keeps an already committed ACT open time during rollout", () => {
+    const results = Array.from({ length: 8 }, (_, i) => act(String(i), i));
+    const base = { gameId: "ACT" as const, results, revealAtMs: 3_000, photoRevealDeadlineMs: 57_000 };
+    const at = (serverNowMs: number) => projectPrototypeResultsForReveal({ ...base, serverNowMs });
+    expect(at(18_000)).toMatchObject({ batchSize: 1, complete: false, nextAtMs: 21_000 });
+    expect(at(26_999).complete).toBe(false);
+    expect(at(27_000)).toMatchObject({ complete: true, results });
+  });
+
   it.each(["NAM", "PIC"] as const)("withholds naming ranks and stars until %s reveal completes", (gameId) => {
     const results: PrototypeResultView[] = [90, 40].map((total, index) => ({
       gameId, participantId: `n${index}`, displayName: `참가자${index}`, answer: "엉뚱한 한마디",
@@ -243,5 +279,35 @@ describe("server-authoritative prototype result reveal", () => {
       });
       expect(stepMs).toBe(3_000);
     }
+  });
+});
+
+describe("web reveal cards", () => {
+  const client = new Function("app", "serverNow", "poll", "esc", resultsAndRevealScript(pageData()) +
+    "return { render: s => resultRevealMarkup(resultRevealState(s), s), pollResultRevealIfDue, judgingLine };");
+  const base = {
+    state: "RESULTS", resultRevealAtMs: 3_000, resultRevealStepMs: 3_000, resultRevealComplete: false,
+    roundOutcome: "SCORED", resultRevealTotalCount: 8, resultRevealNextAtMs: 9_000, resultRevealBatchSize: 2,
+  };
+  it("shows only the two newly revealed actors and polls at the batch boundary", () => {
+    let calls = 0;
+    const ui = client({}, () => 9_000, async () => { calls++; }, String);
+    const s = { ...base, gameId: "ACT", results: [act("first", 10), act("second", 40), act("third", 50)] };
+    const html = ui.render(s);
+    expect(html).not.toContain("first");
+    expect(html).toContain("second");
+    expect(html).toContain("third");
+    expect(html).not.toContain("<img");
+    ui.pollResultRevealIfDue(s);
+    expect(calls).toBe(1);
+  });
+  it("shows BAL argument, score and escaped feedback at once and rotates the COOK line", () => {
+    const ui = client({}, () => 3_000, undefined, (value: string) => value.replaceAll("<", "&lt;"));
+    const html = ui.render({ ...base, gameId: "BAL", resultRevealBatchSize: 1,
+      results: [{ ...balance("player", 54), feedback: "한마디<script>" }] });
+    expect(html).toContain("의견");
+    expect(html).toContain("<b>54</b>");
+    expect(html).toContain("한마디&lt;script>");
+    expect(ui.judgingLine({ gameId: "COOK" })).toBe("오늘도 셰프 기분에 달렸습니다.");
   });
 });

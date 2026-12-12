@@ -11,14 +11,19 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
     case cook = "COOK"
     case naming = "NAM"
     case picture = "PIC"
+    case who = "WHO"
+    case find = "FIND"
 
     var id: String { rawValue }
 
-    static let activeCases: [GameID] = [.acting, .objectHunt, .balance, .cook, .naming, .picture]
+    static let activeCases: [GameID] = [.acting, .objectHunt, .balance, .cook, .naming, .picture, .who, .find]
 
     var isPhoto: Bool { self == .acting || self == .objectHunt }
 
     var isNaming: Bool { self == .naming || self == .picture }
+    var isGuess: Bool { self == .who || self == .find }
+    var usesPicturePrompt: Bool { self == .picture || self == .find }
+    var minimumPlayers: Int { self == .who ? 3 : self == .find ? 2 : 1 }
 
     var title: String {
         switch self {
@@ -28,6 +33,8 @@ enum GameID: String, Codable, CaseIterable, Identifiable, Sendable {
         case .cook: "오늘은 내가 요리사"
         case .naming: "이름 짓기"
         case .picture: "그림 제목 짓기"
+        case .who: "이거 누가 씀?"
+        case .find: "AI를 찾아라"
         }
     }
 }
@@ -121,6 +128,44 @@ struct GameResult: Codable, Identifiable, Equatable, Sendable {
     var id: String { "\(gameId.rawValue):\(participantId)" }
 }
 
+struct GuessRound: Codable, Equatable, Sendable {
+    struct Option: Codable, Equatable, Identifiable, Sendable {
+        let id: String
+        let text: String
+        let mine: Bool
+        let votes: Int?
+    }
+
+    struct Result: Codable, Equatable, Identifiable, Sendable {
+        let participantId: String?
+        let displayName: String
+        let answer: String
+        let feedback: String
+        let votes: Int
+        let correct: Bool
+        let stars: Int
+
+        // FIND includes exactly one AI title with no participant ID.
+        var id: String? { participantId }
+    }
+
+    let turn: Int
+    let turnCount: Int
+    let answer: String?
+    let options: [Option]
+    let canVote: Bool
+    let myVote: String?
+    let isAuthor: Bool
+    let authorId: String?
+    let feedback: String?
+    let results: [Result]
+
+    func rank(of result: Result) -> Int? {
+        guard result.participantId != nil else { return nil }
+        return 1 + results.filter { $0.participantId != nil && $0.stars > result.stars }.count
+    }
+}
+
 struct RoomSnapshot: Codable, Equatable, Sendable {
     let prototype: Bool
     let judgeMode: String
@@ -145,12 +190,15 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     // Optional while older playtest Workers drain; the server always emits this in new snapshots.
     let balanceIsPractice: Bool?
     let balanceJudgeStage: String?
+    let photoGamesPaused: Bool?
     let myPhotoConsentAccepted: Bool
     let photoRevealDeadlineMs: Int64?
     // Optional while an older playtest Worker drains.
     let resultRevealAtMs: Int64?
     let resultRevealStepMs: Int64?
     let resultRevealTotalCount: Int?
+    let resultRevealBatchSize: Int?
+    let resultRevealNextAtMs: Int64?
     let resultRevealComplete: Bool?
     let requiredSubmissionCount: Int
     let roundOutcome: String?
@@ -162,8 +210,27 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     let participants: [Participant]
     let standings: [Standing]
     let results: [GameResult]
-    /// Players this viewer blocked; their answers and photos stay hidden here.
-    let hiddenParticipantIds: [String]?
+    let guess: GuessRound?
+
+    func canVote(for optionId: String) -> Bool {
+        guard state == .voting, gameId?.isGuess == true, let guess,
+              guess.canVote, guess.myVote == nil, gameId != .who || !guess.isAuthor else { return false }
+        return guess.options.contains { $0.id == optionId && !$0.mine }
+    }
+
+    var canChoosePhotoParticipation: Bool {
+        state == .capturing && gameId?.isPhoto == true && roundId != nil &&
+            meRoundEligible == true && me?.submitted == false
+    }
+
+    var canUsePhotoCamera: Bool {
+        canChoosePhotoParticipation && myPhotoConsentAccepted && photoGamesPaused != true
+    }
+
+    func matchesPhotoRound(_ expected: RoomSnapshot) -> Bool {
+        roomCode == expected.roomCode && meParticipantId == expected.meParticipantId &&
+            gameId == expected.gameId && roundId != nil && roundId == expected.roundId
+    }
 
     var me: Participant? {
         participants.first { $0.participantId == meParticipantId }

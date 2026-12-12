@@ -20,6 +20,7 @@ enum APIClientError: LocalizedError, Equatable {
         case "ROOM_CLOSED": "이미 종료된 방이에요."
         case "PLAYTEST_CLOSED": "지금은 테스트 입장 시간이 아니에요."
         case "RATE_LIMITED": "요청이 너무 많아요. 잠시 뒤 다시 시도해주세요."
+        case "PHOTO_GAMES_PAUSED": "사진 게임은 잠시 쉬고 있어요."
         case "AI_DISABLED": "AI 판정이 잠시 중단됐어요."
         case "BODY_TIMEOUT": "전송 시간이 초과됐어요. 다시 촬영해주세요."
         case "PAYLOAD_TOO_LARGE": "보낸 데이터가 너무 커요."
@@ -27,6 +28,7 @@ enum APIClientError: LocalizedError, Equatable {
         case "MIN_PLAYERS": "이 게임을 시작할 인원이 부족해요."
         case "INVALID_GAME": "지원하지 않는 게임이에요."
         case "INVALID_CHOICE": "A 또는 B를 골라주세요."
+        case "INVALID_VOTE": "투표할 항목을 다시 확인해 주세요."
         case "INVALID_ANSWER": "답변 내용을 확인하고 다시 제출해주세요."
         case "UNAUTHORIZED": "세션이 만료됐어요. 이름을 입력해 다시 들어가주세요."
         case "PLAYTEST_CONSENT_REQUIRED": "성인 확인과 Gemini 전송 동의가 모두 필요해요."
@@ -99,10 +101,19 @@ final class APIClient {
         try await action("answer", body: AnswerBody(answer: answer), session: session)
     }
 
-    func acceptPhotoConsent(session: RoomSession, gameId: GameID? = nil) async throws -> RoomSnapshot {
+    func vote(_ vote: GuessVote, session: RoomSession) async throws -> RoomSnapshot {
+        try await action("vote", body: vote, session: session)
+    }
+
+    func choosePhotoParticipation(
+        accepted: Bool,
+        gameId: GameID,
+        roundId: String,
+        session: RoomSession
+    ) async throws -> RoomSnapshot {
         try await action(
             "photo-consent",
-            body: PhotoConsentBody(accepted: true, gameId: gameId?.rawValue),
+            body: PhotoConsentBody(accepted: accepted, gameId: gameId.rawValue, roundId: roundId),
             session: session
         )
     }
@@ -155,10 +166,6 @@ final class APIClient {
             token: roomSession.token,
             body: ReportBody(targetParticipantId: targetParticipantId, reason: reason.rawValue)
         )
-    }
-
-    func block(targetParticipantId: String, session: RoomSession) async throws -> RoomSnapshot {
-        try await action("block", body: TargetBody(targetParticipantId: targetParticipantId), session: session)
     }
 
     func kick(targetParticipantId: String, session: RoomSession) async throws -> RoomSnapshot {
@@ -258,8 +265,17 @@ struct JoinIdentity: Codable, Sendable {
 private struct StartBody: Encodable { let gameId: GameID }
 private struct ReadyBody: Encodable { let ready: Bool }
 private struct ChoiceBody: Encodable { let side: BalanceSide }
-private struct PhotoConsentBody: Encodable { let accepted: Bool; let gameId: String? }
+private struct PhotoConsentBody: Encodable {
+    let accepted: Bool
+    let gameId: String
+    let roundId: String
+}
 private struct AnswerBody: Encodable { let answer: String }
+struct GuessVote: Encodable, Sendable {
+    let roundId: String
+    let turn: Int
+    let optionId: String
+}
 private struct EmptyBody: Encodable {}
 private struct ErrorPayload: Decodable { let error: String }
 private struct LeftResponse: Decodable { let left: Bool }

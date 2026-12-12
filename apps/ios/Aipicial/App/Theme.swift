@@ -20,9 +20,16 @@ enum Theme {
     /// The violet glow at the top of every web page.
     static let glow = Color(hex: 0x4e2c7c)
 
-    /// Black Han Sans, the web's poster face. Falls back to a heavy system font.
+    // The same single-weight face as the web. Use body scaling for controls
+    // and small labels. System symbols and longer consent copy stay native.
+    private static let gameFace = "BlackHanSans-Regular"
+
     static func display(_ size: CGFloat) -> Font {
-        .custom("BlackHanSans-Regular", size: size, relativeTo: .title)
+        .custom(gameFace, size: size, relativeTo: .title)
+    }
+
+    static func gameText(_ size: CGFloat) -> Font {
+        .custom(gameFace, size: size, relativeTo: size < 14 ? .caption : .body)
     }
 }
 
@@ -47,6 +54,8 @@ extension GameID {
         case .cook: Color(hex: 0x9fd780)
         case .naming: Color(hex: 0x64d1ff)
         case .picture: Color(hex: 0xffa0d0)
+        case .who: Color(hex: 0xefd374)
+        case .find: Color(hex: 0x8fb3ff)
         case .objectHunt: Color(hex: 0x41dfcf)
         }
     }
@@ -59,6 +68,8 @@ extension GameID {
         case .cook: Color(hex: 0x203414)
         case .naming: Color(hex: 0x043247)
         case .picture: Color(hex: 0x442032)
+        case .who: Color(hex: 0x41340b)
+        case .find: Color(hex: 0x192c56)
         case .objectHunt: Color(hex: 0x003732)
         }
     }
@@ -71,6 +82,8 @@ extension GameID {
         case .cook: Color(hex: 0xcef1bc)
         case .naming: Color(hex: 0xb0eeff)
         case .picture: Color(hex: 0xffcfec)
+        case .who: Color(hex: 0xfff3bd)
+        case .find: Color(hex: 0xcee0ff)
         case .objectHunt: Color(hex: 0xa6f7eb)
         }
     }
@@ -83,6 +96,8 @@ extension GameID {
         case .cook: "요리사"
         case .naming: "이름 짓기"
         case .picture: "그림 제목"
+        case .who: "누가 씀?"
+        case .find: "AI 찾기"
         case .objectHunt: "찍어와"
         }
     }
@@ -94,6 +109,8 @@ extension GameID {
         case .cook: "재료 하나 넣고 살아남기"
         case .naming: "성에 붙여 읽으면 웃긴 이름 만들기"
         case .picture: "같은 그림에 엉뚱한 제목 붙이기"
+        case .who: "익명 답변을 보고 쓴 친구 맞히기"
+        case .find: "친구들 제목 속에서 AI 찾기"
         case .objectHunt: "조건에 맞는 물건을 찾아 찍기"
         }
     }
@@ -129,13 +146,23 @@ extension GameID {
         case .objectHunt: [
             "찾을 물건의 조건을 확인해요.",
             "45초 안에 조건에 맞는 물건을 찾아 찍어요.",
-            "조건에 맞으면 통과예요. 다른 사람과 같은 종류를 찍으면 겹친 사람 모두 탈락이에요.",
+            "같은 종류를 찍으면 겹친 사람 모두 탈락이에요. 머그컵과 텀블러도 둘 다 컵이라 겹쳐요.",
+        ]
+        case .who: [
+            "3명부터 시작해요. 같은 상황에 어울리는 한마디를 40초 안에 써요.",
+            "답이 하나씩 나오면 12초 안에 쓴 사람을 맞혀요. 내 답은 구경만 해요.",
+            "맞힐 때마다 1점! 투표가 끝나면 득표수와 작성자, AI 한마디가 공개돼요.",
+        ]
+        case .find: [
+            "2명부터 시작해요. 같은 그림을 보고 40초 안에 제목을 써요.",
+            "AI 제목 하나가 섞여요. 내 제목을 제외하고 20초 안에 AI를 찾아요.",
+            "AI를 맞히면 1점, 내 제목에 한 명이라도 속으면 1점 더 받아요.",
         ]
         }
     }
 
     /// Lobby and landing order on the web.
-    static let menuOrder: [GameID] = [.acting, .balance, .cook, .naming, .picture, .objectHunt]
+    static let menuOrder: [GameID] = [.acting, .balance, .cook, .naming, .picture, .objectHunt, .who, .find]
 }
 
 /// Page background: paper with the violet glow at the top, as on the web.
@@ -163,7 +190,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: fontSize, weight: .heavy))
+            .font(Theme.gameText(fontSize))
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(
@@ -183,7 +210,7 @@ struct GhostButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 14, weight: .bold))
+            .font(Theme.gameText(14))
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 16)
             .frame(maxWidth: expands ? .infinity : nil, minHeight: height)
@@ -202,11 +229,10 @@ struct GhostButtonStyle: ButtonStyle {
 /// Text link with the web's muted underline (entry "초대 코드로 입장", lobby "새 방 만들기").
 struct UnderlineLinkStyle: ButtonStyle {
     var size: CGFloat = 16
-    var weight: Font.Weight = .bold
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: size, weight: weight))
+            .font(Theme.gameText(size))
             .foregroundStyle(Theme.ink)
             .underline(true, color: Theme.muted)
             .frame(minHeight: 44)
@@ -236,7 +262,7 @@ struct GameRulesSheet: View {
                         .foregroundStyle(game.accent)
                         .frame(width: 18, alignment: .leading)
                     Text(step)
-                        .font(.system(size: 16))
+                        .font(Theme.gameText(16))
                         .foregroundStyle(Theme.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }

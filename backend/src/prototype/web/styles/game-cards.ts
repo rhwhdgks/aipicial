@@ -7,12 +7,16 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     [data-game-tone="NAM"]{--game-tone:var(--color-game-nam);--game-hue:235}
     [data-game-tone="PIC"]{--game-tone:var(--color-game-pic);--game-hue:350}
     [data-game-tone="OBJ"]{--game-tone:var(--color-game-obj);--game-hue:185}
+    [data-game-tone="WHO"]{--game-tone:var(--color-game-who);--game-hue:92}
+    [data-game-tone="FIND"]{--game-tone:var(--color-game-find);--game-hue:262}
     body[data-active-game="ACT"]{--game-accent:var(--color-game-act)}
     body[data-active-game="BAL"]{--game-accent:var(--color-game-bal)}
     body[data-active-game="COOK"]{--game-accent:var(--color-game-cook)}
     body[data-active-game="NAM"]{--game-accent:var(--color-game-nam)}
     body[data-active-game="PIC"]{--game-accent:var(--color-game-pic)}
     body[data-active-game="OBJ"]{--game-accent:var(--color-game-obj)}
+    body[data-active-game="WHO"]{--game-accent:var(--color-game-who)}
+    body[data-active-game="FIND"]{--game-accent:var(--color-game-find)}
     div.game-card .game-arrow{display:none}
     .game-card[data-game-tone]{--game-fill:color-mix(in oklab,var(--game-tone) 24%,var(--color-paper-2));background:var(--game-fill);border-color:color-mix(in oklab,var(--game-tone) 85%,var(--color-paper-2));color:var(--color-ink)}
     .game-card[data-game-tone] strong,.game-card[data-game-tone] .game-arrow{color:var(--game-tone)}
@@ -20,7 +24,7 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     .game-card[data-game-tone] .game-icon{background:var(--game-fill);border-color:var(--game-tone);color:var(--game-tone)}
     .game-card[data-game-tone]:focus-visible{outline:var(--rule-fine) solid var(--color-focus);outline-offset:2px}
     button.game-card[data-game-tone]:active:not(:disabled),.game-card[data-game-tone].is-active{background:var(--color-paper-2);color:var(--color-ink);border-color:var(--game-tone)}
-    .game-card[data-game-tone]:disabled{opacity:.55;cursor:not-allowed}
+    .game-card[data-game-tone]:disabled{opacity:.8;cursor:not-allowed}
     .lobby-panel .game-card[data-game-tone] p+p{grid-row:3}
     .lobby-panel .game-card[data-game-tone] .game-arrow{grid-row:1 / 4}
     .game-card[data-game-tone][data-state="loading"]{opacity:1;cursor:wait}

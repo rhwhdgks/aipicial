@@ -4,7 +4,99 @@ import XCTest
 
 final class ActiveGameParityTests: XCTestCase {
     func testNativeActiveGamesMatchBrowserPlaytest() {
-        XCTAssertEqual(GameID.activeCases, [.acting, .objectHunt, .balance, .cook, .naming, .picture])
+        XCTAssertEqual(GameID.activeCases, [.acting, .objectHunt, .balance, .cook, .naming, .picture, .who, .find])
+        XCTAssertEqual(GameID.menuOrder, [.acting, .balance, .cook, .naming, .picture, .objectHunt, .who, .find])
+    }
+
+    func testGuessGameTimingsAndPrompts() {
+        XCTAssertEqual(GameID.who.minimumPlayers, 3)
+        XCTAssertEqual(GameID.find.minimumPlayers, 2)
+        XCTAssertTrue(GameID.find.usesPicturePrompt)
+        XCTAssertFalse(GameID.who.usesPicturePrompt)
+        for game in [GameID.who, .find] {
+            XCTAssertTrue(game.isGuess)
+            XCTAssertFalse(game.isPhoto)
+            XCTAssertEqual(NamingGameView.answerLimit(for: game), 40)
+            XCTAssertEqual(RoundTiming.totalMs(game: game, state: .answering), 40_000)
+        }
+        XCTAssertEqual(RoundTiming.totalMs(game: .who, state: .voting), 12_000)
+        XCTAssertEqual(RoundTiming.totalMs(game: .who, state: .playing), 5_000)
+        XCTAssertEqual(RoundTiming.totalMs(game: .find, state: .voting), 20_000)
+    }
+
+    func testWhoVotesAreBoundToAnAnonymousTurnAndCannotTargetSelf() throws {
+        let ballot = #"""
+        {"turn":2,"turnCount":3,"answer":"일단 오늘 맞지?","canVote":true,"isAuthor":false,
+         "options":[{"id":"p1","text":"나","mine":true},{"id":"p2","text":"친구","mine":false}],
+         "results":[]}
+        """#
+        let snapshot = try decode(gameId: "WHO", state: "VOTING", prompt: "단톡방 첫마디는?", deadlineMs: 12_000, guessJSON: ballot)
+        XCTAssertNil(snapshot.guess?.authorId)
+        XCTAssertNil(snapshot.guess?.feedback)
+        XCTAssertFalse(snapshot.canVote(for: "p1"))
+        XCTAssertFalse(snapshot.canVote(for: "unknown"))
+        XCTAssertTrue(snapshot.canVote(for: "p2"))
+        let vote = GuessVote(roundId: try XCTUnwrap(snapshot.roundId), turn: try XCTUnwrap(snapshot.guess?.turn), optionId: "p2")
+        let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(vote)) as? [String: Any]
+        XCTAssertEqual(body?["roundId"] as? String, "round-1")
+        XCTAssertEqual(body?["turn"] as? Int, 2)
+        XCTAssertEqual(body?["optionId"] as? String, "p2")
+
+        let mine = ballot.replacingOccurrences(of: #""isAuthor":false"#, with: #""isAuthor":true"#)
+        let author = try decode(gameId: "WHO", state: "VOTING", prompt: nil, deadlineMs: 12_000, guessJSON: mine)
+        XCTAssertFalse(author.canVote(for: "p2"))
+    }
+
+    func testWhoRevealShowsAuthorVotesAndFeedbackWithoutFurtherVoting() throws {
+        let revealed = #"""
+        {"turn":2,"turnCount":3,"answer":"일단 오늘 맞지?","canVote":false,"isAuthor":false,
+         "authorId":"p2","myVote":"p2","feedback":"지각을 일정 오류로 항소했습니다.",
+         "options":[{"id":"p2","text":"친구","mine":false,"votes":2}],"results":[]}
+        """#
+        let snapshot = try decode(gameId: "WHO", state: "PLAYING", prompt: nil, deadlineMs: 5_000, guessJSON: revealed)
+        XCTAssertEqual(snapshot.guess?.authorId, "p2")
+        XCTAssertEqual(snapshot.guess?.options.first?.votes, 2)
+        XCTAssertNotNil(snapshot.guess?.feedback)
+        XCTAssertFalse(snapshot.canVote(for: "p2"))
+    }
+
+    func testFindBallotAndResultsDoNotInventAnAIPlayer() throws {
+        let voted = #"""
+        {"turn":1,"turnCount":1,"canVote":false,"isAuthor":false,"myVote":"t2",
+         "options":[{"id":"t1","text":"제목","mine":true},{"id":"t2","text":"정답","mine":false}],"results":[]}
+        """#
+        let snapshot = try decode(gameId: "FIND", state: "VOTING", prompt: nil, deadlineMs: 20_000, pictureUrl: "/PIC53.webp", guessJSON: voted)
+        XCTAssertEqual(snapshot.pictureUrl, "/PIC53.webp")
+        XCTAssertEqual(snapshot.guess?.myVote, "t2")
+        XCTAssertFalse(snapshot.canVote(for: "t2"))
+        let scores = #"""
+        {"turn":1,"turnCount":1,"canVote":false,"isAuthor":false,"options":[],"results":[
+         {"participantId":null,"displayName":"Gemini","answer":"정답","feedback":"","votes":1,"correct":false,"stars":0},
+         {"participantId":"p1","displayName":"테스터","answer":"제목","feedback":"한마디","votes":1,"correct":true,"stars":2},
+         {"participantId":"p2","displayName":"친구","answer":"두 번째","feedback":"","votes":0,"correct":false,"stars":0}]}
+        """#
+        let results = try decode(gameId: "FIND", state: "RESULTS", prompt: nil, deadlineMs: 20_000, roundOutcome: "SCORED", guessJSON: scores)
+        XCTAssertTrue(results.results.isEmpty)
+        let round = try XCTUnwrap(results.guess)
+        let rows = round.results
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertNil(rows.first?.participantId)
+        XCTAssertEqual(rows.first(where: { $0.participantId == "p1" })?.correct, true)
+        XCTAssertEqual(rows.first(where: { $0.participantId == "p1" })?.stars, 2)
+        XCTAssertEqual(rows.map { round.rank(of: $0) }, [nil, 1, 2])
+    }
+
+    func testDecodesActGroupedRevealAndUnscoredTextFailure() throws {
+        let reveal = try decode(gameId: "ACT", state: "RESULTS", prompt: nil, deadlineMs: 0,
+                                resultRevealAtMs: 3_000, resultRevealBatchSize: 2, resultRevealNextAtMs: 9_000)
+        XCTAssertEqual(reveal.resultRevealBatchSize, 2)
+        XCTAssertEqual(reveal.resultRevealNextAtMs, 9_000)
+        for game in ["BAL", "COOK", "WHO", "FIND"] {
+            let failed = try decode(gameId: game, state: "RESULTS", prompt: nil, deadlineMs: 0, roundOutcome: "VOID_TEXT_AI_FAILURE")
+            XCTAssertEqual(failed.roundOutcome, "VOID_TEXT_AI_FAILURE")
+            XCTAssertTrue(failed.results.isEmpty)
+            XCTAssertNil(failed.guess)
+        }
     }
 
     func testNamingAndPictureHaveIndependentGameTitles() {
@@ -98,6 +190,32 @@ final class ActiveGameParityTests: XCTestCase {
         let configuration = AppConfiguration.playtest()
         XCTAssertEqual(configuration.apiBaseURL.host, "llmgame.aipicial.workers.dev")
         XCTAssertEqual(configuration.inviteURL(roomCode: "0123")?.absoluteString, "https://aips.kr/?room=0123")
+    }
+
+    func testPhotoCameraRequiresCurrentSeatAndConsentEvenWhenTheAppResumes() throws {
+        func current(_ game: String, consent: Bool, eligible: Bool = true, paused: Bool = false) throws -> RoomSnapshot {
+            try decode(
+                gameId: game, state: "CAPTURING", prompt: nil, deadlineMs: 1_786_286_045_000,
+                photoConsent: consent, eligible: eligible, photoGamesPaused: paused
+            )
+        }
+        for game in ["ACT", "OBJ"] {
+            let pending = try current(game, consent: false)
+            XCTAssertTrue(pending.canChoosePhotoParticipation)
+            XCTAssertFalse(pending.canUsePhotoCamera)
+            let accepted = try current(game, consent: true)
+            XCTAssertTrue(accepted.matchesPhotoRound(pending))
+            XCTAssertTrue(accepted.canUsePhotoCamera)
+            let paused = try current(game, consent: true, paused: true)
+            XCTAssertTrue(paused.canChoosePhotoParticipation)
+            XCTAssertFalse(paused.canUsePhotoCamera)
+            let spectator = try current(game, consent: true, eligible: false)
+            XCTAssertFalse(spectator.canChoosePhotoParticipation)
+            XCTAssertFalse(spectator.canUsePhotoCamera)
+        }
+        let acting = try current("ACT", consent: true)
+        let object = try current("OBJ", consent: true)
+        XCTAssertFalse(acting.matchesPhotoRound(object))
     }
 
     func testDecodesActCaptureSnapshot() throws {
@@ -318,10 +436,15 @@ final class ActiveGameParityTests: XCTestCase {
         balanceIsPractice: Bool = false,
         balanceJudgeStage: String? = nil,
         photoConsent: Bool = false,
+        eligible: Bool = true,
+        photoGamesPaused: Bool = false,
         roundOutcome: String? = nil,
         photoRevealDeadlineMs: Int64? = nil,
         resultRevealAtMs: Int64? = nil,
+        resultRevealBatchSize: Int? = nil,
+        resultRevealNextAtMs: Int64? = nil,
         pictureUrl: String? = nil,
+        guessJSON: String = "null",
         resultsJSON: String = "[]"
     ) throws -> RoomSnapshot {
         func encoded(_ value: String?) -> String {
@@ -351,8 +474,13 @@ final class ActiveGameParityTests: XCTestCase {
           "balanceIsPractice":\(balanceIsPractice),
           "balanceJudgeStage":\(encoded(balanceJudgeStage)),
           "myPhotoConsentAccepted":\(photoConsent),
+          "meRoundEligible":\(eligible),
+          "photoGamesPaused":\(photoGamesPaused),
           "photoRevealDeadlineMs":\(photoRevealDeadlineMs.map { String($0) } ?? "null"),
           "resultRevealAtMs":\(resultRevealAtMs.map { String($0) } ?? "null"),
+          "resultRevealBatchSize":\(resultRevealBatchSize.map { String($0) } ?? "null"),
+          "resultRevealNextAtMs":\(resultRevealNextAtMs.map { String($0) } ?? "null"),
+          "guess":\(guessJSON),
           "requiredSubmissionCount":1,
           "roundOutcome":\(encoded(roundOutcome)),
           "deadlineMs":\(deadlineMs),

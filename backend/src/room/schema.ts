@@ -1,3 +1,5 @@
+export const ROOM_SCHEMA_VERSION = 21;
+
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS schema_meta (
     schema_version INTEGER NOT NULL
@@ -121,6 +123,10 @@ const SCHEMA_STATEMENTS = [
     seat_ordinal INTEGER NOT NULL,
     PRIMARY KEY (score_epoch, participant_id),
     UNIQUE (score_epoch, seat_ordinal)
+  ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS prototype_guess_round (
+    round_id TEXT PRIMARY KEY,
+    payload TEXT NOT NULL
   ) STRICT`,
   `CREATE TABLE IF NOT EXISTS prototype_answers (
     round_id TEXT NOT NULL,
@@ -259,21 +265,15 @@ const SCHEMA_STATEMENTS = [
   ) STRICT`,
   `CREATE INDEX IF NOT EXISTS due_events_order
     ON due_events(due_at_ms, canonical_priority, stable_due_event_id)`,
-  // Installs the host removed; they cannot come back to this room.
   `CREATE TABLE IF NOT EXISTS prototype_hidden_answers (
     round_id TEXT NOT NULL,
     participant_id TEXT NOT NULL,
     PRIMARY KEY (round_id, participant_id)
   ) STRICT`,
+  // Installs the host removed cannot come back to this room.
   `CREATE TABLE IF NOT EXISTS prototype_kicked_installs (
     install_key TEXT PRIMARY KEY,
     kicked_at_ms INTEGER NOT NULL
-  ) STRICT`,
-  // Installs each viewer blocked; their answers and photos are hidden from that viewer.
-  `CREATE TABLE IF NOT EXISTS prototype_viewer_blocks (
-    viewer_participant_id TEXT NOT NULL,
-    blocked_install_key TEXT NOT NULL,
-    PRIMARY KEY (viewer_participant_id, blocked_install_key)
   ) STRICT`,
 ] as const;
 
@@ -666,7 +666,29 @@ export function initializeRoomSchema(sql: SqlStorage): void {
     sql.exec("UPDATE schema_meta SET schema_version = 19");
     schemaVersion = 19;
   }
-  if (schemaVersion !== 19) {
+  if (schemaVersion === 19) {
+    // Earlier clients granted both games at entry. They did not record a separate
+    // camera choice, so these grants must not survive the upgrade.
+    sql.exec("DELETE FROM prototype_photo_consents");
+    sql.exec("UPDATE participants SET photo_consent_valid = 0 WHERE photo_consent_valid = 1");
+    sql.exec("UPDATE schema_meta SET schema_version = 20");
+    schemaVersion = 20;
+  }
+  if (schemaVersion === 20) {
+    sql.exec(`CREATE TABLE prototype_recent_cards_v21 (
+      game_id TEXT NOT NULL CHECK (game_id IN ('SAL', 'ACT', 'LIAR', 'BAL', 'COOK', 'NAM', 'PIC', 'OBJ', 'WHO', 'FIND')),
+      card_id TEXT NOT NULL,
+      served_round_number INTEGER NOT NULL,
+      PRIMARY KEY (game_id, card_id),
+      UNIQUE (game_id, served_round_number)
+    ) STRICT`);
+    sql.exec("INSERT INTO prototype_recent_cards_v21 SELECT * FROM prototype_recent_cards");
+    sql.exec("DROP TABLE prototype_recent_cards");
+    sql.exec("ALTER TABLE prototype_recent_cards_v21 RENAME TO prototype_recent_cards");
+    sql.exec("UPDATE schema_meta SET schema_version = 21");
+    schemaVersion = 21;
+  }
+  if (schemaVersion !== ROOM_SCHEMA_VERSION) {
     throw new Error("ROOM_SCHEMA_VERSION_MISMATCH");
   }
 

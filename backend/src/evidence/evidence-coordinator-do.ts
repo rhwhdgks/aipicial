@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 
 import { serviceNotReady } from "../shared/http";
 
-// Reports, blocks and suspensions for the playtest. One instance holds them all
+// Reports and suspensions for the playtest. One instance holds them all
 // so a room can check a player in one call. Players are identified only by the
 // hashed install key the room already keeps; nicknames and answers are stored
 // with a report so the operator can review it, and are deleted on a schedule.
@@ -14,7 +14,8 @@ const REPORT_RETENTION_MS = 30 * DAY_MS;
 const REPORT_PHOTO_RETENTION_MS = 7 * DAY_MS;
 /** How long "이용 정지" keeps an install out of every room. */
 export const PROTOTYPE_SANCTION_MS = 30 * DAY_MS;
-const BLOCK_RETENTION_MS = 365 * DAY_MS;
+// Only the expiry job uses this for records created before personal blocking was retired.
+const LEGACY_BLOCK_RETENTION_MS = 365 * DAY_MS;
 const REPORTS_PER_HOUR = 10;
 
 export const PROTOTYPE_REPORT_REASONS = [
@@ -96,12 +97,6 @@ const SCHEMA = [
     until_ms INTEGER NOT NULL,
     report_id TEXT NOT NULL,
     created_at_ms INTEGER NOT NULL
-  ) STRICT`,
-  `CREATE TABLE IF NOT EXISTS prototype_blocks (
-    blocker_install_key TEXT NOT NULL,
-    blocked_install_key TEXT NOT NULL,
-    created_at_ms INTEGER NOT NULL,
-    PRIMARY KEY (blocker_install_key, blocked_install_key)
   ) STRICT`,
 ] as const;
 
@@ -218,12 +213,10 @@ export class EvidenceCoordinatorDurableObject extends DurableObject<Env> {
     return { status: "OK", report: { ...report, status } };
   }
 
-  /** One call per admission: is this install suspended, and did the host block it? */
   async checkPrototypeAdmission(input: {
     installKey: string;
-    hostInstallKey: string | null;
     serverNowMs: number;
-  }): Promise<{ sanctioned: boolean; blockedByHost: boolean }> {
+  }): Promise<{ sanctioned: boolean }> {
     const sql = this.ctx.storage.sql;
     const sanctioned = (sql
       .exec<{ count: number }>(
@@ -232,45 +225,13 @@ export class EvidenceCoordinatorDurableObject extends DurableObject<Env> {
         input.serverNowMs,
       )
       .toArray()[0]?.count ?? 0) > 0;
-    const blockedByHost = input.hostInstallKey !== null && input.hostInstallKey !== input.installKey &&
-      (sql
-        .exec<{ count: number }>(
-          `SELECT COUNT(*) AS count FROM prototype_blocks
-            WHERE blocker_install_key = ? AND blocked_install_key = ?`,
-          input.hostInstallKey,
-          input.installKey,
-        )
-        .toArray()[0]?.count ?? 0) > 0;
-    return { sanctioned, blockedByHost };
+    return { sanctioned };
   }
 
-  async addPrototypeBlock(input: {
-    blockerInstallKey: string;
-    blockedInstallKey: string;
-    serverNowMs: number;
-  }): Promise<void> {
-    if (input.blockerInstallKey === input.blockedInstallKey) return;
-    this.ctx.storage.sql.exec(
-      `INSERT INTO prototype_blocks(blocker_install_key, blocked_install_key, created_at_ms)
-       VALUES (?, ?, ?)
-       ON CONFLICT(blocker_install_key, blocked_install_key)
-       DO UPDATE SET created_at_ms = excluded.created_at_ms`,
-      input.blockerInstallKey,
-      input.blockedInstallKey,
-      input.serverNowMs,
-    );
-    await this.scheduleCleanup(input.serverNowMs);
-  }
-
-  async prototypeBlockedInstallKeys(blockerInstallKey: string): Promise<string[]> {
-    return this.ctx.storage.sql
-      .exec<{ blocked_install_key: string }>(
-        `SELECT blocked_install_key FROM prototype_blocks
-          WHERE blocker_install_key = ? ORDER BY created_at_ms DESC LIMIT 200`,
-        blockerInstallKey,
-      )
-      .toArray()
-      .map((row) => row.blocked_install_key);
+  private hasLegacyBlocks(): boolean {
+    return this.ctx.storage.sql.exec(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'prototype_blocks'",
+    ).toArray().length > 0;
   }
 
   async alarm(): Promise<void> {
@@ -301,7 +262,9 @@ export class EvidenceCoordinatorDurableObject extends DurableObject<Env> {
     }
     sql.exec("DELETE FROM prototype_reports WHERE created_at_ms <= ?", now - REPORT_RETENTION_MS);
     sql.exec("DELETE FROM prototype_sanctions WHERE until_ms <= ?", now);
-    sql.exec("DELETE FROM prototype_blocks WHERE created_at_ms <= ?", now - BLOCK_RETENTION_MS);
+    if (this.hasLegacyBlocks()) {
+      sql.exec("DELETE FROM prototype_blocks WHERE created_at_ms <= ?", now - LEGACY_BLOCK_RETENTION_MS);
+    }
     await this.scheduleCleanup(now);
   }
 
@@ -319,14 +282,14 @@ export class EvidenceCoordinatorDurableObject extends DurableObject<Env> {
     const nextSanction = sql
       .exec<{ at: number | null }>("SELECT MIN(until_ms) AS at FROM prototype_sanctions")
       .toArray()[0]?.at ?? null;
-    const oldestBlock = sql
-      .exec<{ at: number | null }>("SELECT MIN(created_at_ms) AS at FROM prototype_blocks")
-      .toArray()[0]?.at ?? null;
+    const oldestBlock = this.hasLegacyBlocks()
+      ? sql.exec<{ at: number | null }>("SELECT MIN(created_at_ms) AS at FROM prototype_blocks").one().at
+      : null;
     const candidates = [
       oldestPhoto === null ? null : oldestPhoto + REPORT_PHOTO_RETENTION_MS,
       oldestReport === null ? null : oldestReport + REPORT_RETENTION_MS,
       nextSanction,
-      oldestBlock === null ? null : oldestBlock + BLOCK_RETENTION_MS,
+      oldestBlock === null ? null : oldestBlock + LEGACY_BLOCK_RETENTION_MS,
     ].filter((value): value is number => value !== null);
     if (candidates.length === 0) {
       await this.ctx.storage.deleteAlarm();

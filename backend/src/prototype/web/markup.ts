@@ -2,7 +2,7 @@
 import { PROTOTYPE_ROOM_CODE_LENGTH } from "../room-code";
 import type { PageData } from "./page-data";
 
-export const pageBody = ({ gameDescriptions, landingSampleDots, landingSampleSlides }: PageData): string => `</head>
+export const pageBody = ({ gameDescriptions, gameRules, landingSampleDots, landingSampleSlides }: PageData): string => `</head>
 <body>
   <div class="noise"></div>
   <main class="app">
@@ -15,7 +15,7 @@ export const pageBody = ({ gameDescriptions, landingSampleDots, landingSampleSli
         <div class="landing-intro">
           <p class="hero-kicker">친구끼리 바로 붙는 AI 게임</p>
           <h1 class="hero">오늘,<br><span>누가 이김?</span></h1>
-          <p class="lead">각자 폰으로 답하면, AI가 한 줄 평과 함께 순위를 매겨요.</p>
+          <p class="lead">각자 폰으로 답하고 AI 한 줄 평을 받아요.</p>
         </div>
         <div class="landing-side">
           <div class="panel entry-panel" id="entryPanel" data-entry="choose">
@@ -28,8 +28,8 @@ export const pageBody = ({ gameDescriptions, landingSampleDots, landingSampleSli
               <label class="field-label" for="name">닉네임</label>
               <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname" enterkeyhint="go">
               <div class="consent-box" id="consentBox">
-                <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변·사진의 Gemini 전송·판정과 <a href="/terms" target="_blank" rel="noopener">이용약관</a>에 동의해요.</span></label>
-                <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>답변·게임 사진은 판정을 위해 Google Gemini로 전송됩니다. 앱 서버는 사진 공개 종료 후 삭제를 시도하지만 Gemini 사업자 보관은 별개일 수 있으며, 동의 철회는 이미 전송된 처리에 소급되지 않습니다. 현재 무료 API에서는 전송 데이터가 제품 개선에 사용될 수 있어요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini 약관</a> · <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></p></details>
+                <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변의 Gemini 전송·판정과 <a href="/terms" target="_blank" rel="noopener">이용약관</a>에 동의해요.</span></label>
+                <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>답변은 판정을 위해 Google Gemini로 보내요. 무료 등급에서는 전송한 내용이 제품 개선에 쓰일 수 있어요. 사진은 각 사진 게임에서 따로 동의를 받아요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini 약관</a> · <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></p></details>
                 <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
               </div>
               <div class="entry-create-only"><button id="create" class="button">내 방 만들기</button></div>
@@ -42,19 +42,16 @@ export const pageBody = ({ gameDescriptions, landingSampleDots, landingSampleSli
               </div>
             </div>
           </div>
-          <aside id="sampleRounds" class="sample-rounds" data-game-tone="BAL" aria-label="게임 결과 예시">
+          <aside id="sampleRounds" class="sample-rounds" data-game-tone="NAM" aria-label="게임 결과 예시">
             <div class="sample-dots">${landingSampleDots}</div>
             ${landingSampleSlides}
           </aside>
         </div>
         <section id="gamePreview" class="game-preview" aria-label="현재 플레이 가능한 게임">
           <div class="game-preview-head"><h2 id="gamePreviewTitle" tabindex="-1">이런 게임을 해요</h2></div>
-          <button type="button" class="game-preview-row" data-game-tone="ACT" data-rule-game="ACT" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>AI 연기대결</strong><span>${gameDescriptions.ACT}</span></button>
-          <button type="button" class="game-preview-row" data-game-tone="BAL" data-rule-game="BAL" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>지옥의 밸런스게임</strong><span>${gameDescriptions.BAL}</span></button>
-          <button type="button" class="game-preview-row" data-game-tone="COOK" data-rule-game="COOK" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>오늘은 내가 요리사</strong><span>${gameDescriptions.COOK}</span></button>
-          <button type="button" class="game-preview-row" data-game-tone="NAM" data-rule-game="NAM" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>이름 짓기</strong><span>${gameDescriptions.NAM}</span></button>
-          <button type="button" class="game-preview-row" data-game-tone="PIC" data-rule-game="PIC" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>그림 제목 짓기</strong><span>${gameDescriptions.PIC}</span></button>
-          <button type="button" class="game-preview-row" data-game-tone="OBJ" data-rule-game="OBJ" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>그거 찍어와</strong><span>${gameDescriptions.OBJ}</span></button>
+          ${(Object.keys(gameRules) as (keyof typeof gameRules)[]).map((id) =>
+            `<button type="button" class="game-preview-row" data-game-tone="${id}" data-rule-game="${id}" aria-haspopup="dialog" aria-controls="rulesDialog"><strong>${gameRules[id].title}</strong><span>${gameDescriptions[id]}</span></button>`
+          ).join('\n          ')}
         </section>
       </div>
     </section>
@@ -64,7 +61,7 @@ export const pageBody = ({ gameDescriptions, landingSampleDots, landingSampleSli
         <div class="room-code-wrap">
           <div><span class="micro-label">방 코드</span><span id="roomCode" class="room-code"></span></div>
           <span id="roundTag" class="round-tag" hidden></span>
-          <button id="share" class="button ghost" aria-label="초대 링크 보내기">초대 링크 보내기</button>
+          <button id="share" class="button ghost" aria-label="초대 링크 보내기">초대</button>
         </div>
         <div class="room-actions"><span id="connection" class="connection"><i></i><span>연결 중</span></span><button id="leave" class="button ghost">나가기</button></div>
       </div>

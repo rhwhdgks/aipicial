@@ -13,6 +13,7 @@ export default defineConfig({
           PROTOTYPE_ADMISSION_MODE: "open",
           PROTOTYPE_ADMISSION_UNTIL_MS: "4102444800000",
           PROTOTYPE_AI_ENABLED: "true",
+          PROTOTYPE_GEMINI_BILLING_VERIFIED: "true", // simulated provider only
           PROTOTYPE_MAX_AI_CALLS_PER_DAY: "10000",
           PROTOTYPE_LIMIT_PROFILE: "test",
           SESSION_RECEIPT_HMAC_KEY:

@@ -1,4 +1,4 @@
-// Report and block: the ⋯ button, the bottom sheet, hidden answers, the seat menu,
+// Report and remove: the ⋯ button, the bottom sheet, hidden answers, the seat menu,
 // "내 사진 지우기" and the landing footer.
 
 export const safetyStyles = `    .more-button{display:inline-grid;place-items:center;width:36px;height:36px;margin:-6px -6px -6px auto;padding:0;border:0;border-radius:50%;background:none;color:var(--color-muted);cursor:pointer}

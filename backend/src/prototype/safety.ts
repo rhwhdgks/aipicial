@@ -28,6 +28,8 @@ const GAME_LABELS: Record<string, string> = {
   COOK: "오늘은 내가 요리사",
   NAM: "이름 짓기",
   PIC: "그림 제목 짓기",
+  WHO: "이거 누가 씀?",
+  FIND: "AI를 찾아라",
 };
 
 function escapeHtml(value: string): string {

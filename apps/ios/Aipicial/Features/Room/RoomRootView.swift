@@ -19,7 +19,7 @@ struct RoomRootView: View {
                 case .answering:
                     if snapshot.gameId == .cook {
                         CookGameView(store: store, snapshot: snapshot)
-                    } else if snapshot.gameId?.isNaming == true {
+                    } else if snapshot.gameId?.isNaming == true || snapshot.gameId?.isGuess == true {
                         NamingGameView(store: store, snapshot: snapshot)
                     } else {
                         BalanceGameView(store: store, snapshot: snapshot)
@@ -32,6 +32,13 @@ struct RoomRootView: View {
                     }
                 case .judging:
                     JudgingView(snapshot: snapshot)
+                case .voting, .playing:
+                    if snapshot.gameId?.isGuess == true, let guess = snapshot.guess {
+                        GuessGameView(store: store, snapshot: snapshot, guess: guess)
+                            .id(guess.turn)
+                    } else {
+                        NativeGamePlaceholderView(snapshot: snapshot)
+                    }
                 default:
                     NativeGamePlaceholderView(snapshot: snapshot)
                 }
@@ -56,11 +63,11 @@ struct RoomRootView: View {
 
     /// Web room head: the room code in the lobby, connection dot and leave button.
     private var roomHeader: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             if snapshot.state == .lobby {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("방")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(Theme.gameText(14))
                         .foregroundStyle(Theme.muted)
                     Text(snapshot.roomCode)
                         .font(Theme.display(28))
@@ -70,6 +77,18 @@ struct RoomRootView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("방 \(snapshot.roomCode)")
                 .accessibilityIdentifier("roomCode")
+
+                if let inviteURL = store.inviteURL(roomCode: snapshot.roomCode) {
+                    ShareLink(
+                        item: inviteURL,
+                        subject: Text("AI피셜 초대"),
+                        message: Text("AI피셜 방 \(snapshot.roomCode)에 들어와!")
+                    ) {
+                        Text("초대")
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                    .accessibilityLabel("초대 링크 보내기")
+                }
             }
             Spacer()
             ConnectionStatusLabel(socket: store.roomSocket)

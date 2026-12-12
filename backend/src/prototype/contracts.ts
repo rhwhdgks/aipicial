@@ -1,4 +1,4 @@
-export type PrototypeGameId = "ACT" | "OBJ" | "BAL" | "COOK" | "NAM" | "PIC";
+export type PrototypeGameId = "ACT" | "OBJ" | "BAL" | "COOK" | "NAM" | "PIC" | "WHO" | "FIND";
 export type PrototypeBalanceSide = "A" | "B";
 export const PROTOTYPE_MAX_PLAYERS = 8 as const;
 export const PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES = 50;
@@ -9,6 +9,7 @@ export type PrototypeGameState =
   | "CAPTURING"
   | "ANSWERING"
   | "JUDGING"
+  | "VOTING"
   | "PLAYING"
   | "RESULTS"
   | "FINAL_RESULTS";
@@ -142,9 +143,32 @@ export type PrototypeRoundOutcome =
   | "VOID_PHOTO_AI_FAILURE"
   | "VOID_MIN_CHOICES"
   | "VOID_MIN_ARGUMENTS"
+  | "VOID_TEXT_AI_FAILURE"
   | "VOID_NAMING_AI_FAILURE";
 
+export interface GuessView {
+  readonly turn: number; // 1-based. WHO reveals one author per turn.
+  readonly turnCount: number;
+  readonly answer: string | null; // WHO
+  readonly options: { id: string; text: string; mine: boolean; votes: number | null }[];
+  readonly canVote: boolean;
+  readonly myVote: string | null;
+  readonly isAuthor: boolean;
+  readonly authorId: string | null; // WHO, only during the individual reveal
+  readonly feedback: string | null;
+  readonly results: {
+    participantId: string | null; // null for Gemini
+    displayName: string;
+    answer: string;
+    feedback: string;
+    votes: number;
+    correct: boolean; // FIND
+    stars: number;
+  }[];
+}
+
 export interface PrototypeSnapshot {
+  readonly guess?: GuessView;
   readonly prototype: true;
   readonly judgeMode: PrototypeJudgeMode;
   readonly roomCode: string;
@@ -170,18 +194,21 @@ export interface PrototypeSnapshot {
   /** Solo BAL rounds are flow practice and never change cumulative scores. */
   readonly balanceIsPractice: boolean;
   readonly balanceJudgeStage: "VERDICT" | null;
+  readonly photoGamesPaused: boolean;
   readonly myPhotoConsentAccepted: boolean;
-  /** Players this viewer blocked; their answers and photos are hidden from this viewer. */
-  readonly hiddenParticipantIds: readonly string[];
-  /** Photo games this participant already agreed to, including lobby agreements. */
+  /** Photo games explicitly accepted at camera opening in this room. */
   readonly myPhotoConsentGames: readonly string[];
   readonly photoRevealDeadlineMs: number | null;
   /** Shared 3-2-1 reveal boundary. Result payloads remain hidden in clients before this time. */
   readonly resultRevealAtMs: number | null;
   /** Server-authoritative dwell length for sequential result disclosure. */
   readonly resultRevealStepMs: number | null;
-  /** Number of rows disclosed one at a time before the final full result projection. */
+  /** Number of individual submissions disclosed before the final full result projection. */
   readonly resultRevealTotalCount: number | null;
+  /** Number of newly revealed rows at the end of the public prefix. */
+  readonly resultRevealBatchSize: number | null;
+  /** Next server boundary including countdown and grouped reveals. */
+  readonly resultRevealNextAtMs: number | null;
   /** True only after every sequential row has received its full dwell. */
   readonly resultRevealComplete: boolean | null;
   readonly requiredSubmissionCount: number;
@@ -210,6 +237,7 @@ export type PrototypeActionResult =
         | "INVALID_CHOICE"
         | "INVALID_VOTE"
         | "PHOTO_CONSENT_REQUIRED"
+        | "PHOTO_GAMES_PAUSED"
         | "INVALID_PHOTO"
         | "PHOTO_RETRY_PENDING"
         | "PHOTO_ATTEMPTS_EXHAUSTED"

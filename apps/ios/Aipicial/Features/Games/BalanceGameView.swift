@@ -105,7 +105,7 @@ struct BalanceGameView: View {
                 .font(Theme.display(16))
                 .foregroundStyle(tint)
             Text(text)
-                .font(.system(size: 16, weight: .semibold))
+                .font(Theme.gameText(16))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

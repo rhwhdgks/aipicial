@@ -46,6 +46,23 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     .wait-main>.reveal-stage .reveal-score{margin-top:var(--space-md);padding:0;border:0;font-family:var(--font-display);font-size:1.25rem;font-weight:800;line-height:1}
     .reveal-score b{font-size:3rem;font-weight:800;letter-spacing:-.02em}
     .reveal-score small{margin-left:2px;color:var(--color-muted);font-family:var(--font-body);font-size:.875rem;font-weight:600}
+    /* Paired acting scores share the same three-second beat. */
+    .wait-main>.reveal-pair{gap:var(--space-sm);padding-top:var(--space-sm);justify-items:stretch}
+    .wait-main>.reveal-pair>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-xs);min-width:0}
+    .wait-main>.reveal-pair>div+div{border-top:var(--rule-hair) solid var(--color-rule-2);padding-top:var(--space-sm)}
+    .wait-main>.reveal-pair>div h2{max-width:none;margin:0;font-size:1.25rem;text-align:left}
+    .wait-main>.reveal-pair>div .reveal-score{margin:0;color:var(--result-tone)}
+    .wait-main>.reveal-pair .reveal-score b{font-size:2rem}
+    .wait-main>.reveal-pair>div .feedback{grid-column:1/-1;margin:0;text-align:left;line-height:1.35}
+    .wait-main>.vs-board+.reveal-stage .reveal-answer{overflow-wrap:anywhere}
+    @media(max-width:40rem){
+      .wait-main>.vs-board+.reveal-stage[data-pid]>div{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;gap:var(--space-xs);align-items:center}
+      .wait-main>.vs-board+.reveal-stage[data-pid]>div>.micro-label{display:none}
+      .wait-main>.vs-board+.reveal-stage[data-pid]>div>h2{max-width:none;margin:0;text-align:left;font-size:1.375rem}
+      .wait-main>.vs-board+.reveal-stage[data-pid]>div>.reveal-score{grid-area:1/2;margin:0}
+      .wait-main>.vs-board+.reveal-stage[data-pid]>div>.reveal-score b{font-size:2rem}
+      .wait-main>.vs-board+.reveal-stage[data-pid]>div>.reveal-answer,.wait-main>.vs-board+.reveal-stage[data-pid]>div>.feedback{grid-column:1/-1;text-align:left;margin:0;padding:0;line-height:1.4}
+    }
     /* Game card while its round opens: the title stays, the line under it says so, and the other cards step back. */
     .game-card[data-state="loading"] p{color:var(--color-ink)}
     .game-card[data-state="loading"] .game-arrow{visibility:hidden}
@@ -59,8 +76,6 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     .lobby-panel>.lobby-rules{order:2;display:flex;align-items:center;gap:var(--space-xs);margin:var(--space-sm) 0 var(--space-xs);border-top:0}
     .lobby-panel>.game-grid{order:3}
     .lobby-panel>.new-room-link{order:4}
-    /* Lobby content fades out under the invite button instead of being cut by it. */
-    @media (max-width:40rem){body.room-lobby::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:calc(var(--z-sticky) - 1);height:calc(88px + env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--color-paper) 55%);pointer-events:none}}
     .lobby-rules-label{flex:none;color:var(--color-muted);font-size:var(--text-sm);font-weight:700}
     .lobby-rules .lobby-rule-links{display:flex;flex:1;gap:6px;min-width:0;padding:2px 0;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
     .lobby-rules .lobby-rule-links::-webkit-scrollbar{display:none}

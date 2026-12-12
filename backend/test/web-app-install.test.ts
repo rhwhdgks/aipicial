@@ -38,6 +38,10 @@ describe("home-screen web app", () => {
     const html = await (await exports.default.fetch("https://prototype.test/")).text();
     expect(html).toContain('<link rel="preload" href="/dev/assets/fonts/BlackHanSans-Regular.woff2" as="font" type="font/woff2" crossorigin>');
     expect(html).toContain('font-display:swap');
+    expect(html).toContain('--font-body:var(--font-display)');
+    expect(html).toContain('--font-display:"AI Display",var(--font-reading)');
+    expect(html).toContain('button,input,textarea{font:inherit}');
+    expect(html).toContain('.photo-details p{font-family:var(--font-reading)}');
     expect(await handlePrototypeRequest(new Request(url), { ...env, ENVIRONMENT_MODE: 'disabled' } as Env)).toBeNull();
   });
 

@@ -10,15 +10,18 @@ export const pcLayoutStyles = `    /* PC: the phone design language with a wide-
       #landing .landing-shell{grid-template-columns:minmax(0,1.1fr) minmax(22rem,.9fr);grid-template-areas:"intro entry" "preview entry";grid-template-rows:auto auto;column-gap:72px;row-gap:28px;align-items:center}
       #landing .landing-intro .hero{margin-top:0;font-size:clamp(4.5rem,7.5vw,6.75rem)}
       #landing .landing-side{grid-area:entry;display:flex;flex-direction:column-reverse;gap:var(--space-md);align-self:center}
-      #landing .entry-panel[data-entry="choose"]{position:static;transform:none;width:auto;padding:0;background:none}
       #landing .landing-shell>.game-preview{grid-area:preview;align-self:start}
+      @media(max-width:58rem){
+        #landing .landing-shell{column-gap:var(--space-lg);grid-template-columns:minmax(0,1fr) minmax(18rem,1fr)}
+        #landing .landing-shell>.game-preview{grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
       /* room frame */
       #room:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) 288px;grid-template-areas:"head panel" "game panel";grid-template-rows:auto 1fr;column-gap:48px;align-items:start}
       #room>.room-head{grid-area:head}
       #room>#game{grid-area:game;min-width:0;align-self:stretch}
       .room-head .room-code-wrap>div,.room-head #share{display:none}
       body.room-lobby .room-head{min-height:48px}
-      .room-panel{grid-area:panel;position:sticky;top:var(--space-lg);display:grid;gap:var(--space-md);padding:var(--space-lg);border-radius:22px;background:var(--color-paper-2)}
+      .room-panel{grid-area:panel;display:grid;gap:var(--space-md);padding:var(--space-lg);border-radius:22px;background:var(--color-paper-2)}
       .room-panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-sm)}
       .room-panel-head span,.room-panel-status span{color:var(--color-muted);font-size:var(--text-sm);font-weight:700}
       .room-panel-code{font-family:var(--font-display);font-size:2.25rem;font-weight:800;letter-spacing:.06em;line-height:1}
@@ -40,7 +43,12 @@ export const pcLayoutStyles = `    /* PC: the phone design language with a wide-
       /* lobby stage: pick a game */
       body.room-lobby #game{display:grid;align-content:center;padding-bottom:0}
       .rules-sheet{inset:0;width:min(34rem,calc(100% - 2 * var(--space-md)));margin:auto;padding:var(--space-lg);border-bottom:var(--rule-hair) solid var(--color-rule-2);border-radius:22px}
-      .lobby-panel .game-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-sm)}
+      .lobby-panel .game-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-sm)}
+      @media(min-width:69rem){.lobby-panel .game-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      @media(max-width:52rem){
+        #room:not(.hidden){grid-template-columns:minmax(0,1fr) 14rem;column-gap:var(--space-md)}
+        .room-panel{padding:var(--space-sm)}
+      }
       .lobby-panel .game-card[data-game-tone]{min-height:132px;padding:var(--space-md)}
       .lobby-panel .game-card[data-game-tone] strong{font-size:1.25rem}
       .lobby-panel .game-card[data-game-tone] p{font-size:var(--text-sm)}
@@ -74,7 +82,6 @@ export const pcLayoutStyles = `    /* PC: the phone design language with a wide-
       .wait-main>.reveal-stage .reveal-answer{font-size:1.3125rem}
       .reveal-score b{font-size:4.5rem}
       /* results: the winner's verdict card across the top, everyone else in rows of three below; actions sit above, not docked */
-      .results-screen .next-actions{position:static;transform:none;width:auto;padding:0;background:none}
       body.results-screen #game{padding-bottom:0}
       body.results-screen #game{justify-content:flex-start}
       /* As many columns as there are results, up to three, so one or two results do not sit in a mostly empty row. */
