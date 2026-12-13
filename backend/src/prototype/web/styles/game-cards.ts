@@ -100,6 +100,7 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     .capture-rule-strip{display:flex;align-items:flex-start;gap:var(--space-sm);margin:var(--space-sm) 0;padding:var(--space-sm) 0;border-top:var(--rule-hair) solid var(--color-rule);border-bottom:var(--rule-hair) solid var(--color-rule);font-size:var(--text-xs);line-height:1.45}
     .capture-rule-strip b{flex:none;color:var(--color-ink)}
     .capture-rule-strip span{color:var(--color-muted);word-break:keep-all}
+    .photo-review{display:block;width:100%;height:clamp(140px,32dvh,360px);object-fit:contain;border-radius:var(--radius-card)}
     .photo-picker{display:grid;gap:var(--space-sm)}
     .capture-countdown{display:flex;align-items:baseline;justify-content:center;gap:var(--space-xs);padding:var(--space-sm) var(--space-md);border:var(--rule-fine) solid var(--color-ink);border-radius:var(--radius-input);background:var(--color-paper-2);font-size:var(--text-sm);font-weight:800}
     .capture-countdown strong{color:var(--game-accent);font-family:var(--font-display);font-size:2.5rem;line-height:1;font-variant-numeric:tabular-nums}

@@ -2,9 +2,9 @@
 import { PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES } from "../contracts";
 import { PROTOTYPE_ACT_CAPTURE_DURATION_MS, PROTOTYPE_ACT_PREPARE_DURATION_MS, PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS, PROTOTYPE_BAL_ANSWER_DURATION_MS, PROTOTYPE_BAL_CHOICE_DURATION_MS, PROTOTYPE_COOK_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_DURATION_MS, PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES, PROTOTYPE_OBJ_CAPTURE_DURATION_MS, PROTOTYPE_PIC_ANSWER_DURATION_MS, PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES, GUESS_ANSWER_MS, WHO_VOTE_MS, FIND_VOTE_MS } from "../game-config";
 
-export function pageData() {
+export function pageData(photoReviewRequired = false) {
   const gameDescriptions = {
-    ACT: '주어진 상황을 표정과 포즈로 연기하기',
+    ACT: photoReviewRequired ? '주어진 상황을 손짓과 포즈로 연기하기' : '주어진 상황을 표정과 포즈로 연기하기',
     BAL: '극단적인 선택을 한 문장으로 우기기',
     COOK: '재료 하나 넣고 살아남기',
     NAM: '성에 붙여 읽으면 웃긴 이름 만들기',
@@ -17,7 +17,9 @@ export function pageData() {
   const gameRules = {
     ACT: { title: 'AI 연기대결', steps: [
       `주어진 상황을 보고 ${seconds(PROTOTYPE_ACT_PREPARE_DURATION_MS)}초 동안 준비해요.`,
-      `소품 없이 표정과 포즈로 연기하고 ${seconds(PROTOTYPE_ACT_CAPTURE_DURATION_MS)}초 안에 찍어요. 카메라를 켜두면 시간이 끝날 때 자동으로 찍혀요.`,
+      photoReviewRequired
+        ? `얼굴은 화면 밖으로! 손짓과 포즈로 연기하고 ${seconds(PROTOTYPE_ACT_CAPTURE_DURATION_MS)}초 안에 사진을 확인해 보내요.`
+        : `소품 없이 표정과 포즈로 연기하고 ${seconds(PROTOTYPE_ACT_CAPTURE_DURATION_MS)}초 안에 찍어요. 카메라를 켜두면 시간이 끝날 때 자동으로 찍혀요.`,
       `AI가 연기를 채점하고 낮은 점수부터 공개해요. 사진은 결과 화면에서 ${seconds(PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS)}초 동안만 볼 수 있어요.`,
     ] },
     BAL: { title: '지옥의 밸런스게임', steps: [
@@ -42,7 +44,9 @@ export function pageData() {
     ] },
     OBJ: { title: '그거 찍어와', steps: [
       '찾을 물건의 조건을 확인해요.',
-      `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 조건에 맞는 물건을 찾아 찍어요.`,
+      photoReviewRequired
+        ? `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 물건만 찍고 사진을 확인해 보내요.`
+        : `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 조건에 맞는 물건을 찾아 찍어요.`,
       '같은 종류를 찍으면 겹친 사람 모두 탈락이에요. 머그컵과 텀블러도 둘 다 컵이라 겹쳐요.',
     ] },
     WHO: { title: '이거 누가 씀?', steps: [

@@ -1,5 +1,5 @@
 import { isGuessGame, guessMinimum, WHO_CARDS, createGuessRound, guessView, guessScores, type GuessRound, type GuessContent } from "../prototype/guess-game";
-import { photoGamesPaused } from "../prototype/photo-policy";
+import { geminiPhotoPolicy, photoGamesPaused } from "../prototype/photo-policy";
 import { PROTOTYPE_OBJ_CARDS, selectPrototypeObjCard } from "../prototype/object-hunt-cards";
 import { adjudicatePrototypeObjSubmissions } from "../prototype/object-hunt-rules";
 import { prototypeAnswerIsSevere } from "../prototype/content-filter";
@@ -2068,11 +2068,12 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   async claimPrototypePhotoUpload(input: {
+    reviewedRound?: string | null;
     participantId: string;
     byteSize: number;
     serverNowMs: number;
   }): Promise<
-    | { status: "OK"; uploadId: string; objectKey: string; writeDeadlineMs: number }
+    | { status: "OK"; uploadId: string; objectKey: string; writeDeadlineMs: number; reviewed: boolean }
     | { status: Exclude<PrototypeActionResult["status"], "OK" | "LEFT"> }
   > {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
@@ -2093,6 +2094,10 @@ export class RoomDurableObject extends DurableObject<Env> {
       }
       if (input.serverNowMs >= (game.deadline_ms ?? 0)) {
         return { status: "DEADLINE_EXPIRED" as const };
+      }
+      const reviewed = geminiPhotoPolicy(this.env) === "review";
+      if (reviewed && input.reviewedRound !== game.round_id) {
+        return { status: "PHOTO_REVIEW_REQUIRED" as const };
       }
       const rostered = this.ctx.storage.sql
         .exec<{ participant_id: string }>(
@@ -2180,6 +2185,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         status: "OK" as const,
         uploadId,
         objectKey,
+        reviewed,
         writeDeadlineMs,
       };
     });
@@ -3907,6 +3913,11 @@ export class RoomDurableObject extends DurableObject<Env> {
       try {
         const object = await this.env.PROTOTYPE_PHOTOS.get(photo.object_key);
         if (object === null) throw new Error("PROTOTYPE_PHOTO_MISSING");
+        // This also excludes unreviewed photos stored before a policy change.
+        if (geminiPhotoPolicy(this.env) === "review" && object.customMetadata?.review !== "non-personal") {
+          photoFailures.set(photo.participant_id, "GEMINI_CONFIG");
+          return;
+        }
         const bytes = new Uint8Array(await object.arrayBuffer());
         if (bytes.length < 4 || bytes.length > PROTOTYPE_PHOTO_MAX_BYTES) {
           throw new Error("PROTOTYPE_PHOTO_SIZE_INVALID");
@@ -3979,7 +3990,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         : "DETERMINISTIC_MOCK";
     if (!aiLimitReached && prepared.requestedMode === "GEMINI_PENDING") {
       if (
-        this.env.PROTOTYPE_GEMINI_BILLING_VERIFIED !== "true" ||
+        geminiPhotoPolicy(this.env) === "paused" ||
         this.env.GEMINI_API_KEY === undefined ||
         this.env.PROTOTYPE_GEMINI_MODEL !== PROTOTYPE_GEMINI_MODEL
       ) {
@@ -6318,6 +6329,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       deadlineMs: actCaptureDeadlineMs ?? game.deadline_ms,
       photoUploadDeadlineMs,
       photoGamesPaused: photoGamesPaused(this.env),
+      photoReviewRequired: geminiPhotoPolicy(this.env) === "review",
       myPhotoConsentAccepted:
         participants.find((row) => row.participant_id === participantId)?.photo_consent_valid === 1,
       myPhotoConsentGames: this.ctx.storage.sql

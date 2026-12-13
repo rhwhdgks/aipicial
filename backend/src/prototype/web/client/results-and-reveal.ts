@@ -13,7 +13,7 @@ export const resultsAndRevealScript = ({ gameDescriptions }: PageData): string =
     function objectResultTone(r){return r.passed===true?'cook-pass':'cook-fail'}
     function objectDisplayName(r){var name=r.objectName||'사물 확인 없음',english=typeof r.englishName==='string'?r.englishName.trim():'';return english&&english!==name?name+' ('+english+')':name}
     var JUDGING_LINES={
-      ACT:['표정을 한 장씩 뜯어보는 중','눈썹 각도까지 재는 중','누가 제일 뻔뻔한지 고르는 중'],
+      ACT:['연기를 한 장씩 뜯어보는 중','포즈에 담긴 사연을 읽는 중','누가 제일 뻔뻔한지 고르는 중'],
       OBJ:['물건 이름을 확인하는 중','조건과 하나씩 대조하는 중','같은 종류가 겹쳤는지 세는 중'],
       COOK:['오늘도 셰프 기분에 달렸습니다.','맛을 상상해 보는 중','탈락 사유를 고르는 중'],
       BAL:['두 지옥을 저울에 올리는 중','변론을 읽는 중','누가 더 설득했는지 재는 중'],

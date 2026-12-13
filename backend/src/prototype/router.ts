@@ -1,4 +1,4 @@
-import { photoGamesPaused } from "./photo-policy";
+import { geminiPhotoPolicy, photoGamesPaused } from "./photo-policy";
 import { prototypePage } from "./web-page";
 import { PROTOTYPE_PIC_CARDS } from "./naming-cards";
 import {
@@ -342,7 +342,7 @@ export async function handlePrototypeRequest(
     return env.STATIC_ASSETS.fetch(request);
   }
   if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/dev")) {
-    return new Response(prototypePage(), {
+    return new Response(prototypePage(geminiPhotoPolicy(env) === "review"), {
       headers: {
         "Cache-Control": "no-store",
         "Content-Type": "text/html; charset=utf-8",
@@ -354,7 +354,7 @@ export async function handlePrototypeRequest(
   }
   if (request.method === "GET" && (url.pathname === "/terms" || url.pathname === "/privacy")) {
     return new Response(
-      url.pathname === "/terms" ? prototypeTermsPage(env.SUPPORT_EMAIL) : prototypePrivacyPage(env.SUPPORT_EMAIL, env.PRIVACY_OFFICER_NAME, env.PROTOTYPE_GEMINI_BILLING_VERIFIED === "true"),
+      url.pathname === "/terms" ? prototypeTermsPage(env.SUPPORT_EMAIL) : prototypePrivacyPage(env.SUPPORT_EMAIL, env.PRIVACY_OFFICER_NAME, geminiPhotoPolicy(env)),
       {
         headers: {
           "Cache-Control": "public, max-age=300",
@@ -586,7 +586,9 @@ export async function handlePrototypeRequest(
       ) {
         return json({ error: "INVALID_PHOTO" }, 400);
       }
+      const reviewedRound = request.headers.get("X-Photo-Reviewed-Round");
       const claim = await room.claimPrototypePhotoUpload({
+        reviewedRound,
         participantId: auth.participantId,
         byteSize: declaredSize,
         serverNowMs: Date.now(),
@@ -636,7 +638,7 @@ export async function handlePrototypeRequest(
         r2WriterStarted = true;
         const putAndReceipt = env.PROTOTYPE_PHOTOS.put(claim.objectKey, bytes, {
             httpMetadata: { contentType: "image/jpeg", cacheControl: "no-store" },
-            customMetadata: { purpose: "prototype-photo-playtest" },
+            customMetadata: { purpose: "prototype-photo-playtest", ...(claim.reviewed ? { review: "non-personal" } : {}) },
           }).then(
             async () => {
               await room.finishPrototypePhotoWriter({

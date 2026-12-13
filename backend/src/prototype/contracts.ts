@@ -195,6 +195,7 @@ export interface PrototypeSnapshot {
   readonly balanceIsPractice: boolean;
   readonly balanceJudgeStage: "VERDICT" | null;
   readonly photoGamesPaused: boolean;
+  readonly photoReviewRequired: boolean;
   readonly myPhotoConsentAccepted: boolean;
   /** Photo games explicitly accepted at camera opening in this room. */
   readonly myPhotoConsentGames: readonly string[];
@@ -238,6 +239,7 @@ export type PrototypeActionResult =
         | "INVALID_VOTE"
         | "PHOTO_CONSENT_REQUIRED"
         | "PHOTO_GAMES_PAUSED"
+        | "PHOTO_REVIEW_REQUIRED"
         | "INVALID_PHOTO"
         | "PHOTO_RETRY_PENDING"
         | "PHOTO_ATTEMPTS_EXHAUSTED"

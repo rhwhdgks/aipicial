@@ -128,7 +128,7 @@ async function photoConsent(participant: JoinPayload, accepted = true) {
 
 const tinyJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
-async function uploadPhoto(participant: JoinPayload) {
+async function uploadPhoto(participant: JoinPayload, reviewedRound?: string) {
   const response = await exports.default.fetch(
     `https://prototype.test/dev/api/rooms/${participant.roomCode}/photo`,
     {
@@ -137,6 +137,7 @@ async function uploadPhoto(participant: JoinPayload) {
         Authorization: `Bearer ${participant.token}`,
         "Content-Type": "image/jpeg",
         "X-Photo-Bytes": String(tinyJpeg.length),
+        ...(reviewedRound ? { "X-Photo-Reviewed-Round": reviewedRound } : {}),
       },
       body: tinyJpeg,
     },
@@ -435,6 +436,56 @@ describe("browser multiplayer prototype", () => {
     }
     const act = await start("ACT");
     expect(act?.status).toBe(200);
+  });
+
+  it.each(["ACT", "OBJ"])("opens %s for reviewed photos only in the opted-in web playtest", async (gameId) => {
+    const { handlePrototypeRequest } = await import("../src/prototype/router");
+    const host = await create("사진확인");
+    const room = prototypeRoomHandle(env as Env, host.roomCode);
+    const review: Env = {
+      ...(env as Env), PROTOTYPE_JUDGE_MODE: "gemini", GEMINI_API_KEY: "test-only-key",
+      PROTOTYPE_GEMINI_BILLING_VERIFIED: "false", PROTOTYPE_PHOTO_REVIEW: "non-personal",
+    };
+    const privacy = await handlePrototypeRequest(new Request("https://prototype.test/privacy"), review);
+    expect(await privacy?.text()).toContain("얼굴과 개인정보가 없음을 직접 확인");
+    let original: Env;
+    await runInDurableObject(room, async instance => {
+      const target = instance as unknown as { env: Env };
+      original = target.env;
+      target.env = review;
+    });
+    const score = gameId === "ACT"
+      ? { topicClear: 40, expression: 25, creativeFun: 8, observation: "두 손을 크게 들었습니다.", feedback: "손끝까지 놀랐습니다." }
+      : { objectName: "머그컵", englishName: "mug", objectKind: "컵", matchesCondition: true, reason: "하얀 컵입니다." };
+    const provider = vi.fn(async () => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{
+      text: JSON.stringify({ scores: [{ ...score, participantId: host.participantId, safetyFlag: "ALLOW" }] }),
+    }] } }] }));
+    vi.stubGlobal("fetch", provider);
+    try {
+      const start = await handlePrototypeRequest(new Request(`https://prototype.test/dev/api/rooms/${host.roomCode}/start`, {
+        method: "POST", headers: { Authorization: `Bearer ${host.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ gameId }),
+      }), review);
+      expect(await start?.json()).toMatchObject({ gameId, photoGamesPaused: false, photoReviewRequired: true });
+      if (gameId === "OBJ") await runInDurableObject(room, async (_instance, state) => {
+        state.storage.sql.exec("UPDATE prototype_game SET prompt_id = ?, prompt_text = ?", "OBJ2-24", "하양이 주된 색인 물건");
+      });
+      const { body: { roundId } } = await advanceActPreparation(host);
+      expect((await photoConsent(host)).response.status).toBe(200);
+      for (const stale of [undefined, "previous-round"]) {
+        expect((await uploadPhoto(host, stale)).body).toEqual({ error: "PHOTO_REVIEW_REQUIRED" });
+      }
+      expect(provider).not.toHaveBeenCalled();
+      expect((await uploadPhoto(host, roundId)).response.status).toBe(200);
+      const result = await completeResultReveal(host);
+      expect(result.body).toMatchObject({
+        state: "RESULTS", judgeMode: "GEMINI_3_5_FLASH_LITE", roundOutcome: "SCORED",
+      });
+      expect(provider).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      await runInDurableObject(room, async instance => { (instance as unknown as { env: Env }).env = original; });
+    }
   });
 
   it.each(["false", "unset"] as const)("pauses Gemini photo routes with billing verification %s and keeps text games open", async (flag) => {

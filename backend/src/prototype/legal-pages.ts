@@ -1,3 +1,5 @@
+import type { geminiPhotoPolicy } from "./photo-policy";
+
 // /terms and /privacy. The contact address comes from SUPPORT_EMAIL so it is not
 // kept in the repository.
 
@@ -111,7 +113,14 @@ export function prototypeTermsPage(email: string | undefined): string {
 <p class="footer"><a href="/privacy">개인정보 처리방침</a></p>`);
 }
 
-export function prototypePrivacyPage(email: string | undefined, officerName?: string, paidVerified = false): string {
+export function prototypePrivacyPage(
+  email: string | undefined, officerName?: string, policy: ReturnType<typeof geminiPhotoPolicy> = "paused",
+): string {
+  const photoNotice = policy === "verified"
+    ? "Google은 유료 Gemini API에 보낸 입력과 응답을 제품 개선에 사용하지 않으며, 악용 방지를 위해 일정 기간 기록할 수 있습니다."
+    : policy === "review"
+    ? "별도로 동의한 참가자가 미리보기에서 얼굴과 개인정보가 없음을 직접 확인하고 제출한 사진만 Gemini에 전송합니다. 무료 등급에서는 답변, 사진과 AI 응답을 Google이 제품 개선에 사용하거나 검토자가 확인할 수 있습니다. 본인의 얼굴도 촬영하지 마세요."
+    : "유료 등급 확인 전에는 게임 사진을 Gemini에 전송하지 않습니다. 무료 등급에서 전송한 답변과 AI 응답은 Google의 제품 개선에 사용될 수 있습니다.";
   const officer = officerName === undefined || officerName.trim() === "" ? "AI피셜 운영자" : escapeHtml(officerName.trim());
   return page("개인정보 처리방침", `<h1>AI피셜 개인정보 처리방침</h1><p class="date">시행일 ${EFFECTIVE_DATE}</p>
 <p class="lead">AI피셜 운영자(이하 "운영자")는 「개인정보 보호법」 제30조에 따라 이용자의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리하기 위하여 다음과 같이 개인정보 처리방침을 수립·공개합니다.</p>
@@ -171,13 +180,11 @@ ${recipient("Cloudflare, Inc.", [
 ${recipient("Google LLC", [
   ["연락처", "policies.google.com/privacy"],
   ["이전 국가", "미국"],
-  ["이전 항목", paidVerified ? "답변, 별도 동의한 참가자의 게임 사진" : "답변"],
+  ["이전 항목", policy === "paused" ? "답변" : "답변, 별도 동의한 참가자의 게임 사진"],
   ["이전 일시 및 방법", "AI 판정 및 게임용 문구 생성 시 네트워크를 통하여 전송"],
   ["이용 목적 및 보유 기간", "AI 판정, Google의 약관에 따른 기간"],
 ])}
-<p>② ${paidVerified
-    ? "Google은 유료 Gemini API에 보낸 입력과 응답을 제품 개선에 사용하지 않으며, 악용 방지를 위해 일정 기간 기록할 수 있습니다."
-    : "유료 등급 확인 전에는 게임 사진을 Gemini에 전송하지 않습니다. 무료 등급에서 전송한 답변과 AI 응답은 Google의 제품 개선에 사용될 수 있습니다."} 이용자는 민감정보, 실명, 연락처 또는 다른 사람의 얼굴을 입력하거나 촬영하여서는 아니 됩니다.</p>
+<p>② ${photoNotice} 이용자는 민감정보, 실명, 연락처 또는 다른 사람의 얼굴을 입력하거나 촬영하여서는 아니 됩니다.</p>
 <p>③ 이용자는 국외 이전에 동의하지 아니할 수 있습니다. 이 경우 서비스를 이용할 수 없으며, 사진 처리에만 동의하지 아니한 경우에는 사진을 사용하는 게임만 이용할 수 없습니다.</p>
 
 <h2>제8조(이용자의 권리와 행사 방법)</h2>

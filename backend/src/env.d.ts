@@ -15,6 +15,8 @@ interface Env {
   PROTOTYPE_AI_ENABLED?: "true" | "false";
   /** Operator verified the project behind the deployed API key has active billing. */
   PROTOTYPE_GEMINI_BILLING_VERIFIED?: "true" | "false";
+  /** Only accept photos participants reviewed for faces and personal data. */
+  PROTOTYPE_PHOTO_REVIEW?: "non-personal";
   /** Exact daily Gemini request ceiling for the playtest. */
   PROTOTYPE_MAX_AI_CALLS_PER_DAY?: string;
   /** Test-only generous request quotas; deployed configs must use strict. */
