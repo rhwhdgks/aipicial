@@ -133,7 +133,7 @@ export function guessScores(round: GuessRound): GuessView["results"] {
     const correct = !!participantId && !!ai && ballots[participantId] === ai.id;
     const stars = participantId === null ? 0 : who
       ? round.votes.filter((ballot, i) => ballot[participantId] === round.entries[i]!.participantId).length
-      : Number(correct) + Number(votes > 0);
+      : votes + Number(correct);
     return { participantId, displayName, answer, feedback, votes, correct, stars };
   });
   return results.sort((a, b) => Number(a.participantId !== null) - Number(b.participantId !== null) || b.stars - a.stars);

@@ -2,6 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { prototypeRoomHandle } from "../src/prototype/orchestrator";
+import { pickFindTitleDirection, prepareGuessWithGemini } from "../src/prototype/gemini-judge";
 import { PROTOTYPE_PIC_CARDS } from "../src/prototype/naming-cards";
 import type { PrototypeSnapshot } from "../src/prototype/contracts";
 
@@ -70,6 +71,29 @@ const group = async (): Promise<[Player, Player, Player]> => {
 describe("anonymous guess games", () => {
   afterEach(async () => { vi.unstubAllGlobals(); await reset(); });
 
+  it("draws from five distinct FIND directions and keeps one direction through a Gemini retry", async () => {
+    const directions = Array.from({ length: 5 }, (_, i) => pickFindTitleDirection(() => i));
+    expect(new Set(directions).size).toBe(5);
+    expect(pickFindTitleDirection(() => 5)).toBe(directions[0]);
+
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      requests.push(String(init.body));
+      if (requests.length === 1) return new Response(null, { status: 503 });
+      const lines = titles.map(() => ({ inappropriate: false, feedback: "" }));
+      const text = JSON.stringify({ lines, title: "마이크 둘 다 퇴근함" });
+      return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }] });
+    });
+    await prepareGuessWithGemini({
+      gameId: "FIND", apiKey: "test-only", prompt: "소파에 마이크 두 개가 놓여 있다.", answers: titles,
+      deadlineMs: Date.now() + 10_000, beforeHedge: async () => true,
+    });
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toBe(requests[0]);
+    const instruction = JSON.parse(requests[0]!).systemInstruction.parts[0].text;
+    expect(directions.filter(direction => instruction.includes(direction))).toHaveLength(1);
+  });
+
   it("WHO keeps every author hidden until reveal and scores each correct voter exactly once", async () => {
     const players = await group();
     const [host] = players;
@@ -116,7 +140,7 @@ describe("anonymous guess games", () => {
     expect((await action(host, "start", {gameId:"WHO"})).guess).toBeUndefined();
   });
 
-  it("FIND uses the scene without names, conceals the model and caps deception at one bonus", async () => {
+  it("FIND keeps authors hidden and credits each fooled voter plus a correct AI pick", async () => {
     const players = await group();
     const [host,a,b] = players;
     const title = "떡볶이를 기다리는 중";
@@ -125,8 +149,12 @@ describe("anonymous guess games", () => {
     expect(started.pictureUrl).toBeTruthy();
     const view = await ready(players);
     expect(provider).toHaveBeenCalledTimes(1);
-    const request = JSON.parse(JSON.parse(String(provider.mock.calls[0]![1].body)).contents[0].parts[0].text);
+    const body = JSON.parse(String(provider.mock.calls[0]![1].body));
+    const request = JSON.parse(body.contents[0].parts[0].text);
     expect(request).toEqual({prompt: PROTOTYPE_PIC_CARDS.find(c => c.imageUrl === started.pictureUrl)?.sceneDescription, answers:titles});
+    const direction = body.systemInstruction.parts[0].text.match(/이번 판 시점: (.+)/u)?.[1];
+    expect(direction).toBeTruthy();
+    expect(JSON.stringify(view)).not.toContain(direction);
     const g = view.guess!;
     const report = () => room(host).collectPrototypeReportEvidence({
       participantId: host.participantId, targetParticipantId: a.participantId,
@@ -144,12 +172,37 @@ describe("anonymous guess games", () => {
     await cast(b, view, mine.id);
     const final = await cast(host, view, ai.id);
     expect(final.state).toBe("RESULTS");
-    expect(final.guess?.results[0]).toMatchObject({ participantId:null, answer:title, votes:1 });
-    expect(final.guess?.results[1]).toMatchObject({ participantId:host.participantId, stars:2, votes:2, correct:true });
-    expect(final.participants.map(p => p.totalStars)).toEqual([2,0,0]);
+    expect(final.guess?.results[0]).toMatchObject({ participantId:null, answer:title, votes:1, stars:0 });
+    expect(final.guess?.results[1]).toMatchObject({ participantId:host.participantId, stars:3, votes:2, correct:true });
+    expect(final.participants.map(p => p.totalStars)).toEqual([3,0,0]);
     expect(await report()).toMatchObject({status:"OK", contentText:titles[1], feedbackText:null});
     await action(host, "lobby", {});
     expect((await snapshot(host)).guess).toBeUndefined();
+  });
+
+  it("FIND credits multiple votes even on a miss and carries the total into a rematch", async () => {
+    const players = await group();
+    const [host, a, b] = players;
+    await action(host, "start", { gameId: "FIND" });
+    const view = await ready(players);
+    const mine = view.guess!.options.find(o => o.mine)!;
+    const other = view.guess!.options.find(o => o.text === titles[1])!;
+    await cast(a, view, mine.id);
+    await cast(a, view, mine.id, "ALREADY_SUBMITTED");
+    await cast(b, view, mine.id);
+    const first = await cast(host, view, other.id);
+    expect(first.guess?.results.slice(1)).toMatchObject([
+      { participantId:host.participantId, votes:2, correct:false, stars:2 },
+      { participantId:a.participantId, votes:1, correct:false, stars:1 },
+      { participantId:b.participantId, votes:0, correct:false, stars:0 },
+    ]);
+    await action(host, "start", { gameId: "FIND" });
+    const next = await ready(players);
+    const ai = next.guess!.options.find(o => !titles.includes(o.text))!;
+    for (const player of players) await cast(player, next, ai.id);
+    const final = await snapshot(host);
+    expect(final.guess?.results.map(row => row.stars)).toEqual([0,1,1,1]);
+    expect(final.participants.map(p => p.totalStars)).toEqual([3,2,1]);
   });
 
   it("voids an indistinguishable generated title without exposing or awarding it", async () => {
@@ -164,10 +217,11 @@ describe("anonymous guess games", () => {
 
   it("never displays moderated answers, even when they leave too few players", async () => {
     const players = await group();
-    await mockProvider(players[0], "", true);
+    const provider = await mockProvider(players[0], "", true);
     await action(players[0], "start", {gameId:"WHO"});
     const final = await ready(players, "RESULTS");
     expect(final.roundOutcome).toBe("VOID_MIN_VOTES");
+    expect(String(provider.mock.calls[0]![1].body)).not.toContain("이번 판 시점");
     expect(final.guess).toBeUndefined();
     expect(JSON.stringify(final)).not.toContain(titles[0]);
   });

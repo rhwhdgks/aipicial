@@ -94,7 +94,7 @@ struct NamingPromptView: View {
             }
             if snapshot.gameId?.usesPicturePrompt == true {
                 if showsInstruction {
-                    Text(snapshot.gameId == .find ? "이 그림에 제목을 붙여요. 친구들이 내 제목을 AI로 착각하면 1점!" : "이 그림에 엉뚱한 제목을 붙여 주세요.")
+                    Text(snapshot.gameId == .find ? "AI가 쓴 것처럼 제목을 지어요. 한 명 속일 때마다 1점!" : "이 그림에 엉뚱한 제목을 붙여 주세요.")
                         .font(.callout)
                         .foregroundStyle(Theme.ink)
                 }

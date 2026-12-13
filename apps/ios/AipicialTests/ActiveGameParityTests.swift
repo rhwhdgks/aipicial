@@ -72,18 +72,20 @@ final class ActiveGameParityTests: XCTestCase {
         let scores = #"""
         {"turn":1,"turnCount":1,"canVote":false,"isAuthor":false,"options":[],"results":[
          {"participantId":null,"displayName":"Gemini","answer":"정답","feedback":"","votes":1,"correct":false,"stars":0},
-         {"participantId":"p1","displayName":"테스터","answer":"제목","feedback":"한마디","votes":1,"correct":true,"stars":2},
-         {"participantId":"p2","displayName":"친구","answer":"두 번째","feedback":"","votes":0,"correct":false,"stars":0}]}
+         {"participantId":"p1","displayName":"테스터","answer":"제목","feedback":"","votes":2,"correct":true,"stars":3},
+         {"participantId":"p2","displayName":"친구","answer":"두 번째","feedback":"","votes":0,"correct":false,"stars":0},
+         {"participantId":"p3","displayName":"친구2","answer":"세 번째","feedback":"","votes":0,"correct":false,"stars":0}]}
         """#
         let results = try decode(gameId: "FIND", state: "RESULTS", prompt: nil, deadlineMs: 20_000, roundOutcome: "SCORED", guessJSON: scores)
         XCTAssertTrue(results.results.isEmpty)
         let round = try XCTUnwrap(results.guess)
         let rows = round.results
-        XCTAssertEqual(rows.count, 3)
+        XCTAssertEqual(rows.count, 4)
         XCTAssertNil(rows.first?.participantId)
         XCTAssertEqual(rows.first(where: { $0.participantId == "p1" })?.correct, true)
-        XCTAssertEqual(rows.first(where: { $0.participantId == "p1" })?.stars, 2)
-        XCTAssertEqual(rows.map { round.rank(of: $0) }, [nil, 1, 2])
+        XCTAssertEqual(rows.first(where: { $0.participantId == "p1" })?.votes, 2)
+        XCTAssertEqual(rows.first(where: { $0.participantId == "p1" })?.stars, 3)
+        XCTAssertEqual(rows.map { round.rank(of: $0) }, [nil, 1, 2, 2])
     }
 
     func testDecodesActGroupedRevealAndUnscoredTextFailure() throws {

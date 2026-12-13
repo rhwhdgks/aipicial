@@ -181,7 +181,7 @@ struct GuessResults: View {
     private func voteSummary(_ result: GuessRound.Result) -> String {
         if snapshot.gameId == .who { return "\(result.stars)개 맞힘 · 이 답을 맞힌 사람 \(result.votes)명" }
         if result.participantId == nil { return "\(result.votes)명이 맞혔어요" }
-        let bonus = result.votes > 0 ? "\(result.votes)명 속임 +1" : "속인 사람 없음"
-        return (result.correct ? "AI 맞힘 +1" : "AI 못 맞힘") + " · " + bonus
+        let bonus = result.votes > 0 ? "\(result.votes)명 속임 +\(result.votes)" : "속인 사람 없음"
+        return (result.correct ? "AI 정답 +1" : "AI 못 맞힘") + " · " + bonus
     }
 }

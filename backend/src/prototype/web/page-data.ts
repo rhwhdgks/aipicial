@@ -57,7 +57,7 @@ export function pageData(photoReviewRequired = false) {
     FIND: { title: 'AI를 찾아라', steps: [
       `2명부터 시작해요. 같은 그림을 보고 ${seconds(GUESS_ANSWER_MS)}초 안에 제목을 써요.`,
       `AI 제목 하나가 섞여요. 내 제목을 제외하고 ${seconds(FIND_VOTE_MS)}초 안에 AI를 찾아요.`,
-      'AI를 맞히면 1점, 내 제목에 한 명이라도 속으면 1점 더 받아요.',
+      '내 제목이 받은 표마다 1점, AI를 맞히면 1점 더 받아요.',
     ] },
   };
   // One strong and one weak entry per sample. Lead with a short, self-contained round.

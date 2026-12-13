@@ -27,7 +27,7 @@ export const guessScript = `    function isGuessGame(s){return s.gameId==='WHO'|
       var who=s.gameId==='WHO';
       return '<div class="prompt-card guess-prompt'+(who?'':' naming-prompt-card')+'">'+guessHeading(s)
         +(who?'<div class="prompt">'+promptText(s)+'</div><p class="naming-instruction">내 말투로 한마디! 친구들이 누가 썼는지 맞혀요.</p>'
-          :'<p class="naming-instruction">AI가 쓴 것처럼 친구들을 속일 제목을 지어요.</p>'+namingPicture(s))+'</div>';
+          :'<p class="naming-instruction">AI가 쓴 것처럼 제목을 지어요. 한 명 속일 때마다 1점!</p>'+namingPicture(s))+'</div>';
     }
     function guessVotePanel(s){
       var g=s.guess,who=s.gameId==='WHO',revealed=who&&s.state==='PLAYING';
@@ -90,7 +90,7 @@ export const guessScript = `    function isGuessGame(s){return s.gameId==='WHO'|
         if(!i||r.stars!==people[i-1].stars)rank=i+1;
         var mine=r.participantId===s.meParticipantId;
         var detail=who?'정답 '+r.stars+'회 · 이 답을 맞힌 사람 '+r.votes+'명'
-          :(r.correct?'AI 정답 +1':'AI 못 맞힘')+' · 이 제목 '+r.votes+'표'+(r.votes?' +1':'');
+          :(r.correct?'AI 정답 +1':'AI 못 맞힘')+' · '+(r.votes?r.votes+'명 속임 +'+r.votes:'속인 사람 없음');
         return '<div data-pid="'+esc(r.participantId)+'" class="result guess-result'+(mine?' mine':'')+'">'
           +'<div class="result-top"><span class="guess-rank">'+rank+'위</span><b>'+esc(r.displayName)+(mine?' (나)':'')+'</b><strong>'+r.stars+'점</strong></div>'
           +'<div class="guess-detail">'+detail+'</div><div class="answer">“'+esc(r.answer)+'”</div>'

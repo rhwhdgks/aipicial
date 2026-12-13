@@ -76,7 +76,9 @@ describe("anonymous voting client", () => {
   it("uses the same FIND image, prevents self-voting and splits the final two scoring reasons", () => {
     const s = view(find, "b", "VOTING");
     const votes = client.guessVotePanel(s);
-    expect(client.guessAnswerPrompt(view(find, "b", "ANSWERING"))).toContain(s.pictureUrl);
+    const prompt = client.guessAnswerPrompt(view(find, "b", "ANSWERING"));
+    expect(prompt).toContain(s.pictureUrl);
+    expect(prompt).toContain("한 명 속일 때마다 1점");
     expect(votes).toContain(s.pictureUrl);
     expect(votes).toContain("내 제목");
     expect(votes).not.toMatch(/Gemini|민수|가은|키위|data-pid|data-guess-vote="entry-b"/u);
@@ -85,8 +87,10 @@ describe("anonymous voting client", () => {
     const result = view({ ...find, votes: [{ a:"entry-b", b:"entry-d", c:"entry-b" }] }, "b", "RESULTS");
     const html = client.guessResults(result);
     expect(html).toContain("AI가 쓴 제목 · 1표");
-    expect(html).toContain("AI 정답 +1 · 이 제목 2표 +1");
-    expect(html).toContain("2점");
+    expect(html).toContain("AI 정답 +1 · 2명 속임 +2");
+    expect(html).toContain("AI 못 맞힘 · 속인 사람 없음");
+    expect(html).toContain("3점");
+    expect(html.match(/>2위</gu)).toHaveLength(2);
     expect(html.match(/data-pid=/gu)).toHaveLength(3);
     expect(html).not.toMatch(/data-pid="null"|<한마디>/u);
     expect(client.guessResults({ ...result, roundOutcome: "VOID_MIN_VOTES" })).not.toContain("data-pid");

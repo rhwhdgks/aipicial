@@ -101,6 +101,7 @@ describe("landing rules and eight-player admission", () => {
     expect(all.WHO!.steps[1]).toContain(`${timing.WHO_VOTE_MS / 1000}초`);
     expect(all.FIND!.steps[0]).toContain(`${timing.GUESS_ANSWER_MS / 1000}초`);
     expect(all.FIND!.steps[1]).toContain(`${timing.FIND_VOTE_MS / 1000}초`);
+    expect(all.FIND!.steps[2]).toContain("받은 표마다 1점");
     expect(JSON.stringify(all.COOK)).not.toMatch(/ABSURD|FORCED|무조건|억까|억빠|60%|20%/);
   });
 });
