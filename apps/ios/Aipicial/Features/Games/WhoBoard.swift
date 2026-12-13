@@ -24,7 +24,7 @@ struct WhoBoard: View {
                 .foregroundStyle(Theme.muted)
         } else {
             Text(guess.myMatches == nil
-                 ? "답변과 이름을 눌러 연결해요. 선택은 모두에게 공개돼요."
+                 ? "답변과 이름을 눌러 연결해요."
                  : "선택 완료! \(guess.matchCount ?? 0) / \(answers.count + 1)명 확정")
                 .font(.subheadline)
                 .foregroundStyle(Theme.ink2)

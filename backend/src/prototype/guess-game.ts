@@ -112,6 +112,19 @@ export function scoreGroups(scores: GuessView["results"]): number[] {
   return [...new Set(scores.map(r => r.stars))].sort((a, b) => a - b);
 }
 
+// Keep the per-answer picks private, even after all score groups have been revealed.
+function matchResults(round: GuessRound, scores: GuessView["results"]): GuessView["results"] {
+  const entryIds = new Map(round.entries.map(e => [e.participantId, e.id]));
+  return scores.map(row => {
+    const ballot = round.matches![row.participantId!];
+    if (!ballot) return row;
+    const missedAuthors = round.players
+      .filter(p => p.id !== row.participantId && ballot[entryIds.get(p.id)!] !== p.id)
+      .map(p => p.text);
+    return { ...row, missedAuthors };
+  }).sort((a, b) => Number(b.submitted) - Number(a.submitted) || b.stars - a.stars);
+}
+
 function matchView(round: GuessRound, viewer: string, state: string): GuessView {
   const ballots = round.matches!;
   const voting = state === "VOTING";
@@ -131,7 +144,8 @@ function matchView(round: GuessRound, viewer: string, state: string): GuessView 
       .map(e => ({ id: e.id, text: e.answer })) : [],
     options: voting && participant ? round.players.filter(p => p.id !== viewer)
       .map(p => ({ ...p, mine: false, votes: null })) : [],
-    results: playing ? scores.filter(r => r.stars === groups[group]) : scores,
+    results: playing ? scores.filter(r => r.stars === groups[group])
+      : state === "RESULTS" ? matchResults(round, scores) : [],
   };
 }
 
@@ -166,18 +180,13 @@ export function guessView(round: GuessRound, viewer: string, state: string): Gue
 export function guessScores(round: GuessRound): GuessView["results"] {
   const matches = round.matches;
   if (matches) {
-    const names = new Map(round.players.map(p => [p.id, p.text]));
     return round.entries.map(({ id, participantId, displayName, answer }) => {
       const ballot = matches[participantId!];
       const stars = round.entries.filter(e => ballot?.[e.id] === e.participantId).length;
-      const mistakenBy = Object.entries(matches).flatMap(([voter, picks]) => {
-        const picked = picks[id];
-        return !picked || picked === participantId ? [] : [{ voter: names.get(voter)!, picked: names.get(picked)! }];
-      });
       const votes = Object.values(matches).filter(picks => picks[id] === participantId).length;
       return { participantId, displayName, answer, feedback: "", votes, correct: false,
-        stars, mistakenBy, submitted: !!ballot };
-    }).sort((a, b) => a.stars - b.stars);
+        stars, submitted: !!ballot };
+    });
   }
   const who = round.gameId === "WHO";
   const ai = round.entries.find(entry => entry.participantId === null);

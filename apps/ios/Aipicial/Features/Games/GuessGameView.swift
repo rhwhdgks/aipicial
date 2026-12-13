@@ -35,7 +35,7 @@ struct GuessGameView: View {
                             NamingPromptView(store: store, snapshot: snapshot, showsInstruction: false)
                             PromptTitle(text: "AI가 쓴 제목은?", size: 22)
                         }
-                        if !revealing {
+                        if !revealing, let voteHint {
                             Text(voteHint)
                                 .font(.subheadline)
                                 .foregroundStyle(accent)
@@ -55,11 +55,11 @@ struct GuessGameView: View {
         .sheet(item: $safetyTarget) { SafetySheet(store: store, target: $0) }
     }
 
-    private var voteHint: String {
+    private var voteHint: String? {
         if guess.myVote != nil { return "투표했어요. 다른 친구들을 기다려요." }
         if guess.isAuthor { return "내 답이에요. 누가 맞히는지 지켜봐요." }
         if !guess.canVote { return "이번 투표는 구경해요." }
-        return isWho ? "이 답을 쓴 친구를 고르면 바로 투표돼요." : "내 제목을 빼고 하나를 고르면 바로 투표돼요."
+        return isWho ? "이 답을 쓴 친구를 고르면 바로 투표돼요." : nil
     }
 
     private var authorPrompt: some View {
@@ -134,6 +134,7 @@ struct GuessResults: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
     @Binding var safetyTarget: SafetyTarget?
+    @ScaledMetric(relativeTo: .subheadline) private var rankWidth: CGFloat = 56
 
     var body: some View {
         ForEach(snapshot.guess?.results ?? []) { result in
@@ -142,12 +143,20 @@ struct GuessResults: View {
     }
 
     private func resultCard(_ result: GuessRound.Result) -> some View {
-        let matching = result.mistakenBy != nil
+        let matching = snapshot.gameId == .who
+        let ranked = matching && snapshot.state == .results
         let mine = result.participantId == snapshot.meParticipantId
         let accent = snapshot.gameId?.accent ?? Theme.ink
+        let rank = snapshot.guess?.rank(of: result)
+        let tied = ranked && snapshot.guess?.sharesRank(result) == true
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                if !matching, let rank = snapshot.guess?.rank(of: result) {
+                if ranked {
+                    Text(rank.map { (tied ? "공동 " : "") + "\($0)위" } ?? "")
+                        .font(rank == 1 && !tied ? Theme.display(18) : .subheadline.weight(.semibold))
+                        .foregroundStyle(rank == 1 ? accent : Theme.muted)
+                        .frame(width: rankWidth, alignment: .leading)
+                } else if !matching, let rank {
                     Text("\(rank)위")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(accent)
@@ -158,7 +167,7 @@ struct GuessResults: View {
                     .foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
                 if let participantId = result.participantId {
-                    Text(matching ? (result.submitted == false ? "미제출" : "\(result.stars)개 맞힘") : "+\(result.stars)점")
+                    Text(scoreText(result))
                         .font(Theme.display(20))
                         .foregroundStyle(accent)
                         .fixedSize()
@@ -166,6 +175,8 @@ struct GuessResults: View {
                         MoreButton(name: result.displayName) {
                             safetyTarget = SafetyTarget(participantId: participantId, name: result.displayName, context: .result)
                         }
+                    } else if ranked {
+                        Color.clear.frame(width: 40, height: 1)
                     }
                 }
             }
@@ -180,16 +191,22 @@ struct GuessResults: View {
                 Text("“\(result.answer)”")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.ink)
-                if let mistakes = result.mistakenBy {
-                    ForEach(mistakes.indices, id: \.self) { i in
-                        Text("\(mistakes[i].voter)의 선택은 \(mistakes[i].picked)")
-                            .font(.callout)
-                            .foregroundStyle(accent)
+                    .padding(.leading, ranked ? rankWidth + 8 : 0)
+                if ranked, result.submitted != false, let missed = result.missedAuthors {
+                    Group {
+                        if missed.isEmpty {
+                            Text("전원 정답")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Theme.positive)
+                        } else {
+                            (Text(verbatim: missed.joined(separator: " · ")) + Text(" 오답").foregroundColor(Theme.accentText))
+                                .foregroundStyle(Theme.ink2)
+                        }
                     }
-                    Text(result.votes > 0 ? "맞힌 친구 \(result.votes)명" : "맞힌 친구가 없어요.")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.muted)
-                } else if !result.feedback.isEmpty {
+                    .font(.subheadline)
+                    .padding(.leading, rankWidth + 8)
+                }
+                if !matching && !result.feedback.isEmpty {
                     Text(result.feedback)
                         .font(.callout)
                         .foregroundStyle(Theme.ink2)
@@ -201,8 +218,13 @@ struct GuessResults: View {
         .background(Theme.paper2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
+    private func scoreText(_ result: GuessRound.Result) -> String {
+        guard snapshot.gameId == .who else { return "+\(result.stars)점" }
+        if result.submitted == false { return "미제출" }
+        return snapshot.state == .results ? "\(result.stars)점" : "\(result.stars)개 맞힘"
+    }
+
     private func voteSummary(_ result: GuessRound.Result) -> String {
-        if snapshot.gameId == .who { return "\(result.stars)개 맞힘 · 이 답을 맞힌 사람 \(result.votes)명" }
         if result.participantId == nil { return "\(result.votes)명이 맞혔어요" }
         let bonus = result.votes > 0 ? "\(result.votes)명 속임 +\(result.votes)" : "속인 사람 없음"
         return (result.correct ? "AI 정답 +1" : "AI 못 맞힘") + " · " + bonus

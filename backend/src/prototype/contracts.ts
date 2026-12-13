@@ -167,8 +167,8 @@ export interface GuessView {
     votes: number;
     correct: boolean; // FIND
     stars: number;
-    mistakenBy?: { voter: string; picked: string }[];
     submitted?: boolean;
+    missedAuthors?: string[]; // WHO final only, in player order
   }[];
 }
 

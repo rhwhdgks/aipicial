@@ -50,7 +50,7 @@ const buildUI = new Function("app", "document", "serverNow", "action",
 describe("anonymous voting client", () => {
   const client = buildUI({});
 
-  it("matches in one board and shows only mistakes and counts at reveal, without rankings", () => {
+  it("reveals counts first, then ranks with perfect or missed matches under each answer", () => {
     const game: GuessRound = { ...round, matches: {} };
     const ballot = view(game, "a", "VOTING");
     const html = client.guessVotePanel(ballot);
@@ -65,13 +65,59 @@ describe("anonymous voting client", () => {
     game.matches!.c = { "entry-a":"b", "entry-b":"a" };
     const first = client.guessVotePanel(view(game, "a", "PLAYING"));
     expect(first.match(/0개 맞힘/gu)).toHaveLength(2);
-    expect(first).not.toContain("2개 맞힘");
+    expect(first).not.toMatch(/2개 맞힘|오답|who-rank|guess-detail/u);
     const results = client.guessResults(view(game, "a", "RESULTS"));
-    expect(results.indexOf("0개 맞힘")).toBeLessThan(results.indexOf("2개 맞힘"));
-    expect(results).toContain("의 선택은");
-    expect(results).not.toMatch(/[0-9]위<|한마디|<b>반가워|AI/u);
+    expect(results.match(/(?:공동 )?\d위/gu)).toEqual(["1위", "공동 2위", "공동 2위"]);
+    expect(results.match(/\d점/gu)).toEqual(["2점", "0점", "0점"]);
+    const cards = results.split("</article>");
+    expect(results.match(/전원 정답/gu)).toHaveLength(1);
+    expect(cards[0]).toContain("전원 정답");
+    expect(cards[0]).not.toContain("오답");
+    expect(cards[1]).toMatch(/반가워&lt;\/b&gt;b”.*민수 · 키위 <span>오답/u);
+    expect(cards[2]).toMatch(/반가워&lt;\/b&gt;c”.*민수 · 가은 <span>오답/u);
+    for (const screen of [first, results]) {
+      expect(screen).toContain("&lt;b&gt;반가워&lt;/b&gt;");
+      expect(screen).not.toMatch(/맞바꿈|작성자 → 선택|전부 정답|↔|→|의 선택은|한마디|<b>반가워|AI/u);
+    }
     expect(results.match(/data-pid=/gu)).toHaveLength(3);
     expect(client.guessDuration(ballot)).toBe(45_000);
+  });
+
+  it("marks both perfect players only on the final screen", () => {
+    const game: GuessRound = { ...round, revealGroup: 1, matches: {
+      a: { "entry-b":"b", "entry-c":"c" },
+      b: { "entry-a":"a", "entry-c":"c" },
+      c: { "entry-a":"b", "entry-b":"a" },
+    } };
+    const reveal = client.guessVotePanel(view(game, "a", "PLAYING"));
+    expect(reveal.match(/2개 맞힘/gu)).toHaveLength(2);
+    expect(reveal).not.toContain("전원 정답");
+    const html = client.guessResults(view(game, "a", "RESULTS"));
+    expect(html.match(/공동 1위/gu)).toHaveLength(2);
+    expect(html.match(/전원 정답/gu)).toHaveLength(2);
+  });
+
+  it("keeps a skipped ballot distinct from zero correct matches", () => {
+    const game: GuessRound = { ...round, matches: { a: { "entry-b":"c", "entry-c":"b" } } };
+    const html = client.guessResults(view(game, "a", "RESULTS"));
+    expect(html.match(/미제출/gu)).toHaveLength(2);
+    expect(html.match(/0점/gu)).toHaveLength(1);
+    expect(html.match(/(?:공동 )?\d위/gu)).toEqual(["1위"]);
+    expect(html.match(/오답/gu)).toHaveLength(1);
+    expect(html).not.toContain("전원 정답");
+    expect(html.indexOf("0점")).toBeLessThan(html.indexOf("미제출"));
+  });
+
+  it("escapes names in the missed list and skips places after ties", () => {
+    const state = view({ ...round, matches: {} }, "a", "RESULTS");
+    const results = [3,1,1,0].map((stars,i) => ({
+      ...state.guess.results[0]!, participantId:"p"+i, submitted:true, stars,
+      missedAuthors: [[],["종한","<서연>"],["민수","서연"],["종한","민수","지우"]][i]!,
+    }));
+    const html = client.guessResults({ ...state, guess:{ ...state.guess, results } });
+    expect(html.match(/(?:공동 )?\d위/gu)).toEqual(["1위","공동 2위","공동 2위","4위"]);
+    expect(html).toContain("종한 · &lt;서연&gt;");
+    expect(html).not.toContain("<서연>");
   });
 
   it("auto-connects only the last pair and swaps previously linked names", () => {
@@ -120,10 +166,16 @@ describe("anonymous voting client", () => {
     expect(prompt).toContain(s.pictureUrl);
     expect(prompt).toContain("한 명 속일 때마다 1점");
     expect(votes).toContain(s.pictureUrl);
+    expect(votes).toContain("AI가 쓴 제목은?");
+    expect(votes).not.toContain("바로 투표돼요");
     expect(votes).toContain("내 제목");
     expect(votes).not.toMatch(/Gemini|민수|가은|키위|data-pid|data-guess-vote="entry-b"/u);
     expect(votes.match(/data-guess-vote=/gu)).toHaveLength(3);
     expect(client.guessDuration(s)).toBe(20_000);
+    const voted = client.guessVotePanel(view({ ...find, votes: [{ b:"entry-d" }] }, "b", "VOTING"));
+    expect(voted).toContain("투표 완료!");
+    expect(voted).toContain("내 선택");
+    expect(voted).not.toContain("data-guess-vote");
     const result = view({ ...find, votes: [{ a:"entry-b", b:"entry-d", c:"entry-b" }] }, "b", "RESULTS");
     const html = client.guessResults(result);
     expect(html).toContain("AI가 쓴 제목 · 1표");
@@ -152,8 +204,8 @@ describe("anonymous voting client", () => {
   it("uses connected players for rematches", () => {
     const who = view({ ...round, votes: [{ b:"a", c:"a" }, { a:"b" }, { a:"c" }] }, "b", "RESULTS");
     const results = client.guessResults(who);
-    expect(results).toContain("정답 2회 · 이 답을 맞힌 사람 2명");
-    expect(results.match(/>2위</gu)).toHaveLength(2);
+    expect(results).toContain("2점");
+    expect(results).not.toMatch(/맞힌 사람|오답|전원 정답|미제출/u);
     expect(client.canReplayGuess(who)).toBe(true);
     who.participants[2]!.connected = false;
     expect(client.canReplayGuess(who)).toBe(false);

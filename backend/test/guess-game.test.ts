@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { prototypeRoomHandle } from "../src/prototype/orchestrator";
 import { pickFindTitleDirection, prepareGuessWithGemini } from "../src/prototype/gemini-judge";
 import { PROTOTYPE_PIC_CARDS } from "../src/prototype/naming-cards";
+import { guessView, type GuessRound } from "../src/prototype/guess-game";
 import type { PrototypeSnapshot } from "../src/prototype/contracts";
 
 interface Player { participantId: string; roomCode: string; token: string; }
@@ -103,6 +104,33 @@ describe("anonymous guess games", () => {
     expect(directions.filter(direction => instruction.includes(direction))).toHaveLength(1);
   });
 
+  it("shows missed authors in player order only at the end, without publishing picks", () => {
+    const players = ["종한","민수","지우","가은","서연","바다","윤호","나리"]
+      .map((text,i) => ({ id: "p"+i, text }));
+    const game: GuessRound = {
+      gameId:"WHO", players, votes:[{}],
+      entries: players.map(({id,text}) => ({
+        id:"e"+id, participantId:id, displayName:text, answer:"같은 답", feedback:"",
+      })).reverse(),
+      matches: { p0: { ep1:"p2", ep2:"p1", ep3:"p5", ep4:"p3", ep5:"p4", ep6:"p6", ep7:"p7" } },
+    };
+    const voter = (state: string) => guessView(game, "p1", state).results.find(row => row.participantId === "p0");
+    expect(voter("VOTING")).toBeUndefined();
+    expect(voter("PLAYING")).toBeUndefined();
+    game.revealGroup = 1;
+    for (const state of ["PLAYING", "RESULTS"]) {
+      expect(voter(state)).toEqual({
+        participantId:"p0", displayName:"종한", answer:"같은 답", feedback:"",
+        stars:2, submitted:true, votes:0, correct:false,
+        ...(state === "RESULTS" ? { missedAuthors:["민수","지우","가은","서연","바다"] } : {}),
+      });
+      const visible = guessView(game, "p0", state);
+      expect(visible.myMatches).toBeUndefined();
+      expect(visible.results.filter(row => !row.submitted).every(row => !row.missedAuthors)).toBe(true);
+      expect(JSON.stringify(visible)).not.toMatch(/mistakenBy|mixups|ep[1-7]/u);
+    }
+  });
+
   it("WHO accepts one complete private matching and reveals ties together in ascending order", async () => {
     const players = await group();
     const [host, a, b] = players;
@@ -154,13 +182,13 @@ describe("anonymous guess games", () => {
     const last = await advance(host);
     expect(last.guess!.results).toHaveLength(1);
     expect(last.guess!.results[0]).toMatchObject({
-      participantId: host.participantId, stars: 2, answer: titles[0], feedback: "", votes: 0,
-      mistakenBy: [{ voter: "둥근달", picked: "초승달" }, { voter: "초승달", picked: "둥근달" }],
+      participantId: host.participantId, stars: 2, answer: titles[0], feedback: "", votes: 0, submitted: true,
     });
     expect(last.participants.every(p => p.totalStars === 0)).toBe(true);
     const final = await advance(host);
     expect(final).toMatchObject({ state: "RESULTS", roundOutcome: "SCORED" });
-    expect(final.guess?.results.map(row => row.stars)).toEqual([0,0,2]);
+    expect(final.guess?.results.map(row => row.stars)).toEqual([2,0,0]);
+    expect(final.guess?.results[0]?.missedAuthors).toEqual([]);
     expect((await snapshot(host)).participants.map(p => p.totalStars)).toEqual([2,0,0,0]);
     expect((await action(host, "start", {gameId:"WHO"})).guess).toBeUndefined();
     await match(host, first, hostPicks, "INVALID_STATE");
@@ -297,7 +325,7 @@ describe("anonymous guess games", () => {
     const missing = await advance(host);
     expect(missing.guess?.results.map(r => r.submitted)).toEqual([false,false]);
     const winner = await advance(host);
-    expect(winner.guess?.results[0]).toMatchObject({stars:2, submitted:true, mistakenBy:[]});
+    expect(winner.guess?.results[0]).toMatchObject({stars:2, submitted:true});
     const final = await advance(host);
     expect(final.roundOutcome).toBe("SCORED");
     expect(final.participants.map(p => p.totalStars)).toEqual([2,0,0]);

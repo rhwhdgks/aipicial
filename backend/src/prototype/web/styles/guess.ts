@@ -75,16 +75,24 @@ export const guessStyles = `    .guess-prompt.prompt-card{margin-bottom:var(--sp
     #whoSubmit:disabled{background:var(--color-paper-3);color:var(--color-muted);opacity:1}
     .who-list .who-card{min-width:0;padding:var(--space-sm) 0;border-top:1px solid var(--color-rule)}
     .who-card .result-top{display:flex;align-items:center;gap:var(--space-xs)}
-    .who-list .who-card .answer{font-family:var(--font-body,inherit);font-size:var(--text-base)}
     .who-card .result-top strong{flex:none}
-    .who-card .answer{font-size:var(--text-md);font-weight:600;line-height:1.45;margin:var(--space-xs) 0;overflow-wrap:anywhere}
-    .who-card .guess-detail ul{padding:0;list-style:none;margin:0 0 4px;line-height:1.65}
-    .who-card .guess-detail b{color:var(--color-ink-2);font-weight:600}
-    .who-card .guess-detail b:last-child{color:var(--game-accent)}
+    .who-card .more-button{flex:none;margin-right:0}
+    .who-card.mine .result-top{padding-right:calc(36px + var(--space-xs))}
+    .who-list .who-card .answer{font:600 var(--text-base)/1.45 var(--font-body);margin:var(--space-xs) 0 0;overflow-wrap:anywhere}
+    .who-ranked{--rank-width:3.5rem}
+    .who-rank{flex:none;width:var(--rank-width);color:var(--color-muted);font-size:var(--text-sm);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .who-rank.first{color:var(--game-accent)}
+    .who-rank.first:not(.tied){font:400 var(--text-md)/1.2 var(--font-display);padding-top:3px}
+    .who-ranked .result-top strong{min-width:38px;text-align:right}
+    .who-ranked .result-top>b:first-child,.who-ranked .answer,.who-ranked .guess-detail{padding-left:calc(var(--rank-width) + var(--space-xs))}
+    .who-card .guess-detail{margin-top:6px;color:var(--color-ink-2)}
+    .who-card .who-perfect{color:var(--color-positive);font-weight:600}
+    .who-missed span{color:var(--color-accent-text);font-weight:600;white-space:nowrap}
     @media(max-width:22.5rem){.who-board button{font-size:15px}.who-face{display:none}.who-controls{font-size:13px}.who-labels{margin-top:6px}}
     @media(max-height:42rem){.who-board{row-gap:10px}.who-board:not(.compact) .who-answer{min-height:58px}.who-labels{margin-top:6px}}
     @media(hover:hover){button.guess-option:hover{border-color:var(--game-accent);background:var(--color-paper-3)}}
     @media(min-width:40.0625rem){
+      .results-screen .result-list.who-ranked{max-width:none;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr))}
       .guess-options.is-find{grid-template-columns:repeat(2,minmax(0,1fr))}
       .guess-option{min-height:56px;padding:var(--space-sm) var(--space-md)}
       .guess-focus .answer{font-size:var(--text-xl)}

@@ -52,7 +52,7 @@ export function pageData(photoReviewRequired = false) {
     WHO: { title: '이거 누가 씀?', steps: [
       `3명부터 시작해요. 같은 상황에 어울리는 한마디를 ${seconds(GUESS_ANSWER_MS)}초 안에 써요.`,
       `${seconds(WHO_VOTE_MS)}초 안에 내 답을 뺀 나머지 답변과 친구 이름을 하나씩 연결해요.`,
-      '하나 맞힐 때마다 1점! 적게 맞힌 사람부터 답변과 누가 누구로 착각했는지 공개해요.',
+      '하나 맞힐 때마다 1점! 적게 맞힌 사람부터 공개하고, 마지막에 순위와 누구의 답을 틀렸는지 보여줘요.',
     ] },
     FIND: { title: 'AI를 찾아라', steps: [
       `2명부터 시작해요. 같은 그림을 보고 ${seconds(GUESS_ANSWER_MS)}초 안에 제목을 써요.`,

@@ -140,10 +140,6 @@ struct GuessRound: Codable, Equatable, Sendable {
         let id: String
         let text: String
     }
-    struct Mistake: Codable, Equatable, Sendable {
-        let voter: String
-        let picked: String
-    }
 
     struct Result: Codable, Equatable, Identifiable, Sendable {
         let participantId: String?
@@ -153,9 +149,8 @@ struct GuessRound: Codable, Equatable, Sendable {
         let votes: Int
         let correct: Bool
         let stars: Int
-
-        let mistakenBy: [Mistake]?
         let submitted: Bool?
+        let missedAuthors: [String]?
 
         // FIND includes exactly one AI title with no participant ID.
         var id: String? { participantId }
@@ -176,8 +171,16 @@ struct GuessRound: Codable, Equatable, Sendable {
     let results: [Result]
 
     func rank(of result: Result) -> Int? {
-        guard result.participantId != nil else { return nil }
-        return 1 + results.filter { $0.participantId != nil && $0.stars > result.stars }.count
+        guard result.participantId != nil, result.submitted != false else { return nil }
+        return 1 + results.filter { $0.participantId != nil && $0.submitted != false && $0.stars > result.stars }.count
+    }
+
+    func sharesRank(_ result: Result) -> Bool {
+        guard result.participantId != nil, result.submitted != false else { return false }
+        return results.contains {
+            $0.participantId != nil && $0.participantId != result.participantId &&
+            $0.submitted != false && $0.stars == result.stars
+        }
     }
 }
 

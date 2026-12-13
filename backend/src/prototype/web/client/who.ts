@@ -12,7 +12,7 @@ export const whoScript = `    var whoObserver;
         return '<button type="button" class="who-answer">'+esc(a.text)+'</button>'
           +'<button type="button" class="who-person" data-color="'+i+'">'+(Array.from(name).length<=3?face:'')+'<span>'+esc(name)+'</span></button>';
       }).join('');
-      var note=g.myMatches?'선택 완료! '+g.matchCount+' / '+(answers.length+1)+'명 확정':'답변과 이름을 눌러 연결해요. 선택은 모두에게 공개돼요.';
+      var note=g.myMatches?'선택 완료! '+g.matchCount+' / '+(answers.length+1)+'명 확정':'답변과 이름을 눌러 연결해요.';
       return '<section class="who-match'+(answers.length>4?' many':'')+'">'+heading+'<p class="guess-note" role="status">'+note+'</p></div>'
         +'<div class="who-labels"><span>친구들 답변</span><span>쓴 사람</span></div>'
         +'<div id="whoBoard" class="who-board'+(answers.length>4?' compact':'')+'"><svg aria-hidden="true" id="whoLines"></svg>'+rows+'</div>'
@@ -20,20 +20,27 @@ export const whoScript = `    var whoObserver;
           +'<button type="button" class="button" id="whoSubmit" disabled>선택 확정</button>')+'</section>';
     }
     function whoCards(s){
-      var rows=s.guess.results.map(function(row){
+      var final=s.state==='RESULTS',results=s.guess.results;
+      var ranked=results.filter(function(r){return r.submitted!==false});
+      var rows=results.map(function(row){
         var mine=row.participantId===s.meParticipantId;
-        var wrong=row.mistakenBy||[];
-        var detail=wrong.map(function(pair){
-          return '<li><b>'+esc(pair.voter)+'</b><span>의 선택은 </span><b>'+esc(pair.picked)+'</b></li>';
-        }).join('');
-        var summary=!wrong.length?(row.votes?'이 답은 다 맞혔어요!':'아직 맞힌 친구가 없어요.'):
-          (row.votes?'맞힌 친구 '+row.votes+'명':'아무도 못 맞혔어요');
+        var skipped=row.submitted===false,position='',detail='';
+        var score=skipped?'미제출':row.stars+(final?'점':'개 맞힘');
+        if(final&&!skipped){
+          var rank=1+ranked.filter(function(r){return r.stars>row.stars}).length;
+          var tied=ranked.some(function(r){return r!==row&&r.stars===row.stars});
+          position='<span class="who-rank'+(rank===1?' first':'')+(tied?' tied':'')+'">'+(tied?'공동 ':'')+rank+'위</span>';
+          if(row.missedAuthors){
+            detail=row.missedAuthors.length
+              ?'<div class="guess-detail who-missed">'+row.missedAuthors.map(esc).join(' · ')+' <span>오답</span></div>'
+              :'<div class="guess-detail who-perfect">전원 정답</div>';
+          }
+        }
         return '<article class="result guess-result who-card'+(mine?' mine':'')+'" data-pid="'+esc(row.participantId)+'">'
-          +'<div class="result-top"><b>'+esc(row.displayName)+(mine?' (나)':'')+'</b><strong>'+(row.submitted?row.stars+'개 맞힘':'미제출')+'</strong></div>'
-          +'<div class="answer">“'+esc(row.answer)+'”</div><div class="guess-detail">'
-          +(detail?'<ul>'+detail+'</ul>':'')+'<span>'+summary+'</span></div></article>';
+          +'<div class="result-top">'+position+'<b>'+esc(row.displayName)+(mine?' (나)':'')+'</b><strong>'+score+'</strong></div>'
+          +'<div class="answer">“'+esc(row.answer)+'”</div>'+detail+'</article>';
       }).join('');
-      return '<div class="result-list who-list" aria-live="polite">'+rows+'</div>';
+      return '<div class="result-list who-list'+(final?' who-ranked':'')+'" aria-live="polite">'+rows+'</div>';
     }
     function setWhoPair(draft,index,person){
       var picks=draft.picks,other=picks.indexOf(person);

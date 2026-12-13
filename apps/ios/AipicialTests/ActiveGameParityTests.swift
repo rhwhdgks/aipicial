@@ -24,6 +24,35 @@ final class ActiveGameParityTests: XCTestCase {
         XCTAssertEqual(RoundTiming.totalMs(game: .find, state: .voting), 20_000)
     }
 
+    func testWhoRevealDecodesCountWithoutIndividualPicks() throws {
+        let json = #"""
+        {"turn":1,"turnCount":2,"answers":[],"canVote":false,"isAuthor":false,"options":[],
+         "results":[{"participantId":"p1","displayName":"종한","answer":"진짜?","feedback":"","votes":1,
+                     "correct":false,"stars":0,"submitted":true}]}
+        """#
+        let round = try JSONDecoder().decode(GuessRound.self, from: Data(json.utf8))
+        XCTAssertEqual(round.results.first?.stars, 0)
+        XCTAssertEqual(round.results.first?.submitted, true)
+        XCTAssertNil(round.results.first?.missedAuthors)
+    }
+
+    func testWhoFinalRanksSubmittedPlayersAndListsMissedAuthors() throws {
+        let json = #"""
+        {"turn":1,"turnCount":1,"answers":[],"canVote":false,"isAuthor":false,"options":[],
+         "results":[
+          {"participantId":"p0","displayName":"서연","answer":"왜?","feedback":"","votes":1,"correct":false,"stars":3,"submitted":true,"missedAuthors":[]},
+          {"participantId":"p1","displayName":"민수","answer":"응","feedback":"","votes":1,"correct":false,"stars":1,"submitted":true,"missedAuthors":["종한","서연"]},
+          {"participantId":"p2","displayName":"종한","answer":"진짜?","feedback":"","votes":1,"correct":false,"stars":1,"submitted":true,"missedAuthors":["민수","서연"]},
+          {"participantId":"p3","displayName":"지우","answer":"어","feedback":"","votes":2,"correct":false,"stars":0,"submitted":false}]}
+        """#
+        let round = try JSONDecoder().decode(GuessRound.self, from: Data(json.utf8))
+        XCTAssertEqual(round.results.map { round.rank(of: $0) }, [1, 2, 2, nil])
+        XCTAssertEqual(round.results.map { round.sharesRank($0) }, [false, true, true, false])
+        XCTAssertEqual(round.results[0].missedAuthors, [])
+        XCTAssertEqual(round.results[1].missedAuthors, ["종한", "서연"])
+        XCTAssertNil(round.results[3].missedAuthors)
+    }
+
     func testWhoAcceptsOnlyCompleteOneToOneMatches() throws {
         let ballot = #"""
         {"turn":1,"turnCount":1,"canVote":true,"isAuthor":false,"matchCount":0,
