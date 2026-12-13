@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// WHO alternates anonymous answers and author reveals. FIND has one ballot.
+/// New WHO rounds carry an anonymous board. Allow older rounds to finish.
 struct GuessGameView: View {
     @ObservedObject var store: SessionStore
     let snapshot: RoomSnapshot
     let guess: GuessRound
 
+    @State private var safetyTarget: SafetyTarget?
     private var isWho: Bool { snapshot.gameId == .who }
     private var revealing: Bool { isWho && snapshot.state == .playing }
     private var accent: Color { snapshot.gameId?.accent ?? Theme.ink }
@@ -20,20 +21,29 @@ struct GuessGameView: View {
                 .padding(.horizontal, 16)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if isWho {
-                        authorPrompt
+                    if isWho, let answers = guess.answers {
+                        PromptTitle(text: snapshot.prompt ?? "", size: 20)
+                        if revealing {
+                            GuessResults(store: store, snapshot: snapshot, safetyTarget: $safetyTarget)
+                        } else {
+                            WhoBoard(store: store, snapshot: snapshot, guess: guess, answers: answers)
+                        }
                     } else {
-                        NamingPromptView(store: store, snapshot: snapshot, showsInstruction: false)
-                        PromptTitle(text: "AI가 쓴 제목은?", size: 22)
-                    }
-                    if !revealing {
-                        Text(voteHint)
-                            .font(.subheadline)
-                            .foregroundStyle(accent)
-                    }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: isWho ? 2 : 1), spacing: 8) {
-                        ForEach(guess.options) { option in
-                            optionButton(option)
+                        if isWho {
+                            authorPrompt
+                        } else {
+                            NamingPromptView(store: store, snapshot: snapshot, showsInstruction: false)
+                            PromptTitle(text: "AI가 쓴 제목은?", size: 22)
+                        }
+                        if !revealing {
+                            Text(voteHint)
+                                .font(.subheadline)
+                                .foregroundStyle(accent)
+                        }
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: isWho ? 2 : 1), spacing: 8) {
+                            ForEach(guess.options) { option in
+                                optionButton(option)
+                            }
                         }
                     }
                 }
@@ -42,6 +52,7 @@ struct GuessGameView: View {
             }
         }
         .padding(.top, 8)
+        .sheet(item: $safetyTarget) { SafetySheet(store: store, target: $0) }
     }
 
     private var voteHint: String {
@@ -131,11 +142,12 @@ struct GuessResults: View {
     }
 
     private func resultCard(_ result: GuessRound.Result) -> some View {
+        let matching = result.mistakenBy != nil
         let mine = result.participantId == snapshot.meParticipantId
         let accent = snapshot.gameId?.accent ?? Theme.ink
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                if let rank = snapshot.guess?.rank(of: result) {
+                if !matching, let rank = snapshot.guess?.rank(of: result) {
                     Text("\(rank)위")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(accent)
@@ -146,7 +158,7 @@ struct GuessResults: View {
                     .foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
                 if let participantId = result.participantId {
-                    Text("+\(result.stars)점")
+                    Text(matching ? (result.submitted == false ? "미제출" : "\(result.stars)개 맞힘") : "+\(result.stars)점")
                         .font(Theme.display(20))
                         .foregroundStyle(accent)
                         .fixedSize()
@@ -157,16 +169,27 @@ struct GuessResults: View {
                     }
                 }
             }
-            Text(voteSummary(result))
-                .font(.subheadline)
-                .foregroundStyle(accent)
+            if !matching {
+                Text(voteSummary(result))
+                    .font(.subheadline)
+                    .foregroundStyle(accent)
+            }
             if let participantId = result.participantId, let notice = store.hiddenLabel(for: participantId) {
                 Text(notice).foregroundStyle(Theme.muted)
             } else {
                 Text("“\(result.answer)”")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.ink)
-                if !result.feedback.isEmpty {
+                if let mistakes = result.mistakenBy {
+                    ForEach(mistakes.indices, id: \.self) { i in
+                        Text("\(mistakes[i].voter)의 선택은 \(mistakes[i].picked)")
+                            .font(.callout)
+                            .foregroundStyle(accent)
+                    }
+                    Text(result.votes > 0 ? "맞힌 친구 \(result.votes)명" : "맞힌 친구가 없어요.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                } else if !result.feedback.isEmpty {
                     Text(result.feedback)
                         .font(.callout)
                         .foregroundStyle(Theme.ink2)

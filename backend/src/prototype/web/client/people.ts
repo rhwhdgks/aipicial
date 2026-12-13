@@ -23,7 +23,7 @@ export const peopleScript = `    function me(){return app.snapshot.participants.
       }).join('')+'</div>';
     }
     function roundStatus(label,done,total,completeLabel,pendingLabel){
-      var complete=total>0&&done>=total,closed=pendingLabel==='접수 마감',next=closed?'접수된 사진으로 판정을 준비해요.':app.snapshot.state==='CHOOSING'?'모두 고르거나 시간이 끝나면 이유를 적어요.':app.snapshot.gameId==='WHO'||app.snapshot.gameId==='FIND'?'답변이 모이면 익명 투표를 시작해요.':'모두 제출하거나 시간이 끝나면 자동으로 판정해요.';
+      var complete=total>0&&done>=total,closed=pendingLabel==='접수 마감',next=closed?'접수된 사진으로 판정을 준비해요.':app.snapshot.state==='CHOOSING'?'모두 고르거나 시간이 끝나면 이유를 적어요.':app.snapshot.gameId==='WHO'?'답이 모이면 친구들 이름과 연결해요.':app.snapshot.gameId==='FIND'?'답변이 모이면 익명 투표를 시작해요.':'모두 제출하거나 시간이 끝나면 자동으로 판정해요.';
       var count=label==='준비'||total<1?'':'<span class="round-count" role="status">'+Math.min(done,total)+'/'+total+' '+label+'</span>';
       var faces=(app.snapshot.participants||[]).filter(function(p){return !p.left&&p.roundEligible!==false}).map(function(p){return '<li class="'+(p.submitted?'done':'')+'">'+esc(initial(p.displayName))+'</li>'}).join('');return '<div class="round-status"><ol class="round-faces" aria-hidden="true">'+faces+'</ol>'+count+'<div class="round-status-top"><strong><span class="status-count">'+done+'/'+total+'</span><span class="status-label">'+label+' 완료</span></strong><span>'+(closed?pendingLabel:complete?completeLabel:'남은 '+Math.max(0,total-done)+'명')+'</span></div><div class="progress"><span style="width:'+(Math.max(0,Math.min(1,done/Math.max(1,total)))*100)+'%"></span></div><p class="round-next">'+next+'</p><details class="roster-details"><summary>참가자 현황</summary>'+people(false)+'</details></div>';
     }

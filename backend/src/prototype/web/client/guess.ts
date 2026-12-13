@@ -1,7 +1,9 @@
 // These rounds only expose identities through guessView after the vote closes.
 import { FIND_VOTE_MS, GUESS_ANSWER_MS, WHO_REVEAL_MS, WHO_VOTE_MS } from "../../game-config";
+import { whoScript } from "./who";
 
-export const guessScript = `    function isGuessGame(s){return s.gameId==='WHO'||s.gameId==='FIND'}
+export const guessScript = `${whoScript}
+    function isGuessGame(s){return s.gameId==='WHO'||s.gameId==='FIND'}
     function canReplayGuess(s){
       var minimum=s.gameId==='WHO'?3:2;
       return s.participants.filter(function(p){return p.connected&&!p.left}).length>=minimum;
@@ -9,18 +11,19 @@ export const guessScript = `    function isGuessGame(s){return s.gameId==='WHO'|
     function guessDuration(s){
       if(s.state==='ANSWERING')return ${GUESS_ANSWER_MS};
       if(s.state==='PLAYING')return ${WHO_REVEAL_MS};
+      if(s.gameId==='WHO'&&s.guess&&!s.guess.answers)return 12000; // in-flight sequential ballots
       return s.gameId==='WHO'?${WHO_VOTE_MS}:${FIND_VOTE_MS};
     }
     function pollGuessIfDue(s){
       var now=serverNow();
       if(!Number.isFinite(s.deadlineMs)||now<s.deadlineMs)return;
-      document.querySelectorAll('[data-guess-vote],#submit').forEach(function(button){button.disabled=true});
+      document.querySelectorAll('[data-guess-vote],#submit,#whoBoard button,#whoSubmit,#whoReset').forEach(function(button){button.disabled=true});
       if(app.guessPollPending||now<app.guessPollRetryAtMs)return;
       app.guessPollPending=true;app.guessPollRetryAtMs=now+1000;
       poll().finally(function(){app.guessPollPending=false});
     }
     function guessHeading(s){
-      var turn=s.gameId==='WHO'&&s.guess?' · '+s.guess.turn+'/'+s.guess.turnCount:'';
+      var turn=s.gameId==='WHO'&&s.guess&&(!s.guess.answers||s.state==='PLAYING')?' · '+s.guess.turn+'/'+s.guess.turnCount:'';
       return '<div class="section-head"><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+turn+'</span><div id="timer" class="timer">--</div></div>';
     }
     function guessAnswerPrompt(s){
@@ -32,6 +35,7 @@ export const guessScript = `    function isGuessGame(s){return s.gameId==='WHO'|
     function guessVotePanel(s){
       var g=s.guess,who=s.gameId==='WHO',revealed=who&&s.state==='PLAYING';
       if(!g)return '<div role="status" class="waiting-copy">투표를 준비하고 있어요.</div>';
+      if(who&&g.answers)return whoPanel(s);
       var pending=app.votePending===s.roundId+':'+g.turn;
       var author=revealed&&g.options.find(function(o){return o.id===g.authorId});
       var heading=revealed?'작성자는 '+(author?esc(author.text):'참가자')+'!':who?'누가 쓴 답일까요?':'AI가 쓴 제목은?';
@@ -56,6 +60,9 @@ export const guessScript = `    function isGuessGame(s){return s.gameId==='WHO'|
     }
     function bindGuessVote(){
       var s=app.snapshot;
+      if(whoObserver){whoObserver.disconnect();whoObserver=null}
+      if(s&&s.state==='VOTING'&&s.guess&&s.guess.answers){bindWho(s);return}
+      app.whoDraft=null;
       if(!s||s.state!=='VOTING'||!s.guess||!s.guess.canVote)return;
       var key=s.roundId+':'+s.guess.turn;
       document.querySelectorAll('[data-guess-vote]').forEach(function(button){
@@ -78,9 +85,10 @@ export const guessScript = `    function isGuessGame(s){return s.gameId==='WHO'|
       var title='<span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span>';
       if(s.roundOutcome!=='SCORED'||!rows.length){
         var failed=s.roundOutcome==='VOID_TEXT_AI_FAILURE';
-        return '<div class="verdict" role="status">'+title+'<h2>'+(failed?'AI가 답을 준비하지 못했어요':'이번 판은 쉬어 가요')+'</h2><p>'
-          +(failed?'이번 판은 점수에 반영되지 않아요.':'답변이나 투표가 충분히 모이지 않았어요.')+'</p></div>';
+        return '<div class="verdict" role="status">'+title+'<h2>'+(failed?(who?'답변을 확인하지 못했어요':'AI가 답을 준비하지 못했어요'):'이번 판은 쉬어 가요')+'</h2><p>'
+          +(failed?'이번 판은 점수에 반영되지 않아요.':who?'답변이나 연결이 부족했어요.':'답변이나 투표가 충분히 모이지 않았어요.')+'</p></div>';
       }
+      if(who&&s.guess.answers)return '<div class="prompt-card guess-prompt">'+title+'<p class="guess-context">'+promptText(s)+'</p></div>'+whoCards(s);
       var ai=rows.find(function(r){return r.participantId===null});
       var people=rows.filter(function(r){return r.participantId!==null});
       var context=who?'<p class="guess-context">'+promptText(s)+'</p>':namingPicture(s);

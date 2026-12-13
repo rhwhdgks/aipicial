@@ -66,7 +66,7 @@ enum RoundTiming {
         case (.cook, .answering): 20_000
         case (.naming, .answering): 30_000
         case (.picture, .answering), (.who, .answering), (.find, .answering): 40_000
-        case (.who, .voting): 12_000
+        case (.who, .voting): 45_000
         case (.who, .playing): 5_000
         case (.find, .voting): 20_000
         case (.acting, .preparing), (.objectHunt, .preparing): 5_000
@@ -269,7 +269,7 @@ struct JudgingView: View {
                     Text("\(snapshot.roundNumber)라운드 · \(snapshot.gameId?.title ?? "")")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(snapshot.gameId?.accent ?? Theme.muted)
-                    Text(snapshot.gameId?.isGuess == true ? "투표 준비 중…" : "판정 중…")
+                    Text(snapshot.gameId == .who ? "답변을 섞는 중…" : snapshot.gameId?.isGuess == true ? "투표 준비 중…" : "판정 중…")
                         .font(Theme.display(30))
                         .foregroundStyle(Theme.ink)
                     TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -283,7 +283,7 @@ struct JudgingView: View {
                                 .foregroundStyle(Theme.muted)
                         }
                     }
-                    Text(snapshot.gameId?.isGuess == true ? "곧 투표가 시작돼요." : "판정이 끝나면 결과가 자동으로 공개돼요.")
+                    Text(snapshot.gameId == .who ? "곧 답변과 이름을 연결해요." : snapshot.gameId?.isGuess == true ? "곧 투표가 시작돼요." : "판정이 끝나면 결과가 자동으로 공개돼요.")
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
                 }

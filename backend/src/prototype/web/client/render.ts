@@ -25,7 +25,7 @@ export const renderScript = `    function prioritizeResultActions(s){
       if(current&&current.state!=='LOBBY'&&el('rulesDialog').open)closeGameRules();
       if(current&&existing&&current.state==='ANSWERING'&&answerRenderKey===answerViewKey(current)){
         var status=document.querySelector('.round-status'),roster=status&&status.querySelector('details'),rosterOpen=roster&&roster.open;
-        if(status){status.outerHTML=roundStatus('제출',submittedCount(),current.requiredSubmissionCount,isGuessGame(current)?'투표 준비':'자동 판정','입력 중');if(rosterOpen)document.querySelector('.round-status details').open=true}
+        if(status){status.outerHTML=roundStatus('제출',submittedCount(),current.requiredSubmissionCount,current.gameId==='WHO'?'연결 준비':isGuessGame(current)?'투표 준비':'자동 판정','입력 중');if(rosterOpen)document.querySelector('.round-status details').open=true}
         if(!app.busy&&el('submit')){el('submit').disabled=false;el('submit').textContent=el('submit').dataset.idleText}
         updateTimer();scheduleAnswerViewport();return;
       }
@@ -101,17 +101,17 @@ export const renderScript = `    function prioritizeResultActions(s){
         else if(isBalance&&!s.myChoice)html+='<div class="balance-options"><button class="balance-option" data-side="A"><b>A</b><span>'+esc(s.optionA)+'</span></button><button class="balance-option side-b" data-side="B"><b>B</b><span>'+esc(s.optionB)+'</span></button></div><div class="capture-rule-strip"><b>중간 참가</b><span>선택 후 남은 시간 안에 의견을 제출하세요.</span></div>';
         else if(!submitted){var max=isGuess?${GUESS_MAX_LENGTH}:isBalance?${PROTOTYPE_BAL_ANSWER_MAX_GRAPHEMES}:isCook?${PROTOTYPE_COOK_ANSWER_MAX_GRAPHEMES}:s.gameId==='NAM'?${PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES}:${PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES},draft=app.answerDraftKey===nextAnswerDraftKey?trimAnswerGraphemes(app.answerDraft,max):'';html+='<div class="answer-composer-slot"><div class="answer-composer"><div class="composer-head"><label class="field-label" for="answer">'+(isBalance?'내 선택을 지지할 한 문장':isCook?'재료 한 가지':isTitle?'그림 제목':isNaming?'전체 이름':isGuess?'내 답변':'당신의 한 줄')+'</label><span id="answerTimer" class="composer-time"></span></div>'+(isBalance?'<p id="answerGuidance" class="answer-guidance">내 선택을 옹호하거나 상대 선택지의 약점을 찌르세요.</p>':'')+'<div class="input-wrap"><textarea id="answer"'+(isBalance?' aria-describedby="answerGuidance"':'')+' data-max="'+max+'" data-draft-key="'+esc(nextAnswerDraftKey)+'" placeholder="'+(isBalance?'50자 이내':isCook?'예: 김치':isNaming||isGuess?max+'자 이내':'엉뚱해도 좋아요. 딱 한 줄로 살려보세요.')+'"'+(viewChanged&&!window.matchMedia('(pointer:coarse)').matches?' autofocus':'')+'>'+esc(draft)+'</textarea><span id="counter" class="counter">'+answerGraphemes(draft).length+' / '+max+'</span></div><div class="answer-actions"><button id="submit" class="button">'+(isCook?'재료 제출':isTitle?'제목 제출':isNaming?'이름 제출':'답변 제출')+'</button></div></div></div>'}
         else html+='<div class="locked"><span class="locked-icon">✓</span><h3>'+submissionObject(s).slice(0,-1)+' 제출 완료</h3>'+(app.mySubmitted&&app.mySubmitted.roundId===s.roundId&&app.mySubmitted.text?'<p class="locked-answer">내 답 · “'+esc(app.mySubmitted.text)+'”</p>':'')+'<p>'+(allDone?(isGuess?'곧 익명 투표를 시작해요.':'곧 판정을 시작해요.'):submissionWait(s))+'</p></div>';
-        html+=roundStatus('제출',done,s.requiredSubmissionCount,isGuess?'투표 준비':'자동 판정','입력 중');
+        html+=roundStatus('제출',done,s.requiredSubmissionCount,s.gameId==='WHO'?'연결 준비':isGuess?'투표 준비':'자동 판정','입력 중');
         if(!isBalance&&!isCook&&!isNaming&&!isGuess&&host)html+='<div class="judge-zone"><p>'+(allDone?'모든 답변이 도착했어요.':'전원 제출 또는 제한시간 종료 후 판정할 수 있어요.')+'</p><button id="judge" class="button violet" '+(allDone?'':'disabled')+'>'+(allDone?'AI피셜 결과 공개':'답변을 기다리는 중')+'</button></div>';
         html+='</div>';
       }
       if(isGuessGame(s)&&(s.state==='VOTING'||s.state==='PLAYING'))html+=guessVotePanel(s);
       if(s.state==='JUDGING'){
-        var judgingTitle=isGuessGame(s)?'투표 준비 중…':'판정 중…';
+        var judgingTitle=s.gameId==='WHO'?'답변을 섞는 중…':isGuessGame(s)?'투표 준비 중…':'판정 중…';
         html+='<div class="wait-stage"><div class="wait-main">'+roundContextMarkup(s)+'<div class="panel judging"><span class="micro-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span><h2>'+judgingTitle+'</h2>'
           +'<p class="judging-line" id="judgingLine">'+esc(judgingLine(s))+'</p>'
           +(isPhotoGame(s)&&app.photoPreviewUrl?'<img class="judging-photo" src="'+app.photoPreviewUrl+'" alt="내가 보낸 사진">':'')
-          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p><p class="judging-next">'+(isGuessGame(s)?'잠시 후 익명 투표가 시작돼요.':'판정이 끝나면 결과가 자동으로 공개돼요.')+'</p></div></div>'+waitFooterMarkup(s,null)+'</div>';
+          +'<p class="judging-elapsed" id="judgingElapsed">'+esc(judgingElapsedText(s))+'</p><p class="judging-next">'+(s.gameId==='WHO'?'곧 답변과 이름을 연결해요.':isGuessGame(s)?'잠시 후 익명 투표가 시작돼요.':'판정이 끝나면 결과가 자동으로 공개돼요.')+'</p></div></div>'+waitFooterMarkup(s,null)+'</div>';
       }
       if(s.state==='RESULTS'){
         if(isGuessGame(s)){

@@ -178,6 +178,15 @@ final class SessionStore: ObservableObject {
         await mutate { try await apiClient.answer(answer, session: $0) }
     }
 
+    func submitMatches(_ picks: [String: String], in round: RoomSnapshot) async {
+        guard let current = snapshot, let roundId = round.roundId, let turn = round.guess?.turn,
+              current.roomCode == round.roomCode, current.roundId == roundId,
+              let deadline = current.deadlineMs, serverNowMs() < deadline,
+              current.guess?.turn == turn, current.canSubmitMatches(picks) else { return }
+        let vote = GuessVote(roundId: roundId, turn: turn, matches: picks)
+        await mutate(recoverInvalidState: true) { try await apiClient.vote(vote, session: $0) }
+    }
+
     func vote(for optionId: String, in round: RoomSnapshot) async {
         guard let current = snapshot, let roundId = round.roundId, let turn = round.guess?.turn,
               current.roomCode == round.roomCode, current.roundId == roundId,

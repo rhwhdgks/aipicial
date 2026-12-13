@@ -19,9 +19,29 @@ final class ActiveGameParityTests: XCTestCase {
             XCTAssertEqual(NamingGameView.answerLimit(for: game), 40)
             XCTAssertEqual(RoundTiming.totalMs(game: game, state: .answering), 40_000)
         }
-        XCTAssertEqual(RoundTiming.totalMs(game: .who, state: .voting), 12_000)
+        XCTAssertEqual(RoundTiming.totalMs(game: .who, state: .voting), 45_000)
         XCTAssertEqual(RoundTiming.totalMs(game: .who, state: .playing), 5_000)
         XCTAssertEqual(RoundTiming.totalMs(game: .find, state: .voting), 20_000)
+    }
+
+    func testWhoAcceptsOnlyCompleteOneToOneMatches() throws {
+        let ballot = #"""
+        {"turn":1,"turnCount":1,"canVote":true,"isAuthor":false,"matchCount":0,
+         "answers":[{"id":"x","text":"안녕"},{"id":"y","text":"도착"}],
+         "options":[{"id":"p2","text":"둘","mine":false},{"id":"p3","text":"셋","mine":false}],
+         "results":[]}
+        """#
+        let game = try decode(gameId: "WHO", state: "VOTING", prompt: nil, deadlineMs: 45_000, guessJSON: ballot)
+        let picks = ["x":"p2", "y":"p3"]
+        XCTAssertFalse(game.canVote(for: "p2"))
+        XCTAssertFalse(game.canSubmitMatches(["x":"p2"]))
+        XCTAssertFalse(game.canSubmitMatches(["x":"p2", "y":"p2"]))
+        XCTAssertFalse(game.canSubmitMatches(["x":"p1", "y":"p2"]))
+        XCTAssertTrue(game.canSubmitMatches(picks))
+        let vote = GuessVote(roundId: try XCTUnwrap(game.roundId), turn: 1, matches: picks)
+        let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(vote)) as? [String: Any]
+        XCTAssertNil(body?["optionId"])
+        XCTAssertEqual(body?["matches"] as? [String: String], picks)
     }
 
     func testWhoVotesAreBoundToAnAnonymousTurnAndCannotTargetSelf() throws {

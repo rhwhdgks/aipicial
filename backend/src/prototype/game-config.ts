@@ -13,6 +13,6 @@ export const PROTOTYPE_NAM_ANSWER_MAX_GRAPHEMES = 12;
 export const PROTOTYPE_PIC_ANSWER_MAX_GRAPHEMES = 40;
 export const GUESS_ANSWER_MS = 40_000;
 export const GUESS_MAX_LENGTH = 40;
-export const WHO_VOTE_MS = 12_000;
+export const WHO_VOTE_MS = 45_000;
 export const FIND_VOTE_MS = 20_000;
 export const WHO_REVEAL_MS = 5_000;

@@ -2545,12 +2545,12 @@ export async function prepareGuessWithGemini(input: {
       ? `Write one original Korean picture title, at most ${GUESS_MAX_LENGTH} characters. Do not copy the players' wording or jokes. Leave each feedback empty.
 이번 판 시점: ${pickFindTitleDirection()}
 시점은 힌트로만 참고해. 그림을 보고 떠오른 제목만 써. 말투와 형식은 자유야.`
-      : "For each safe reply, give one short, dry, funny Korean comeback pointing out a specific absurdity in that reply. Aim for 30 characters. No scores, author guesses, insults or boilerplate.",
+      : "Moderation only. Return just the inappropriate flag for each answer.",
   ].join("\n");
   const lines = {
     type: "array", minItems: input.answers.length, maxItems: input.answers.length,
-    items: { type: "object", additionalProperties: false, required: ["inappropriate", "feedback"],
-      properties: { inappropriate: { type: "boolean" }, feedback: { type: "string" } } },
+    items: { type: "object", additionalProperties: false, required: find ? ["inappropriate", "feedback"] : ["inappropriate"],
+      properties: { inappropriate: { type: "boolean" }, ...(find ? { feedback: { type: "string" } } : {}) } },
   };
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: instruction }] },
@@ -2586,12 +2586,10 @@ export async function prepareGuessWithGemini(input: {
         return {
           title: find ? data.title : undefined,
           lines: data.lines.map((line: { inappropriate: boolean; feedback: string }) => {
-            if (typeof line?.inappropriate !== "boolean" || typeof line.feedback !== "string" ||
-                (!find && !line.inappropriate && !line.feedback.trim())) {
+            if (typeof line?.inappropriate !== "boolean" || (find && typeof line.feedback !== "string")) {
               throw new PrototypeGeminiError("GEMINI_RESPONSE_INVALID");
             }
-            return { inappropriate: line.inappropriate, feedback: find || line.inappropriate
-              ? "" : Array.from(line.feedback.trim().replace(/\s+/gu, " ")).slice(0, 80).join("") };
+            return { inappropriate: line.inappropriate, feedback: "" };
           }),
         };
       } finally {

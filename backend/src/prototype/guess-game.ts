@@ -63,7 +63,10 @@ export interface GuessRound {
   gameId: GuessGame;
   entries: Entry[];
   players: { id: string; text: string }[];
+  // FIND and legacy WHO rounds keep their original ballots until they finish.
   votes: Record<string, string>[];
+  matches?: Record<string, Record<string, string>>;
+  revealGroup?: number;
 }
 
 export function createGuessRound(
@@ -94,10 +97,46 @@ export function createGuessRound(
     entries.push(chosen);
     pool.splice(pool.indexOf(chosen), 1);
   }
-  return { gameId, entries, players, votes: [{}] };
+  return { gameId, entries, players, votes: [{}], ...(gameId === "WHO" ? { matches: {} } : {}) };
+}
+
+// Check the entire bijection before storing anything. No partial votes or feedback.
+export function validMatches(round: GuessRound, viewer: string, matches: Record<string, string>): boolean {
+  const remaining = new Set(round.players.map(p => p.id));
+  if (!remaining.delete(viewer) || Object.keys(matches).length !== remaining.size) return false;
+  return round.entries.every(entry => entry.participantId === viewer ||
+    (Object.hasOwn(matches, entry.id) && remaining.delete(matches[entry.id]!))) && remaining.size === 0;
+}
+
+export function scoreGroups(scores: GuessView["results"]): number[] {
+  return [...new Set(scores.map(r => r.stars))].sort((a, b) => a - b);
+}
+
+function matchView(round: GuessRound, viewer: string, state: string): GuessView {
+  const ballots = round.matches!;
+  const voting = state === "VOTING";
+  const playing = state === "PLAYING";
+  const participant = round.players.some(p => p.id === viewer);
+  const mine = ballots[viewer];
+  const scores = voting ? [] : guessScores(round);
+  const groups = scoreGroups(scores);
+  const group = round.revealGroup ?? 0;
+  return {
+    turn: playing ? group + 1 : 1, turnCount: playing ? groups.length : 1,
+    answer: null, isAuthor: false, authorId: null, feedback: null, myVote: null,
+    canVote: voting && participant && !mine,
+    matchCount: Object.keys(ballots).length,
+    ...(voting && mine ? { myMatches: mine } : {}),
+    answers: voting && participant ? round.entries.filter(e => e.participantId !== viewer)
+      .map(e => ({ id: e.id, text: e.answer })) : [],
+    options: voting && participant ? round.players.filter(p => p.id !== viewer)
+      .map(p => ({ ...p, mine: false, votes: null })) : [],
+    results: playing ? scores.filter(r => r.stars === groups[group]) : scores,
+  };
 }
 
 export function guessView(round: GuessRound, viewer: string, state: string): GuessView {
+  if (round.matches) return matchView(round, viewer, state);
   const who = round.gameId === "WHO";
   const turn = round.votes.length;
   const item = round.entries[turn - 1]!;
@@ -125,6 +164,21 @@ export function guessView(round: GuessRound, viewer: string, state: string): Gue
 }
 
 export function guessScores(round: GuessRound): GuessView["results"] {
+  const matches = round.matches;
+  if (matches) {
+    const names = new Map(round.players.map(p => [p.id, p.text]));
+    return round.entries.map(({ id, participantId, displayName, answer }) => {
+      const ballot = matches[participantId!];
+      const stars = round.entries.filter(e => ballot?.[e.id] === e.participantId).length;
+      const mistakenBy = Object.entries(matches).flatMap(([voter, picks]) => {
+        const picked = picks[id];
+        return !picked || picked === participantId ? [] : [{ voter: names.get(voter)!, picked: names.get(picked)! }];
+      });
+      const votes = Object.values(matches).filter(picks => picks[id] === participantId).length;
+      return { participantId, displayName, answer, feedback: "", votes, correct: false,
+        stars, mistakenBy, submitted: !!ballot };
+    }).sort((a, b) => a.stars - b.stars);
+  }
   const who = round.gameId === "WHO";
   const ai = round.entries.find(entry => entry.participantId === null);
   const results = round.entries.map(({ participantId, displayName, answer, feedback, id }, index) => {

@@ -1,4 +1,4 @@
-import { isGuessGame, guessMinimum, WHO_CARDS, createGuessRound, guessView, guessScores, type GuessRound, type GuessContent } from "../prototype/guess-game";
+import { isGuessGame, guessMinimum, WHO_CARDS, createGuessRound, guessView, guessScores, scoreGroups, validMatches, type GuessRound, type GuessContent } from "../prototype/guess-game";
 import { geminiPhotoPolicy, photoGamesPaused } from "../prototype/photo-policy";
 import { PROTOTYPE_OBJ_CARDS, selectPrototypeObjCard } from "../prototype/object-hunt-cards";
 import { adjudicatePrototypeObjSubmissions } from "../prototype/object-hunt-rules";
@@ -3172,9 +3172,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           });
         } else {
           content = {
-            lines: answers.map(() => ({
-              inappropriate: false, feedback: gameId === "WHO" ? "말투가 지문보다 선명합니다." : "",
-            })),
+            lines: answers.map(() => ({ inappropriate: false, feedback: "" })),
             title: Array.from({ length: answers.length + 1 }, (_, i) => "현장에 없던 사람 " + (i + 1))
               .find(title => !answers.some(a => a.replaceAll(" ", "") === title.replaceAll(" ", ""))),
           };
@@ -3211,7 +3209,8 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   async votePrototypeGuess(input: {
-    participantId: string; roundId: string; turn: number; optionId: string; serverNowMs: number;
+    participantId: string; roundId: string; turn: number; optionId?: string;
+    matches?: Record<string, string>; serverNowMs: number;
   }): Promise<PrototypeActionResult> {
     if (this.env.ENVIRONMENT_MODE !== "development") return { status: "INVALID_STATE" };
     const result = this.ctx.storage.transactionSync((): PrototypeActionResult => {
@@ -3223,15 +3222,26 @@ export class RoomDurableObject extends DurableObject<Env> {
       if (input.serverNowMs >= (game.deadline_ms ?? 0)) return { status: "DEADLINE_EXPIRED" };
       const round = this.readGuessRound(input.roundId);
       if (!round || round.votes.length !== input.turn) return { status: "STALE_TURN" };
-      const view = guessView(round, input.participantId, game.state);
-      if (view.myVote) return { status: "ALREADY_SUBMITTED" };
-      if (!view.canVote || !view.options.some(option => option.id === input.optionId && !option.mine)) {
-        return { status: "INVALID_VOTE" };
+      let complete: boolean;
+      if (round.matches) {
+        if (round.matches[input.participantId]) return { status: "ALREADY_SUBMITTED" };
+        if (!input.matches || !validMatches(round, input.participantId, input.matches)) {
+          return { status: "INVALID_VOTE" };
+        }
+        round.matches[input.participantId] = input.matches;
+        complete = Object.keys(round.matches).length === round.players.length;
+      } else {
+        const view = guessView(round, input.participantId, game.state);
+        if (view.myVote) return { status: "ALREADY_SUBMITTED" };
+        if (!input.optionId || !view.canVote || !view.options.some(o => o.id === input.optionId && !o.mine)) {
+          return { status: "INVALID_VOTE" };
+        }
+        const ballot = round.votes[input.turn - 1]!;
+        ballot[input.participantId] = input.optionId;
+        complete = Object.keys(ballot).length === round.players.length - Number(game.game_id === "WHO");
       }
-      const ballot = round.votes[input.turn - 1]!;
-      ballot[input.participantId] = input.optionId;
       this.saveGuessRound(input.roundId, round);
-      if (Object.keys(ballot).length === round.players.length - Number(game.game_id === "WHO")) {
+      if (complete) {
         this.advanceGuess(input.roundId, game.state, input.serverNowMs);
       } else this.bumpPrototypeVersion();
       return { status: "OK", snapshot: this.prototypeSnapshot(input.participantId)! };
@@ -3249,7 +3259,19 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.setGuessPhase("RESULTS", now, "VOID_MIN_VOTES");
       return;
     }
-    if (round.gameId === "WHO") {
+    if (round.matches) {
+      if (!Object.keys(round.matches).length) {
+        this.setGuessPhase("RESULTS", now, "VOID_MIN_VOTES");
+        return;
+      }
+      const next = state === "VOTING" ? 0 : (round.revealGroup ?? 0) + 1;
+      if (next < scoreGroups(guessScores(round)).length) {
+        round.revealGroup = next;
+        this.saveGuessRound(roundId, round);
+        this.setGuessPhase("PLAYING", now);
+        return;
+      }
+    } else if (round.gameId === "WHO") {
       if (state === "VOTING") {
         this.setGuessPhase("PLAYING", now);
         return;
@@ -3261,7 +3283,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         return;
       }
     }
-    if (!round.votes.some(ballot => Object.keys(ballot).length > 0)) {
+    if (!round.matches && !round.votes.some(ballot => Object.keys(ballot).length > 0)) {
       this.setGuessPhase("RESULTS", now, "VOID_MIN_VOTES");
       return;
     }

@@ -147,9 +147,12 @@ export type PrototypeRoundOutcome =
   | "VOID_NAMING_AI_FAILURE";
 
 export interface GuessView {
-  readonly turn: number; // 1-based. WHO reveals one author per turn.
+  readonly turn: number; // 1-based vote or reveal group
   readonly turnCount: number;
-  readonly answer: string | null; // WHO
+  readonly answers?: { id: string; text: string }[]; // WHO, shuffled, viewer's own answer omitted
+  readonly myMatches?: Record<string, string>;
+  readonly matchCount?: number;
+  readonly answer: string | null; // older WHO rounds
   readonly options: { id: string; text: string; mine: boolean; votes: number | null }[];
   readonly canVote: boolean;
   readonly myVote: string | null;
@@ -164,6 +167,8 @@ export interface GuessView {
     votes: number;
     correct: boolean; // FIND
     stars: number;
+    mistakenBy?: { voter: string; picked: string }[];
+    submitted?: boolean;
   }[];
 }
 

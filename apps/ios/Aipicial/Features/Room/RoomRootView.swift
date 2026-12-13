@@ -35,7 +35,7 @@ struct RoomRootView: View {
                 case .voting, .playing:
                     if snapshot.gameId?.isGuess == true, let guess = snapshot.guess {
                         GuessGameView(store: store, snapshot: snapshot, guess: guess)
-                            .id(guess.turn)
+                            .id("\(snapshot.roundId ?? "")-\(snapshot.state.rawValue)-\(guess.turn)")
                     } else {
                         NativeGamePlaceholderView(snapshot: snapshot)
                     }

@@ -780,10 +780,10 @@ struct ResultsView: View {
     private var voidInfo: (title: String, text: String)? {
         if snapshot.gameId?.isGuess == true {
             if snapshot.roundOutcome == "VOID_TEXT_AI_FAILURE" {
-                return ("AI가 답을 준비하지 못했어요", "이번 판은 점수에 반영되지 않아요.")
+                return (snapshot.gameId == .who ? "답변을 확인하지 못했어요" : "AI가 답을 준비하지 못했어요", "이번 판은 점수에 반영되지 않아요.")
             }
             if snapshot.guess?.results.isEmpty != false || snapshot.roundOutcome == "VOID_MIN_VOTES" {
-                return ("이번 판은 번외예요", "답이나 투표가 부족해 점수 없이 끝났어요.")
+                return ("이번 판은 번외예요", snapshot.gameId == .who ? "답변이나 연결이 부족했어요." : "답이나 투표가 부족해 점수 없이 끝났어요.")
             }
         }
         if snapshot.roundOutcome == "VOID_TEXT_AI_FAILURE" {

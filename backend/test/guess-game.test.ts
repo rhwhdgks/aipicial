@@ -33,6 +33,15 @@ const titles = ["오늘 맞지?", "택시 내렸어", "도착지 바꿀까"];
 async function cast(p: Player, s: PrototypeSnapshot, optionId: string, error?: string) {
   return action(p, "vote", { turn: s.guess!.turn, roundId: s.roundId, optionId }, error);
 }
+async function links(voter: Player, players: Player[], miss = false) {
+  const answers = (await snapshot(voter)).guess!.answers!;
+  const ids = answers.map(a => players[titles.indexOf(a.text)]!.participantId);
+  if (miss) ids.push(ids.shift()!);
+  return Object.fromEntries(answers.map((a, i) => [a.id, ids[i]!]));
+}
+function match(p: Player, s: PrototypeSnapshot, matches: Record<string, string>, error?: string) {
+  return action(p, "vote", { roundId: s.roundId, turn: s.guess!.turn, matches }, error);
+}
 async function advance(host: Player) {
   await runInDurableObject(room(host), async (_instance, state) => {
     const deadline = Date.now() - 1;
@@ -56,7 +65,7 @@ async function mockProvider(host: Player, title: string, unsafe = false) {
   const provider = vi.fn(async (_url: string, init: RequestInit) => {
     const data = JSON.parse(JSON.parse(String(init.body)).contents[0].parts[0].text);
     const lines = data.answers.map((_: string, i: number) => ({
-      inappropriate: unsafe && i === 0, feedback: "말투가 지문입니다.",
+      inappropriate: unsafe && i === 0, ...(title ? { feedback: "" } : {}),
     }));
     return Response.json({ candidates: [{finishReason: "STOP", content: {parts: [{text: JSON.stringify({lines, title})}]}}] });
   });
@@ -94,50 +103,86 @@ describe("anonymous guess games", () => {
     expect(directions.filter(direction => instruction.includes(direction))).toHaveLength(1);
   });
 
-  it("WHO keeps every author hidden until reveal and scores each correct voter exactly once", async () => {
+  it("WHO accepts one complete private matching and reveals ties together in ascending order", async () => {
     const players = await group();
-    const [host] = players;
-    const started = await action(host, "start", {gameId: "WHO"});
-    expect(started).toMatchObject({state: "ANSWERING", minimumValidAnswers: 3});
+    const [host, a, b] = players;
+    const provider = await mockProvider(host, "");
+    const started = await action(host, "start", { gameId: "WHO" });
+    expect(started).toMatchObject({ state: "ANSWERING", minimumValidAnswers: 3 });
     const late = await join(host, "구경꾼");
     expect((await snapshot(late)).meRoundEligible).toBe(false);
     await action(late, "answer", {answer: "몰래"}, "NOT_VISIBLE");
     await action(host, "answer", {answer: "가".repeat(41)}, "INVALID_ANSWER");
     await action(host, "answer", {answer: "씨1발 이건 B지"}, "INVALID_ANSWER");
-    let view = await ready(players);
-    const first = view;
-    const seen = new Set<string>();
-    for (let turn = 1; turn <= players.length; turn++) {
-      const g = view.guess!;
-      expect(g).toMatchObject({ turn, turnCount: 3, authorId: null, feedback: null, results: [] });
-      expect(g.options.every(o => o.votes === null)).toBe(true);
-      expect(view.results).toEqual([]);
-      const author = players[titles.indexOf(g.answer!)]!;
-      seen.add(author.participantId);
-      const [a,b] = players.filter(p => p !== author) as [Player,Player];
-      expect((await snapshot(author)).guess).toMatchObject({isAuthor:true, canVote:false});
-      await cast(author, view, a.participantId, "INVALID_VOTE");
-      await cast(late, view, author.participantId, "INVALID_VOTE");
-      await cast(a, view, a.participantId, "INVALID_VOTE");
-      if (turn > 1) await cast(a, first, author.participantId, "STALE_TURN");
-      const voted = await cast(a, view, author.participantId);
-      expect(voted.guess).toMatchObject({myVote: author.participantId, canVote:false});
-      expect((await snapshot(b)).guess?.myVote).toBeNull();
-      await cast(a, view, b.participantId, "ALREADY_SUBMITTED");
-      const reveal = await cast(b, view, author.participantId);
-      expect(reveal.state).toBe("PLAYING");
-      expect(reveal.guess!.authorId).toBe(author.participantId);
-      expect(reveal.guess!.feedback).toBeTruthy();
-      expect(reveal.guess!.options.find(o => o.id === author.participantId)?.votes).toBe(2);
-      expect(reveal.participants.every(p => p.totalStars === 0)).toBe(true);
-      view = await advance(host);
-    }
-    expect(seen.size).toBe(3);
-    expect(view).toMatchObject({ state:"RESULTS", roundOutcome:"SCORED" });
-    expect(view.guess?.results.map(row => row.stars)).toEqual([2,2,2]);
-    await cast(host, first, players[1].participantId, "INVALID_STATE");
-    expect((await snapshot(host)).participants.map(p => p.totalStars)).toEqual([2,2,2,0]);
+    const first = await ready(players);
+    const request = JSON.parse(String(provider.mock.calls[0]![1].body));
+    expect(request.systemInstruction.parts[0].text).toContain("Moderation only");
+    expect(request.generationConfig.responseJsonSchema.properties.lines.items.required).toEqual(["inappropriate"]);
+    const g = first.guess!;
+    expect(g).toMatchObject({ canVote: true, matchCount: 0, feedback: null, authorId: null, results: [] });
+    expect(g.answers?.map(x => x.text).sort()).toEqual(titles.slice(1).sort());
+    expect(g.answers?.every(x => Object.keys(x).sort().join(",") === "id,text")).toBe(true);
+    expect(g.options.map(x => x.id)).toEqual([a.participantId, b.participantId]);
+    expect((await snapshot(late)).guess).toMatchObject({ canVote: false, answers: [], options: [] });
+    const hostPicks = await links(host, players);
+    const [x,y] = Object.keys(hostPicks);
+    await match(late, first, hostPicks, "INVALID_VOTE");
+    await cast(host, first, a.participantId, "INVALID_VOTE");
+    await match(host, first, { [x!]: a.participantId }, "INVALID_VOTE");
+    await match(host, first, { ...hostPicks, [x!]: host.participantId }, "INVALID_VOTE");
+    await match(host, first, { ...hostPicks, [x!]: hostPicks[y!]! }, "INVALID_VOTE");
+    await match(host, first, { unknown: a.participantId, [y!]: b.participantId }, "INVALID_VOTE");
+    await action(host, "vote", { roundId: first.roundId, turn: 2, matches: hostPicks }, "STALE_TURN");
+    await action(host, "vote", { roundId: first.roundId, turn: 1, matches: [] }, "INVALID_REQUEST");
+    await action(host, "vote", { roundId: first.roundId, turn: 1, matches: hostPicks, optionId: "x" }, "INVALID_REQUEST");
+    await match(host, first, hostPicks);
+    expect((await snapshot(host)).guess).toMatchObject({ myMatches: hostPicks, canVote: false, matchCount: 1 });
+    await match(host, first, hostPicks, "ALREADY_SUBMITTED");
+    const next = (await snapshot(a)).guess!;
+    expect(next.myMatches).toBeUndefined();
+    expect(next.results).toEqual([]);
+    expect(next.matchCount).toBe(1);
+    await match(a, first, await links(a, players, true));
+    const reveal = await match(b, first, await links(b, players, true));
+    expect(reveal.state).toBe("PLAYING");
+    expect(reveal.guess).toMatchObject({ turn: 1, turnCount: 2, answers: [], options: [], canVote: false });
+    expect(reveal.guess?.results.map(r => r.stars)).toEqual([0,0]);
+    expect(reveal.guess?.results.every(r => !r.feedback)).toBe(true);
+    expect(JSON.stringify(reveal.guess)).not.toContain(titles[0]);
+    expect(reveal.participants.every(p => p.totalStars === 0)).toBe(true);
+    await match(b, first, hostPicks, "INVALID_STATE");
+    const last = await advance(host);
+    expect(last.guess!.results).toHaveLength(1);
+    expect(last.guess!.results[0]).toMatchObject({
+      participantId: host.participantId, stars: 2, answer: titles[0], feedback: "", votes: 0,
+      mistakenBy: [{ voter: "둥근달", picked: "초승달" }, { voter: "초승달", picked: "둥근달" }],
+    });
+    expect(last.participants.every(p => p.totalStars === 0)).toBe(true);
+    const final = await advance(host);
+    expect(final).toMatchObject({ state: "RESULTS", roundOutcome: "SCORED" });
+    expect(final.guess?.results.map(row => row.stars)).toEqual([0,0,2]);
+    expect((await snapshot(host)).participants.map(p => p.totalStars)).toEqual([2,0,0,0]);
     expect((await action(host, "start", {gameId:"WHO"})).guess).toBeUndefined();
+    await match(host, first, hostPicks, "INVALID_STATE");
+  });
+
+  it("WHO finishes an all-tied group in one reveal and rejects ballots from a previous round", async () => {
+    const players = await group();
+    const [host] = players;
+    await action(host, "start", {gameId:"WHO"});
+    const first = await ready(players);
+    const old = await links(host, players);
+    for (const p of players) await match(p, first, await links(p, players));
+    expect((await snapshot(host)).guess?.results.map(r => r.stars)).toEqual([2,2,2]);
+    const final = await advance(host);
+    expect(final.state).toBe("RESULTS");
+    expect(final.participants.map(p => p.totalStars)).toEqual([2,2,2]);
+    await action(host, "start", {gameId:"WHO"});
+    const again = await ready(players);
+    await match(host, first, old, "INVALID_STATE");
+    await match(host, again, old, "INVALID_VOTE");
+    expect((await advance(host)).roundOutcome).toBe("VOID_MIN_VOTES");
+    expect((await snapshot(host)).participants.map(p => p.totalStars)).toEqual([2,2,2]);
   });
 
   it("FIND keeps authors hidden and credits each fooled voter plus a correct AI pick", async () => {
@@ -231,6 +276,7 @@ describe("anonymous guess games", () => {
     const [host,guest] = players;
     await action(host, "start", { gameId:"WHO" });
     const voted = await ready(players);
+    await match(host, voted, await links(host, players));
     await action(guest, "leave", {});
     const ended = await snapshot(host);
     expect(ended).toMatchObject({state:"RESULTS", roundOutcome:"VOID_MIN_VOTES"});
@@ -242,24 +288,19 @@ describe("anonymous guess games", () => {
     });
   });
 
-  it("advances an unanswered turn and credits only submitted correct votes", async () => {
+  it("WHO times out with only confirmed ballots and distinguishes missing votes from misses", async () => {
     const players = await group();
     const [host] = players;
     await action(host, "start", {gameId:"WHO"});
     const first = await ready(players);
-    const answer = players[titles.indexOf(first.guess!.answer!)]!;
-    const voter = players.find(p => p !== answer)!;
-    await cast(voter, first, answer.participantId);
-    expect((await advance(host)).guess?.authorId).toBe(answer.participantId);
-    for (const turn of [2,3]) {
-      expect((await advance(host)).guess?.turn).toBe(turn);
-      expect((await advance(host)).guess?.options.every(o => o.votes === 0)).toBe(true);
-    }
+    await match(host, first, await links(host, players));
+    const missing = await advance(host);
+    expect(missing.guess?.results.map(r => r.submitted)).toEqual([false,false]);
+    const winner = await advance(host);
+    expect(winner.guess?.results[0]).toMatchObject({stars:2, submitted:true, mistakenBy:[]});
     const final = await advance(host);
     expect(final.roundOutcome).toBe("SCORED");
-    for (const p of final.participants) {
-      expect(p.totalStars).toBe(p.participantId === voter.participantId ? 1 : 0);
-    }
+    expect(final.participants.map(p => p.totalStars)).toEqual([2,0,0]);
   });
 
   it("enforces minimums, times out without votes and accepts a fresh round", async () => {

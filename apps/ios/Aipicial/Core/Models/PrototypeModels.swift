@@ -136,6 +136,15 @@ struct GuessRound: Codable, Equatable, Sendable {
         let votes: Int?
     }
 
+    struct Answer: Codable, Equatable, Identifiable, Sendable {
+        let id: String
+        let text: String
+    }
+    struct Mistake: Codable, Equatable, Sendable {
+        let voter: String
+        let picked: String
+    }
+
     struct Result: Codable, Equatable, Identifiable, Sendable {
         let participantId: String?
         let displayName: String
@@ -145,12 +154,18 @@ struct GuessRound: Codable, Equatable, Sendable {
         let correct: Bool
         let stars: Int
 
+        let mistakenBy: [Mistake]?
+        let submitted: Bool?
+
         // FIND includes exactly one AI title with no participant ID.
         var id: String? { participantId }
     }
 
     let turn: Int
     let turnCount: Int
+    let answers: [Answer]?
+    let matchCount: Int?
+    let myMatches: [String: String]?
     let answer: String?
     let options: [Option]
     let canVote: Bool
@@ -212,9 +227,17 @@ struct RoomSnapshot: Codable, Equatable, Sendable {
     let results: [GameResult]
     let guess: GuessRound?
 
+    func canSubmitMatches(_ picks: [String: String]) -> Bool {
+        guard state == .voting, gameId == .who, let guess, guess.canVote,
+              guess.myMatches == nil, let answers = guess.answers, !answers.isEmpty,
+              answers.count == picks.count, Set(answers.map(\.id)) == Set(picks.keys),
+              Set(picks.values).count == picks.count else { return false }
+        return Set(guess.options.map(\.id)) == Set(picks.values) && !picks.values.contains(meParticipantId)
+    }
+
     func canVote(for optionId: String) -> Bool {
         guard state == .voting, gameId?.isGuess == true, let guess,
-              guess.canVote, guess.myVote == nil, gameId != .who || !guess.isAuthor else { return false }
+              guess.answers == nil, guess.canVote, guess.myVote == nil, gameId != .who || !guess.isAuthor else { return false }
         return guess.options.contains { $0.id == optionId && !$0.mine }
     }
 

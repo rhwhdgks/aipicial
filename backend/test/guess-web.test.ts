@@ -38,18 +38,58 @@ type Ui = {
   canReplayGuess(s: State): boolean;
   guessDuration(s: State): number;
   bindGuessVote(): void;
+  setWhoPair(draft: {picks: number[]; active: number}, index: number, person: number): void;
 };
 const data = pageData();
 const helpers = rulesSheetScript(data).split("    function showGameRules")[0];
 const buildUI = new Function("app", "document", "serverNow", "action",
   helpers + resultsAndRevealScript(data) + guessScript +
-  "return { guessAnswerPrompt, guessVotePanel, guessResults, canReplayGuess, guessDuration, bindGuessVote }"
+  "return { guessAnswerPrompt, guessVotePanel, guessResults, canReplayGuess, guessDuration, bindGuessVote, setWhoPair }"
 ) as (app: { snapshot?: State }, document?: unknown, now?: () => number, action?: unknown) => Ui;
 
 describe("anonymous voting client", () => {
   const client = buildUI({});
 
-  it("keeps WHO authors and feedback hidden until the timed reveal", () => {
+  it("matches in one board and shows only mistakes and counts at reveal, without rankings", () => {
+    const game: GuessRound = { ...round, matches: {} };
+    const ballot = view(game, "a", "VOTING");
+    const html = client.guessVotePanel(ballot);
+    expect(html.match(/class="who-answer"/gu)).toHaveLength(2);
+    expect(html).toContain("&lt;b&gt;반가워&lt;/b&gt;b");
+    expect(html).not.toMatch(/민수|한마디|정답|data-pid|data-guess-vote|<b>반가워/u);
+    expect(html).toContain('id="whoSubmit" disabled');
+    expect(client.guessVotePanel(view(game, "d", "VOTING"))).not.toContain('id="whoSubmit"');
+    game.matches!.a = { "entry-b":"b", "entry-c":"c" };
+    expect(client.guessVotePanel(view(game, "a", "VOTING"))).toContain("선택 완료");
+    game.matches!.b = { "entry-a":"c", "entry-c":"a" };
+    game.matches!.c = { "entry-a":"b", "entry-b":"a" };
+    const first = client.guessVotePanel(view(game, "a", "PLAYING"));
+    expect(first.match(/0개 맞힘/gu)).toHaveLength(2);
+    expect(first).not.toContain("2개 맞힘");
+    const results = client.guessResults(view(game, "a", "RESULTS"));
+    expect(results.indexOf("0개 맞힘")).toBeLessThan(results.indexOf("2개 맞힘"));
+    expect(results).toContain("의 선택은");
+    expect(results).not.toMatch(/[0-9]위<|한마디|<b>반가워|AI/u);
+    expect(results.match(/data-pid=/gu)).toHaveLength(3);
+    expect(client.guessDuration(ballot)).toBe(45_000);
+  });
+
+  it("auto-connects only the last pair and swaps previously linked names", () => {
+    const draft = { picks: [-1,-1,-1], active: 0 };
+    client.setWhoPair(draft,0,2);
+    expect(draft).toEqual({ picks: [2,-1,-1], active: 1 });
+    client.setWhoPair(draft,1,2);
+    expect(draft.picks).toEqual([-1,2,-1]);
+    client.setWhoPair(draft,2,0);
+    expect(draft).toEqual({ picks: [1,2,0], active: -1 });
+    client.setWhoPair(draft,1,1);
+    expect(draft.picks).toEqual([2,1,0]);
+    const pair = {picks:[-1,-1],active:0};
+    client.setWhoPair(pair,0,1);
+    expect(pair.picks).toEqual([1,0]);
+  });
+
+  it("keeps legacy WHO authors and feedback hidden until the timed reveal", () => {
     const s = view(round, "b", "VOTING");
     const html = client.guessVotePanel(s);
     expect(html).toContain("이거 누가 씀?");

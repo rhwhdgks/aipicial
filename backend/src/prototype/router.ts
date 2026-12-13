@@ -526,13 +526,20 @@ export async function handlePrototypeRequest(
       });
     } else if (action === "vote") {
       const body = await bodyObject(request);
-      if (typeof body?.roundId !== "string" || typeof body.optionId !== "string" ||
+      if (typeof body?.roundId !== "string" ||
           typeof body.turn !== "number" || !Number.isSafeInteger(body.turn)) {
+        return json({ error: "INVALID_REQUEST" }, 400);
+      }
+      const matches = body.matches;
+      const single = typeof body.optionId === "string" && matches === undefined;
+      if (!single && (body.optionId !== undefined || !matches || typeof matches !== "object" ||
+          Array.isArray(matches) || Object.values(matches).some(value => typeof value !== "string"))) {
         return json({ error: "INVALID_REQUEST" }, 400);
       }
       result = await room.votePrototypeGuess({
         participantId: auth.participantId, roundId: body.roundId, turn: body.turn,
-        optionId: body.optionId, serverNowMs: Date.now(),
+        ...(single ? { optionId: body.optionId as string } : { matches: matches as Record<string, string> }),
+        serverNowMs: Date.now(),
       });
     } else if (action === "choice") {
       const body = await bodyObject(request);

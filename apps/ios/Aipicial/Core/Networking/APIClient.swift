@@ -274,7 +274,15 @@ private struct AnswerBody: Encodable { let answer: String }
 struct GuessVote: Encodable, Sendable {
     let roundId: String
     let turn: Int
-    let optionId: String
+    let optionId: String?
+    let matches: [String: String]?
+
+    init(roundId: String, turn: Int, optionId: String? = nil, matches: [String: String]? = nil) {
+        self.roundId = roundId
+        self.turn = turn
+        self.optionId = optionId
+        self.matches = matches
+    }
 }
 private struct EmptyBody: Encodable {}
 private struct ErrorPayload: Decodable { let error: String }
