@@ -11,7 +11,7 @@ production 설정인 `backend/wrangler.jsonc`는 계속 `ENVIRONMENT_MODE=disabl
 - 웹 테스트는 `PROTOTYPE_GEMINI_BILLING_VERIFIED="false"`와 `PROTOTYPE_PHOTO_REVIEW="non-personal"`을 사용한다. ACT에서는 얼굴 없이 손짓·자세로 연기하고 OBJ에서는 물건만 찍는다. 두 게임 모두 촬영 후 얼굴·개인정보가 없는지 참가자가 직접 확인하고 제출한다. 자동 촬영·전송은 하지 않는다. 이 확인은 얼굴 탐지나 익명화가 아니며, 제출한 사진은 Gemini로 전송된다.
 - 확인 정보가 없거나 라운드가 다르면 업로드를 거절한다. 이전 탭은 새로고침해야 하며 현재 네이티브 앱은 이 확인 절차를 지원하지 않는다. 미리보기에서 제출하지 않은 사진은 기기에만 남고, 시간이 끝나거나 화면을 벗어나면 폐기한다.
 - 유료 등급 확인 전 사진 전송을 전부 중지하려면 `PROTOTYPE_PHOTO_REVIEW`를 제거하고 재배포한다. Gemini 모드의 ACT·OBJ는 점검 중으로 표시되고 시작·동의·업로드·모델 전송이 중단된다. PIC·FIND는 장면 설명만 보내므로 영향을 받지 않는다.
-- 결제 상태는 자동 조회하지 않는다. API 키가 속한 프로젝트의 결제 연결과 [Gemini 데이터 처리 조건](https://ai.google.dev/gemini-api/terms#unpaid-services)을 확인하고 전송·보관 안내를 검토한 경우에만 `PROTOTYPE_GEMINI_BILLING_VERIFIED="true"`로 바꾼다. 이 설정은 수동 확인보다 우선하며 표정 연기와 기존 자동 촬영을 다시 허용한다.
+- 결제 상태는 자동 조회하지 않는다. API 키가 속한 프로젝트의 결제 연결과 [Gemini 데이터 처리 조건](https://ai.google.dev/gemini-api/terms#unpaid-services)을 확인하고 전송·보관 안내를 검토한 경우에만 `PROTOTYPE_GEMINI_BILLING_VERIFIED="true"`로 바꾼다. 유료 확인 후 웹의 ACT와 OBJ 모두 본인 얼굴이 나올 수 있으며, 다른 사람의 얼굴과 개인정보는 제외한다. OBJ는 물건을 기준으로 판정한다. 두 게임 모두 촬영 후 미리보기에서 직접 보내야 하며, 시간이 끝나면 미제출 사진을 폐기한다.
 - 업데이트 시 기존 일괄 사진 동의는 초기화된다. 이전 웹 탭은 새로고침하고 iOS 앱은 새 버전으로 업데이트해야 게임별 사진 동의를 보낼 수 있다.
 
 ## 현재 안전 경계

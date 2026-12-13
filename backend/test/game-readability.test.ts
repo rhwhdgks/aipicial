@@ -1,5 +1,7 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
+import { cameraScript } from "../src/prototype/web/client/camera";
+import { pageData } from "../src/prototype/web/page-data";
 
 const page = async () => (await exports.default.fetch("https://prototype.test/")).text();
 
@@ -16,13 +18,51 @@ describe("game instructions and waiting states", () => {
     expect(html).not.toMatch(/\.(?:feedback|answer|sample-line|button|round-label)\{[^}]*font-family:var\(--font-display\)/u);
   });
 
-  it("keeps the photo check visible and linked to the short send button", async () => {
-    const html = await page();
-    const review = html.slice(html.indexOf("function photoReviewMarkup()"),html.indexOf("function cameraMirrored()"));
-    const markup = new Function("app", review + ";return photoReviewMarkup()")({photoPreviewUrl:"blob:example"}) as string;
-    expect(markup).toContain('id="photoReviewNote">얼굴과 개인정보가 없는지 확인해 주세요.</p>');
-    expect(markup).toMatch(/id="sendReviewedPhoto"[^>]*aria-describedby="photoReviewNote">사진 보내기<\/button>/u);
-    expect(markup).toContain('id="retakePhoto"');
+  it.each([true, false])("previews both photo games with the appropriate notice (non-personal: %s)", photoReviewRequired => {
+    const { photoReviewMarkup, photoConsentMarkup } = new Function("app",
+      cameraScript + ";return {photoReviewMarkup, photoConsentMarkup}")({photoPreviewUrl:"blob:example"});
+    const notice = photoReviewRequired ? "얼굴과 개인정보가 없는지 확인해 주세요." : "다른 사람의 얼굴이나 개인정보는 빼주세요.";
+    const rules = pageData(photoReviewRequired).gameRules;
+    for (const gameId of ["ACT","OBJ"] as const) {
+      const s = {gameId, photoReviewRequired};
+      const markup = photoReviewMarkup(s);
+      expect(photoConsentMarkup(s)).toContain(notice);
+      expect(markup).toContain('id="photoReviewNote">'+notice+'</p>');
+      expect(markup).toMatch(/id="sendReviewedPhoto"[^>]*aria-describedby="photoReviewNote">사진 보내기<\/button>/u);
+      expect(markup).toContain('id="retakePhoto"');
+      expect(rules[gameId].steps[1]).toContain("확인해 보내요");
+    }
+    expect(rules.ACT!.steps[1]).toContain(photoReviewRequired ? "얼굴은 화면 밖으로" : "표정과 포즈");
+  });
+
+  it.each(["ACT", "OBJ"])("keeps a captured %s photo local until the player sends it for the same round", async gameId => {
+    const snapshot = {
+      gameId, state:"CAPTURING", roundId:"current", meRoundEligible:true, myPhotoConsentAccepted:true,
+      participants:[], photoReviewRequired:false, deadlineMs:10_000, photoUploadDeadlineMs:11_000,
+    };
+    const stream = {getVideoTracks:()=>[{readyState:"live"}],getTracks:()=>[]};
+    const app = {snapshot,cameraStream:stream,photoBlob:null,photoPreviewUrl:null};
+    const blob = new Blob(["test"],{type:"image/jpeg"});
+    const canvas = {
+      getContext:()=>({fillRect(){},translate(){},scale(){},drawImage(){}}),
+      toBlob:(done:(blob:Blob)=>void)=>done(blob),
+    };
+    const send = vi.fn(async ()=>Response.json({prototype:true}));
+    const {captureCameraPhoto,uploadPhoto} = new Function(
+      "app","document","el","serverNow","PHOTO_EXPIRY_EARLY_MS","URL","fetch","render","applySnapshot",
+      cameraScript + ";return {captureCameraPhoto,uploadPhoto}",
+    )(app, {visibilityState:"visible",createElement:()=>canvas}, ()=>({videoWidth:640,videoHeight:480}),
+      ()=>1000, 250, {createObjectURL:()=>"blob:test"}, send, vi.fn(), vi.fn());
+    await captureCameraPhoto({});
+    expect(app.photoPreviewUrl).toBe("blob:test");
+    expect(app.photoBlob).toBe(blob);
+    await uploadPhoto({}, "old-round");
+    snapshot.deadlineMs = 1000;
+    await uploadPhoto({}, "current");
+    expect(send).not.toHaveBeenCalled();
+    snapshot.deadlineMs = 10_000;
+    await uploadPhoto({}, "current");
+    expect(send).toHaveBeenCalledOnce();
   });
 
   it("keeps the invite with the room code and persistent controls in normal scroll flow", async () => {

@@ -56,18 +56,20 @@ export const renderScript = `    function prioritizeResultActions(s){
       if(s.state==='PREPARING'&&isPhotoGame(s)&&s.meRoundEligible!==true){
         html+=photoSpectatorNotice();
       }else if(s.state==='PREPARING'){
-        html+='<div class="prompt-card capture-prompt"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+promptText(s)+'</div><div class="capture-rule-strip"><b>진행 규칙</b><span>'+(s.gameId==='OBJ'?'45초 안에 조건에 맞는 물건을 찍어요. 같은 종류를 찍은 사람은 모두 탈락이에요.':s.photoReviewRequired?'얼굴을 빼고 손짓과 포즈를 정해요. 20초 안에 찍고 확인해서 보내요.':'5초 동안 표정과 포즈를 정해요. 다음 화면에서 20초 안에 찍어요.')+'</span></div></div>';
+        html+='<div class="prompt-card capture-prompt"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div><div class="prompt">'+promptText(s)+'</div><div class="capture-rule-strip"><b>진행 규칙</b><span>'+(s.gameId==='OBJ'?'45초 안에 물건을 찍고 확인해서 보내요. 같은 종류를 찍으면 모두 탈락이에요.':s.photoReviewRequired?'얼굴을 빼고 손짓과 포즈를 정해요. 20초 안에 찍고 확인해서 보내요.':'표정과 포즈를 정해요. 20초 안에 찍고 확인해서 보내요.')+'</span></div></div>';
         var prepareSeconds=Math.max(0,Math.ceil(((s.deadlineMs||0)-serverNow())/1000));
         html+='<div class="panel prepare-panel"><strong id="prepareCount" class="prepare-count">'+prepareSeconds+'</strong><p class="prepare-label">곧 촬영 시작</p>'+roundStatus('준비',0,s.requiredSubmissionCount,'촬영 시작','준비 중')+'</div>';
       }
       if(s.state==='CAPTURING'){
         var photoSubmitted=mine&&mine.submitted;var photoDone=submittedCount();var allPhotos=photoDone>=s.requiredSubmissionCount;var photoUploadPending=app.photoCaptureInFlight||app.photoUploadInFlight||app.photoUploadUncertain;
-        var captureEligible=s.meRoundEligible===true,autoCaptureKey=s.roundId+':'+s.deadlineMs,autoCaptureGrace=!s.photoReviewRequired&&s.gameId==='ACT'&&captureDeadlinePassed()&&!photoUploadDeadlinePassed()&&document.visibilityState==='visible'&&cameraStreamLive()&&captureEligible&&!photoSubmitted&&!app.photoUploadUncertain&&app.autoCaptureKey!==autoCaptureKey,captureClosed=captureDeadlinePassed()&&!autoCaptureGrace;
-        var captureRules=s.gameId==='OBJ'?'<div class="capture-rule-strip"><b>촬영 범위</b><span>물건 하나를 직접 찍어요. 색·모델이 달라도 같은 종류면 겹친 거예요. 사람과 개인정보는 찍지 마세요.</span></div>':s.photoReviewRequired?'<div class="capture-rule-strip"><b>연기 방법</b><span>얼굴은 화면 밖으로! 소품 없이 손짓과 포즈로 보여주세요.</span></div>':'<div class="capture-rule-strip"><b>게임 규칙</b><span>소품 없이 얼굴·손·상반신으로 연기해요. 카메라를 켜 두면 0초에 자동으로 찍혀요.</span></div>';
+        var captureEligible=s.meRoundEligible===true,captureClosed=captureDeadlinePassed();
+        var captureRules=s.gameId==='OBJ'
+          ?'<div class="capture-rule-strip"><b>촬영 범위</b><span>물건 하나를 직접 찍어요. 색·모델이 달라도 같은 종류면 겹친 거예요.'+(s.photoReviewRequired?' 사람과 개인정보는 찍지 마세요.':'')+'</span></div>'
+          :'<div class="capture-rule-strip"><b>연기 방법</b><span>'+(s.photoReviewRequired?'얼굴은 화면 밖으로! 소품 없이 손짓과 포즈로 보여주세요.':'소품 없이 표정과 몸짓으로 연기해요.')+'</span></div>';
         html+='<div class="prompt-card capture-prompt"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div>'+'<div class="prompt">'+promptText(s)+'</div>'+'</div>';
-        var cameraLive=cameraStreamLive(),captureCountdownMarkup=captureEligible&&!photoSubmitted?'<div id="captureCountdown" class="capture-countdown"><span>'+(s.photoReviewRequired?'제출 마감까지':s.gameId==='OBJ'||!cameraLive?'촬영 마감까지':'자동 촬영까지')+'</span><strong id="captureCountdownValue">--</strong><span>초</span></div>':'';
+        var cameraLive=cameraStreamLive(),captureCountdownMarkup=captureEligible&&!photoSubmitted?'<div id="captureCountdown" class="capture-countdown"><span>제출 마감까지</span><strong id="captureCountdownValue">--</strong><span>초</span></div>':'';
         // The review uses the header timer. Keep the captured image unobstructed.
-        var reviewingPhoto=s.photoReviewRequired&&app.photoBlob;
+        var reviewingPhoto=!!app.photoBlob;
         html+='<div class="panel play-panel">'+(captureEligible&&!photoSubmitted?captureRules+(cameraLive||reviewingPhoto?'':captureCountdownMarkup):'');
         if(!captureEligible){
           releaseCapturedPhoto();html+=photoSpectatorNotice();
@@ -81,9 +83,9 @@ export const renderScript = `    function prioritizeResultActions(s){
         }else if(app.photoUploadInFlight){
           html+='<div class="locked"><span class="locked-icon">…</span><h3>사진을 보내는 중이에요</h3><p>촬영한 한 장을 안전하게 접수하고 있어요.</p></div>';
         }else if(!photoSubmitted&&reviewingPhoto){
-          html+=photoReviewMarkup();
+          html+=photoReviewMarkup(s);
         }else if(!photoSubmitted){
-          html+='<div class="photo-picker">'+(cameraLive?'<div class="camera-stage"><video id="cameraPreview" class="camera-preview" autoplay playsinline muted></video>'+captureCountdownMarkup+'<div class="camera-actions"><button id="takePhoto" class="button">'+(s.photoReviewRequired?'사진 찍기':'찍고 바로 보내기')+'</button>'+(s.gameId==='OBJ'?'<button id="objCameraToggle" class="button dark">전·후면 전환</button>':'')+'<button id="stopCamera" class="button dark">카메라 닫기</button></div></div><button id="resumeCameraPreview" class="button dark" hidden>카메라 화면 켜기</button>':'<div class="photo-placeholder">'+(s.gameId==='OBJ'?'조건에 맞는 사물 하나를 좁게 담으세요.':s.photoReviewRequired?'손과 상반신만 담아주세요.':'전면 카메라로 얼굴·손·상반신을 연기하세요.')+'<br>'+(s.photoReviewRequired?'찍은 사진을 확인한 뒤 직접 보내주세요.':'촬영하면 미리보기 없이 바로 전송돼요.')+'</div><button id="startCamera" class="button">카메라 열기</button>'+photoSkipButton())+'</div>';
+          html+='<div class="photo-picker">'+(cameraLive?'<div class="camera-stage"><video id="cameraPreview" class="camera-preview" autoplay playsinline muted></video>'+captureCountdownMarkup+'<div class="camera-actions"><button id="takePhoto" class="button">사진 찍기</button>'+(s.gameId==='OBJ'?'<button id="objCameraToggle" class="button dark">전·후면 전환</button>':'')+'<button id="stopCamera" class="button dark">카메라 닫기</button></div></div><button id="resumeCameraPreview" class="button dark" hidden>카메라 화면 켜기</button>':'<div class="photo-placeholder">'+(s.gameId==='OBJ'?'조건에 맞는 사물 하나를 좁게 담으세요.':s.photoReviewRequired?'손과 상반신만 담아주세요.':'얼굴과 상반신을 담아주세요.')+'<br>찍은 사진을 확인한 뒤 직접 보내주세요.</div><button id="startCamera" class="button">카메라 열기</button>'+photoSkipButton())+'</div>';
         }else html+='<div class="locked"><span class="locked-icon">✓</span><h3>사진 제출 완료</h3><p>'+(allPhotos?'곧 판정을 시작해요.':submissionWait(s))+'</p></div>';
         html+=roundStatus('촬영',photoDone,s.requiredSubmissionCount,captureClosed?'접수 마감':allPhotos?'자동 판정':'판정 준비',captureClosed?'접수 마감':'촬영 중');
         html+='</div>';
@@ -213,12 +215,9 @@ export const renderScript = `    function prioritizeResultActions(s){
       var answerTimer=el('answerTimer');if(answerTimer)answerTimer.textContent='남은 '+seconds+'초';timer.textContent=seconds+'초';timer.style.setProperty('--progress',Math.min(1,remaining/duration));timer.classList.toggle('danger',seconds<=5);
       var prepareCount=el('prepareCount');if(prepareCount)prepareCount.textContent=String(seconds);
       var captureCountdown=el('captureCountdown'),captureCountdownValue=el('captureCountdownValue');if(captureCountdown&&captureCountdownValue){captureCountdownValue.textContent=String(seconds);captureCountdown.classList.toggle('danger',seconds<=5)}
-      if(app.snapshot.state==='CAPTURING'&&app.snapshot.gameId==='ACT'&&remaining<=PHOTO_AUTO_CAPTURE_LEAD_MS){
-        attemptActAutoCapture(app.snapshot.roundId+':'+app.snapshot.deadlineMs,app.snapshot.roundId)
-      }
       if(remaining===0){
         if(isGuessGame(app.snapshot)){pollGuessIfDue(app.snapshot);return}
-        if(app.snapshot.state==='CAPTURING'){var captureKey=app.snapshot.roundId+':'+app.snapshot.deadlineMs,autoParticipant=me(),autoCaptureWaiting=!app.snapshot.photoReviewRequired&&app.snapshot.gameId==='ACT'&&document.visibilityState==='visible'&&cameraStreamLive()&&app.snapshot.meRoundEligible===true&&!(autoParticipant&&autoParticipant.submitted)&&!app.photoUploadUncertain&&app.autoCaptureKey!==captureKey&&!photoUploadDeadlinePassed();if(autoCaptureWaiting)return;if(app.captureDeadlineRenderedKey!==captureKey){app.captureDeadlineRenderedKey=captureKey;if(!app.photoCaptureInFlight&&!app.photoUploadInFlight)clearPhotoPreview();render();return}}
+        if(app.snapshot.state==='CAPTURING'){var captureKey=app.snapshot.roundId+':'+app.snapshot.deadlineMs;if(app.captureDeadlineRenderedKey!==captureKey){app.captureDeadlineRenderedKey=captureKey;if(!app.photoCaptureInFlight&&!app.photoUploadInFlight)clearPhotoPreview();render();return}}
         // The last photo arms an immediate server alarm. Give it time to publish
         // the result before the host falls back to a manual judge request.
         if(app.snapshot.state==='CAPTURING'&&submittedCount()>=app.snapshot.requiredSubmissionCount&&serverNow()<app.snapshot.deadlineMs+1500)return;

@@ -19,7 +19,7 @@ export function pageData(photoReviewRequired = false) {
       `주어진 상황을 보고 ${seconds(PROTOTYPE_ACT_PREPARE_DURATION_MS)}초 동안 준비해요.`,
       photoReviewRequired
         ? `얼굴은 화면 밖으로! 손짓과 포즈로 연기하고 ${seconds(PROTOTYPE_ACT_CAPTURE_DURATION_MS)}초 안에 사진을 확인해 보내요.`
-        : `소품 없이 표정과 포즈로 연기하고 ${seconds(PROTOTYPE_ACT_CAPTURE_DURATION_MS)}초 안에 찍어요. 카메라를 켜두면 시간이 끝날 때 자동으로 찍혀요.`,
+        : `소품 없이 표정과 포즈로 연기하고 ${seconds(PROTOTYPE_ACT_CAPTURE_DURATION_MS)}초 안에 사진을 확인해 보내요.`,
       `AI가 연기를 채점하고 낮은 점수부터 공개해요. 사진은 결과 화면에서 ${seconds(PROTOTYPE_ACT_RESULT_PHOTO_DURATION_MS)}초 동안만 볼 수 있어요.`,
     ] },
     BAL: { title: '지옥의 밸런스게임', steps: [
@@ -46,7 +46,7 @@ export function pageData(photoReviewRequired = false) {
       '찾을 물건의 조건을 확인해요.',
       photoReviewRequired
         ? `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 물건만 찍고 사진을 확인해 보내요.`
-        : `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 조건에 맞는 물건을 찾아 찍어요.`,
+        : `${seconds(PROTOTYPE_OBJ_CAPTURE_DURATION_MS)}초 안에 물건을 찍고 사진을 확인해 보내요.`,
       '같은 종류를 찍으면 겹친 사람 모두 탈락이에요. 머그컵과 텀블러도 둘 다 컵이라 겹쳐요.',
     ] },
     WHO: { title: '이거 누가 씀?', steps: [
