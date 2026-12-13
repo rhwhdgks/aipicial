@@ -14,7 +14,7 @@ export const waitingScreensStyles = `    /* Waiting screens: round context sits 
     /* Waiting screens: the question as a VS board (balance) or a game-colour topic card, the AI orb on it while judging, and an unboxed reveal below. */
     .round-tag{min-width:0;overflow:hidden;color:var(--game-accent,var(--color-ink-2));font-size:var(--text-sm);font-weight:700;text-overflow:ellipsis;white-space:nowrap}
     .round-tag[hidden]{display:none}
-    .vs-board{--vs-a:oklch(70% .16 22);--vs-b:oklch(72% .12 238);display:grid;border-radius:22px;overflow:hidden}
+    .vs-board{display:grid;border-radius:22px;overflow:hidden}
     .vs-row{--vs-side:var(--vs-a);display:flex;align-items:center;gap:var(--space-sm);padding:var(--space-md);background:color-mix(in oklab,var(--vs-side) 18%,var(--color-paper-2));transition:opacity var(--dur-micro) var(--ease-out)}
     .vs-row.vs-a{padding-bottom:calc(var(--space-md) + 20px);clip-path:polygon(0 0,100% 0,100% calc(100% - 24px),0 100%)}
     .vs-row.vs-b{--vs-side:var(--vs-b);flex-direction:row-reverse;margin-top:-18px;padding-top:calc(var(--space-md) + 20px);text-align:right;clip-path:polygon(0 24px,100% 0,100% 100%,0 100%)}

@@ -1,7 +1,7 @@
 // Finish pass: flat fields and buttons, A/B colours, done states, phone-only fixes.
 
 export const finishStyles = `    /* Finish pass: the parts still in the old style (fields, secondary buttons, option cards, done states, boxed panels) move to the new language. */
-    :root{--vs-a:oklch(70% .16 22);--vs-b:oklch(72% .12 238);--color-raised:oklch(34% .055 292);--color-edge:oklch(57% .07 292)}
+    :root{--vs-a:#F0B98B;--vs-b:#C2A8F3;--color-raised:oklch(34% .055 292);--color-edge:oklch(57% .07 292)}
     .button.ghost,.button.dark,.button.violet{border:1.5px solid var(--color-edge);border-radius:14px;background:var(--color-raised);color:var(--color-ink);font-size:var(--text-sm);font-weight:600}
     .button.ghost:hover:not(:disabled),.button.dark:hover:not(:disabled),.button.violet:hover:not(:disabled){background:color-mix(in oklab,var(--color-ink) 12%,var(--color-raised))}
     input:not([type="checkbox"]),textarea{border:1.5px solid var(--color-edge);border-radius:16px;background:var(--color-paper-3)}
