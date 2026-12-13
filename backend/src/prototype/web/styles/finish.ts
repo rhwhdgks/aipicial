@@ -1,15 +1,15 @@
 // Finish pass: flat fields and buttons, A/B colours, done states, phone-only fixes.
 
 export const finishStyles = `    /* Finish pass: the parts still in the old style (fields, secondary buttons, option cards, done states, boxed panels) move to the new language. */
-    :root{--vs-a:#F0B98B;--vs-b:#C2A8F3;--color-raised:oklch(34% .055 292);--color-edge:oklch(57% .07 292)}
-    .button.ghost,.button.dark,.button.violet{border:1.5px solid var(--color-edge);border-radius:14px;background:var(--color-raised);color:var(--color-ink);font-size:var(--text-sm);font-weight:600}
-    .button.ghost:hover:not(:disabled),.button.dark:hover:not(:disabled),.button.violet:hover:not(:disabled){background:color-mix(in oklab,var(--color-ink) 12%,var(--color-raised))}
+    :root{--vs-a:#F0B98B;--vs-b:var(--color-lilac);--color-raised:oklch(34% .055 292);--color-edge:oklch(57% .07 292)}
+    .button.ghost,.button.dark,.button.violet{border-width:1.5px;border-radius:14px;font-size:var(--text-sm);font-weight:600}
+    .button.ghost,.button.dark{border-color:var(--color-edge);background:var(--color-raised);color:var(--color-ink)}
+    .button.ghost:hover:not(:disabled),.button.dark:hover:not(:disabled){background:color-mix(in oklab,var(--color-ink) 12%,var(--color-raised))}
     input:not([type="checkbox"]),textarea{border:1.5px solid var(--color-edge);border-radius:16px;background:var(--color-paper-3)}
     input:not([type="checkbox"]):hover:not(:disabled),textarea:hover:not(:disabled){border-color:oklch(62% .07 292);background:color-mix(in oklab,var(--color-ink) 5%,var(--color-paper-3))}
     input:not([type="checkbox"]):focus,textarea:focus,textarea:focus-visible{border-color:var(--game-accent,var(--color-focus));background:var(--color-paper-3)}
     input[aria-invalid="true"]:not([type="checkbox"]),textarea[aria-invalid="true"]{border-color:var(--color-accent)}
     #landing .entry-consent input{border-color:color-mix(in oklab,var(--color-ink) 45%,transparent);border-radius:6px}
-    #landing .entry-consent input:checked{border-color:var(--color-accent);background:var(--color-accent);color:#fff}
     .panel,.verdict{border:0}
     .verdict{background:var(--color-paper-2)}
     .prompt-card{border-top:0}
@@ -67,7 +67,6 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
     .host-tag,.me-tag,.lobby-name small.host-tag,.results-screen .result small,.wait-chip .avatar,.room-panel-people small{font-size:var(--text-xs)}
     .results-screen .side-chip,.results-screen .result em,.balance-verdict-option b{font-size:.8125rem}
     body.room-lobby #share{border:1.5px solid var(--color-edge);background:var(--color-raised)}
-    .lobby-panel .game-card[data-game-tone]{border:1.5px solid oklch(55% .09 var(--game-hue))}
 
     /* Pass/fail games (cook, object hunt): a filled pill where the scored games show the rank, and a count under the topic. */
     .pass-pill{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:var(--radius-pill);font-size:.8125rem;font-weight:800;line-height:1.2;white-space:nowrap}

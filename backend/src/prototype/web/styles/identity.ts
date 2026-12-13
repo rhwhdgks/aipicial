@@ -15,7 +15,7 @@ export const identityStyles = `    /* Redesign identity (2026-11-20): poster dis
     #landing .landing-intro .lead{margin-top:var(--space-md);color:var(--color-muted);font-size:1.0625rem;line-height:1.5}
     #landing .game-preview-head{display:none}
     #landing .game-preview{display:flex;flex-wrap:wrap;gap:var(--space-xs)}
-    #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{display:inline-flex;align-items:center;width:auto;min-height:40px;padding:var(--space-xs) var(--space-md);border:0;border-radius:var(--radius-pill);background:oklch(30% .06 var(--game-hue));background-image:none}
+    #landing button.game-preview-row,#landing .game-preview-row[data-game-tone]{display:inline-flex;align-items:center;width:auto;min-height:40px;padding:var(--space-xs) var(--space-md);border:0;border-radius:var(--radius-pill)}
     #landing .game-preview-row strong{color:oklch(90% .08 var(--game-hue));font-size:var(--text-sm);font-weight:600}
     #landing .game-preview-row span{display:none}
     #landing .sample-rounds{padding:var(--space-md);border-top:0;border-radius:20px}
@@ -52,8 +52,7 @@ export const identityStyles = `    /* Redesign identity (2026-11-20): poster dis
     .lobby-panel .seat b{max-width:100%;overflow:hidden;font-size:var(--text-xs);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
     .lobby-panel .seat small{font-size:.6875rem}
     .lobby-panel .seat small.me-tag{display:none}
-    .lobby-panel .game-card[data-game-tone]{border:0;border-radius:18px;background-image:none;background:oklch(30% .06 var(--game-hue))}
-    .lobby-panel .game-card[data-game-tone]{grid-template-columns:minmax(0,1fr)}
+    .lobby-panel .game-card[data-game-tone]{border-radius:18px;grid-template-columns:minmax(0,1fr)}
     .lobby-panel button.game-card[data-game-tone]{grid-template-rows:auto 1fr auto}
     .lobby-panel .game-start{grid-column:1 / -1;justify-self:end;align-self:end;color:var(--game-tone);font-size:.8125rem;font-weight:600;line-height:1.25}
     .lobby-panel .game-start span{font-size:.75em}

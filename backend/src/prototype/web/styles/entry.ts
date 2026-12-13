@@ -5,7 +5,7 @@ export const entryStyles = `    /* Entry consent: the age and Gemini consent box
     #landing .entry-consent{width:100%;min-width:0;min-height:44px;grid-template-columns:1.25rem minmax(0,1fr);align-items:start;color:var(--color-ink-2);font-size:var(--text-sm);font-weight:400;line-height:1.5;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
     #landing .entry-consent input{appearance:none;-webkit-appearance:none;display:grid;place-content:center;width:1.25rem;height:1.25rem;min-height:1.25rem;margin:var(--space-3xs) 0 0;padding:0;border:var(--rule-hair) solid var(--color-ink-2);border-radius:var(--space-2xs);background:transparent;color:var(--color-paper-2);cursor:pointer;transition:none}
     #landing .entry-consent input:before{content:'';width:.625rem;height:.375rem;border-left:var(--rule-fine) solid currentColor;border-bottom:var(--rule-fine) solid currentColor;transform:translateY(-1px) rotate(-45deg);opacity:0}
-    #landing .entry-consent input:checked{border-color:var(--color-ink);background:var(--color-ink)}
+    #landing .entry-consent input:checked{border-color:var(--color-lilac);background:var(--color-lilac);color:var(--color-paper)}
     #landing .entry-consent input:checked:before{opacity:1}
     #landing .entry-consent input:focus-visible{outline:var(--rule-fine) solid var(--color-focus);outline-offset:var(--space-2xs)}
     #landing .entry-consent input:active:not(:checked):not(:disabled){background:var(--color-paper-3)}
@@ -35,7 +35,7 @@ export const entryStyles = `    /* Entry consent: the age and Gemini consent box
     .lobby-roster summary{justify-content:space-between;color:var(--color-muted)}
     .lobby-roster summary:after{content:'+';color:var(--color-ink);font-size:var(--text-base)}
     .lobby-roster[open] summary:after{content:'−'}
-    .lobby-panel .game-card[data-game-tone]{--game-fill:oklch(35% .065 var(--game-hue));background-color:var(--game-fill);background-image:linear-gradient(100deg,oklch(40% .085 var(--game-hue)),oklch(30% .045 var(--game-hue)));border-color:oklch(70% .12 var(--game-hue));padding:var(--space-lg);min-height:144px}
+    .lobby-panel .game-card[data-game-tone]{padding:var(--space-lg);min-height:144px}
     .lobby-panel .game-card[data-game-tone] strong{color:var(--color-ink);font-family:var(--font-display);font-weight:400;line-height:1.4;letter-spacing:0}
     .lobby-panel .game-card[data-game-tone] p{font-weight:400;line-height:1.55}
     .lobby-panel .game-card[data-game-tone] p+p{margin-top:var(--space-xs);font-size:var(--text-xs)}
@@ -44,7 +44,7 @@ export const entryStyles = `    /* Entry consent: the age and Gemini consent box
     .lobby-panel .game-card[data-state="error"]{border-color:var(--color-accent-text)}
     .lobby-panel .game-card[data-state="success"]{border-color:var(--color-positive)}
     @media(hover:hover) and (pointer:fine){
-      .lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:oklch(42% .09 var(--game-hue));border-color:var(--game-tone)}
+      .lobby-panel button.game-card[data-game-tone]:hover:not(:disabled){background:color-mix(in oklab,var(--game-tone) 12%,var(--game-fill));border-color:var(--game-tone)}
     }
     .lobby-panel button.game-card[data-game-tone]:active:not(:disabled){background:var(--color-paper-2);transform:translateY(1px)}
     @media(min-width:45rem){
@@ -74,7 +74,7 @@ export const entryStyles = `    /* Entry consent: the age and Gemini consent box
     }
     .verdict-icon+.micro-label{display:block;margin-top:var(--space-sm)}
     #landing .game-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs);border-top:0}
-    #landing .game-preview-row[data-game-tone]{align-content:start;gap:var(--space-3xs);padding:var(--space-sm) var(--space-md);border:var(--rule-hair) solid oklch(70% .12 var(--game-hue));border-radius:var(--radius-card);background-color:oklch(35% .065 var(--game-hue));background-image:linear-gradient(100deg,oklch(40% .085 var(--game-hue)),oklch(30% .045 var(--game-hue)))}
+    #landing .game-preview-row[data-game-tone]{align-content:start;gap:var(--space-3xs);padding:var(--space-sm) var(--space-md)}
     #landing .game-preview-row[data-game-tone] span{color:var(--color-ink-2);word-break:keep-all;overflow-wrap:anywhere}
     @media(hover:hover) and (pointer:fine){
       #landing .entry-consent:hover{color:var(--color-ink)}

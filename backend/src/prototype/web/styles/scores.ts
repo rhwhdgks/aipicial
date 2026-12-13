@@ -70,8 +70,8 @@ export const scoresStyles = `    /* Score colours: five bands from very low to t
     @keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
     #game>.panel,#game>.prompt-card,#game>.results-hero,#game>.verdict{animation:enter var(--dur-long) var(--ease-out) both}
     @media(hover:hover) and (pointer:fine){
-      .button:hover:not(:disabled){background:var(--color-accent-strong);border-color:var(--color-accent-strong)}
-      .button.violet:hover:not(:disabled),.button.dark:hover:not(:disabled),.button.ghost:hover:not(:disabled){background:var(--color-rule)}
+      .button:hover:not(:disabled){background:var(--color-action-hover);border-color:var(--color-action-hover)}
+      .button.dark:hover:not(:disabled),.button.ghost:hover:not(:disabled){background:var(--color-rule)}
       .game-card:hover:not(:disabled),.balance-option:hover:not(:disabled){border-color:var(--color-ink-2);background:var(--color-paper-3)}
     }
     @media(min-width:45rem){

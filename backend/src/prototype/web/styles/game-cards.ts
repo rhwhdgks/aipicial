@@ -18,7 +18,8 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     body[data-active-game="WHO"]{--game-accent:var(--color-game-who)}
     body[data-active-game="FIND"]{--game-accent:var(--color-game-find)}
     div.game-card .game-arrow{display:none}
-    .game-card[data-game-tone]{--game-fill:color-mix(in oklab,var(--game-tone) 24%,var(--color-paper-2));background:var(--game-fill);border-color:color-mix(in oklab,var(--game-tone) 85%,var(--color-paper-2));color:var(--color-ink)}
+    .game-card[data-game-tone],.game-preview-row[data-game-tone]{--game-fill:color-mix(in oklab,oklch(34% .083 var(--game-hue)) 51%,var(--color-paper-2));background:var(--game-fill);color:var(--color-ink)}
+    .game-card[data-game-tone]{border:1.5px solid color-mix(in oklab,var(--game-tone) 43%,var(--color-paper-2))}
     .game-card[data-game-tone] strong,.game-card[data-game-tone] .game-arrow{color:var(--game-tone)}
     .game-card[data-game-tone] p{color:var(--color-ink-2)}
     .game-card[data-game-tone] .game-icon{background:var(--game-fill);border-color:var(--game-tone);color:var(--game-tone)}
