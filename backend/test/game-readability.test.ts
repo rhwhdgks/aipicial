@@ -16,6 +16,15 @@ describe("game instructions and waiting states", () => {
     expect(html).not.toMatch(/\.(?:feedback|answer|sample-line|button|round-label)\{[^}]*font-family:var\(--font-display\)/u);
   });
 
+  it("keeps the photo check visible and linked to the short send button", async () => {
+    const html = await page();
+    const review = html.slice(html.indexOf("function photoReviewMarkup()"),html.indexOf("function cameraMirrored()"));
+    const markup = new Function("app", review + ";return photoReviewMarkup()")({photoPreviewUrl:"blob:example"}) as string;
+    expect(markup).toContain('id="photoReviewNote">얼굴과 개인정보가 없는지 확인해 주세요.</p>');
+    expect(markup).toMatch(/id="sendReviewedPhoto"[^>]*aria-describedby="photoReviewNote">사진 보내기<\/button>/u);
+    expect(markup).toContain('id="retakePhoto"');
+  });
+
   it("keeps the invite with the room code and persistent controls in normal scroll flow", async () => {
     const html = await page();
     expect(html).toMatch(/class="room-code-wrap">[^]*?id="roomCode"[^]*?id="share"[^>]*>초대<\/button>\s*<\/div>/u);

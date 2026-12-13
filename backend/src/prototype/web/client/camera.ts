@@ -20,9 +20,10 @@ export const cameraScript = `    function isPhotoGame(s){return !!s&&(s.gameId==
       }finally{app.photoChoicePending=false}
     }
     function photoReviewMarkup(){
-      return '<div class="photo-picker"><img class="photo-review" src="'+app.photoPreviewUrl+'" alt="전송 전 확인할 사진">'
-        +'<button type="button" id="sendReviewedPhoto" class="button">얼굴·개인정보 없음 · 보내기</button>'
-        +'<button type="button" id="retakePhoto" class="button dark">다시 찍기</button></div>';
+      return '<div class="photo-picker photo-check"><img class="photo-review" src="'+app.photoPreviewUrl+'" alt="전송 전 확인할 사진">'
+        +'<p class="photo-review-note" id="photoReviewNote">얼굴과 개인정보가 없는지 확인해 주세요.</p>'
+        +'<div class="photo-review-actions"><button type="button" id="retakePhoto" class="button dark">다시 찍기</button>'
+        +'<button type="button" id="sendReviewedPhoto" class="button" aria-describedby="photoReviewNote">사진 보내기</button></div></div>';
     }
     function cameraMirrored(){return !app.snapshot||app.snapshot.gameId!=='OBJ'||app.cameraFacing==='user'}
     function syncCameraGame(s){var changed=app.cameraGame!==s.gameId||app.cameraRoom!==s.roomCode;if(app.photoBlob&&(changed||app.cameraRound!==s.roundId||s.state!=='CAPTURING'||s.meRoundEligible!==true||!s.myPhotoConsentAccepted)&&!app.photoUploadInFlight)clearPhotoPreview();if(changed||app.cameraRound!==s.roundId||s.photoGamesPaused||s.meRoundEligible!==true||s.myPhotoConsentAccepted!==true){stopCamera();app.cameraRound=s.roundId}if(changed){app.cameraGame=s.gameId;app.cameraRoom=s.roomCode;app.objCameraFacing='environment';app.cameraFacing=s.gameId==='OBJ'?'environment':'user'}}

@@ -66,8 +66,9 @@ export const renderScript = `    function prioritizeResultActions(s){
         var captureRules=s.gameId==='OBJ'?'<div class="capture-rule-strip"><b>촬영 범위</b><span>물건 하나를 직접 찍어요. 색·모델이 달라도 같은 종류면 겹친 거예요. 사람과 개인정보는 찍지 마세요.</span></div>':s.photoReviewRequired?'<div class="capture-rule-strip"><b>연기 방법</b><span>얼굴은 화면 밖으로! 소품 없이 손짓과 포즈로 보여주세요.</span></div>':'<div class="capture-rule-strip"><b>게임 규칙</b><span>소품 없이 얼굴·손·상반신으로 연기해요. 카메라를 켜 두면 0초에 자동으로 찍혀요.</span></div>';
         html+='<div class="prompt-card capture-prompt"><div class="section-head"><div><span class="round-label">'+s.roundNumber+'라운드 · '+esc(gameTitle(s.gameId))+'</span></div><div id="timer" class="timer">--</div></div>'+'<div class="prompt">'+promptText(s)+'</div>'+'</div>';
         var cameraLive=cameraStreamLive(),captureCountdownMarkup=captureEligible&&!photoSubmitted?'<div id="captureCountdown" class="capture-countdown"><span>'+(s.photoReviewRequired?'제출 마감까지':s.gameId==='OBJ'||!cameraLive?'촬영 마감까지':'자동 촬영까지')+'</span><strong id="captureCountdownValue">--</strong><span>초</span></div>':'';
-        // With the camera on, the countdown sits on the preview instead of taking its own row.
-        html+='<div class="panel play-panel">'+(captureEligible&&!photoSubmitted?captureRules+(cameraLive?'':captureCountdownMarkup):'');
+        // The review uses the header timer. Keep the captured image unobstructed.
+        var reviewingPhoto=s.photoReviewRequired&&app.photoBlob;
+        html+='<div class="panel play-panel">'+(captureEligible&&!photoSubmitted?captureRules+(cameraLive||reviewingPhoto?'':captureCountdownMarkup):'');
         if(!captureEligible){
           releaseCapturedPhoto();html+=photoSpectatorNotice();
         }else if((captureClosed||app.photoUploadUncertain)&&!photoSubmitted){
@@ -79,7 +80,7 @@ export const renderScript = `    function prioritizeResultActions(s){
           html+=photoConsentMarkup(s);
         }else if(app.photoUploadInFlight){
           html+='<div class="locked"><span class="locked-icon">…</span><h3>사진을 보내는 중이에요</h3><p>촬영한 한 장을 안전하게 접수하고 있어요.</p></div>';
-        }else if(!photoSubmitted&&s.photoReviewRequired&&app.photoBlob){
+        }else if(!photoSubmitted&&reviewingPhoto){
           html+=photoReviewMarkup();
         }else if(!photoSubmitted){
           html+='<div class="photo-picker">'+(cameraLive?'<div class="camera-stage"><video id="cameraPreview" class="camera-preview" autoplay playsinline muted></video>'+captureCountdownMarkup+'<div class="camera-actions"><button id="takePhoto" class="button">'+(s.photoReviewRequired?'사진 찍기':'찍고 바로 보내기')+'</button>'+(s.gameId==='OBJ'?'<button id="objCameraToggle" class="button dark">전·후면 전환</button>':'')+'<button id="stopCamera" class="button dark">카메라 닫기</button></div></div><button id="resumeCameraPreview" class="button dark" hidden>카메라 화면 켜기</button>':'<div class="photo-placeholder">'+(s.gameId==='OBJ'?'조건에 맞는 사물 하나를 좁게 담으세요.':s.photoReviewRequired?'손과 상반신만 담아주세요.':'전면 카메라로 얼굴·손·상반신을 연기하세요.')+'<br>'+(s.photoReviewRequired?'찍은 사진을 확인한 뒤 직접 보내주세요.':'촬영하면 미리보기 없이 바로 전송돼요.')+'</div><button id="startCamera" class="button">카메라 열기</button>'+photoSkipButton())+'</div>';

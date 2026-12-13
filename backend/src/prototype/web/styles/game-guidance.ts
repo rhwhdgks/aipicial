@@ -92,7 +92,13 @@ export const gameGuidanceStyles = `    /* Game guidance: what to do now, rules s
     .capture-screen .camera-actions{position:static;padding:0;border:0;background:transparent}
     .capture-screen .camera-actions{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-xs)}
     .capture-screen .camera-actions>#takePhoto:nth-last-child(3){grid-column:1 / -1}
-    .capture-screen .capture-rule-strip{margin:var(--space-xs) 0;padding:var(--space-xs) 0}
+    .capture-screen .capture-rule-strip{margin:var(--space-xs) 0;padding:var(--space-xs);gap:var(--space-xs)}
+    @media(max-width:40rem) and (max-height:38rem){
+      .capture-screen .prompt-card.capture-prompt{padding:0;margin-bottom:0}
+      .capture-screen .capture-prompt .prompt{margin-top:var(--space-xs)}
+      .photo-check{gap:var(--space-xs)}
+      .photo-check .photo-review{height:clamp(8rem,100dvh - 26rem,12rem)}
+    }
     .results-screen .results-hero{padding:var(--space-md);gap:var(--space-sm)}
     .results-screen .winner-index{font-size:var(--text-xl);letter-spacing:-.05em}
     .results-screen .winner-name{font-size:var(--text-lg);line-height:1.25}

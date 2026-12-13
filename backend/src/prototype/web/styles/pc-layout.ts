@@ -55,6 +55,13 @@ export const pcLayoutStyles = `    /* PC: the phone design language with a wide-
       /* rounds: one stage, centred in the space */
       body.round-active #game{display:flex;flex-direction:column;justify-content:center;min-height:calc(100dvh - 9rem)}
       .prompt-card .prompt{font-size:clamp(2.25rem,3.4vw,3rem)}
+      .prompt-card.capture-prompt .prompt{max-width:none;margin-top:var(--space-xs);font-size:clamp(1.5rem,2.5vw,2rem);line-height:1.3;text-wrap:balance}
+      .capture-prompt .round-label{font-size:var(--text-base)}
+      .capture-prompt .timer{font-size:var(--text-md);min-width:4.5rem}
+      .capture-prompt .capture-rule-strip,.capture-screen .capture-rule-strip{padding:var(--space-xs) var(--space-sm);gap:var(--space-sm);font-size:clamp(1rem,1vw + .375rem,1.125rem)}
+      .capture-prompt .capture-rule-strip span,.capture-screen .capture-rule-strip span{color:var(--color-ink-2)}
+      .capture-screen .capture-countdown,.photo-review-note,.photo-review-actions .button{font-size:var(--text-base)}
+      .photo-check .photo-review{height:clamp(9rem,100dvh - 29rem,25.5rem)}
       .play-panel .balance-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-md)}
       .play-panel .balance-option:not(.balance-answer-option){grid-template-columns:1fr;grid-template-rows:auto 1fr;align-content:start;min-height:210px;padding:var(--space-lg)}
       .play-panel .balance-option:not(.balance-answer-option)>b{grid-row:auto;justify-self:start;font-size:2.75rem}
