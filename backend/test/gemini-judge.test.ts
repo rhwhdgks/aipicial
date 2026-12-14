@@ -1478,6 +1478,12 @@ describe("prototype Gemini judge adapter", () => {
     expect(requestBody).toContain("consistent with the three criterion scores");
     expect(requestBody).not.toContain("Create humor only from a concrete mismatch");
     expect(requestBody).toContain("Expression strength and topic fit are separate");
+    expect(requestBody).toContain("Never require a viewer to guess the event");
+    expect(requestBody).toContain("A facial expression alone or a gesture alone can earn full marks");
+    expect(requestBody).toContain("Score all visible acting cues together");
+    expect(requestBody).toContain("화면에 안 나온 신체 부위나 사람의 외모는 언급하지 않는다");
+    expect(requestBody).not.toContain("deliberate face and upper-body acting");
+    expect(requestBody).not.toContain("viewers must guess the intended moment");
     expect(requestBody).toContain("must not assert new visual facts, unseen events, invisible physical states");
     expect(requestBody).toContain("비유와 말투는 자유롭게 한다");
     expect(requestBody).toContain("Critique the acting, expression or scene, not the participant");

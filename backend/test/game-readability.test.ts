@@ -21,18 +21,34 @@ describe("game instructions and waiting states", () => {
   it.each([true, false])("previews both photo games with the appropriate notice (non-personal: %s)", photoReviewRequired => {
     const { photoReviewMarkup, photoConsentMarkup } = new Function("app",
       cameraScript + ";return {photoReviewMarkup, photoConsentMarkup}")({photoPreviewUrl:"blob:example"});
-    const notice = photoReviewRequired ? "얼굴과 개인정보가 없는지 확인해 주세요." : "다른 사람의 얼굴이나 개인정보는 빼주세요.";
+    const notice = photoReviewRequired ? "얼굴과 개인정보가 없는지 확인해 주세요." : "다른 사람의 얼굴이나 연락처 등 개인정보는 담지 마세요.";
     const rules = pageData(photoReviewRequired).gameRules;
     for (const gameId of ["ACT","OBJ"] as const) {
       const s = {gameId, photoReviewRequired};
       const markup = photoReviewMarkup(s);
-      expect(photoConsentMarkup(s)).toContain(notice);
-      expect(markup).toContain('id="photoReviewNote">'+notice+'</p>');
-      expect(markup).toMatch(/id="sendReviewedPhoto"[^>]*aria-describedby="photoReviewNote">사진 보내기<\/button>/u);
+      const consent = photoConsentMarkup(s);
+      expect(consent).toContain(notice);
+      expect(consent.split("<details")[0].includes(notice)).toBe(photoReviewRequired);
+      if (photoReviewRequired) {
+        expect(markup).toContain('id="photoReviewNote">'+notice+'</p>');
+        expect(markup).toContain('aria-describedby="photoReviewNote"');
+      } else {
+        expect(markup).not.toMatch(/photoReviewNote|얼굴|개인정보|연락처/u);
+      }
+      expect(markup).toMatch(/id="sendReviewedPhoto"[^>]*>사진 보내기<\/button>/u);
       expect(markup).toContain('id="retakePhoto"');
       expect(rules[gameId].steps[1]).toContain("확인해 보내요");
     }
     expect(rules.ACT!.steps[1]).toContain(photoReviewRequired ? "얼굴은 화면 밖으로" : "표정과 포즈");
+  });
+
+  it("keeps the time and progress bar in the game colour through the last five seconds", async () => {
+    const html = await page();
+    expect(html).toMatch(/\.timer\{[^}]*color:var\(--game-accent\)/u);
+    expect(html).toMatch(/\.timer:after\{[^}]*background:var\(--game-accent\)[^}]*scaleX\(var\(--progress\)\)/u);
+    expect(html).toMatch(/\.timer\.danger,\.capture-countdown\.danger\{[^}]*box-shadow:inset [^}]*var\(--game-accent\)/u);
+    expect(html).not.toMatch(/\.(?:timer|capture-countdown)\.danger[^{]*\{[^}]*--color-accent/u);
+    expect(html).toMatch(/\.composer-time\{[^}]*color:var\(--game-accent\)/u);
   });
 
   it.each(["ACT", "OBJ"])("keeps a captured %s photo local until the player sends it for the same round", async gameId => {

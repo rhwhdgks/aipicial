@@ -60,7 +60,7 @@ export const identityStyles = `    /* Redesign identity (2026-11-20): poster dis
     .lobby-panel .game-card[data-game-tone] strong{color:oklch(92% .08 var(--game-hue))}
     /* rounds */
     body.round-active .room-head .room-code{display:none}
-    .prompt-card .timer{width:auto;min-width:64px;height:40px;padding:0 var(--space-sm);border:0;border-radius:var(--radius-pill);background:var(--color-paper-2);font-size:1.125rem}
+    .prompt-card .timer{width:auto;min-width:64px;height:40px;padding:0 var(--space-sm);border:0;border-radius:var(--radius-pill);font-size:1.125rem}
     .prompt-card .timer:before{display:none}
     .prompt-card .section-head{min-height:48px}
     .prompt-card .prompt,.prompt-card>h2,.prompt-card .section-head+h2{font-family:var(--font-display);font-weight:400;letter-spacing:-.01em}

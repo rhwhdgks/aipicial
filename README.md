@@ -93,7 +93,7 @@ npm run deploy:playtest
 
 - 참가자는 만 19세 확인과 Gemini 전송 동의를 한 뒤에 들어와요.
 - 사진은 공개 URL 없는 비공개 R2에 올라가고, 결과를 함께 본 뒤 30초가 지나면 지워요.
-- 무료 Gemini API에 보낸 닉네임, 답, 사진은 Google 제품 개선에 쓰일 수 있어요.
+- 웹 플레이테스트는 [유료 Gemini API](https://aistudio.google.com/docs/terms#data-use-paid)를 써요. Google은 입력과 응답을 제품 개선에 쓰지 않지만 악용 방지를 위해 일정 기간 기록할 수 있어요.
 - 운영 지표에는 사람이나 방을 알아볼 수 있는 값을 남기지 않아요. 남기는 값은 [플레이테스트 메트릭](docs/PLAYTEST_METRICS.md)에 있어요.
 
 ## 라이선스

@@ -2,7 +2,7 @@
 import { PROTOTYPE_ROOM_CODE_LENGTH } from "../room-code";
 import type { PageData } from "./page-data";
 
-export const pageBody = ({ gameDescriptions, gameRules, landingSampleDots, landingSampleSlides }: PageData): string => `</head>
+export const pageBody = ({ gameDescriptions, gameRules, landingSampleDots, landingSampleSlides }: PageData, billingVerified: boolean): string => `</head>
 <body>
   <div class="noise"></div>
   <main class="app">
@@ -29,7 +29,7 @@ export const pageBody = ({ gameDescriptions, gameRules, landingSampleDots, landi
               <input id="name" maxlength="12" placeholder="예: 만두대장" autocomplete="nickname" enterkeyhint="go">
               <div class="consent-box" id="consentBox">
                 <label class="entry-consent" for="baseConsent"><input id="baseConsent" type="checkbox" aria-required="true" aria-describedby="consentError"><span>만 19세 이상이며, 답변의 Gemini 전송·판정과 <a href="/terms" target="_blank" rel="noopener">이용약관</a>에 동의해요.</span></label>
-                <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>답변은 판정을 위해 Google Gemini로 보내요. 무료 등급에서는 전송한 내용이 제품 개선에 쓰일 수 있어요. 사진은 각 사진 게임에서 따로 동의를 받아요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini 약관</a> · <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></p></details>
+                <details class="consent-details" id="consentInfoLabel"><summary>전송·보관 안내</summary><p>답변은 판정을 위해 Google Gemini로 보내요. ${billingVerified ? "Google은 악용 방지를 위해 전송한 내용을 일정 기간 보관할 수 있어요." : "무료 등급에서는 전송한 내용이 제품 개선에 쓰일 수 있어요."} 사진은 각 사진 게임에서 따로 동의를 받아요. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini 약관</a> · <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></p></details>
                 <p id="consentError" class="consent-error" role="alert" hidden>체크한 뒤 입장해주세요.</p>
               </div>
               <div class="entry-create-only"><button id="create" class="button">내 방 만들기</button></div>

@@ -438,6 +438,21 @@ describe("browser multiplayer prototype", () => {
     expect(act?.status).toBe(200);
   });
 
+  it.each(["verified", "review", "paused"])("matches the entry notice and ACT rules to the %s photo policy", async policy => {
+    const { handlePrototypeRequest } = await import("../src/prototype/router");
+    const config: Env = { ...(env as Env), PROTOTYPE_JUDGE_MODE: "gemini",
+      PROTOTYPE_GEMINI_BILLING_VERIFIED: policy === "verified" ? "true" : "false" };
+    if (policy === "review") config.PROTOTYPE_PHOTO_REVIEW = "non-personal";
+    else delete config.PROTOTYPE_PHOTO_REVIEW;
+    const response = await handlePrototypeRequest(new Request("https://prototype.test/"), config);
+    const html = await response!.text();
+    const disclosure = html.match(/id="consentInfoLabel">(.+?)<\/details>/u)![1]!;
+    expect(disclosure.includes("무료 등급")).toBe(policy !== "verified");
+    expect(disclosure.includes("악용 방지")).toBe(policy === "verified");
+    expect(html.includes("주어진 상황을 손짓과 포즈로 연기하기")).toBe(policy === "review");
+    expect(html.includes("주어진 상황을 표정과 포즈로 연기하기")).toBe(policy !== "review");
+  });
+
   it.each(["ACT", "OBJ"])("opens %s for reviewed photos only in the opted-in web playtest", async (gameId) => {
     const { handlePrototypeRequest } = await import("../src/prototype/router");
     const host = await create("사진확인");

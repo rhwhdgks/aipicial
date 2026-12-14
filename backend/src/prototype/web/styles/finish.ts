@@ -24,8 +24,6 @@ export const finishStyles = `    /* Finish pass: the parts still in the old styl
     .locked-icon{width:56px;height:56px;border:0;border-radius:50%;background:color-mix(in oklab,var(--color-positive) 22%,transparent);font-size:1.5rem}
     .locked h3{font-family:var(--font-display);font-size:1.5rem;font-weight:800}
     .action-cue{padding:var(--space-sm) var(--space-md);border:0;border-radius:14px;background:var(--color-paper-2)}
-    .capture-countdown{border:0;border-radius:14px;background:var(--color-paper-2)}
-    .capture-countdown.danger{background:color-mix(in oklab,var(--color-accent) 18%,var(--color-paper-2))}
     .photo-placeholder{border:0;background:var(--color-paper-2)}
     .cook-forbidden{border:0;border-radius:18px;background:color-mix(in oklab,var(--color-accent) 16%,var(--color-paper-2))}
     .toast{border:0;border-radius:14px}

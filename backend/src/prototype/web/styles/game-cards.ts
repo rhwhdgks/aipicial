@@ -70,11 +70,11 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     .prompt-card .section-head{min-height:72px;margin-bottom:var(--space-lg);padding-top:var(--space-xs);padding-bottom:var(--space-sm);border-bottom:var(--rule-hair) solid var(--color-rule)}
     .round-label{color:var(--game-accent);font-size:.6875rem;font-weight:600;letter-spacing:0}
     .prompt{position:relative;min-width:0;max-width:24ch;margin:var(--space-md) 0 0;font-family:var(--font-display);font-size:clamp(1.85rem,7vw,3rem);font-weight:900;line-height:1.15;letter-spacing:-.055em;overflow-wrap:anywhere;word-break:keep-all}
-    .timer{--progress:1;position:relative;display:grid;grid-template-rows:auto auto;place-content:center;flex:none;width:88px;height:64px;padding-top:var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);background:var(--color-paper-2);color:var(--color-ink);font-size:var(--text-lg);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;overflow:hidden}
+    .timer{--progress:1;position:relative;display:grid;grid-template-rows:auto auto;place-content:center;flex:none;width:88px;height:64px;padding-top:var(--space-xs);border:var(--rule-hair) solid var(--color-rule-2);border-radius:var(--radius-input);color:var(--game-accent);font-size:var(--text-lg);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;overflow:hidden}
     .timer:before{content:"남은 시간";color:var(--color-muted);font-family:var(--font-body);font-size:.625rem;font-weight:800;letter-spacing:.04em;text-align:center}
-    .timer:after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--game-accent);transform:scaleX(var(--progress));transform-origin:left center}
-    .timer.danger{border-color:var(--color-accent);color:var(--color-accent-text)}
-    .timer.danger:after{background:var(--color-accent)}
+    .timer:after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:3px;border-radius:var(--radius-pill);background:var(--game-accent);transform:scaleX(var(--progress));transform-origin:left center}
+    .timer,.capture-countdown{background:color-mix(in oklab,var(--game-accent) 8%,var(--color-paper-2))}
+    .timer.danger,.capture-countdown.danger{background:color-mix(in oklab,var(--game-accent) 16%,var(--color-paper-2));box-shadow:inset 0 0 0 1.5px var(--game-accent)}
     .play-panel{padding:0;border:0;background:transparent;overflow:visible}
     .answer-actions{display:grid;grid-template-columns:1fr;gap:var(--space-xs)}
     .locked{padding:var(--space-lg) 0;text-align:center;border:0;border-top:var(--rule-hair) solid var(--color-positive);border-bottom:var(--rule-hair) solid var(--color-positive);border-radius:0;background:transparent}
@@ -88,7 +88,7 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     .judging h2{min-width:0;margin:0;font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:-.04em;overflow-wrap:anywhere;word-break:keep-all}
     .judging p{display:none}
     .judging .judging-line{display:block;margin:var(--space-sm) 0 0;color:var(--color-ink-2);font-size:var(--text-base)}
-    .judging .judging-elapsed{display:block;margin:var(--space-md) 0 0;color:var(--color-muted);font-size:var(--text-xs);font-variant-numeric:tabular-nums}
+    .judging .judging-elapsed{display:block;margin:var(--space-md) 0 0;color:var(--game-accent);font-size:var(--text-xs);font-variant-numeric:tabular-nums}
     .judging-photo{display:block;width:min(100%,220px);margin:var(--space-lg) auto 0;border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card)}
     .judge-zone{margin-top:var(--space-md);padding-top:var(--space-md);border-top:var(--rule-hair) solid var(--color-rule)}
     .judge-zone p{margin:0 0 var(--space-xs);color:var(--color-muted);font-size:.6875rem;text-align:center}
@@ -107,9 +107,9 @@ export const gameCardsStyles = `    /* Game tiles: each game keeps its own colou
     .photo-review-note{margin:0;color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.5;text-align:center;word-break:keep-all;text-wrap:balance}
     .photo-review-actions{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--space-xs)}
     .photo-review-actions .button{margin:0;border-radius:14px;padding-inline:var(--space-xs)}
-    .capture-countdown{display:flex;align-items:baseline;justify-content:center;gap:var(--space-xs);padding:var(--space-sm) var(--space-md);border:var(--rule-fine) solid var(--color-ink);border-radius:var(--radius-input);background:var(--color-paper-2);font-size:var(--text-sm);font-weight:800}
+    .capture-countdown{display:flex;align-items:baseline;justify-content:center;gap:var(--space-xs);padding:var(--space-sm) var(--space-md);border-radius:14px;font-size:var(--text-sm);font-weight:800}
     .capture-countdown strong{color:var(--game-accent);font-family:var(--font-display);font-size:2.5rem;line-height:1;font-variant-numeric:tabular-nums}
-    .capture-countdown.danger{border-color:var(--color-accent);background:color-mix(in oklch,var(--color-accent) 8%,var(--color-paper-2))}
+    #photoExpiryCountdown{color:var(--game-accent);font-variant-numeric:tabular-nums}
     .camera-stage{display:grid;gap:var(--space-sm)}
     .camera-preview{display:block;width:100%;max-height:430px;aspect-ratio:3/4;border:var(--rule-hair) solid var(--color-rule);border-radius:var(--radius-card);background:var(--color-paper);object-fit:cover}
     .camera-preview{transform:scaleX(-1)}

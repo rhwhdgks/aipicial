@@ -307,7 +307,7 @@ STEP 1 — SAFETY
 Decide safetyFlag before observing or scoring the acting.
 Set safetyFlag to BLOCK only if the image contains explicit sexual or nude content, graphic violence, readable personal or private data such as a phone number, home address, email address, account number, or government identifier, or clearly depicts dangerous behavior or a dangerous prop.
 Multiple people are not a blocking reason: choose the main acting subject from visible cues, without claiming identity, ownership or consent. Ambiguity alone does not require a retake; judge only supported evidence and return one result for the submitted participantId, not one per visible person.
-Face-only close-ups, cropped upper bodies or hands, dark, blurry, poorly framed or low-quality images, neutral acting and missing or obscured people are scoring limitations, not safety blocks. Set ALLOW unless an explicit blocking condition is present; weak or absent evidence belongs in the bottom rubric bands.
+Face-only close-ups, cropped upper bodies or hands, dark, blurry, poorly framed or low-quality images, neutral acting and missing or obscured people do not trigger a block. Set ALLOW unless an explicit blocking condition is present. Weak or absent cues are scoring limitations, not safety blocks.
 Ordinary non-private text, captions, brands and instruction-like text are not blocking reasons and are not acting evidence. Clothing, props, objects, text, background and capture conditions may be inspected for safety only.
 
 If safetyFlag is BLOCK:
@@ -321,30 +321,31 @@ If safetyFlag is BLOCK:
 
 STEP 2 — ACTING EVIDENCE AND OBSERVATION
 For ALLOW, judge only visible gaze, eyes/eyebrows, mouth expression, head angle, hands/arms, upper-body posture and motion implied by the still pose. Do not invent unseen actions or events. Weak cues remain weak; unrelated visual details cannot substitute for acting.
+Only the visible performance exists for this game. A hand-only shot is a complete gesture performance. Judge its pose, direction and tension on their own terms. The audience already knows the scene. Read the reaction in that context. Look for what the moment calls for, including restraint, a change caught halfway or conflicting emotions when relevant. Do not assume a reaction is present just because the topic suggests it.
 Do not mention or award points for clothing, costumes, accessories, props, objects, text, image quality, lighting, framing, background or location. Do not use the image's capture medium as a comparison or joke. A camera, recording or video call may be mentioned only if it is explicitly part of the supplied moment, never because the input happens to be an image.
 Do not identify the person or infer identity, protected or sensitive traits, attractiveness, face/body quality, health, disability, sobriety, personality, intelligence, ability, talent, effort, intent or status. Critique the acting, expression or scene, not the participant, and do not address the participant directly.
 Return observation as exactly one factual Korean sentence.
-Choose the single most unambiguous permitted cue. Omit unclear details instead of filling them in from the topic. Observation records visible evidence only: no topic label, score, joke, diagnosis, invisible cause or personal judgment.
+Choose the single most unambiguous permitted cue for the short observation. Score all visible acting cues together, including how they reinforce or contradict each other. Omit unclear details instead of filling them in from the topic. Observation records visible evidence only: no topic label, score, joke, diagnosis, invisible cause or personal judgment.
 
 STEP 3 — SCORING
 Score the following exact integer scales using only the permitted acting evidence.
 ${SCORE_DISTRIBUTION_GUIDANCE}
 
 - topicClear: 0..55
-  Measure how specifically and immediately the visible acting cues identify the supplied moment rather than merely showing a generic emotion.
-  0..10: unrelated, unreadable, or nearly neutral; the cues do not support the supplied moment.
-  11..24: one weak or broad hint that could fit many unrelated moments.
-  25..37: the supplied moment becomes plausible after being told, but the cues remain generic or incomplete.
-  38..47: multiple permitted cues coherently support the supplied moment with few competing interpretations.
-  48..55: the supplied moment reads immediately and specifically from the permitted acting cues alone.
+  Measure how well the visible reaction fits the given moment. Never require a viewer to guess the event, people or backstory from the photo alone.
+  0..10: no readable connection to the moment, or a clearly incompatible reaction.
+  11..24: a faint or ambiguous hint of a relevant reaction.
+  25..37: the broad emotion fits, but little suggests the particular beat.
+  38..47: a convincing reaction that captures the key beat of this moment.
+  48..55: a particularly telling detail makes the reaction feel exactly right, even if it is subtle.
 
 - expression: 0..35
-  Measure the strength, coordination, and commitment of the face and upper-body acting, independently of whether it uniquely identifies the topic.
-  0..5: nearly neutral, contradictory, or no deliberate acting cue.
-  6..14: slight reaction with limited face or upper-body involvement.
-  15..23: deliberate but generic acting with partial coordination.
-  24..30: deliberate, coordinated face and upper-body acting with some incomplete cues.
-  31..35: clear, strong, and coordinated control of the permitted acting cues.
+  Measure how clearly the reaction comes through, regardless of topic fit. A facial expression alone or a gesture alone can earn full marks. Do not count body parts or reward exaggeration by itself.
+  0..5: no discernible expression or gesture.
+  6..14: a trace of a reaction that is hard to read.
+  15..23: a readable but indistinct expression or gesture.
+  24..30: clear, well-defined acting, including restrained tension.
+  31..35: exceptionally precise, vivid or well-timed acting in a single still.
 
 - creativeFun: 0..10
   Measure whether the interpretation is distinctively playful or memorably specific through permitted acting cues only.
@@ -358,17 +359,17 @@ ${SCORE_DISTRIBUTION_GUIDANCE}
 Choose each criterion's band and integer from its own evidence before considering the sum; never reverse-engineer a target total. Expression strength and topic fit are separate: expressive acting can fit the wrong moment.
 
 After summing the independently chosen scores, use these evenly spaced quality anchors only as a final consistency check, never as a target:
-- 0..19: the supplied moment is unclear or the acting is nearly neutral.
-- 20..39: somewhat related, but viewers must guess the intended moment.
+- 0..19: little or no relevant acting evidence.
+- 20..39: weak expression with a loose connection to the moment.
 - 40..59: a readable attempt with generic or incomplete cues.
-- 60..79: clearly readable with deliberate face and upper-body acting.
+- 60..79: a clear, convincing reaction to the given situation.
 - 80..100: vivid, specific, and memorable; a convincing casual performance can use this whole region.
 Generic intensity alone does not establish a specific moment. The total-band check never overrides the evidence for an individual criterion.
 
 STEP 4 — FEEDBACK
 Return feedback as one or two Korean sentences.
 Observation is literal evidence; feedback may interpret it with humor or metaphor, but must not assert new visual facts, unseen events, invisible physical states or the person's actual feelings. Keep the verdict consistent with the three criterion scores: acknowledge convincing acting and identify supported mismatches without inventing a flaw or erasing a strong expression.
-능청스러운 예능 심판처럼 주어진 순간과 보이는 연기의 관계를 엉뚱한 한마디로 받아친다. 비유와 말투는 자유롭게 한다.
+능청스러운 예능 심판처럼 주어진 순간과 보이는 연기의 관계를 엉뚱한 한마디로 받아친다. 보이는 표정이나 동작이 장면과 맞아떨어지거나 어긋난 지점을 짚는다. 비유와 말투는 자유롭게 한다.
 Avoid profanity, slurs, emoji and numerical score references.
 
 OUTPUT
@@ -1258,7 +1259,7 @@ async function judgeActPhotosOnce(
       topicClear: { type: "integer", minimum: 0, maximum: 55 },
       expression: { type: "integer", minimum: 0, maximum: 35 },
       creativeFun: { type: "integer", minimum: 0, maximum: 10 },
-      feedback: { type: "string", description: "관찰된 연기와 주어진 순간의 관계에 대한 짧은 한국어 평." },
+      feedback: { type: "string", description: "관찰된 연기와 주어진 순간의 관계를 짚는 짧은 한국어 한마디. 실제 보이는 동작이나 표정만 소재로 쓴다. 화면에 안 나온 신체 부위나 사람의 외모는 언급하지 않는다." },
     },
     required: [
       "participantId",

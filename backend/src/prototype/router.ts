@@ -342,7 +342,7 @@ export async function handlePrototypeRequest(
     return env.STATIC_ASSETS.fetch(request);
   }
   if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/dev")) {
-    return new Response(prototypePage(geminiPhotoPolicy(env) === "review"), {
+    return new Response(prototypePage(geminiPhotoPolicy(env)), {
       headers: {
         "Cache-Control": "no-store",
         "Content-Type": "text/html; charset=utf-8",

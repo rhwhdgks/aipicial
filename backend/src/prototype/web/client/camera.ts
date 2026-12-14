@@ -4,13 +4,11 @@ export const cameraScript = `    function isPhotoGame(s){return !!s&&(s.gameId==
     function photoSpectatorNotice(){return '<div class="locked"><h3>다음 판부터 참여해요</h3><p>이번 판 사진은 찍거나 볼 수 없어요.</p></div>'}
     function photoSkipButton(){return '<button type="button" id="skipPhoto" class="button ghost">이번 판 쉬기</button>'}
     // The server flag restricts what may be in the photo. Both games always preview before sending.
-    function photoPrivacyNote(s){
-      return s.photoReviewRequired?'얼굴과 개인정보가 없는지 확인해 주세요.':'다른 사람의 얼굴이나 개인정보는 빼주세요.';
-    }
+    var photoReviewNotice='얼굴과 개인정보가 없는지 확인해 주세요.';
     function photoConsentMarkup(s){
-      var details=s.photoReviewRequired?'무료 등급에서는 Google이 사진을 제품 개선에 사용하거나 검토자가 확인할 수 있어요. ':'';
+      var details=s.photoReviewRequired?'무료 등급에서는 Google이 사진을 제품 개선에 사용하거나 검토자가 확인할 수 있어요. ':'다른 사람의 얼굴이나 연락처 등 개인정보는 담지 마세요. ';
       return '<div class="photo-consent"><h3>사진 판정 동의</h3>'
-        +'<p class="consent-lead">직접 확인한 사진만 Google Gemini에 보내요. '+photoPrivacyNote(s)+' 이번 판을 함께 시작한 사람만 발표 후 30초 동안 볼 수 있어요. 신고된 사진은 7일간 보관해요.</p>'
+        +'<p class="consent-lead">직접 확인한 사진만 Google Gemini에 보내요. '+(s.photoReviewRequired?photoReviewNotice+' ':'')+'이번 판을 함께 시작한 사람만 발표 후 30초 동안 볼 수 있어요. 신고된 사진은 7일간 보관해요.</p>'
         +'<details class="photo-details"><summary>전송·삭제 자세히</summary><p>'+details+'동의는 이 방에서 이 게임에만 유지돼요. 공개가 끝나거나 판정에 실패하면 서버 원본을 삭제해요. Google의 보관 기간은 다를 수 있어요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></p></details>'
         +'<button type="button" id="photoConsent" class="button">동의하고 카메라 열기</button>'+photoSkipButton()+'</div>';
     }
@@ -25,9 +23,9 @@ export const cameraScript = `    function isPhotoGame(s){return !!s&&(s.gameId==
     }
     function photoReviewMarkup(s){
       return '<div class="photo-picker photo-check"><img class="photo-review" src="'+app.photoPreviewUrl+'" alt="전송 전 확인할 사진">'
-        +'<p class="photo-review-note" id="photoReviewNote">'+photoPrivacyNote(s)+'</p>'
+        +(s.photoReviewRequired?'<p class="photo-review-note" id="photoReviewNote">'+photoReviewNotice+'</p>':'')
         +'<div class="photo-review-actions"><button type="button" id="retakePhoto" class="button dark">다시 찍기</button>'
-        +'<button type="button" id="sendReviewedPhoto" class="button" aria-describedby="photoReviewNote">사진 보내기</button></div></div>';
+        +'<button type="button" id="sendReviewedPhoto" class="button"'+(s.photoReviewRequired?' aria-describedby="photoReviewNote"':'')+'>사진 보내기</button></div></div>';
     }
     function cameraMirrored(){return !app.snapshot||app.snapshot.gameId!=='OBJ'||app.cameraFacing==='user'}
     function syncCameraGame(s){var changed=app.cameraGame!==s.gameId||app.cameraRoom!==s.roomCode;if(app.photoBlob&&(changed||app.cameraRound!==s.roundId||s.state!=='CAPTURING'||s.meRoundEligible!==true||!s.myPhotoConsentAccepted)&&!app.photoUploadInFlight)clearPhotoPreview();if(changed||app.cameraRound!==s.roundId||s.photoGamesPaused||s.meRoundEligible!==true||s.myPhotoConsentAccepted!==true){stopCamera();app.cameraRound=s.roundId}if(changed){app.cameraGame=s.gameId;app.cameraRoom=s.roomCode;app.objCameraFacing='environment';app.cameraFacing=s.gameId==='OBJ'?'environment':'user'}}

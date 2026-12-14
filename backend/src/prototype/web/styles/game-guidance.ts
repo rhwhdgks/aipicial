@@ -28,7 +28,7 @@ export const gameGuidanceStyles = `    /* Game guidance: what to do now, rules s
     .naming-prompt-card .naming-picture{max-height:min(360px,32svh)}
     .composer-head{display:flex;align-items:center;gap:var(--space-xs)}
     .composer-head .field-label{flex:1}
-    .composer-time{display:none}
+    .composer-time{display:none;color:var(--game-accent)}
     .lobby-roster summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:var(--text-sm)}
     .landing-shell{gap:var(--space-sm)}
     .landing-intro .hero{font-size:var(--text-xl);line-height:1.15}
